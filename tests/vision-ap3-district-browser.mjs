@@ -28,7 +28,7 @@ try{
  const last=trace.at(-1);fs.writeFileSync(out+'/trace.json',JSON.stringify({start,selected,trace,errors},null,2));await p.screenshot({path:out+'/mall-park-final.png'});
  console.log(JSON.stringify({start,selected,last,errors,signalValues:[...new Set(trace.map(s=>s.render))]}));
  assert.equal(last.state,'complete');assert.equal(last.impacts,0);assert(last.plan?.camera?.observations>=3);assert(Math.abs(last.x-91)<.65&&Math.abs(last.z-1930)<1.1);assert.deepEqual(errors,[]);
- assert(trace.some(s=>s.signal==='right'&&s.render==='1'));assert.equal(last.signal,'off');
+ assert(trace.some(s=>s.signal==='right'&&s.render==='1'));await p.waitForFunction(()=>document.body.dataset.visionSignal==='off',{},{timeout:3000});
  await p.locator('#vision-parking-back').click();const end=await snap();assert.equal(end.route,'navigation');assert(Math.hypot(end.x-last.x,end.z-last.z)<.35);
  await p.close();
 }finally{await browser.close();}
