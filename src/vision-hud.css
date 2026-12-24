@@ -751,7 +751,9 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
 #vision-nav-enable:not([aria-pressed=true]):not(:disabled),#vision-nav-accept:not(:disabled){color:#eaf5ff!important;background:#1966a5!important;border-color:#62acdf!important}
 .nav-map-road-outline,.nav-map-road,.nav-map-route-line{fill:none;stroke-linejoin:round;stroke-linecap:round}
 .nav-map-road-outline{stroke:#111a21;stroke-width:9}
-.nav-map-road{stroke:#58656e;stroke-width:5.4}
+.nav-map-road{stroke:#64727d;stroke-width:5.4}
+.nav-map-local-outline{stroke-width:5.8}
+.nav-map-local-road{stroke:#4b5962;stroke-width:3.8}
 .nav-map-route-line{stroke:#57a9fa;stroke-width:4.5}
 .nav-map-road-label{fill:#b2bcc3;font-size:7.8px;font-weight:600;letter-spacing:.15px;paint-order:stroke;stroke:#182229;stroke-width:1.7;stroke-linejoin:round}
 .nav-map-location-halo{fill:#235a91;stroke:#9acbff;stroke-width:.85}

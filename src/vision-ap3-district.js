@@ -17,14 +17,17 @@ vertical('east-through-local','East frontage',22.4,1800,1830,['cross-south']);
 vertical('local-west-south','West Avenue',12.2,1800,1830,['cross-south','local-west-mid']);
 vertical('local-east-south','East Avenue',41.1,1800,1830,['cross-south','local-east-mid']);
 horizontal('cross-south','Market Street',-7.4,44.8,1830,['connector-local','east-through-local','local-west-south','local-east-south','local-west-mid','local-east-mid']);
-vertical('local-west-mid','West Avenue',12.2,1830,1970,['cross-south','local-west-south','cross-north','local-west-north']);
-vertical('local-east-mid','East Avenue',41.1,1830,1875,['cross-south','local-east-south','local-east-upper','mall-access']);
-vertical('local-east-upper','East Avenue',41.1,1875,1970,['local-east-mid','mall-access','cross-north','local-east-north']);
-horizontal('mall-access','Mall Drive',41.1,86.7,1875,['local-east-mid','local-east-upper','mall-drive']);
+vertical('local-west-mid','West Avenue',12.2,1830,1875,['cross-south','local-west-south','local-west-upper','cross-mid']);
+vertical('local-west-upper','West Avenue',12.2,1875,1970,['local-west-mid','cross-mid','cross-north','local-west-north']);
+horizontal('cross-mid','Commerce Street',12.2,41.1,1875,['local-west-mid','local-west-upper','local-east-mid','local-east-upper','mall-access']);
+vertical('local-east-mid','East Avenue',41.1,1830,1875,['cross-south','local-east-south','local-east-upper','mall-access','cross-mid']);
+vertical('local-east-upper','East Avenue',41.1,1875,1970,['local-east-mid','mall-access','cross-mid','cross-north','local-east-north']);
+horizontal('mall-access','Mall Drive',41.1,86.7,1875,['local-east-mid','local-east-upper','cross-mid','mall-drive']);
 vertical('mall-drive','Mall Entrance',83,1875,1885,['mall-access','mall']);
-horizontal('cross-north','Plaza Street',8.5,86.7,1970,['local-west-mid','local-east-upper','local-west-north','local-east-north','mall']);
-vertical('local-west-north','West Avenue',12.2,1970,2020,['cross-north']);
-vertical('local-east-north','East Avenue',41.1,1970,2020,['cross-north']);
+horizontal('cross-north','Plaza Street',8.5,86.7,1970,['local-west-upper','local-east-upper','local-west-north','local-east-north','mall']);
+vertical('local-west-north','West Avenue',12.2,1970,2020,['cross-north','cross-top']);
+vertical('local-east-north','East Avenue',41.1,1970,2020,['cross-north','cross-top']);
+horizontal('cross-top','North Street',8.5,44.8,2020,['local-west-north','local-east-north']);
 roads.push(Object.freeze({id:'mall',label:'Shopping mall',left:MALL_LOT.left,right:MALL_LOT.right,south:MALL_LOT.south,north:MALL_LOT.north,axis:'north',next:Object.freeze(['mall-drive','cross-north'])}));
 export const districtStreetRects=Object.freeze(roads);
 const contains=(r,x,z)=>x>=r.left&&x<=r.right&&z>=r.south&&z<=r.north;
@@ -93,6 +96,20 @@ for(let j=0;j<cells.length;j++)for(let i=0;i<cells[j].length;i++)if(cells[j][i])
  if(!cells[j+1]?.[i])curb(l,n,r,n);
 }
 export const MALL_BUILDING=Object.freeze({left:100,right:126,south:1890,north:1976,height:8});
+export const DISTRICT_BUILDINGS=Object.freeze([
+ {left:18,right:35,south:1838,north:1867,height:7,kind:'retail'},
+ {left:18,right:35,south:1883,north:1920,height:11,kind:'office'},
+ {left:18,right:35,south:1928,north:1962,height:8,kind:'retail'},
+ {left:48,right:66,south:1883,north:1915,height:6,kind:'retail'},
+ {left:48,right:65,south:1924,north:1961,height:9,kind:'office'},
+ {left:19,right:34,south:1978,north:2012,height:10,kind:'office'}
+].map(Object.freeze));
+const blockWalls=DISTRICT_BUILDINGS.flatMap((b,i)=>[
+ {x0:b.left,x1:b.left,from:b.south,to:b.north},
+ {x0:b.right,x1:b.right,from:b.south,to:b.north},
+ {x0:b.left,x1:b.right,from:b.south,to:b.south},
+ {x0:b.left,x1:b.right,from:b.north,to:b.north}
+].map((r,j)=>({...r,name:'district-block-'+i+'-'+j,heightM:2})));
 const buildingWalls=[
  {x0:MALL_BUILDING.left,x1:MALL_BUILDING.left,from:MALL_BUILDING.south,to:MALL_BUILDING.north},
  {x0:MALL_BUILDING.right,x1:MALL_BUILDING.right,from:MALL_BUILDING.south,to:MALL_BUILDING.north},
@@ -101,7 +118,7 @@ const buildingWalls=[
 ].map((r,i)=>({...r,name:'district-mall-wall-'+i,heightM:2}));
 export function districtBoundarySegments(from,to){
  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return [];
- return [...curbSegments,...buildingWalls].flatMap(s=>{
+ return [...curbSegments,...buildingWalls,...blockWalls].flatMap(s=>{
   if(s.from===s.to)return s.from>=from&&s.from<to?[s]:[];
   const a=Math.max(from,s.from),b=Math.min(to,s.to);
   return b>a?[{...s,from:a,to:b}]:[];

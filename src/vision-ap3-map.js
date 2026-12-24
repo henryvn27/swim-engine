@@ -66,9 +66,9 @@ function roadLabel(x,y,text,attrs={}){return svg('text',{x,y,class:'nav-map-road
 function drawBase(root){
  root.replaceChildren();root.setAttribute('viewBox','0 0 332 240');root.setAttribute('preserveAspectRatio','xMidYMid meet');
  const roads=svg('g',{class:'nav-map-roads'}),route=svg('g',{class:'nav-map-route'}),labels=svg('g'),pins=svg('g'),location=svg('g',{class:'nav-map-location'});
- for(const points of Object.values(NAV_MAP_ROADS))roads.append(svg('polyline',{points:poly(points),class:'nav-map-road-outline'}));
+ for(const [id,points] of Object.entries(NAV_MAP_ROADS))roads.append(svg('polyline',{points:poly(points),class:'nav-map-road-outline'+(LOCAL_ROADS[id]?' nav-map-local-outline':'')}));
  for(const [id,points] of Object.entries(NAV_MAP_ROADS)){const p=poly(points);roads.append(svg('polyline',{points:p,class:'nav-map-road'+(LOCAL_ROADS[id]?' nav-map-local-road':'')}));route.append(svg('polyline',{points:p,'data-road':id,class:'nav-map-route-line',visibility:'hidden'}));}
- labels.append(roadLabel(30,209,'CONNECTOR',{transform:'rotate(-90 30 209)'}),roadLabel(124,169,'EAST FREEWAY'),roadLabel(164,145,'Downtown'),roadLabel(70,157,'West exit'),roadLabel(70,109,'Market St'),roadLabel(105,39,'Plaza St'),roadLabel(152,74,'East Ave',{transform:'rotate(-90 152 74)'}),roadLabel(94,80,'West Ave',{transform:'rotate(-90 94 80)'}),roadLabel(213,87,'Mall Drive'),roadLabel(245,29,'Shopping mall'));
+ labels.append(roadLabel(30,209,'CONNECTOR',{transform:'rotate(-90 30 209)'}),roadLabel(124,169,'EAST FREEWAY'),roadLabel(164,145,'Downtown'),roadLabel(70,157,'West exit'),roadLabel(65,112,'Market St'),roadLabel(105,39,'Plaza St'),roadLabel(99,84,'Commerce St'),roadLabel(105,13,'North St'),roadLabel(152,74,'East Ave',{transform:'rotate(-90 152 74)'}),roadLabel(94,80,'West Ave',{transform:'rotate(-90 94 80)'}),roadLabel(213,87,'Mall Drive'),roadLabel(244,29,'Shopping mall'));
  root.append(roads,route,labels,pins,location);
  const dot=svg('g',{visibility:'hidden'});dot.append(svg('circle',{r:8,class:'nav-map-location-halo'}),svg('path',{d:'M0 -5.5 L4.5 4 L0 2.2 L-4.5 4 Z',class:'nav-map-location-arrow'}));location.append(dot);
  return {route,pins,location:dot};
@@ -117,9 +117,9 @@ export function createNavigationMap(graph,{mini,dialog,onApply,onOpen}){
    large.pins.replaceChildren();
   if(mode==='start'){
    for(const v of NAV_MAP_STARTS)pin(large,mapPoint(graph,v),'Start: '+v.label,'start',startId===v.id,()=>{startId=v.id;startSelect.value=v.id;chooseMode('end');});
-   const v=NAV_MAP_DESTINATIONS.find(v=>v.id===draftDestination);if(v)pin(large,details?.destinationPoint,v.label,'end',true,null,v.id==='downtown'?null:v.label);
+   const v=NAV_MAP_DESTINATIONS.find(v=>v.id===draftDestination);if(v)pin(large,details?.destinationPoint,v.label,'end',true,null,['downtown','mall'].includes(v.id)?null:v.label);
   }else{
-   for(const v of NAV_MAP_DESTINATIONS){const selected=draftDestination===v.id;pin(large,selected?details?.destinationPoint:mapPoint(graph,v),'Destination: '+v.label,'end',selected,()=>{draftDestination=v.id;endSelect.value=v.id;updateLarge();},selected&&v.id!=='downtown'?v.label:null);}
+   for(const v of NAV_MAP_DESTINATIONS){const selected=draftDestination===v.id;pin(large,selected?details?.destinationPoint:mapPoint(graph,v),'Destination: '+v.label,'end',selected,()=>{draftDestination=v.id;endSelect.value=v.id;updateLarge();},selected&&!['downtown','mall'].includes(v.id)?v.label:null);}
    if(d.start)pin(large,mapPoint(graph,d.start),d.start.label,'start',true,null,'Start');
   }
    if(focused){const replacement=[...large.pins.querySelectorAll('[role=button]')].find(n=>n.getAttribute('aria-label')===focused);(replacement??(mode==='start'?startSelect:endSelect)).focus({preventScroll:true});}

@@ -1,5 +1,5 @@
 import {navRoadGeometry,navRailSegments,NAV_JUNCTIONS,navigationLampSites} from './vision-ap3-road.js';
-import {DISTRICT_START,MALL_LOT,MALL_BUILDING,districtCuts,districtPavedBands,districtPaintSegments,districtBoundarySegments} from './vision-ap3-district.js';
+import {DISTRICT_START,MALL_LOT,MALL_BUILDING,DISTRICT_BUILDINGS,districtCuts,districtPavedBands,districtPaintSegments,districtBoundarySegments} from './vision-ap3-district.js';
 import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARALLEL_BAY_WIDTH} from './vision-ap2-parking-route.js';
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
@@ -727,6 +727,19 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
   for(const c of districtBoundarySegments(a,b))if(c.name.startsWith('district-curb'))
    line(c.x0,c.from,c.x1,c.to,.22,.14,medianMat,.07);
+  // Low-rise commercial blocks, with collision walls matching each footprint.
+  for(const block of DISTRICT_BUILDINGS){
+   const cx=(block.left+block.right)*.5,cz=(block.south+block.north)*.5;
+   if(cz<a||cz>=b)continue;
+   const w=block.right-block.left,d=block.north-block.south,h=block.height;
+   g.add(mesh(box(w+2,.12,d+2),medianMat,cx,.025,-cz));
+   g.add(mesh(box(w,h,d),this.buildMats[block.kind==='retail'?1:0],cx,h*.5,-cz));
+   g.add(mesh(box(w+.4,.3,d+.4),concrete,cx,h+.15,-cz));
+   for(let z=block.south+3;z<block.north-2;z+=5){
+    g.add(mesh(box(.12,2.4,3.9),glass,block.left-.07,1.8,-z));
+    g.add(mesh(box(.12,2.4,3.9),glass,block.right+.07,1.8,-z));
+   }
+  }
   // One continuous retail building, a glazed entrance and canopy facing the
   // real parking area. The four physical wall segments use the same bounds.
   const m=MALL_BUILDING,mz=(m.south+m.north)*.5;

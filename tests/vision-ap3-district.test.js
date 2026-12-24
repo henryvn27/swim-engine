@@ -93,3 +93,13 @@ test('local navigation gives a manual route to the mall without requesting a lan
  assert.equal(result.enabled,false);assert.equal(result.suggestion,null);
  assert.equal(observeNavigation(graph,{...fix,segmentId:'mall'},null,'mall',1).arrived,true);
 });
+
+test('commercial district adds two additional continuous cross-street links and non-drivable building blocks',async()=>{
+ const {DISTRICT_BUILDINGS,districtBoundarySegments}=await import('../src/vision-ap3-district.js');
+ assertPath([[12.2,1830],[12.2,1875],[41.1,1875],[41.1,1830]]);
+ assertPath([[12.2,1970],[12.2,2020],[41.1,2020],[41.1,1970]]);
+ const g=createRouteGraph(navMapSegments());
+ for(const id of ['cross-mid','cross-top','local-west-upper'])assert.equal(routeFrom(g,id,'mall').at(-1),'mall');
+ for(const b of DISTRICT_BUILDINGS)assert(!paved((b.left+b.right)/2,(b.south+b.north)/2));
+ assert.equal(districtBoundarySegments(1800,2024).filter(b=>b.name.startsWith('district-block-')).length,24);
+});
