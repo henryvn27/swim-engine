@@ -16,9 +16,9 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '42830610':{name:'Swann Building',height:13.77,model:'swann',heightSource:'estimated from three-storey facade and documented roof'},
  '42830641':{name:'Lloyd W. Chapin Building',height:10.63,model:'chapin',heightSource:'estimated from historic exterior and current preservation images'},
  '42706690':{name:'Archibald D. Holland Building',height:20,model:'holland',heightSource:'estimated power house and chimney from 2023 public exterior and roof'},
- '42706705':{name:'W.C. & Sarah Bradley Building',height:4.95,model:'bradley',heightSource:'estimated from historic preservation exterior and current county aerial'},
- '42706710':{name:'Carnegie Building',height:10.91,model:'carnegie',heightSource:'estimated two storeys and monumental limestone portico'},
- '42706702':{name:'Aaron S. French Building',height:11.96,model:'french',heightSource:'estimated historic three-storey textile mill and current flat roof'},
+ '42706705':{name:'W.C. & Sarah Bradley Building',height:4.95,model:'bradley',heightSource:'estimated from historic preservation exterior and current county aerial',siteEnvelope:{west:1.2,east:2.9,north:1.2,south:1.2}},
+ '42706710':{name:'Carnegie Building',height:10.91,model:'carnegie',heightSource:'estimated two storeys and monumental limestone portico',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:3.45}},
+ '42706702':{name:'Aaron S. French Building',height:11.96,model:'french',heightSource:'estimated historic three-storey textile mill and current flat roof',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:3.45}},
  '42706703':{name:'Lyman Hall Building',height:12.54,model:'lyman',heightSource:'estimated two-storey historic exterior and T-shaped roof'},
  '42706709':{name:'Georgia Tech • Tech Tower',height:32.2,model:'tech',heightSource:'estimated from historic 4-story building/7-story tower and exterior photos; 1.219m letters vendor-confirmed'},
  '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM and CTBUH confirmed architectural height'},
@@ -668,47 +668,70 @@ function hillHip(m,x,z,w,d,y,h,col){
  if(w>=d)m.faces([p[0],p[1],b,p[0],b,a,p[1],p[2],b,p[2],p[3],a,p[2],a,b,p[3],p[0],a],col);
  else m.faces([p[0],p[1],a,p[1],p[2],b,p[1],b,a,p[2],p[3],b,p[3],p[0],a,p[3],a,b],col);
 }
+// Thin, original brick mortar relief stays on the masonry, behind window
+// overlays. Batched two-triangle strips keep the facade cheap and textured.
+function hillMortar(m,r,y0,y1,color=0xb39379,course=.17){
+ if(!m.near)return;
+ edges(r,(a,b,len,n)=>{if(len<.6)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+ const point=(u,y)=>[a[0]+dx*u+n[0]*.013,y,a[1]+dz*u+n[1]*.013];
+ for(let y=y0;y<y1;y+=course){const p=point(.02,y),q=point(len-.02,y),v=point(.02,y+.017),w=point(len-.02,y+.017);m.faces([p,q,w,p,w,v],color);}
+ });
+}
+Object.assign(glyph,{B:[[0,0,0,1],[0,1,.7,1],[.7,1,1,.8],[1,.8,.7,.5],[.7,.5,0,.5],[.7,.5,1,.25],[1,.25,.7,0],[.7,0,0,0]],D:[[0,0,0,1],[0,1,.65,1],[.65,1,1,.72],[1,.72,1,.28],[1,.28,.65,0],[.65,0,0,0]],G:[[1,1,0,1],[0,1,0,0],[0,0,1,0],[1,0,1,.48],[1,.48,.55,.48]],L:[[0,1,0,0],[0,0,1,0]],M:[[0,0,0,1],[0,1,.5,.5],[.5,.5,1,1],[1,1,1,0]],N:[[0,0,0,1],[0,1,1,0],[1,0,1,1]],P:[[0,0,0,1],[0,1,1,1],[1,1,1,.5],[1,.5,0,.5]],U:[[0,1,0,.15],[0,.15,.15,0],[.15,0,.85,0],[.85,0,1,.15],[1,.15,1,1]]});
 function bradley(m,f){
  const r=f.ring,brick=0x9c5846,roof=0xa8aaa1,metal=0xe0e0d9;
- m.prism(r,0,4.4,brick);m.prism(r,4.4,.23,roof);band(m,r,4.45,0xd1cabe,.20);
+ m.prism(r,0,4.4,brick);m.prism(r,4.4,.23,roof);band(m,r,4.45,0xd1cabe,.20);hillMortar(m,r,.16,4.38,0xb7836d,.14);
  // Low, modernist rear addition and glazed entrance on public east approach.
  const x=15.14,z=-.3; m.box(x+.04,1.25,z,.12,2.42,7.7,0x516565);
  for(let i=0;i<=(m.near?8:4);i++)m.box(x+.12,1.24,z-3.85+i*7.7/(m.near?8:4),.12,2.5,.06,metal);
- m.box(x+.43,3.74,z,1.22,.22,8.9,metal);
- m.box(x+.40,1.04,z,1.09,.21,8.5,0xbcb8ad);
- for(let j=0;j<7;j++)m.box(x+.44,0,-8.06+j*.52,1.02,(j+1)*.17,.54,0xbcb8ad);
- for(let k of [-3.95,3.95])m.beam([x+.87,1.24,z+k],[x+.87,3.74,z+k],.10,metal);
- if(m.near){for(let i=0;i<12;i++)m.beam([x+.91,1.24,z-4+i*.72],[x+.91,2.13,z-4+i*.72],.055,metal);m.beam([x+.91,2.13,z-4],[x+.91,2.13,z+4],.085,metal);
- for(let j=0;j<7;j++)m.beam([x+.91,(j+1)*.17,-8.06+j*.52],[x+.91,(j+1)*.17+.89,-8.06+j*.52],.055,metal);
- m.beam([x+.91,1.06,-8.06],[x+.91,2.13,-4.42],.085,metal);}
+ m.box(x+1.20,3.74,z,2.55,.21,8.9,metal);m.box(x+1.2,3.68,z,2.52,.06,8.85,0xbfbeb3);
+ m.box(x+1.14,0,z,2.29,1.02,8.5,brick);m.box(x+1.14,1.02,z,2.36,.22,8.5,0xbcb8ad);
+ for(let j=0;j<7;j++)m.box(x+1.15,0,4.07+j*.50,2.28,(7-j)*.17,.52,0xbcb8ad);
+ for(let k of [-3.95,.0,3.95])m.beam([x+2.32,1.24,z+k],[x+2.32,3.74,z+k],.095,metal);
+ for(let k of [-2.8,-.5,1.8])m.box(x+2.29,.13,z+k,.08,.66,1.65,0x59504a);
+ if(m.near){for(let i=0;i<29;i++)m.beam([x+2.34,1.24,z-4+i*.285],[x+2.34,2.13,z-4+i*.285],.047,metal);m.beam([x+2.34,2.13,z-4],[x+2.34,2.13,z+4],.085,metal);
+ for(let sign of [0.07,2.34]){for(let j=0;j<14;j++){const h=1.21-j*.085; m.beam([x+sign,h,4.07+j*.25],[x+sign,h+.89,4.07+j*.25],.045,metal);}m.beam([x+sign,2.13,4.0],[x+sign,1.06,7.57],.085,metal);}
+ for(let k of [-2.8,-.5,1.8])for(let j=0;j<6;j++)m.box(x+2.35,.17+j*.105,z+k,.035,.033,1.62,0x9c9387);}
  for(let i=0;i<4;i++)m.box(-8+i*4.6,4.63,-2,1.3,.32,1.8,0x8b8e85);
 }
 function carnegie(m,f){
  const r=f.ring,z=11.84; m.prism(r,0,1.5,0xaaa18d);m.prism(r,1.5,8.1,hillBrick);m.prism(r,9.6,.35,hillWhite);
- band(m,r,1.48,hillStone,.27);band(m,r,8.99,hillStone,.34);band(m,r,9.83,hillWhite,.33);
+ band(m,r,1.48,hillStone,.27);band(m,r,8.99,hillStone,.34);band(m,r,9.83,hillWhite,.33);hillMortar(m,r,1.55,9.56,0xb28b73,.15);
  hillMasonry(m,r,1.8,8.8,{front:(a,b,n)=>n[1]>.98&&a[1]>11&&b[1]>11,levels:1,step:3.0});
- for(let side of [-1,1])for(let i=0;i<3;i++){const x=side*(5.2+i*2.0);hillWindow(m,x,z+.08,3.0,1.27,4.6,0,false,hillWhite);hillWindow(m,x,z+.08,.28,1.0,.95);}
+ for(let side of [-1,1])for(let i=0;i<3;i++){const x=side*(5.2+i*2.0);hillWindow(m,x,z+.08,3.0,1.27,4.6,0,false,hillWhite);hillWindow(m,x,z+.08,.28,1.0,.95);if(m.near){m.box(x,7.62,z+.15,1.7,.20,.25,hillWhite);for(let dy of [6.15,6.49,6.83,7.17])m.box(x,dy,z+.19,1.25,.045,.05,hillWhite);for(let dx of [-.42,-.21,.21,.42])m.box(x+dx,6.15,z+.19,.035,1.10,.05,hillWhite);for(const yy of [3.16,5.88])m.box(x,yy,z+.19,1.28,.10,.07,hillWhite);}}
  // Recessed monumental portal, paired Ionic columns and heavy entablature.
  const portal=13.15; m.box(0,1.52,portal+.05,5.6,6.05,.18,0xa88a6c);hillWindow(m,0,portal+.16,1.75,2.6,4.1,0,true,hillWhite);
- for(let x of [-2.85,2.85]){m.box(x,1.47,portal+.54,.95,.3,.78,hillStone);m.cylinder(x,1.77,portal+.54,.31,.39,6.03,hillWhite,m.near?14:8);m.box(x,7.8,portal+.54,1.03,.38,.94,hillWhite);}
+ for(let x of [-2.85,2.85]){m.box(x,1.47,portal+.54,.95,.3,.78,hillStone);m.cylinder(x,1.77,portal+.54,.31,.39,6.03,hillWhite,m.near?14:8);m.box(x,7.8,portal+.54,1.03,.38,.94,hillWhite);if(m.near){m.cylinder(x,7.56,portal+.54,.44,.34,.25,hillStone,14);for(let s of [-1,1])m.cylinder(x+s*.43,7.79,portal+.54,.18,.18,.29,hillWhite,12);for(let k=0;k<10;k++){const a=k*Math.PI*2/10;m.beam([x+Math.cos(a)*.32,2.1,portal+.54+Math.sin(a)*.32],[x+Math.cos(a)*.28,7.48,portal+.54+Math.sin(a)*.28],.024,hillStone);}}}
  m.box(0,8.17,portal+.45,7.7,.58,1.15,hillWhite);m.box(0,8.75,portal+.42,8.0,.33,1.25,hillStone);
  m.box(0,9.96,z-1,7.9,.47,3.1,hillStone);m.box(0,10.43,z-.4,4.35,.48,1.7,hillWhite);
- for(let j=0;j<6;j++)m.box(0,.245*j,portal+.79-j*.105,5.9,.245,.55,hillStone);
+ for(let j=0;j<8;j++){const zz=portal+2.84-j*.34;m.box(0,0,zz,6.7,(j+1)*.18,.36,hillStone);}
+ for(let sign of [-1,1]){m.box(sign*3.54,0,portal+1.58,.44,.68,2.71,hillStone);if(m.near){for(let j=0;j<5;j++){const zz=portal+2.97-j*.62;m.beam([sign*3.42,.1+j*.30,zz],[sign*3.42,1.0+j*.30,zz],.055,0x524e42);}m.beam([sign*3.42,1.0,portal+2.97],[sign*3.42,2.2,portal+.49],.06,0x524e42);}}
+ if(m.near){hillWindow(m,0,portal+.19,6.40,1.30,1.02,0,false,hillWhite);for(let s of [-1,1])hillWindow(m,s*1.62,portal+.19,6.40,.59,1.02,0,false,hillWhite);
+ m.box(0,8.43,portal+1.05,6.9,.20,.15,hillStone);varsityLetters(m,'CARNEGIE BUILDING',{x:0,y:8.48,z:portal+1.14,h:.20,span:5.5},0x857861);
+ m.box(0,10.45,z-.4,2.75,.65,1.25,hillStone);for(let s of [-1,1])m.beam([s*2.15,10.50,z-.4],[s*.65,11.03,z-.4],.12,hillStone);
+ }
  if(m.near)for(let x of [-9.99,9.99])for(let y=2;y<8.9;y+=.5)m.box(x,y,z+.07,.58,.11,.14,0xac8a72);
 }
 function french(m,f){
  const r=f.ring,z=12.76,brick=0x9a644c,light=0xc7b79b;
- m.prism(r,0,11.7,brick);m.prism(r,11.7,.26,0xd6d5c9);band(m,r,11.54,light,.30);
+ m.prism(r,0,11.7,brick);m.prism(r,11.7,.26,0xd6d5c9);band(m,r,11.54,light,.30);hillMortar(m,r,.1,11.45,0xb78f73,.15);
  hillMasonry(m,r,.8,11.15,{front:(a,b,n)=>n[1]>.98&&a[1]>12&&b[1]>12,levels:3,step:3.15,arched:false});
  // Repetitive three-storey mill bays, central arched fanlight and masonry plaque.
  for(let x=-21.1;x<=21.5;x+=3.25){if(Math.abs(x)<2)continue;for(let y of [.45,4.3,8.08])hillWindow(m,x,z+.07,y,1.58,2.75,0,false,light);}
  hillWindow(m,0,z+.08,1.45,2.3,3.6,0,true,hillWhite);
  m.box(0,5.55,z+.09,5.4,.50,.10,0x9a775a);m.box(0,5.56,z+.18,5.15,.43,.09,0xb89d7b);
- if(m.near){for(let x=-21;x<22;x+=1.8)m.box(x,11.15,z+.07,.18,.37,.42,light);for(let j=0;j<7;j++)m.box(0,j*.2,z+.76-j*.08,3.25,.20,.43,light);}
+ for(let j=0;j<8;j++)m.box(0,0,z+2.80-j*.33,3.35,(j+1)*.18,.35,light);
+ if(m.near){for(let x=-21;x<22;x+=1.8)m.box(x,11.15,z+.07,.18,.37,.42,light);
+ varsityLetters(m,'THE A FRENCH TEXTILE SCHOOL',{x:0,y:5.66,z:z+.26,h:.21,span:4.84},0x674834);
+ for(let a of [0,Math.PI/6,Math.PI/3,Math.PI/2,2*Math.PI/3,5*Math.PI/6,Math.PI])m.beam([0,3.91,z+.22],[Math.cos(a)*1.08,3.91+Math.sin(a)*1.08,z+.22],.06,hillWhite);
+ m.box(0,3.81,z+.21,2.12,.12,.07,hillWhite);for(let y of [2.07,2.6,3.26])m.box(0,y,z+.22,2.0,.055,.07,hillWhite);for(let x of [-.72,-.36,.36,.72])m.box(x,2.05,z+.22,.055,1.65,.06,hillWhite);
+ m.box(0,4.97,z+.18,.32,.52,.18,light);
+ for(let s of [-1,1]){for(let j=0;j<9;j++){let zz=z+2.94-j*.32;m.beam([s*1.64,.09+j*.18,zz],[s*1.64,.99+j*.18,zz],.07,0x544d41);}m.beam([s*1.64,.99,z+2.94],[s*1.64,2.43,z+.38],.085,0x544d41);}
+ }
 }
 function lyman(m,f){
  const r=f.ring,z=17.48; m.prism(r,0,1.35,0x9b8874);m.prism(r,1.35,8.8,hillBrick);band(m,r,1.3,hillStone,.25);
- band(m,r,9.88,hillWhite,.44);band(m,r,10.2,0xb9b5a9,.36);
+ band(m,r,9.88,hillWhite,.44);band(m,r,10.2,0xb9b5a9,.36);hillMortar(m,r,1.4,9.75,0xb58a6e,.16);
  hillHip(m,0,10.1,22.0,14.0,10.32,2.2,0x666865);hillHip(m,.15,-7.0,13.5,20.4,10.32,2.12,0x666865);
  // County overhead shows four pale transverse rooftop equipment units on the rear stem.
  if(m.near) for(let j=0;j<4;j++)m.box(.9,11.8,-12.2+j*2.7,4.3,.32,1.23,0xd7d7cb);
@@ -716,10 +739,17 @@ function lyman(m,f){
  // Five-bay Greek Revival facade documented in preservation photographs.
  for(let i=-2;i<=2;i++){let x=i*4.05;for(let j=0;j<2;j++){if(i===0&&j===0)continue;
  for(let dx of [-.76,.76])hillWindow(m,x+dx,z+.08,1.9+j*4.05,1.17,2.95,0,j===1);}
- if(i<2){m.box(x+2.02,1.41,z+.1,.40,7.88,.31,0x7f4637);m.box(x+2.02,9.27,z+.15,.66,.36,.43,hillStone);}}
+ if(i<2){m.box(x+2.02,1.41,z+.1,.56,7.88,.31,0x945c48);m.box(x+2.02,9.27,z+.15,.78,.26,.43,hillStone);m.box(x+2.02,1.42,z+.15,.74,.26,.4,0x9c6650);}}
  hillWindow(m,0,z+.15,1.4,2.65,3.5,0,true,hillStone);m.box(0,1.48,z+.27,1.7,2.47,.09,hillGlass);
  const a=[-10.8,10.22,z+.15],b=[10.8,10.22,z+.15],c=[0,12.54,z+.15];m.faces([a,b,c],hillWhite);for(const [u,v] of [[a,b],[a,c],[b,c]])m.beam(u,v,.21,hillStone);
- const med=new THREE.CircleGeometry(.38,16);med.translate(0,11.0,z+.18);m.add(med,0xb6ad94);
+ const med=new THREE.CircleGeometry(.42,20);med.translate(0,11.0,z+.18);m.add(med,0xb6ad94);
+ if(m.near){for(let yy=-.30;yy<.35;yy+=.10)m.box(0,11+yy,z+.2,2*Math.sqrt(.42**2-yy**2),.035,.06,hillWhite);
+ for(let i=-2;i<=2;i++){const xx=i*4.05;for(let dx of [-.76,.76]){let x=xx+dx;for(let k=0;k<10;k++){const a=k*Math.PI/10,b=(k+1)*Math.PI/10;m.beam([x+Math.cos(a)*.75,8.52+Math.sin(a)*.75,z+.17],[x+Math.cos(b)*.75,8.52+Math.sin(b)*.75,z+.17],.075,0xa16b53);}}}
+ m.box(0,4.85,z+.17,3.76,.62,.15,0xb2886c);varsityLetters(m,'LYMAN HALL',{x:0,y:5.13,z:z+.26,h:.20,span:2.55},0x8c5f48);varsityLetters(m,'LABORATORY OF CHEMISTRY',{x:0,y:4.93,z:z+.26,h:.15,span:3.45},0x8c5f48);
+ m.box(0,1.39,z+.35,1.78,.17,.14,hillWhite);m.box(0,1.5,z+.35,.07,2.47,.07,hillWhite);m.box(0,2.83,z+.35,1.75,.08,.08,hillWhite);
+ for(let i=0;i<3;i++)m.box(0,.42*i,z+.48-i*.19,2.6,.42,.34,hillStone);
+ for(let side of [-1,1])for(let j=0;j<16;j++){const t=(j+.4)/16,xx=side*10.8*t,yy=12.54-(12.54-10.22)*t;m.box(xx,yy-.18,z+.24,.22,.17,.20,hillWhite);}
+ }
  if(m.near)for(let x=-10;x<10;x+=.48)m.box(x,9.93,z+.18,.20,.18,.28,hillStone);
 }
 

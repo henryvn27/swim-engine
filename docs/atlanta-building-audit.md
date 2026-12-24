@@ -32,6 +32,8 @@ General reference: [Georgia Tech Campus Historic Preservation Plan (2009)](https
 
 First-cohort visual QA (revision 97b05a0): actual browser front, corner and roof renders plus coherent five-building block. Initial hidden entrance/columns and missing roof equipment were caught and corrected. Four authored near groups ranged from 894 to 6,124 triangles, with 8–11 draw calls. The combined five-building block rendered 25,523 triangles in 42 calls. Browser proof is a reference comparison, not photoreal reconstruction.
 
+First-cohort detail follow-up (CPU tested, render pending): original masonry relief strips, source-matched Carnegie carved-window framing/portico capitals and eight-rise staircase, Lyman dentil cornice and louver/plaque, French radial fanlight and broad railed stair, Bradley deeper cantilever canopy/raised landing and closely spaced white railing. Stair/porch extensions have explicit estimated site envelopes based on public photos and remain approximate until actual integrated grade review. Near groups 2,702–9,570 triangles.
+
 Second-cohort roof/placement audit: [Fulton 2024 aerial covering Savant, Swann, Chapin and Holland](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer/export?bbox=741182,3739841,741332,3740111&bboxSR=26916&imageSR=26916&size=600,1080&layers=show:3&format=jpg&f=image). Public OSM polygons were projected over this aerial to establish the individual masses and roof orientation; current actual browser comparisons are pending.
 
 Next audit the adjacent paths and campus block from both street and overhead viewpoints, and complete the queued footprints one at a time. Do not silently skip smaller unnamed or background structures.

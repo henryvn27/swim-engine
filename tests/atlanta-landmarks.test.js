@@ -90,7 +90,7 @@ test('historic public entrance and portico are exposed, not occluded by the foot
  };
  assert.equal(visible('42706710',.35,3.2),0x506364,'Carnegie entrance glass');
  for(const x of [-2.85,2.85])assert.equal(visible('42706710',x,5),0xe5dbc4,'Carnegie limestone columns');
- assert.equal(visible('42706703',0,2.2),0x506364,'Lyman entrance glass');
+ assert.equal(visible('42706703',.20,2.2),0x506364,'Lyman entrance glass');
  for(const x of [-.55,.55])assert.equal(visible('42706703',x,7),0x506364,'Lyman central upper windows');
 });
 
