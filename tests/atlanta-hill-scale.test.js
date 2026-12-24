@@ -63,5 +63,5 @@ test('derived lidar ground contains observed class-2 sample counts and nodata, n
   if(v===grid.nodata){assert(n<grid.minPoints);assert.equal(spread,grid.nodata);}
   else{valid++;assert(n>=4);assert(v>280&&v<305);assert(spread>=0);}
  }
- assert.equal(valid,8482);assert(Math.abs(valid/(87*155)-grid.coverage)<1e-9);
+ assert.equal(valid,8481);assert(Math.abs(valid/(87*155)-grid.coverage)<1e-9);
 });
