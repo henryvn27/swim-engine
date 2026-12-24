@@ -13,5 +13,5 @@ self.onmessage=async({data:m})=>{
   const region=await loadAtlantaDistrict({...await setup,cx:m.cx,cz:m.cz,radius:m.radius});
   const {profiles,terrainAt,rawTerrainAt,...serial}=region;
   self.postMessage({kind:'ready',id:m.id,region:serial},transferSet(serial));
- }catch(err){self.postMessage({kind:'error',id:m.id,message:String(err)});}
+ }catch(err){self.postMessage({kind:'error',id:m.id,message:err?.stack??String(err)});}
 };

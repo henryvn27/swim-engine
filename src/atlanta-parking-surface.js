@@ -18,7 +18,7 @@ export function parkingGroundMesh(parking,elev,cx,cz,radius,{lotGrade=null}={}){
  for(const f of parking??[])if(isSurfaceParking(f))for(const p of f.polygons??[]){
   if(!p.outer.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius))continue;
   const g=parkingPolygonGeometry(p,elev,{surfaceHeight:lotGrade?.(f)??null}),offset=vertices.length/3,a=g.attributes.position;
-  vertices.push(...a.array);if(g.index)for(const v of g.index.array)indices.push(v+offset);else for(let i=0;i<a.count;i++)indices.push(i+offset);g.dispose();
+  for(const component of a.array)vertices.push(component);if(g.index)for(const v of g.index.array)indices.push(v+offset);else for(let i=0;i<a.count;i++)indices.push(i+offset);g.dispose();
  }
  return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices)};
 }
