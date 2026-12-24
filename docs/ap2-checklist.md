@@ -22,15 +22,15 @@ Target the 2017 Enhanced Autopilot feature set rather than later Navigate on Aut
 - [ ] Verify user-triggered scenarios produce the actual physical event, not an optimistic UI status; prefer an existing vehicle, and use a checked fallback actor when necessary. Cut-in and stop-and-go verified physically; side proximity seed43 normal traffic: actor alongside at 45mph, right ultrasonic echo 1.7m, no contact/disengagement; verified video.
 
 ## 4. Driver-requested automatic lane changes
-- [ ] Use signals, an explicit waiting/merging/completed state, and real camera/radar/ultrasonic measurements where available.
-- [ ] Use side/rear camera observations to improve adjacent-lane vehicle assessment. Test occupied lanes, vehicles approaching from behind, clear gaps, dashed markings, unavailable target lane, and safe abort.
+- [x] Use signals, explicit waiting/merging/completed state, and camera/radar/ultrasonic measurement gates; actual clear-road left and right completed with supplemental camera observation enabled, zero contacts.
+- [ ] Use side/rear camera observations to improve adjacent-lane vehicle assessment. Qualified supplemental side camera observer: frozen model evaluated on 480 unseen generated RGB examples, runtime JS measured 84.6% recall, 94.9% precision, 4.6% false-positive rate. Actual right pillar detected SUV at 8.13m forward with ultrasound no-return, signal remained queued. Negative never certifies clearance. Rear bumper long-range detector is experimental and not integrated; initial model failed holdout. Test occupied lanes, vehicles approaching from behind, clear gaps, dashed markings, unavailable target lane, and safe abort.
 - [ ] Verify left/right merges across multiple normal traffic seeds with actual body pose, zero collision in eligible cases, truthful completion status, and lane tracking maintained through allowed crossings.
 - [ ] Do not add automatic highway routing or exits in 2017 AP2; those belong to Navigate on Autopilot (2018).
 
 ## 5. Parking and low-speed features
 - [x] Add a separate low-speed parking course with perpendicular/parallel spaces and sensor-based obstacle detection.
 - [x] Implement basic Summon-style forward/reverse hold motion and ultrasonic obstacle stopping on the separate parking course. Actual Chromium driving verified both directions and release/obstacle stopping with zero contacts; 462 distinct video frames.
-- [ ] Implement parallel and perpendicular Autopark as separate sensor-based low-speed maneuvers; test blocked spaces, obstacle stop, completion and cancellation.
+- [x] Initial parallel and perpendicular Autopark: actual ultrasonic echo scans plus integrated ego motion find a gap, then actual Rapier bodies reverse into it. Browser videos verified both centered with zero contacts; 500/525 distinct frames for the respective maneuver clips. Physical unit tests cover full rows, blocked aisle, cancellation and both successful maneuvers. Desktop/phone/landscape no-debug local UI tests verified parking tabs, cancel, return, preview labels; elevated chase and bottom sensor placement verified visually. Public release gates remain.
 - [ ] These are required before calling the full 2017 feature set replicated; no Enhanced Summon or later smart routing in this version.
 
 ## 6. Version and release gates

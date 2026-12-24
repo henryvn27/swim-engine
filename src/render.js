@@ -679,8 +679,8 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*11.44,uv.getY(i)*CHUNK*.44+a*.44);
    const slab=mesh(pavement,this.parkingSurface,0,0,-mid);slab.rotation.x=-Math.PI/2;g.add(slab);
    for(const x of [-13,13]){g.add(mesh(box(.24,.14,CHUNK),concrete,x,.07,-mid));g.add(mesh(box(2.0,.07,CHUNK),concrete,x+Math.sign(x)*1.2,.01,-mid));}
-   for(let z=a;z<b;z+=5)g.add(mesh(box(5.7,.014,.055),stripe,8.1,.014,-z));
-   for(let z=a;z<b;z+=7)g.add(mesh(box(2.9,.014,.055),stripe,-8.1,.014,-z));
+   for(let z=Math.ceil((a-2.5)/5)*5+2.5;z<b;z+=5)g.add(mesh(box(5.7,.014,.055),stripe,8.1,.014,-z));
+   for(let z=Math.ceil((a-3.5)/7)*7+3.5;z<b;z+=7)g.add(mesh(box(2.9,.014,.055),stripe,-8.1,.014,-z));
    for(const x of [-6.6,-9.6,5.2,11.0])g.add(mesh(box(.055,.014,CHUNK),stripe,x,.014,-mid));
    for(let z=a+10;z<b;z+=24){for(const side of [-1,1]){const x=side*12;g.add(mesh(box(.12,5.6,.12),railmat,x,2.8,-z));g.add(mesh(box(.50,.16,.22),lampMaterial,x,5.6,-z));}}
    // Landscape and low retail facades enclose the practice lot; no floating
@@ -1005,15 +1005,15 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
   const h=menuPreview?carHeading:this.cameraHeading,dist=this.camType===1?-Math.max(1.70,this.heroSpec.fleetType?this.heroSpec.length*.38:1.70):this.camType===2?-.20:Math.max(6.7,this.heroSpec.fleetType?this.heroSpec.length*1.13:6.7)+s.speed*.013, height=this.camType===1?Math.max(1.43,this.heroSpec.fleetType?this.heroSpec.height*.94:1.43):this.camType===2?1.18:Math.max(2.82,this.heroSpec.fleetType?this.heroSpec.height+1.12:2.82)+s.speed*.004;
   const visionChase=this.visionFleet&&this.camType===0&&!this.rearView;
-  const chaseDist=visionChase?dist+(this.deviceTouch?2.9:1.6):dist;
-  const chaseHeight=visionChase?height+(this.deviceTouch?.8:.5):height;
+  const chaseDist=parking&&visionChase?(this.deviceTouch?8.6:7.4):visionChase?dist+(this.deviceTouch?2.9:1.6):dist;
+  const chaseHeight=parking&&visionChase?(this.deviceTouch?11.0:8.0):visionChase?height+(this.deviceTouch?.8:.5):height;
   this.camera.position.set(px-Math.sin(h)*chaseDist,chaseHeight+(s.rideHeight||0)*.25,pz+Math.cos(h)*chaseDist);
   if(this.camType===2&&this.cockpit){const eye=new T.Vector3(-.34,1.10,.32).applyQuaternion(this.player.quaternion).add(this.player.position);this.camera.position.copy(eye);}
 
   // Aim at a short look-ahead on the filtered travel direction; horizon stays level.
-  const look=this.camType?20:10;
+  const look=parking&&visionChase?1.2:this.camType?20:10;
   this.cameraAim.set(px+Math.sin(h)*look,this.camType===1?1.07:this.camType===2?1.12:visionChase?.85:1.36,pz-Math.cos(h)*look);
-  const arrive=arrivalBlend(s,{enabled:this.arrivalEnabled!==false,hood:this.camType!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
+  const arrive=arrivalBlend(s,{enabled:!parking&&this.arrivalEnabled!==false,hood:this.camType!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
   if(arrive){
    const side=3.85,back=5.25;
    this.arrivalPosition??=new T.Vector3();this.arrivalAim??=new T.Vector3();
@@ -1037,7 +1037,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    this.renderer.domElement.dataset.cameraShot='patrol-intro';
   }
   if(this.rearView){this.camera.position.set(px+Math.sin(h)*2.3,2.20,pz-Math.cos(h)*2.3);this.cameraAim.set(px-Math.sin(h)*30,1.1,pz+Math.cos(h)*30)}this.camera.up.set(0,1,0);this.camera.lookAt(this.cameraAim);this.updateRain(px,pz,s.speed,dt);this.updateSnow(px,pz,s.speed,dt);
-  let fov=this.camType?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=this.camType!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=this.camType===2;for(const m of this.heroGlass||[])m.visible=this.camType!==2;
+  let fov=parking&&visionChase?58:this.camType?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=this.camType!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=this.camType===2;for(const m of this.heroGlass||[])m.visible=this.camType!==2;
   if(this.homeCarStage)this.frameHomeCar(this.homeCarStage);
   this.frameEMA=this.frameEMA*.98+dt*.02;this.qualityClock+=dt;
   if(this.qualityClock>4){this.qualityClock=0;let r=this.renderer.getPixelRatio(),target=r;

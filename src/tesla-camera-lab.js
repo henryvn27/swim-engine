@@ -22,7 +22,7 @@ export function localOrientation(config){
 export function verticalFov(horizontal,aspect){return T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(horizontal)/2)/aspect));}
 export class TeslaCameraLab{
  constructor(panel,{sensorIds=null,perceptionIds=['front-main']}={}){
-  this.perceptionIds=new Set(perceptionIds);this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.laneGate=createLaneEvidenceGate();
+  this.perceptionIds=new Set(perceptionIds);this.roadPerceptionIds=new Set(perceptionIds);this.parkingMode=false;this.sideObserver=null;this.sideDirection=null;this.sideObservations=new Map();this.sideNext=0;this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.laneGate=createLaneEvidenceGate();
   this.rig=CAMERA_RIG.filter(config=>!sensorIds||sensorIds.includes(config.id)).map(config=>{
    const canvas=document.createElement('canvas');canvas.width=CAMERA_WIDTH;canvas.height=CAMERA_HEIGHT;canvas.dataset.sensor=config.id;
    const figure=document.createElement('figure'),label=document.createElement('figcaption');figure.dataset.camera=config.id;
@@ -37,6 +37,7 @@ export class TeslaCameraLab{
     }else if(['front-wide','front-narrow'].includes(config.id)&&this.perceptionIds.has(config.id)){
      const name=config.id==='front-wide'?'wide':'narrow';image.insertAdjacentHTML('beforeend','<svg id="vision-'+name+'-overlay" viewBox="0 0 320 180" aria-hidden="true" data-state="searching"><path/><path/></svg>');
     }
+    if(config.id.includes('pillar')||config.id.includes('repeater'))image.insertAdjacentHTML('beforeend','<svg class="vision-side-overlay" viewBox="0 0 96 54" aria-hidden="true"><rect/></svg>');
     figure.append(image,label);
    }else{label.textContent=config.label;figure.append(canvas,label);}
    panel.querySelector('.sensor-grid').append(figure);
@@ -51,7 +52,7 @@ export class TeslaCameraLab{
   if(id&&!next)return;
   if(this.primaryView){
    const old=this.primaryView;old.figure.dataset.camera=old.config.id;
-   old.label.firstChild.nodeValue=old.originalLabel;old.label.lastChild.textContent=old.config.id==='front-main'?'Steering':this.perceptionIds.has(old.config.id)?'Lane check':'Preview';
+   old.label.firstChild.nodeValue=old.originalLabel;old.label.lastChild.textContent=this.parkingMode?'Preview':old.config.id==='front-main'?'Steering':this.perceptionIds.has(old.config.id)?'Lane check':'Preview';
    old.figure.setAttribute('aria-label','View '+old.originalLabel);
   }
   this.primaryView=next;this.atlas.detailReady=false;
@@ -62,11 +63,12 @@ export class TeslaCameraLab{
    next.figure.setAttribute('aria-label','Return to chase view');
    badge.textContent=next.originalLabel;badge.hidden=false;
   }else badge.hidden=true;
+  for(const v of this.rig){if(!v.sideOverlay)v.sideOverlay=v.canvas.parentElement.querySelector('.vision-side-overlay');if(v.sideOverlay)(next===v?holder:v.canvas.parentElement).append(v.sideOverlay);}
   const front=this.rig.find(v=>v.config.id==='front-main'),wide=this.rig.find(v=>v.config.id==='front-wide'),wideOverlay=document.querySelector('#vision-wide-overlay'),narrow=this.rig.find(v=>v.config.id==='front-narrow'),narrowOverlay=document.querySelector('#vision-narrow-overlay');
   (next===front?holder:front.canvas.parentElement).append(overlay);
   if(wide&&wideOverlay)(next===wide?holder:wide.canvas.parentElement).append(wideOverlay);
   if(narrow&&narrowOverlay)(next===narrow?holder:narrow.canvas.parentElement).append(narrowOverlay);
-  holder.hidden=next!==front&&!(next===wide&&wideOverlay)&&!(next===narrow&&narrowOverlay);
+  holder.hidden=next!==front&&!(next===wide&&wideOverlay)&&!(next===narrow&&narrowOverlay)&&!next?.sideOverlay;
   this.panel.dataset.primaryView=next?.config.id||'chase';this.updateOverlayClip();this.onViewChange?.();
  }
  updateOverlayClip(){
@@ -111,12 +113,24 @@ export class TeslaCameraLab{
   renderer.render(scene,chase);
   chase.aspect=aspect;chase.updateProjectionMatrix();renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);
  }
- setActive(active){this.active=Boolean(active);this.panel.hidden=!this.active;if(!active){this.frames=null;this.laneGate.reset();}this.nextCapture=0;this.nextPreview=0;}
+ configureSideObserver(observer,downsample){this.sideObserver=observer;this.downsampleSide=downsample;}
+ setSideDirection(direction){
+  direction=['left','right'].includes(direction)&&!this.parkingMode?direction:null;
+  if(direction!==this.sideDirection){this.sideDirection=direction;this.sideObservations.clear();this.sideNext=0;this.sideIndex=0;for(const v of this.rig){if(v.sideOverlay)v.sideOverlay.querySelector('rect').setAttribute('visibility','hidden');if(v.config.id.includes('pillar')||v.config.id.includes('repeater'))if(this.primaryView!==v)v.label.lastChild.textContent='Preview';}}
+ }
+ sideEvidence(direction,now){
+  if(direction!==this.sideDirection||!this.sideObserver)return null;
+  const list=[this.sideObservations.get(direction+'-pillar'),this.sideObservations.get(direction+'-repeater')].filter(v=>v&&v.time<=now&&now-v.time<=.6);
+  return {status:list.some(v=>v.occupied)?'occupied':list.length===2?'observed':'pending',observations:list};
+ }
+ setParkingMode(active){this.setSideDirection(null);this.parkingMode=Boolean(active);this.perceptionIds=active?new Set():new Set(this.roadPerceptionIds);this.frames=null;this.nextCapture=0;this.nextPreview=0;this.annotate(null,false);}
+ setActive(active){this.active=Boolean(active);this.panel.hidden=!this.active;if(!active){this.frames=null;this.laneGate.reset();this.sideObservations.clear();this.sideNext=0;}this.nextCapture=0;this.nextPreview=0;}
  capture(renderer,scene,player,sky,time,egoSpeed,{sensorOnly=false,frameEMA=1/60}={}){
   if(!this.active||!player.userData.heroReady)return;
   const primary=time>=this.nextCapture;
   const preview=this.rig.some(camera=>!this.perceptionIds.has(camera.config.id))&&!sensorOnly&&this.pilotOnly&&this.previewAll&&time>=this.nextPreview&&(this.atlas||!primary);
-  if(!primary&&!preview)return;
+  const checkSide=this.sideObserver&&this.sideDirection&&time>=this.sideNext;
+  if(!primary&&!preview&&!checkSide)return;
   const secondary=this.rig.filter(camera=>!this.perceptionIds.has(camera.config.id));
   const selected=primary?(this.pilotOnly?this.rig.filter(camera=>this.perceptionIds.has(camera.config.id)):[...this.rig]):[];
   if(preview){
@@ -124,6 +138,9 @@ export class TeslaCameraLab{
    for(let n=0;n<budget;n++)selected.push(secondary[this.previewIndex++%secondary.length]);
    this.nextPreview=time+(this.atlas?(frameEMA>.045?.06:0):.10);
   }
+  let sideView=null;
+  if(checkSide){const candidates=this.rig.filter(v=>v.config.id===this.sideDirection+'-pillar'||v.config.id===this.sideDirection+'-repeater');
+    if(candidates.length){sideView=candidates[(this.sideIndex++||0)%candidates.length];if(!selected.includes(sideView))selected.push(sideView);this.sideNext=time+.10;}}
   if(primary)this.nextCapture=this.single?Infinity:time+.5;
   const started=performance.now();
   const saved={target:renderer.getRenderTarget(),sky:sky.position.clone(),viewport:renderer.getViewport(new T.Vector4()),scissor:renderer.getScissor(new T.Vector4()),scissorTest:renderer.getScissorTest()};
@@ -140,6 +157,12 @@ export class TeslaCameraLab{
     if(!tile){renderer.setRenderTarget(this.target);renderer.setScissorTest(false);}
     renderer.clear();renderer.render(scene,camera);
     canvas.dataset.capture=String(++this.captureCount);
+    if(view===sideView){
+     renderer.readRenderTargetPixels(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
+     const rgb=this.downsampleSide(rgba,CAMERA_WIDTH,CAMERA_HEIGHT,true);
+     const observed=this.sideObserver({id:config.id,time,rgb},this.sideDirection==='left'?-1:1);
+     if(observed){this.sideObservations.set(config.id,observed);if(this.primaryView!==view)view.label.lastChild.textContent=observed.occupied?'Traffic detected':'Traffic check';if(!view.sideOverlay)view.sideOverlay=view.canvas.parentElement.querySelector('.vision-side-overlay');const rect=view.sideOverlay?.querySelector('rect');if(rect){rect.setAttribute('visibility',observed.occupied?'visible':'hidden');if(observed.occupied){const [x0,y0,x1,y1]=observed.box;rect.setAttribute('x',x0);rect.setAttribute('y',y0);rect.setAttribute('width',x1-x0);rect.setAttribute('height',y1-y0);}}}
+    }
     if(!this.atlas||this.perceptionIds.has(config.id)){
      renderer.readRenderTargetPixels(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
      const pixels=new Uint8ClampedArray(rgba.length),stride=CAMERA_WIDTH*4;
@@ -162,6 +185,7 @@ export class TeslaCameraLab{
  // Only draw accepted features on the exact corresponding image.
  annotate(evidence,active,laneChange=null){
   const overlay=this.panel.id==='vision-sensors'?document.querySelector('#vision-camera-overlay'):this.panel.querySelector('#vision-camera-overlay');if(!overlay)return;
+  if(this.parkingMode){for(const svg of this.panel.ownerDocument.querySelectorAll('#vision-camera-overlay,#vision-wide-overlay,#vision-narrow-overlay')){svg.dataset.state='searching';for(const path of svg.querySelectorAll('path'))path.setAttribute('d','');}for(const view of this.rig)if(view!==this.primaryView)view.label.lastChild.textContent='Preview';return;}
   const lane=evidence?.status==='visible'&&evidence.sourceTime===this.frames?.time?evidence.lane:null;
   overlay.dataset.state=lane?(active?'assisting':'detected'):'searching';
   const left=overlay.querySelector('#vision-overlay-left'),right=overlay.querySelector('#vision-overlay-right');
