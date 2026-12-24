@@ -304,3 +304,20 @@ test('Hampton Inn public exterior retains the measured hipped ridge, higher crow
   const hit=ray.intersectObject(m,true)[0];assert.ok(!hit||hit.distance>5.0);
  }
 });
+
+test('unresolved North Avenue office has the classified roof silhouette and continuous street-facing ribbons',()=>{
+ const b=buildings.get('536718216'),f=landmarkFrame(b.ring),r=f.ring;
+ assert.ok(ATLANTA_LANDMARKS[b.id].name.includes('unresolved'));
+ const area=r.reduce((s,a,i)=>s+a[0]*r[(i+1)%r.length][1]-a[1]*r[(i+1)%r.length][0],0);
+ const [a,c]=[r[3],r[4]],len=Math.hypot(c[0]-a[0],c[1]-a[1]),dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len,n=[dz*Math.sign(area),-dx*Math.sign(area)];
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail}),ray=new THREE.Raycaster();m.updateMatrixWorld(true);
+  ray.set(m.localToWorld(new THREE.Vector3(0,60,0)),new THREE.Vector3(0,-1,0));assert.ok(Math.abs(ray.intersectObject(m,true)[0].point.y-47.57)<.02);
+  const top=new THREE.Box3().setFromObject(m,true).max.y;assert.ok(Math.abs(top-48.72)<.03);
+  const view=(t,y)=>{const p=m.localToWorld(new THREE.Vector3(a[0]+dx*t+n[0]*8,y,a[1]+dz*t+n[1]*8)),q=m.localToWorld(new THREE.Vector3(a[0]+dx*t,y,a[1]+dz*t));ray.set(p,q.sub(p).normalize());return ray.intersectObject(m,true)[0];};
+  const floor=(40.8-4.2)/9;
+  for(let i=0;i<9;i++){const y=4.2+i*floor;for(const t of [len*.25,len*.55,len*.75]){
+   const band=view(t,y+.5),glass=view(t,y+2.0);assert.equal(band.object.material.color.getHex(),0xc1beb7);assert.ok([0x46565b,0x64757a].includes(glass.object.material.color.getHex()));assert.ok(glass.distance>band.distance+.05);
+  }}
+ }
+});

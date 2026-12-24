@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '536718216':{name:'North Avenue office mass (exact building name unresolved)',height:48.72,model:'northOfficeMass',heightSource:'USGS B2 2018-19 class6 roof 344.79m median, edge 346.09m p99; near-ground297.365m and game base297.39m; public exterior photos and 2024 county aerial'},
  '103769592':{name:'Hampton Inn Atlanta–Georgia Tech Downtown',height:21.75,model:'hamptonNorth',heightSource:'2018-19 USGS class6 roof 315.72m median, main ridge ~317.37m, crown 319.80m; center DEM298.05m; public hotel and county aerial confirm footprint',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:6.8}},
  '536717630':{name:'Coca-Cola North Avenue Tower',height:122.8,model:'cocaColaNorth',heightSource:'Company 2011 official release gives 122.8m tower; 29 stories from corporate careers location; 2024 Fulton orthophoto and published architectural exterior views'},
  '25559294':{name:'Historic DeKalb Courthouse',height:16.2,model:'decaturCourthouse',heightSource:'estimated from NPS architectural description and public exterior photographs'},
@@ -1664,7 +1665,39 @@ function hamptonNorth(m,f){
  if(m.near)for(let j=0;j<=5;j++){const a=j*Math.PI/5;const x=canW*.5*Math.cos(a),y=base+radius*Math.sin(a);m.beam([x,y,z-.08],[x,y,z+extent],.045,0x5b6260);}
  for(const x of [-canW*.46,canW*.46])m.box(x,0,z+extent-.20,.22,base,.22,shadow);
 }
-const models={hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Background office volume beside the North Avenue tower. Exact
+// individual building identity remains unresolved: only its documented
+// skyline/street-facing mass, not branding, interiors or campus access.
+function northOfficeMass(m,f){
+ const r=f.ring,stone=0xc1beb7,trim=0xcac7be,shade=0x9f9b94,glass=0x46565b,reflect=0x64757a;
+ const top=47.40,cap=48.72,bodyBottom=4.2,rowTop=40.8,levels=9,floor=(rowTop-bodyBottom)/levels;
+ m.prism(r,0,bodyBottom,shade);m.prism(r.map(([x,z])=>[x*.978,z*.988]),bodyBottom,rowTop-bodyBottom,glass);
+ m.prism(r,rowTop,top-rowTop,stone);m.prism(r,top,.17,trim);
+ // Thin exterior parapet, not an invented roof facility. Both LODs use
+ // the same photographed broad roof silhouette and measured maximum.
+ for(const y of [47.47,48.57])band(m,r,y,trim,.20);
+ edges(r,(a,b,len,n)=>{
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=-Math.atan2(dz,dx);
+  const box=(t,y,w,h,d,col,off=-d*.5)=>m.box(a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off,w,h,d,col,angle);
+  box(len/2,47.51,len,1.21,.33,stone);
+  if(len>22&&Math.abs(dz)>.8){
+   // Continuous horizontal graphite window ribbons with broad concrete
+   // spandrels, rather than a grid of disconnected generic blue squares.
+   const inset=.31,bay=Math.max(1.6,len/Math.round(len/2.12));
+   for(let k=0;k<=levels;k++){const y=bodyBottom+k*floor;box(len/2,y,len,1.04,.48,stone);if(m.near&&k<levels)box(len/2,y+1.04,len,.065,.18,trim,-.07);}
+   for(const t of [inset,len-inset])box(t,bodyBottom,.62,rowTop-bodyBottom,.48,stone);
+   if(m.near)for(let k=0;k<levels;k++)for(let t=bay;t<len-bay*.3;t+=bay){
+     const y=bodyBottom+k*floor+1.05,pt=(u,v)=>[a[0]+dx*u-n[0]*.22,v,a[1]+dz*u-n[1]*.22];let p=pt(t-.045,y),q=pt(t+.045,y),r=pt(t+.045,y+floor-1.15),s=pt(t-.045,y+floor-1.15);m.faces([p,q,r,p,r,s],reflect);
+   }
+  }else{
+   // The shorter, largely blank end elevations and small mapped corner
+   // returns remain simple; unavailable opposing facade isn't fabricated.
+   box(len/2,bodyBottom,len,rowTop-bodyBottom,.50,stone);
+   if(m.near)for(let k=0;k<levels;k++){const y=bodyBottom+k*floor;box(len/2,y,len,.032,.028,shade,-.02);}
+  }
+ });
+}
+const models={northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
