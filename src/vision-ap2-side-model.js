@@ -64,10 +64,45 @@ export function scoreSidePatches(frame,side){
  if(!hypotheses||frame.rgb?.length!==W*H*3)return[];
  return hypotheses.map(({gap,box})=>({gap,box,score:probability(features(frame.rgb,box,side))}));
 }
+// Repeater/pillar crops may overlap the opposite carriageway or a roadside
+// barrier because an entire projected vehicle-sized volume is classified.
+// A lower-confidence distant hypothesis with clearly visible yellow shoulder
+// paint and a completely unobstructed, locally matching road-contact strip
+// is not enough to assert a vehicle in the target lane. This is an image-only
+// veto on that hypothesis, NOT proof of lane clearance. Retain strong, near,
+// clipped, visually ambiguous and all alternative vehicle hypotheses.
+function clearShoulderContact(rgb,hypothesis){
+ const {gap,box,score}=hypothesis,[x0,y0,x1,y1]=box,h=y1-y0;
+ if(score>=.95 || Math.abs(gap)<5 || y1>=53 || h<8)return false;
+ const index=(x,y)=>(y*W+x)*3;
+ const lum=(x,y)=>{const i=index(x,y);return (rgb[i]*.2126+rgb[i+1]*.7152+rgb[i+2]*.0722)/255};
+ let yellow=0,edges=0,vertical=0,delta=0,n=0;
+ for(let y=Math.floor(y0+h*.4);y<Math.min(H,y1);y++)for(let x=Math.max(0,x0-2);x<Math.min(W,x1+2);x++){
+  const i=index(x,y),r=rgb[i]/255,g=rgb[i+1]/255,b=rgb[i+2]/255;
+  if(y>=y0+h*.55 && r>.45 && g>.4 && Math.min(r,g)-b>.10 && Math.abs(r-g)<.2)yellow++;
+ }
+ if(yellow<2)return false;
+ for(let y=Math.max(1,y0+Math.floor(h*.8));y<Math.min(H-1,y0+Math.ceil(h));y++){
+  const bg=[];
+  for(let x=Math.max(0,x0-5);x<x0;x++)bg.push(lum(x,y));
+  for(let x=x1;x<Math.min(W,x1+5);x++)bg.push(lum(x,y));
+  if(!bg.length)return false;
+  bg.sort((a,b)=>a-b);const median=bg[Math.floor(bg.length/2)];
+  for(let x=Math.max(1,x0);x<Math.min(W-1,x1);x++){
+   const v=lum(x,y),d=Math.abs(v-median);
+   if(d>=.05)return false;
+   const dx=Math.abs(lum(x+1,y)-lum(x-1,y)),dy=Math.abs(lum(x,y+1)-lum(x,y-1));
+   delta+=d;vertical+=dy;edges+=dx>.10||dy>.10?1:0;n++;
+  }
+ }
+ return n>0 && delta/n<=.008 && vertical/n<=.024 && edges/n<=.06;
+}
 export function observeSideFrame(frame,side){
  const scores=scoreSidePatches(frame,side);if(!scores.length)return null;
  const best=scores.reduce((a,b)=>a.score>b.score?a:b);
- return {camera:frame.id,time:frame.time,score:best.score,gap:best.gap,box:best.box,occupied:best.score>=model.report.threshold};
+ const accepted=scores.filter(v=>v.score>=model.report.threshold&&!clearShoulderContact(frame.rgb,v));
+ const observed=accepted.length?accepted.reduce((a,b)=>a.score>b.score?a:b):best;
+ return {camera:frame.id,time:frame.time,score:observed.score,gap:observed.gap,box:observed.box,occupied:accepted.length>0};
 }
 export function downsampleSideRGBA(rgba,width,height,flipped=false){
  if(rgba?.length!==width*height*4)return null;
