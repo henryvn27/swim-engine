@@ -12,8 +12,9 @@ try{
  await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4336/fsd.html')+'?vision=1&ap=3&traffic='+ traffic+'&inspect=1&seed='+seed);
  await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
  // With normal traffic, preserve the actual spawn: a test pose might overlap a real NPC.
- if(traffic==='empty')await p.evaluate(()=>window.__swimQA.visionPose({z:100,x:3.7,yaw:0}));
+ if(traffic==='empty'&&!process.env.SWIM_MAP_START)await p.evaluate(()=>window.__swimQA.visionPose({z:100,x:3.7,yaw:0}));
  await p.locator('#vision-nav-map-open').click();
+ if(process.env.SWIM_MAP_START)await p.locator('#vision-nav-map-start').selectOption(process.env.SWIM_MAP_START);
  await p.locator('#vision-nav-map-end').selectOption('mall');
  await p.locator('#vision-nav-map-apply').click();
  await p.locator('#vision-cruise-speed').fill(String(process.env.SWIM_SPEED_MPH||45));await p.locator('#vision-cruise-speed').press('Tab');
@@ -34,10 +35,10 @@ try{
   await p.waitForTimeout(100);
  }
  fs.writeFileSync(out+'/highway-trace.json',JSON.stringify({handoff,confirmed,completed,trace,errors},null,2));if(!handoff){await p.screenshot({path:out+'/failure.png'});const failure=await p.evaluate(()=>{const q=window.__swimQA,b=q.visionCameraBundle();return{radar:q.radarReport(),ultrasonic:q.ultrasonicReport(),evidence:q.visionEvidence(),laneChange:q.laneChange(),command:q.visionCommand(),bundle:b?{time:b.time,frames:b.frames.map(f=>({...f,rgba:Array.from(f.rgba??[])}))}:null};});fs.writeFileSync(out+'/failure.json',JSON.stringify(failure));}
- assert(handoff,'must reach navigation handoff, not just disengage');assert.equal(handoff.impacts,0);assert.equal(handoff.as,'false');assert.equal(handoff.cc,'false');assert(handoff.x>36&&handoff.z>1450);assert(completed>=2);await p.screenshot({path:out+'/handoff.png'});
+ assert(handoff,'must reach navigation handoff, not just disengage');assert.equal(handoff.impacts,0);assert.equal(handoff.as,'false');assert.equal(handoff.cc,'false');const westExit=handoff.x>9&&handoff.x<16&&handoff.z>1550;const eastExit=handoff.x>36&&handoff.x<46&&handoff.z>1450;assert(westExit||eastExit,'handoff must be on a physical mall-connected exit');assert(completed>=(westExit?1:2));await p.screenshot({path:out+'/handoff.png'});
  // Ordinary keyboard inputs through streets. Snapshot-based feedback is the
  // TEST DRIVER only, never a production controller input. No pose resets.
- const points=[[41.1,1859],[41.8,1870],[45.8,1875],[71,1875],[78,1875],[82.4,1879],[83,1886],[83,1913]];
+ const startX=westExit?12.2:41.1;const points=[[startX,1859],[startX+.7,1870],[startX+4.7,1875],[71,1875],[78,1875],[82.4,1879],[83,1886],[83,1913]];
  let index=0,held=new Set();async function keys(next){for(const k of held)if(!next.has(k))await p.keyboard.up(k);for(const k of next)if(!held.has(k))await p.keyboard.down(k);held=next;}
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
  for(let i=0;i<3000;i++){
@@ -50,6 +51,6 @@ try{
  await p.locator('#vision-mall-park').click();const selected=await snap();assert(Math.hypot(selected.x-arrived.x,selected.z-arrived.z)<.6);assert.equal(selected.route,'navigation');assert.equal(selected.parked,arrived.parked);assert(selected.t>=arrived.t);
  await p.locator('#vision-autopark-start').click();
  for(let i=0;i<600;i++){const s=await snap();trace.push({...s,phase:'parking'});if(['complete','blocked','no space','not centered'].includes(s.parkingState))break;await p.waitForTimeout(150);}
- const parked=trace.at(-1);fs.writeFileSync(out+'/trace.json',JSON.stringify({handoff,arrived,selected,parked,confirmed,completed,trace,errors},null,2));await p.screenshot({path:out+'/parked.png'});console.log(JSON.stringify({handoff,arrived,parked,confirmed,completed,errors}));assert.equal(parked.parkingState,'complete');assert.equal(parked.impacts,0);assert(parked.plan?.camera?.observations>=3);assert(Math.abs(parked.x-91)<.7&&Math.abs(parked.z-1930)<1.1);assert.deepEqual(errors,[]);
+ const parked=trace.at(-1);fs.writeFileSync(out+'/trace.json',JSON.stringify({handoff,arrived,selected,parked,confirmed,completed,exit:westExit?'west':'east',trace,errors},null,2));await p.screenshot({path:out+'/parked.png'});console.log(JSON.stringify({handoff,arrived,parked,confirmed,completed,exit:westExit?'west':'east',errors}));assert.equal(parked.parkingState,'complete');assert.equal(parked.impacts,0);assert(parked.plan?.camera?.observations>=3);assert(Math.abs(parked.x-91)<.7&&Math.abs(parked.z-1930)<1.1);assert.deepEqual(errors,[]);
  await p.close();
 }finally{await browser.close();}
