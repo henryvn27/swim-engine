@@ -6,6 +6,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ 'r4041025:0':{name:'North Avenue Apartments • north exterior',height:39.56,model:'northAvenueNorth',heightSource:'2018–19 USGS public roof p99 333.50m, ground DEM293.984m; source-supported mixed-height roof, exterior style estimates'},
+ '43891014':{name:'North Avenue Apartments • east exterior',height:48.28,model:'northAvenueEast',heightSource:'2018–19 USGS public roof p99 336.05m, ground DEM287.943m; exterior style estimates'},
  '88727583':{name:'Corey Tower / ATL Tower',height:91.44,model:'coreyTower',heightSource:'operator CT101 300ft overall / 80ft×25ft display; OSM 91.44m and actual county overhead taper'},
  'r3178625:0':{name:'Paul Weber Space, Science & Technology 3',height:12.60,model:'weberSstIII',heightSource:'USGS B2 2018-19 class6 median306.0m/roof306.19m and exterior high brick crown307.83m; game base295.23m; GT 2023 preservation photos and 2024 overhead'},
  '536718216':{name:'North Avenue office mass (exact building name unresolved)',height:48.72,model:'northOfficeMass',heightSource:'USGS B2 2018-19 class6 roof 344.79m median, edge 346.09m p99; near-ground297.365m and game base297.39m; public exterior photos and 2024 county aerial'},
@@ -1839,7 +1841,78 @@ export function setCoreyBillboardTexture(model,texture){
  o.material.map=texture??null;o.material.color.set(texture?0xffffff:0x24282c);o.material.needsUpdate=true;count++;
  });return count;
 }
-const models={coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+
+// North Avenue's publicly visible red-brick and pale stone elevations:
+// architect aerial, 2025 Georgia Tech aerial, and July 2023 institute
+// Connector facade photography. No residential layout or access modeling.
+// Exact real footprint and measured broad roof elevations; decorative
+// facade rhythm deliberately approximate rather than per-unit detail.
+function northAveExterior(m,r,eave,levels){
+ const stone=0xd4c1a6,glass=0x4a5d61,shadow=0x31444a;
+ if(r.length<3)return;
+ const floor=(eave-3.65)/Math.max(1,levels-1);
+ for(const y of [3.65,eave*.68,eave-.28])band(m,r,y,stone,.19);
+ edges(r,(a,b,len,n)=>{
+  if(len<.25)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+  const p=(t,y,o)=>[a[0]+dx*t+n[0]*o,y,a[1]+dz*t+n[1]*o];
+  const panel=(left,right,bottom,top,o,color)=>{
+   left=Math.max(0,left);right=Math.min(len,right);if(right-left<.03||top-bottom<.02)return;
+   const A=p(left,bottom,o),B=p(right,bottom,o),C=p(right,top,o),D=p(left,top,o);m.faces([A,B,C,A,C,D],color);
+  };
+  // Offset plane prevents a coplanar masonry/plinth z-fight.
+  panel(0,len,0,Math.min(3.65,eave*.2),.025,stone);
+  if(len<5)return;
+  const count=Math.max(1,Math.round(len/(m.near?4.0:8.2))),pitch=len/count;
+  for(let i=0;i<count;i++){
+   const t=(i+.5)*pitch,ornamental=i%4===1&&len>18&&m.near;
+   if(ornamental){
+    const width=Math.min(2.4,pitch*.58);
+    panel(t-width/2,t+width/2,3.74,eave-.26,.08,glass);
+    for(const off of [-.74,0,.74])panel(t+off-.055,t+off+.055,3.74,eave-.26,.11,stone);
+    for(let y=3.74;y<eave-.35;y+=floor)panel(t-width/2,t+width/2,y,y+.12,.125,stone);
+   }else {
+    for(let j=0;j<levels-1;j+=m.near?1:2){
+     const y=3.65+j*floor+floor*.18;
+     if(y+floor*.52>eave-.1)continue;
+     const w=Math.min(pitch*.48,m.near?1.35:1.9);
+     panel(t-w/2,t+w/2,y,y+floor*.52,.07,shadow);
+     if(m.near)panel(t-w/2-.09,t+w/2+.09,y-.1,y,.09,stone);
+    }
+   }
+  }
+ });
+}
+function northAvenueNorth(m,f){
+ const r=f.ring,brick=0x95513e,roof=0x77736c,stone=0xd4c1a6;
+ // The lidar has an east high range and lower right-angle wings. Split
+ // the real mapped ring at observed coarse roof transitions, not a box.
+ const tall=campusClipX(campusClipZ(r,-37.5,51),13.9,34);
+ const north=campusClipZ(r,-51,-37.5);
+ const branch=campusClipX(campusClipZ(r,-37.5,25),-34,13.9);
+ if(tall.length>=3){
+  campusPlanarRoof(m,tall,[campusRidge('z',32.4,38.05,23.4,13.7,33.2,[-37.5,-29,40.5,50.3])],roof,brick);
+  northAveExterior(m,tall,32.4,10);
+  // The high flat crown is measured on the public exterior roof, not a
+  // claim about usable floors or structural rooftop features.
+  m.box(23.3,36.7,-4.8,15.3,2.72,17.5,brick);
+  m.box(23.3,39.35,-4.8,15.5,.21,17.7,stone);
+ }
+ if(north.length>=3){
+  campusPlanarRoof(m,north,[campusRidge('x',17.2,22.45,-43.2,-50.5,-36.8)],roof,brick);northAveExterior(m,north,17.2,5);
+ }
+ if(branch.length>=3){
+  campusPlanarRoof(m,branch,[campusRidge('x',17.8,22.6,13,4.8,23)],roof,brick);northAveExterior(m,branch,17.8,5);
+ }
+}
+function northAvenueEast(m,f){
+ const r=f.ring,w=f.w,d=f.d,brick=0x95513e,roof=0x77736c,stone=0xd4c1a6;
+ const eave=38.3;
+ campusPlanarRoof(m,r,[campusRidge('z',eave,47.0,0,-w*.5,w*.5,[-d*.5,-d*.5+8,d*.5-8,d*.5])],roof,brick);
+ northAveExterior(m,r,eave,13);
+ m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
+ m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
+}
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

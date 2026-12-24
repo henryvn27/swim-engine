@@ -380,3 +380,17 @@ test('public Paideia sign is compact, ground-supported, two-peaked blue name pan
  assert.ok(Math.abs(new THREE.Box3().setFromObject(m,true).max.y-1.86)<.02);
  assert.ok(new THREE.Box3().setFromObject(m,true).min.y<0);
 });
+
+test('North Avenue public exterior roof masses preserve measured different heights and approximate facade rhythm',()=>{
+ const data=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-north-ave-exterior-metrics.json',import.meta.url)));
+ assert.equal(data.classCounts['6'],29168);
+ const hit=(object,x,z)=>{object.updateMatrixWorld(true);const p=object.localToWorld(new THREE.Vector3(x,100,z));return new THREE.Raycaster(p,new THREE.Vector3(0,-1,0)).intersectObject(object,true)[0]?.point.y;};
+ for(const detail of ['near','far']){
+  const north=createAtlantaLandmark(buildings.get('r4041025:0'),()=>0,{detail});
+  const east=createAtlantaLandmark(buildings.get('43891014'),()=>0,{detail});
+  assert.ok(Math.abs(hit(north,23,-4)-39.56)<.05);
+  assert.ok(Math.abs(hit(east,0,0)-48.28)<.05);
+  assert.ok(hit(north,23,28)>35&&hit(north,-20,-43)<24&&hit(north,0,14)<24);
+  assert.ok(hit(east,0,30)>45&&hit(east,0,-30)>45);
+ }
+});
