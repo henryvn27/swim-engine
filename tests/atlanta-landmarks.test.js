@@ -346,3 +346,24 @@ test('Weber SST3 retains measured flat roof, high brick crown and asymmetric str
   }
  }
 });
+
+test('Corey Tower preserves true 300-foot height and operator-sized north-facing swappable UV screen',async()=>{
+ const {COREY_BILLBOARD_SPEC:spec,setCoreyBillboardTexture}=await import('../src/atlanta-landmarks.js');
+ const b=buildings.get('88727583'),f=landmarkFrame(b.ring),m=createAtlantaLandmark(b,()=>0);
+ assert.equal(m.levels.length,2);m.updateMatrixWorld(true);
+ const surfaces=[];m.traverse(o=>{if(o.name===spec.surfaceName)surfaces.push(o);});assert.equal(surfaces.length,2);
+ assert.ok(Math.abs(new THREE.Box3().setFromObject(m,true).max.y-91.44)<.005);
+ for(const s of surfaces){
+  const pos=s.geometry.attributes.position,uv=s.geometry.attributes.uv;assert.equal(pos.count,6);assert.equal(uv.count,6);
+  s.geometry.computeBoundingBox();const span=s.geometry.boundingBox.getSize(new THREE.Vector3());assert.ok(Math.abs(span.x-7.62)<1e-5&&Math.abs(span.y-24.384)<1e-5);
+  const world=s.getWorldPosition(new THREE.Vector3()),normal=new THREE.Vector3(0,0,1).transformDirection(s.matrixWorld);
+  assert.ok(normal.dot(new THREE.Vector3(...[spec.outwardXZ[0],0,spec.outwardXZ[1]]).normalize())>.9999);
+  assert.ok(Math.abs(world.y-spec.bottom-spec.height/2)<1e-8);
+  const ray=new THREE.Raycaster(world.clone().addScaledVector(normal,30),normal.clone().negate());
+  const hits=ray.intersectObject(s.parent,true);assert.equal(hits[0]?.object,s,'display physically in front of housing');
+ }
+ const t=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);assert.equal(setCoreyBillboardTexture(m,t),2);
+ for(const s of surfaces)assert.equal(s.material.map,t);
+ assert.equal(setCoreyBillboardTexture(m,null),2);for(const s of surfaces)assert.equal(s.material.map,null);
+ t.dispose();
+});

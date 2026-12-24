@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '88727583':{name:'Corey Tower / ATL Tower',height:91.44,model:'coreyTower',heightSource:'operator CT101 300ft overall / 80ft×25ft display; OSM 91.44m and actual county overhead taper'},
  'r3178625:0':{name:'Paul Weber Space, Science & Technology 3',height:12.60,model:'weberSstIII',heightSource:'USGS B2 2018-19 class6 median306.0m/roof306.19m and exterior high brick crown307.83m; game base295.23m; GT 2023 preservation photos and 2024 overhead'},
  '536718216':{name:'North Avenue office mass (exact building name unresolved)',height:48.72,model:'northOfficeMass',heightSource:'USGS B2 2018-19 class6 roof 344.79m median, edge 346.09m p99; near-ground297.365m and game base297.39m; public exterior photos and 2024 county aerial'},
  '103769592':{name:'Hampton Inn Atlanta–Georgia Tech Downtown',height:21.75,model:'hamptonNorth',heightSource:'2018-19 USGS class6 roof 315.72m median, main ridge ~317.37m, crown 319.80m; center DEM298.05m; public hotel and county aerial confirm footprint',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:6.8}},
@@ -1734,10 +1735,55 @@ function weberSstIII(m,f){
   }
  });
 }
-const models={weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// The existing OSM Corey Tower building footprint is a 300-foot tapered
+// concrete cylinder. The operator's CT101 public media sheet specifies
+// the physical digital face and north-facing approach. Placement along
+// height / bearing estimates come from actual exterior reference imagery.
+export const COREY_BILLBOARD_SPEC=Object.freeze({
+ surfaceName:'corey-billboard-surface',
+ width:25*.3048,height:80*.3048,bottom:43.5,
+ outwardXZ:Object.freeze([-.312,-.950]),
+ faceOffset:7.48,
+ sourcePixels:Object.freeze([352,1184])
+});
+function coreyLocalFace(f){
+ const [x,z]=COREY_BILLBOARD_SPEC.outwardXZ,c=Math.cos(f.angle),s=Math.sin(f.angle),nx=c*x+s*z,nz=-s*x+c*z,l=Math.hypot(nx,nz);
+ return [nx/l,nz/l,Math.atan2(nx,nz)];
+}
+function coreyTower(m,f){
+ const rad=Math.min(f.w,f.d)*.5,top=5.24,sides=m.near?42:24;
+ m.cylinder(0,0,0,top,rad,90.91,0xd1cfc4,sides);
+ // Broad visible cap edge only; no operational equipment or rooftop detail.
+ m.cylinder(0,90.91,0,5.52,5.52,.53,0x555954,sides);
+ const {width,height,bottom,faceOffset}=COREY_BILLBOARD_SPEC,[nx,nz,angle]=coreyLocalFace(f);
+ // Neutral housing, intentionally no ad or ad-like graphics. The screen
+ // is a separate UV mesh so a caller can provide its own approved artwork.
+ m.box(nx*(faceOffset-.25),bottom-.18,nz*(faceOffset-.25),width+.32,height+.36,.45,0x45494b,angle);
+ // Simplified solid structural backer from the side silhouette; not
+ // a reproduction of actual support engineering.
+ const midY=bottom+height*.5,bodyRadius=rad+(top-rad)*midY/90.91;
+ const span=Math.max(.40,faceOffset-bodyRadius);
+ m.box(nx*(faceOffset-span*.5-.10),bottom,nz*(faceOffset-span*.5-.10),width*.79,height,span,0x898b85,angle);
+}
+function coreyBillboardSurface(f){
+ const {width,height,bottom,faceOffset,surfaceName}=COREY_BILLBOARD_SPEC,[nx,nz,angle]=coreyLocalFace(f);
+ const mat=new THREE.MeshBasicMaterial({color:0x24282c,toneMapped:false,side:THREE.FrontSide});
+ const surface=new THREE.Mesh(new THREE.PlaneGeometry(width,height).toNonIndexed(),mat);
+ surface.name=surfaceName;surface.rotation.y=angle;surface.position.set(nx*faceOffset,bottom+height*.5,nz*faceOffset);
+ surface.userData={billboardSurface:true,osmId:'88727583',widthMetres:width,heightMetres:height};
+ return surface;
+}
+// Sets both near and far UV display surfaces; caller owns the source
+// texture lifetime. Null restores the neutral blank face.
+export function setCoreyBillboardTexture(model,texture){
+ let count=0;model?.traverse(o=>{if(o.name!==COREY_BILLBOARD_SPEC.surfaceName||!o.isMesh)return;
+ o.material.map=texture??null;o.material.color.set(texture?0xffffff:0x24282c);o.material.needsUpdate=true;count++;
+ });return count;
+}
+const models={coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
- const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
+ const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
  const model=detail==='lod'?new THREE.LOD():new THREE.Group();
  if(detail==='lod'){model.addLevel(make(true),0);model.addLevel(make(false),Math.max(420,Math.max(f.w,f.d,profile.height)*6.5));}
  else model.add(make(detail!=='far'));
