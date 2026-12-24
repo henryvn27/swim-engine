@@ -93,3 +93,17 @@ test('historic public entrance and portico are exposed, not occluded by the foot
  assert.equal(visible('42706703',0,2.2),0x506364,'Lyman entrance glass');
  for(const x of [-.55,.55])assert.equal(visible('42706703',x,7),0x506364,'Lyman central upper windows');
 });
+
+test('second Historic Hill cohort has individually visible public entrance and facade geometry',()=>{
+ const visible=(id,axis,sign,u,y)=>{
+  const m=createAtlantaLandmark(buildings.get(id),()=>0,{detail:'near'});assert(m);
+  m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
+  const origin=axis==='x'?[sign*100,y,u]:[u,y,sign*100],direction=axis==='x'?[-sign,0,0]:[0,0,-sign];
+  return new THREE.Raycaster(new THREE.Vector3(...origin),new THREE.Vector3(...direction)).intersectObject(m,true)[0]?.object.material.color.getHex();
+ };
+ assert.equal(visible('42830543','x',-1,3,5.5),0x506364,'Savant west-facing window');
+ assert.equal(visible('42830610','x',1,1.6,2),0x506364,'Swann courtyard entrance');
+ for(const z of [-1.875,5.475])assert.equal(visible('42830610','x',1,z,5),0xd2c5ae,'Swann portico outer columns');
+ assert.equal(visible('42830641','x',-1,.2,2.15),0x506364,'Chapin west entrance');
+ assert.equal(visible('42706690','z',1,17.8,3.4),0x9ba59b,'Holland glass-block opening');
+});

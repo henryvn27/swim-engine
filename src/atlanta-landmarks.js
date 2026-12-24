@@ -12,6 +12,10 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
+ '42830543':{name:'Savant Building',height:14.39,model:'savant',heightSource:'estimated from 2023 preservation exterior and 2024 aerial'},
+ '42830610':{name:'Swann Building',height:13.77,model:'swann',heightSource:'estimated from three-storey facade and documented roof'},
+ '42830641':{name:'Lloyd W. Chapin Building',height:10.63,model:'chapin',heightSource:'estimated from historic exterior and current preservation images'},
+ '42706690':{name:'Archibald D. Holland Building',height:20,model:'holland',heightSource:'estimated power house and chimney from 2023 public exterior and roof'},
  '42706705':{name:'W.C. & Sarah Bradley Building',height:4.95,model:'bradley',heightSource:'estimated from historic preservation exterior and current county aerial'},
  '42706710':{name:'Carnegie Building',height:10.91,model:'carnegie',heightSource:'estimated two storeys and monumental limestone portico'},
  '42706702':{name:'Aaron S. French Building',height:11.96,model:'french',heightSource:'estimated historic three-storey textile mill and current flat roof'},
@@ -719,7 +723,90 @@ function lyman(m,f){
  if(m.near)for(let x=-10;x<10;x+=.48)m.box(x,9.93,z+.18,.20,.18,.28,hillStone);
 }
 
-const models={bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Historic Hill west/north buildings, individually source-backed; 2023 GT
+// campus preservation photographs and mapped 2024 orthophoto. See ledger.
+function savant(m,f){
+ const r=f.ring,z=f.d*.5,x=f.w*.5,stone=0xd0c4ae,brick=0x9c604a,roof=0x797a73;
+ m.prism(r,0,.65,0x81796f);m.prism(r,.65,10.9,brick);
+ band(m,r,.65,stone,.18);band(m,r,11.45,stone,.32);
+ // A low hipped roof surrounding the broad, light-colored flat center
+ // documented from above, with a small connector at the north end of Swann.
+ const base=rectangle(f.w+.18,f.d+.18),cap=rectangle(12.8,14.2);
+ for(let i=0;i<4;i++){let j=(i+1)%4,at=(p,y)=>[p[0],y,p[1]];m.faces([at(base[i],11.62),at(base[j],11.62),at(cap[i],13.9),at(base[j],11.62),at(cap[j],13.9),at(cap[i],13.9)],roof);}
+ m.prism(cap,13.9,.11,0xc9c8bd);
+ for(let sign of [-1,1])for(let i=0;i<9;i++){const zz=(i-4)*2.78;
+  for(let j=0;j<3;j++){if(i===4&&j===0)continue;hillWindow(m,sign*(x+.07),zz,.95+j*3.75,1.22,j===2?1.93:2.72,sign*Math.PI/2,false,stone);}
+  if(m.near&&i!==4)for(let y of [3.79,7.54])m.box(sign*(x+.09),y,zz,.16,.20,1.65,stone);
+ }
+ for(let sign of [-1,1]){hillWindow(m,sign*(x+.08),0,.74,1.9,3.1,sign*Math.PI/2,false,stone);m.box(sign*(x+.21),4.05,0,.28,.28,2.6,stone);}
+ hillMasonry(m,r,.8,11.15,{front:(a,b,n)=>Math.abs(n[0])>.95,levels:3,step:3.4});
+ if(m.near){for(let sign of [-1,1])for(let i=0;i<13;i++)m.box(sign*(x+.12),11.2,(i-6)*2.0,.34,.23,.22,stone);
+ for(let i=0;i<5;i++)m.box(-3.4+(i%2)*6.8,14.01,-4+(i%3)*4,.65,.38,.7,0x8c8d86);}
+}
+function swann(m,f){
+ const r=f.ring,brick=0x9c5c47,stone=0xd2c5ae,roof=0x777970;
+ m.prism(r,0,10.6,brick);band(m,r,.52,stone,.22);band(m,r,10.47,stone,.40);
+ // Long north-south hipped roof with a white roof strip and ventilators.
+ hillHip(m,-1.0,1.1,16.4,43.1,10.78,2.64,roof);
+ m.box(-1,13.16,1.0,2.05,.35,26.8,0xcacbc0);
+ for(let i=0;i<(m.near?7:3);i++)m.box(-1,13.51,-11+i*(22/(m.near?6:2)),1.35,.26,1.35,0x969991);
+ // Courtyard-facing east portico has four full-height columns, not a false
+ // decorative facade painted onto the brick. The projecting central bay
+ // is in the public footprint.
+ hillMasonry(m,r,.7,10.0,{front:(a,b,n)=>n[0]>.95,levels:3,step:3.45});
+ for(let i=-6;i<=6;i++){const z=i*3.17+1.85;if(Math.abs(z-1.8)<4.8)continue;for(let j=0;j<3;j++)hillWindow(m,7.03,z,.85+j*3.08,1.28,2.03,Math.PI/2,false,stone);}
+ const x=9.38,z=1.8;
+ for(let j=0;j<3;j++){if(j===0)hillWindow(m,x,z,.40,1.88,2.95,Math.PI/2,false,stone);else hillWindow(m,x,z,.85+j*3.08,1.91,2.03,Math.PI/2,false,stone);}
+ for(let i=0;i<4;i++){let zz=z+(i-1.5)*2.45;m.box(x+.48,.32,zz,.8,.25,.78,stone);m.cylinder(x+.48,.57,zz,.30,.39,7.83,stone,m.near?14:8);m.box(x+.48,8.4,zz,.8,.32,.83,stone);}
+ m.box(x+.49,8.72,z,1.07,.50,9.45,stone);m.box(x+.42,9.22,z,1.18,.27,9.55,stone);
+ // Narrow glazed connector visible in the preservation courtyard photo,
+ // but its bridge beyond this footprint is not included until audited.
+ m.box(-4.18,4.15,-23.5,2.18,5.6,.44,0x637879);
+ if(m.near)for(let j=0;j<4;j++)m.box(-5.1+j*.62,4.15,-23.76,.06,5.6,.07,stone);
+}
+function chapin(m,f){
+ const r=f.ring,stone=0xd4c7b0,brick=0x98604d,roof=0x797d76;
+ m.prism(r,0,1.0,0xa59b88);m.prism(r,1.0,6.6,brick);
+ band(m,r,1.0,stone,.16);band(m,r,7.56,stone,.27);
+ // Two independent low hipped roof sections and the connecting rear wing.
+ hillHip(m,-9.67,0,10.18,16.15,7.7,2.0,roof);hillHip(m,5.1,0,19.3,7.3,7.7,1.30,roof);
+ m.box(-9.3,8.75,-2.3,.75,1.68,.78,brick);m.box(-9.3,10.43,-2.3,.90,.20,.91,stone);
+ // West principal elevation: centered arched door with broad white surround.
+ hillMasonry(m,r,1.05,7.3,{front:(a,b,n)=>n[0]<-.95&&a[0]<-14&&b[0]<-14,levels:2,step:2.75});
+ const x=-14.82;
+ for(let i=-2;i<=2;i++){const z=i*2.70;if(i!==0)hillWindow(m,x,z,1.42,1.20,2.13,-Math.PI/2,false,stone);hillWindow(m,x,z,4.65,1.28,2.13,-Math.PI/2,false,stone);}
+ m.box(x-.10,1.10,0,.25,3.78,3.12,stone);hillWindow(m,x-.25,0,1.14,1.7,2.97,-Math.PI/2,true,stone);
+ for(let s of [-1,1])m.box(x-.27,1.11,s*1.25,.27,3.56,.30,stone);
+ m.box(x-.35,4.78,0,.50,.25,3.43,stone);
+ for(let j=0;j<5;j++)m.box(x-.82+j*.17,j*.21,0,.48,.21,2.18,0xa9a294);
+ if(m.near)for(let i=0;i<5;i++)m.box(1+i*2.7,8.86,0,.37,.33,.37,0xaaa99e);
+}
+function holland(m,f){
+ const r=f.ring,brick=0x885743,stone=0xb9a88c,roof=0x787971,modern=0x9b6652;
+ // Preserved original eastern power house and separately roofed modern
+ // west plant extension. The OSM polygon includes both; adjacent cooling
+ // fan platforms are separate mapped objects and not invented here.
+ m.prism(r,0,4.4,modern);m.prism(rectangle(21.12,31.65,17.87,0),4.4,2.15,brick);
+ m.prism(rectangle(35.68,16.70,-10.58,-7.16),4.4,.28,0xc6c8bc);
+ hillHip(m,17.9,0,21.0,31.8,6.60,2.25,roof);
+ // Historic arched opaque glass-block machinery opening and brick gable
+ // facing south, with three pale coping bands and deep lower ventilation.
+ const z=16.0,gl=0x9ba59b;
+ const a=[7.35,6.5,z],b=[28.4,6.5,z],c=[17.86,9.00,z];m.faces([a,b,c],brick);for(const [u,v] of [[a,c],[b,c]])m.beam(u,v,.19,stone);
+ hillWindow(m,17.8,z+.06,.55,9.6,5.6,0,true,stone);
+ m.box(17.8,.62,z+.16,9.5,4.35,.10,gl);
+ if(m.near){for(let j=0;j<9;j++)m.box(13.5+j*1.08,.65,z+.24,.038,4.28,.04,0xbfc1b5);for(let j=0;j<7;j++)m.box(17.8,.75+j*.65,z+.24,9.5,.038,.04,0xbfc1b5);}
+ // Southwest extension louvers and flat white roof, as seen in the
+ // current county imagery and two current preservation exterior views.
+ for(let i=0;i<6;i++){let x=-25.5+i*5.75;m.box(x,.55,1.29,4.9,2.78,.12,0x615f57);if(m.near)for(let j=0;j<9;j++)m.box(x,.63+j*.29,1.38,4.85,.045,.06,0xaaa195);}
+ for(let s of [-1,1])for(let j=0;j<5;j++){let zz=-11.4+j*5.55;hillWindow(m,17.86+s*10.58,zz,1.14,3.5,3.25,s*Math.PI/2,false,stone);}
+ // Visible slender brick smokestack from public exterior photograph;
+ // height and exact base location are estimated from the current roof.
+ m.cylinder(13.1,0,-9.1,.56,.84,20.0,brick,m.near?16:8);
+ if(m.near){for(let i=0;i<8;i++)m.box(-23+i*4.3,4.68,-8.6,1.45,.5,2.1,0x878982);}
+}
+
+const models={savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);return m.finish();};
