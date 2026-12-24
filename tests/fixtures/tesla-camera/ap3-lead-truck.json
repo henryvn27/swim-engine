@@ -1,0 +1,55 @@
+{
+  "source": "Actual synchronized AP3 browser capture; silhouette bounds manually identified from the raw RGB image, not actors.",
+  "frame": {
+    "id": "front-main",
+    "width": 320,
+    "height": 180,
+    "time": 5.5165999999999995
+  },
+  "association": {
+    "status": "tracked",
+    "lead": {
+      "rangeM": 40.5,
+      "rangeRateMps": -2,
+      "bearingDeg": 0,
+      "returnCount": 7,
+      "support": [
+        {
+          "bearingDeg": -1.5,
+          "rangeM": 40.5
+        },
+        {
+          "bearingDeg": -1,
+          "rangeM": 40.5
+        },
+        {
+          "bearingDeg": -0.5,
+          "rangeM": 40.5
+        },
+        {
+          "bearingDeg": 0,
+          "rangeM": 40.5
+        },
+        {
+          "bearingDeg": 0.5,
+          "rangeM": 40.5
+        },
+        {
+          "bearingDeg": 1,
+          "rangeM": 40.5
+        },
+        {
+          "bearingDeg": 1.5,
+          "rangeM": 40.5
+        }
+      ]
+    },
+    "time": 5.4833
+  },
+  "expected": [
+    151,
+    52,
+    169,
+    74
+  ]
+}
