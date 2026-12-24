@@ -61,3 +61,16 @@ These are supplemental **public exterior** meshes with no unsupported building n
 | 269885911 | 27.74 × 9.58m | 2,075 class6 inset .4m; core roof296.5–297.5m, max299.52m, center coarse terrain289.53m | 9.99m |
 
 Aggregate measurement fixture `atlanta-hill-lidar-next-metrics.json` reuses the same bounded crop, no extra point cloud downloaded. Reproduce selected four via `audit-lidar-heights.py --ids 42706711 177021936 269885907 269885911 --output /tmp/next-metrics.json`. Source photos/images are reference only and not bundled. Student Success official notice indicates ongoing renovation as of Dec. 1, 2026; do not imply this is an up-to-date construction survey.
+
+### Shared-world measured-scale QA (revision 9ee5b5b)
+
+Rendered all 13 authored/mapped profiles and two supplemental roofs in one scene at actual public x/z positions, using the derived 2m ground where valid and usual coarse terrain fallback, unit model scales, 48-degree perspective, actual 2.1m street-level camera height (or explicit aerial). This was a shared geometric comparison, not the main neighborhood asset/road/sidewalk/foliage renderer. Overhead/oblique view showed plant and campus massing, distinct Holland 50m brick stack, two independently sourced utility roofs, Swann/Savant block, the three circular utility roof forms, and low unresolved utility pad. Corner views show Student Success's western four-level brick mass/arched entry and Emerson's historic gable and modern addition. Some ground-level cameras were obstructed by intervening buildings, and French/Student Success close frontal photos still need a deliberately placed actual street camera. The modern Emerson wing cladding was partially occluded by its brick mass in the first rendered attempt; corrected using near-surface geometry and first-hit ray regression, targeted rerender pending.
+
+For actual shared renderer camera QA (x,z metres; capture ground-relative height 2.1m and appropriate target height):
+- French: camera (−675,−2617), target (−675,−2628), target height 5 m, in actual narrow courtyard north of Tech Tower.
+- Student Success: camera (−632,−2580), target (−628.1,−2585.9), target height 3.5 m, narrow courtyard between Carnegie and west facade.
+- Emerson: camera (−606,−2681), target (−614,−2677), target height 5 m, northern parking-lot approach.
+- Tech Tower full frontal: camera (−684,−2530), target (−684,−2590), target height 16 m. Street slope means shorter close cameras may crop roof.
+- Bradley: camera (−647,−2612), target (−668,−2603), target height 3 m. East/northeast approach.
+
+No final facade/grade fidelity claim until unobstructed integrated ground-level and overhead rendering against public sources. Exterior massing is source-backed; material details remain stylized.

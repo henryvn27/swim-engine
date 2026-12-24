@@ -118,4 +118,5 @@ test('third cohort photographed west/north main entry and historic/modern facade
  assert.equal(ray('42706711',[-100,5,1.2],[1,0,0]),0x506364);
  assert.equal(ray('177021936',[6.3,5.8,-100],[0,0,1]),0x506364);
  assert.equal(ray('177021936',[-8.3,5,-100],[0,0,1]),0x889095);
+ assert.equal(ray('177021936',[-6.4,3.0,-100],[0,0,1]),0x4d6066,'modern gray-blue cladding is exposed between louver bands');
 });

@@ -902,8 +902,8 @@ function emerson(m,f){
  hillWindow(m,6.05,z-.04,14.13,1.45,1.75,Math.PI,true,stone);
  // Lighter west addition, gray louver bands and blue-gray glass tower
  // distinguished in both 2023 preservation exterior views.
- const wx=-7.15,w=10.2,wz=-7.35,d=9.38,modern=0xc0b8aa;
- m.box(wx,0,wz,w,17.82,d,modern);m.box(wx-.1,.25,wz-d/2-.07,w*.60,16.8,.13,glass);
+ const wx=-7.15,w=10.2,wz=-7.50,d=9.64,modern=0xc0b8aa;
+ m.box(wx,0,wz,w,17.82,d,modern);m.box(wx+.4,.25,wz-d/2-.10,w*.76,16.95,.15,glass);
  for(let j=0;j<4;j++){const yy=.46+j*4.20;m.box(wx+.4,yy,wz-d/2-.16,w*.68,1.80,.12,0x889095);if(m.near)for(let k=0;k<15;k++)m.box(wx+.4,yy+k*.12,wz-d/2-.23,w*.66,.045,.06,0xc3c4bd);}
  m.box(wx-w/2+.70,.19,wz-d/2-.12,1.31,17.40,.18,0xd0c8b8);
  for(let j=0;j<4;j++)m.box(wx-w/2+2.0,.67+j*4.18,wz-d/2-.14,1.75,3.18,.12,glass);
