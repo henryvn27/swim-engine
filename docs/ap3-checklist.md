@@ -64,3 +64,24 @@ This is the next historical SWIM FSD version after Enhanced Autopilot (AP2), not
 - Normal traffic, seed 43, actual player spawn: three confirmed and completed highway lane changes, handoff at station 1522.27, physically drove into the mall, and camera-confirmed park at station 1929.96. End-to-end simulated time 195.98s, zero impacts and page errors. The test no longer teleports into existing NPCs: normal traffic starts at the real spawn. The HUD handoff state is checked for timely presentation convergence. 45 mph is slower than much of the surrounding traffic; this is not yet a dense traffic stress pass.
 
 - 65 mph normal traffic, actual spawn seed 43: first attempt was rerouted automatically after the blocked east interchange, reached the west surface-road handoff at station 1615.92 with one actual merge, 12 nearby traffic cars max, zero impacts. The next repeat safely completed the east route with three merges, peak65.33mph, 8 nearby traffic cars max, and finished the same mall parking space in 194.68s with zero impacts or page errors. Both are genuine outcomes, not forced lane changes; test outcome accepts either physically connected approach.
+
+## Integrated local verification and compiled-preview gate
+
+The source at `6d0c7af` passed **669/669** automated tests. Actual browser checks at that exact revision (including original-time recordings, not reconstructed animation) established the following bounded outcomes:
+
+| Check | Verified outcome |
+| --- | --- |
+| Wet-night normal traffic, seed 67, Connector south → Downtown | 58 traffic vehicles at start; 3 confirmed/completed merges; arrival at 1518.32 m after 113.12 simulated seconds. |
+| Dry normal traffic, seed 43, same map-selected route | 52 vehicles at start; 3 confirmed/completed merges; arrival at 1514.27 m after 108.87 seconds. |
+| Matched wet-night seed 67 regression, clear-road initial fixture | 2 confirmed/completed merges; arrival at 1540.90 m after 106.00 seconds; retained assists across temporary GNSS ambiguity. |
+| Mobile Chromium, 390×844 touch viewport, normal traffic | 3 confirmed/completed merges; destination reached at 1512.76 m after 110.27 seconds; 983 trace samples without an assist dropout. |
+| Physical occupied target lane | 26 blocked samples; waited 3.83 simulated seconds after signal before merging, then reached destination. |
+| Actual mid-crossing camera stop | Autosteer and cruise disengaged and signal cancelled within 0.35 simulated seconds, with zero throttle. |
+| Mobile viewport, 2× Chromium CPU throttling, normal traffic | 160.08 m driven over 8.03 real seconds, about 56.15 display fps, median 16.8 ms/p95 32 ms; three physical forward feeds 26.39 Hz, five other previews 23.15–23.28 Hz. |
+| Prior AP1 mobile and AP2 dashed-road highway | AP1 queued signal completed at 40 mph; AP2 moved laterally 3.62 m and completed at 40.27 mph. |
+
+All completed route cases above retained both assists and reported zero impacts and page errors. The camera-stop case is a deliberately separate safe-abort check. Prior real wet-night failures remain part of the record; a few passed seeds cannot establish universal reliability. The CPU-throttled mobile viewport does not measure a physical iPhone. The eight previews do not mean all eight cameras supply lane perception; three physical forward cameras currently supply it.
+
+Temporary GNSS ambiguity at the freeway split is intentional: a quantized 5 m east fix can match both adjoining physical ribbons until they separate. Navigation refuses to guess from the requested route; it reacquires an unambiguous segment when available. This does not authorize steering or radar clearance.
+
+`npm run build:fsd` keeps AP3 disabled, even with an inherited AP3 preview environment value. `npm run build:fsd:ap3-preview` explicitly compiles the functional AP3 selector into separate local `dist-fsd-ap3-preview/` output, with the same application URL base. Both production builds exclude DEV-only inspector, synthetic test fixtures and scene-control/debug hooks; build validation checks the output for the diagnostic identifiers and checks that AP3-exclusive functional chunks exist only in the opt-in build. This command only compiles; it does not publish. The preview selector is labeled Preview rather than indicating a public release. Compiled browser feature gating, query-override exclusion, real route completion and prior-version controls still require separate verification before any publication.

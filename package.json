@@ -8,6 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "build:fsd": "node scripts/build-fsd.mjs",
+    "build:fsd:ap3-preview": "node scripts/build-fsd.mjs --ap3-preview",
     "build:swim": "vite build --base=/games/swim/",
     "dev:fsd": "node scripts/dev-fsd.mjs",
     "test:browser": "node scripts/browser-smoke.mjs"
