@@ -1,3 +1,4 @@
+import {resolveBuildingVolumes} from './atlanta-building-volumes.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {visualBuildings} from './atlanta-tile-store.js';
@@ -37,26 +38,26 @@ for(const piece of pieces){const color=(piece.highway.startsWith('motorway')||pi
 }
 function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of b.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
 function buildings(data,g,cx,cz){
- const batches=new Map(),windows=new Map(),visual=removeCoveredLandmarkParts(visualBuildings(data.buildings),new Set(Object.keys(ATLANTA_LANDMARKS))).filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
+ const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),resolved=resolveBuildingVolumes(removeCoveredLandmarkParts(visualBuildings(data.buildings),ids),ids),visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  let landmarks=0;
  for(const b of visual){const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),landmark=createAtlantaLandmark(b,elev,{detail:distance<300?'near':'far'});
   if(landmark){
    if(!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,elev);if(v.length)g.add(triangles(v,'#918b83'));}
    g.add(landmark);landmarks++;continue;
   }
-  const heights=b.ring.map(v=>elev(...v)??0).sort((a,b)=>a-b),base=heights[Math.floor(heights.length/2)],roof=roofProfile(b,s),shape=shapeFor(b),geo=new THREE.ExtrudeGeometry(shape,{depth:roof.eave,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base,0);
+  const heights=b.ring.map(v=>elev(...v)??0).sort((a,b)=>a-b),base=heights[Math.floor(heights.length/2)],roof=roofProfile(b,s),shape=shapeFor(b),openRoof=['roof','carport','canopy'].includes(b.tags['building:part']??b.tags.building),rawMin=parseFloat(b.tags.min_height),minHeight=Math.max(0,Math.min(roof.eave-.2,Number.isFinite(rawMin)?rawMin:openRoof?roof.eave-.35:0)),geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.2,roof.eave-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
   const enqueue=(color,geometry)=>{if(!batches.has(color))batches.set(color,[]);batches.get(color).push(geometry)};
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
   enqueue(s.wallColor,geo);
-  const foundation=foundationVertices(b.ring,base,elev);if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g);}
+  const foundation=minHeight<.1?foundationVertices(b.ring,base,elev):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g);}
   if(roof.vertices.length){enqueue(s.roofColor,triangleGeo(roof.vertices));if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
-  else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+s.height+.015,0);enqueue(s.roofColor,face)}
+  else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+s.height+.075,0);enqueue(s.roofColor,face)}
 
-  for(const w of facadeWindows(b,{distance,limit:450})){if(!windows.has(w.color))windows.set(w.color,[]);if(windows.get(w.color).length<10000)windows.get(w.color).push({...w,y:w.y+base})}
+  for(const w of openRoof?[]:facadeWindows(b,{distance,limit:450})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.color))windows.set(w.color,[]);if(windows.get(w.color).length<10000)windows.get(w.color).push({...w,y:w.y+base})}
  }
  for(const [c,a] of batches){const geometry=mergeGeometries(a,false);if(geometry)g.add(new THREE.Mesh(geometry,mat(c)));a.forEach(x=>x.dispose())}
  for(const [c,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat(c),a.length),obj=new THREE.Object3D();for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix)}g.add(mesh)}
- return {count:visual.length,landmarks};
+ return {count:visual.length,landmarks,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts};
 }
 function signals(data,g,cx,cz){
  const list=data.controls.filter(c=>c.tags.highway==='traffic_signals'&&Math.hypot(c.point[0]-cx,c.point[1]-cz)<560),obj=new THREE.Object3D();
