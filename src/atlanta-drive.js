@@ -8,14 +8,15 @@ import {addScenery} from './atlanta-scenery.js';
 import {asphaltTextures,groundTexture} from './world-textures.js';
 import {makeSky} from './sky.js';
 import {optionalLocalCanopy} from './atlanta-canopy-preview.js';
+import {optionalCampusTrees} from './atlanta-campus-trees.js';
 import {DistrictLoader} from './atlanta-district-loader.js';
 import modelUrl from './assets/packed-model3-surface-lamps-reviewed.glb?url';
 const places={connector:{x:609.2,z:-217.47,way:'316454382',label:'I-75 / I-85 Downtown Connector'},varsity:{x:-189.63,z:-2517.36,way:'38976991',label:'The Varsity · North Avenue'},varsityParking:{x:-163.1,z:-2465.1,way:'562662277',spawn:{x:-163.1,z:-2465.1,yaw:0},label:'The Varsity · mapped parking entrance'}};
 const search=new URLSearchParams(location.search),streaming=search.get('stream')==='1',requested=search.get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
 const picker=document.querySelector('#startPlace');picker.value=place;picker.addEventListener('change',()=>{location.search='?place='+picker.value+(streaming?'&stream=1':'')});
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
-const canopyPreview=await optionalLocalCanopy();
-const [data,scenery,canopy]=await Promise.all([store.around(startPoint.x,startPoint.z,1050),sceneryStore.around(startPoint.x,startPoint.z,1050),canopyPreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[]]);
+const [canopyPreview,campusTreePreview]=await Promise.all([optionalLocalCanopy(),optionalCampusTrees()]);
+const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(startPoint.x,startPoint.z,1050),sceneryStore.around(startPoint.x,startPoint.z,1050),canopyPreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[],campusTreePreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[]]);
 const styles=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
 const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,controls:data.controls,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,way:startPoint.way,spawn:startPoint.spawn,radius:720,carId:'tesla'});
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a4bed1');scene.fog=new THREE.FogExp2('#a4bed1',.0017);const sky=makeSky();scene.add(sky);
@@ -25,24 +26,24 @@ const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.32,1800);
 const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=groundTexture('grass');grass.repeat.set(1,1);
 const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','#737570'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
  else if(c==='#879877'){material=new THREE.MeshStandardMaterial({map:grass,color:'#c9d4c0',roughness:1,side:THREE.DoubleSide});}else material=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
-function buildRegionView(region,world,scenery,canopy){
+function buildRegionView(region,world,scenery,canopy,campusTrees=[]){
  const group=new THREE.Group(),landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(region.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(region.land.indices,1));const uv=new Float32Array(region.land.vertices.length/3*2);for(let i=0;i<region.land.vertices.length;i+=3){uv[i/3*2]=region.land.vertices[i]/5;uv[i/3*2+1]=region.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(landGeo,mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
  const {surfaceAndPaint,buildings,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt);
-surfaceAndPaint(world,group,region.cx,region.cz,region.pieces,region.sidewalks);buildings(world,group,region.cx,region.cz);signals(world,group,region.cx,region.cz);addScenery(scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,roadPieces:region.pieces});
+surfaceAndPaint(world,group,region.cx,region.cz,region.pieces,region.sidewalks);buildings(world,group,region.cx,region.cz);signals(world,group,region.cx,region.cz);addScenery(scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces});
  return group;
 }
-let group=buildRegionView(runtime,data,scenery,canopy);scene.add(group);
+let group=buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
 function disposeGroup(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...cache.values()].includes(o.material))o.material.dispose()});}
 const modeStatus=startPoint.label+(streaming?' · streaming pilot':' · manual driving');
 let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0;
-if(streaming)try{loader=new DistrictLoader(terrain,{canopy:!!canopyPreview});}catch(e){loadError=String(e);}
+if(streaming)try{loader=new DistrictLoader(terrain,{canopy:!!canopyPreview,campus:!!campusTreePreview});}catch(e){loadError=String(e);}
 function maybeStream(p,now){
  if(!loader||pendingRegion||now-lastLoadAt<1800||Math.hypot(p.x-runtime.cx,p.z-runtime.cz)<210)return;
  const vx=p.speed>1?p.vx/p.speed:-Math.sin(p.yaw),vz=p.speed>1?p.vz/p.speed:-Math.cos(p.yaw),cx=p.x+vx*115,cz=p.z+vz*115;
  pendingRegion=true;lastLoadAt=now;
  loader.load(cx,cz,runtime.radius).then(next=>{
   const check=runtime.region.verify(next);if(!check.ok){swapFailures++;loadError=check.reason;return;}
-  const begin=performance.now(),view=buildRegionView(next,next.data,next.scenery,next.canopy);
+  const begin=performance.now(),view=buildRegionView(next,next.data,next.scenery,next.canopy,next.campusTrees);
   const installed=runtime.replaceDistrict(next);
   if(!installed.ok){disposeGroup(view);swapFailures++;loadError=installed.reason;return;}
   scene.remove(group);disposeGroup(group);group=view;scene.add(group);swapCount++;maxSwapMs=Math.max(maxSwapMs,performance.now()-begin);minWheelContacts=Math.min(minWheelContacts,runtime.pose().wheels.filter(w=>w.contact).length);loadError=null;
@@ -69,6 +70,7 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previ
  const p=updateHero();maybeStream(p,now);renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
+if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');
 if(canopyPreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
 document.querySelector('#status').textContent=modeStatus;
 window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version]};

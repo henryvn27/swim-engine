@@ -30,9 +30,9 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
 const ground=[roadGround,land,lots,frontage,sidewalks.physical,bridges.groundMesh].filter(m=>m?.indices.length),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
  return {cx,cz,radius,ground,obstacles,roadGround,land,lots,frontage,sidewalks,pieces,bridges,profiles,terrainAt,rawTerrainAt};
 }
-export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,terrain,cx,cz,radius=720}){
- const [data,scenery,canopy]=await Promise.all([worldStore.around(cx,cz,radius+350),sceneryStore.around(cx,cz,radius+200),canopyStore?.around(cx,cz,radius).catch(()=>[])??[]]);
+export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,campusTreeStore=null,terrain,cx,cz,radius=720}){
+ const [data,scenery,canopy,campusTrees]=await Promise.all([worldStore.around(cx,cz,radius+350),sceneryStore.around(cx,cz,radius+200),canopyStore?.around(cx,cz,radius).catch(()=>[])??[],campusTreeStore?.around(cx,cz,radius).catch(()=>[])??[]]);
  const styles=new Map((scenery.buildingStyle??[]).map(s=>[s.id,s.tags]));
  for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
- return {data,scenery,canopy,...buildAtlantaDistrict({roads:data.roads,paths:data.paths,controls:data.controls,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,cx,cz,radius})};
+ return {data,scenery,canopy,campusTrees,...buildAtlantaDistrict({roads:data.roads,paths:data.paths,controls:data.controls,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,cx,cz,radius})};
 }

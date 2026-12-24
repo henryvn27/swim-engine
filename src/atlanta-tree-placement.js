@@ -8,7 +8,12 @@ export function treeExclusions(world={}){
   const ring=p.outer;if(ring.length<4)continue;const xx=ring.map(a=>a[0]),zz=ring.map(a=>a[1]);
   add([Math.min(...xx),Math.min(...zz),Math.max(...xx),Math.max(...zz)],(x,z)=>inRing(x,z,ring)&&!(p.holes??[]).some(h=>inRing(x,z,h)));
  }
- for(const r of world.roads??[]){if(r.tags?.tunnel&&r.tags.tunnel!=='no')continue;const w=laneSpec(r.tags??{}).width/2+1.0;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];
+ if(world.roadPieces?.length){for(const p of world.roadPieces){if(p.tunnel||p.structure||p.layer!==0)continue;const v=p.vertices;
+  for(let i=0;i<v.length;i+=9){const a=[v[i],v[i+2]],b=[v[i+3],v[i+5]],c=[v[i+6],v[i+8]],r=[a,b,c,a],margin=.28;
+   add([Math.min(a[0],b[0],c[0])-margin,Math.min(a[1],b[1],c[1])-margin,Math.max(a[0],b[0],c[0])+margin,Math.max(a[1],b[1],c[1])+margin],(x,z)=>inRing(x,z,r)||r.slice(1).some((q,i)=>distance2(x,z,r[i],q)<margin*margin));
+  }
+ }}
+ else for(const r of world.roads??[]){if(r.tags?.tunnel&&r.tags.tunnel!=='no')continue;const w=laneSpec(r.tags??{}).width/2+1.0;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];
   add([Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w],(x,z)=>distance2(x,z,a,b)<w*w);
  }}
  return (x,z)=>(grid.get(key(x,z))??[]).some(f=>f(x,z));
