@@ -3,7 +3,7 @@ import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {elevationSampler} from './atlanta-terrain.js';
 import {siteAdjustedElevation,varsityRetainingWall} from './atlanta-site-grades.js';
 import {parkingGroundMesh} from './atlanta-parking-surface.js';
-import {varsityFrontage} from './atlanta-varsity-site.js';
+import {varsityFrontage,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 export function districtTerrain(elevation,cx,cz,radius,spacing=10){
  const n=Math.ceil(radius*2/spacing)+1,verts=[],idx=[];
  for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){const x=cx-radius+ix*spacing,z=cz-radius+iz*spacing,h=elevation(x,z);verts.push(x,(h??-20)-.85,z);if(ix&&iz){let i=iz*n+ix;idx.push(i-n-1,i-1,i-n,i-n,i-1,i)}}
@@ -17,7 +17,8 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],terr
  if(terrainAt(cx,cz)==null)throw Error('District outside available terrain');
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
  const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls}).nearby(cx,cz,radius);
- const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=mergeSurfaceTriangles(pieces),land=districtTerrain(terrainAt,cx,cz,radius,10),lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius),frontage=varsityFrontage(pieces,terrainAt).physical;
+ const siteGrade=varsityParkingGrade(pieces,terrainAt);
+ const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=mergeSurfaceTriangles(pieces),land=districtTerrain(terrainAt,cx,cz,radius,10),lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:null}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;
  const ground=[roadGround,land,lots,frontage,bridges.groundMesh].filter(m=>m?.indices.length),obstacles=[bridges.solidMesh,walls].filter(m=>m?.indices.length);

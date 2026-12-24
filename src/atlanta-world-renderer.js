@@ -12,8 +12,9 @@ import {junctionSurfaceHeight} from './atlanta-road-junctions.js';
 import {ribbon,grade} from './atlanta-world-geometry.js';
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
-import {varsityFrontage,varsityFrontageContains} from './atlanta-varsity-site.js';
+import {varsityFrontage,varsityFrontageContains,isVarsityServiceWay} from './atlanta-varsity-site.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev){
+let latestPieces=[];
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
@@ -23,10 +24,11 @@ function land(cx,cz,r=1000,spacing=12){
 function surfaceAndPaint(data,g,cx,cz,prebuilt=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
+ latestPieces=pieces;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
- for(const piece of pieces){const color=(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?'#797a76':'#636664';add(color,piece.vertices,0);add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+ for(const piece of pieces){const color=(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  const junctions=pieces.filter(p=>p.junction),structures=pieces.filter(p=>p.structure),bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);
- add('#b5b3a8',frontage.sidewalk);add('#777871',frontage.driveway);add('#bdbab0',frontage.curb);
+ add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
  for(const r of data.paths){if(!r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius))continue;const pathPoints=[r.points[0]];
@@ -65,5 +67,5 @@ function signals(data,g,cx,cz){
  for(let i=0;i<list.length;i++){let [x,z]=list[i].point,y=elev(x,z)??0;obj.position.set(x,y+2,z);obj.updateMatrix();poles.setMatrixAt(i,obj.matrix);obj.position.y=y+4;obj.updateMatrix();heads.setMatrixAt(i,obj.matrix)}
  g.add(poles,heads);
 }
-return {land,surfaceAndPaint,buildings,signals};
+return {land,surfaceAndPaint,buildings,signals,roadPieces:()=>latestPieces};
 }

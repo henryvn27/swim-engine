@@ -1,6 +1,7 @@
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {joinRoadJunctions} from './atlanta-road-junctions.js';
 import {buildLaneLayouts,laneLayoutAt} from './atlanta-lane-layout.js';
+import {isVarsityServiceWay,regradeVarsityServicePieces} from './atlanta-varsity-site.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const key=(x,z,s)=>Math.floor(x/s)+','+Math.floor(z/s);
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -243,7 +244,7 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=
    const smooth=p.height&&((offsets.get(a.id)||0)>.01||(offsets.get(b.id)||0)>.01||hasTunnel(r));
    const m0=tangent(i-1)*len,m1=tangent(i)*len;
    const heightAt=u=>smooth?((2*u*u*u-3*u*u+1)*ha+(u*u*u-2*u*u+u)*m0+(-2*u*u*u+3*u*u)*hb+(u*u*u-u*u)*m1):mix(ha,hb,u);
-   const count=Math.ceil(len/step);
+   const count=Math.ceil(len/(isVarsityServiceWay(r.osmWay)?Math.min(step,1):step));
    for(let j=0;j<count;j++){
     const f=j/count,t=(j+1)/count,m=(f+t)/2,st=mix(a.station,b.station,m);
     const point=(v,w,u)=>{const pos=xy(v,w,u);return [pos[0],heightAt(u)+.06,pos[1]]};
@@ -255,6 +256,7 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=
    }
   }
  }
+ regradeVarsityServicePieces(pieces,elevation);
  const joined=joinRoadJunctions(roads,pieces,controls);pieces.length=0;tiles.clear();for(const piece of [...joined.pieces,...joined.junctions])insert(piece);
  function nearby(x,z,radius=128){const ids=new Set();for(let i=Math.floor((x-radius)/tileSize);i<=Math.floor((x+radius)/tileSize);i++)for(let j=Math.floor((z-radius)/tileSize);j<=Math.floor((z+radius)/tileSize);j++)for(const id of tiles.get(i+','+j)||[])ids.add(id);return [...ids].map(i=>pieces[i]).filter(p=>dist([x,z],p.centre)<=radius+p.width+step)}
  return {pieces,tiles,nearby,offsets,coords,tileSize,profiles:p,junctions:joined.junctions};
