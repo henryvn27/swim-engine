@@ -1,7 +1,7 @@
-# Connector roadside incident
+# Connector fire incident
 
-A rare casual Endless-only roadside scene places an original modeled fire engine and unoccupied wreck outside the external guardrail. A sign is visible before approaching the incident. It does not close lanes, create invisible colliders, change traffic or score, or appear in Daily Swim, ranked, other modes, Pine County or menus. The placement is deterministic per drive seed. The warning/incident envelope is disjoint from the reserved construction slots.
+A rare casual Endless-only fire closes the rightmost travel lane. A stopped fire engine shields the wreck inside the guardrail; the same seeded closure supplies advance signs, a cone taper, and the lane restriction used by traffic. Both vehicles have real fixed Rapier collision bodies aligned with the visible models. Other drivers signal into genuine gaps or brake while waiting. Four travel lanes remain open. The construction and incident schedules are disjoint.
 
-Truck and wreck geometry are original primitive meshes batched by material. The scene is created lazily; no texture or model downloads. Low-cost smoke and light sprites are decorative, with fixed poses/lamp values under reduced motion. The scene has no real emergency procedure, graphic content or licensed external assets.
+The original truck and wreck meshes remain batched by material; smoke and flashing lamps are decorative. Incident actors cannot become ordinary moving traffic, and no duplicate fleet meshes are drawn. Future right-lane spawns are deferred through the scene, not teleported, while the other four lanes keep their usual spawn policy. Daily, ranked, other modes, Pine County, FSD and menus remain unaffected.
 
-Run `node --test tests/fire-incident.test.js` for slot coverage. For in-engine proof run `SWIM_URL=http://127.0.0.1:5173 SWIM_BROWSER=/path/to/chromium SWIM_FIRE_PROOF_DIR=/tmp node tests/fire-incident-browser.mjs` with Vite running.
+Run `node --test tests/fire-incident.test.js tests/work-zone.test.js` for placement, actual Rapier collision and driver merge coverage. For in-engine visual proof run `SWIM_URL=http://127.0.0.1:5173 SWIM_BROWSER=/path/to/chromium SWIM_FIRE_PROOF_DIR=/tmp node tests/fire-incident-browser.mjs` with Vite running.

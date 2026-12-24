@@ -241,10 +241,17 @@ main #drive-home :is(#home-time,#home-weather) button{padding-inline:2px;font-si
  #garage .garage-cars{max-height:108px}
 }
 #garage .garage-current-note,#garage-offer-note{margin:7px 0}
-#callout{top:46%;max-width:80vw;text-align:center;white-space:normal;text-shadow:0 2px 5px #151313,0 0 12px #151313}
+#callout{top:auto;bottom:max(26px,env(safe-area-inset-bottom));max-width:min(260px,42vw);text-align:center;white-space:normal;text-shadow:0 2px 5px #151313,0 0 12px #151313}
 #callout #callout-label{font-size:clamp(14px,2.5vw,19px);letter-spacing:-.015em;color:var(--swim-action-paper)}
 #callout #callout-points{font-size:clamp(18px,3vw,24px);color:#fff4e9}
 #callout[data-kind=crashed] #callout-label,#callout[data-kind=crashed] #callout-points{color:#ffb5aa}
+@media(pointer:coarse),(max-width:700px){
+ #callout{bottom:max(18px,env(safe-area-inset-bottom))}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #callout{bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(100px,25vw,145px));max-width:60vw}
+}
+@media(max-width:360px) and (orientation:portrait){#callout{left:40%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 144px)}}
 body:has(#panel:not([hidden])) #callout{visibility:hidden}
 @media(pointer:coarse),(max-width:700px){
  main #touch button{appearance:none;border:0;border-radius:0;background:#eeeae0e8;color:var(--swim-action-ink)}

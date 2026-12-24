@@ -1,3 +1,4 @@
+import {fireClosureAhead} from './work-zone.js';
 import {PLAYER_CARS,isRetiredCar} from './player-cars.js';
 import {hornStyle} from './horn-style.js';
 // Independent seeded traffic model, inspired by IDM car following and MOBIL gap checks.
@@ -251,9 +252,11 @@ export function stepTraffic(cars,dt,player=null,road=null){
   if(c.change){let ch=c.change;ch.t=Math.min(ch.duration,ch.t+dt);let t=clamp(ch.t/ch.duration,0,1),old=c.x,blend=t*t*(3-2*t);const start=Number.isFinite(ch.startX)?ch.startX:laneX(ch.from);c.x=start+(laneX(ch.to)-start)*blend;c.latVel=(c.x-old)/dt;if(t>=1){c.lane=ch.to;if(!ch.returning){c.signalDirection=Math.sign(ch.to-ch.from);c.signalTail=.85;}c.change=null;c.latVel=0;c.turnSignal=c.signalTail>0?c.signalDirection:0}}else{const old=c.x,target=c.courtesyTarget||0,movingToShoulder=!!(target||c.courtesyOffset); c.courtesyOffset=(c.courtesyOffset||0)+clamp(target-(c.courtesyOffset||0),-.85*dt,1.15*dt);c.x=Number.isFinite(c.pullOver)?c.x:laneX(c.lane)+c.courtesyOffset;c.latVel=movingToShoulder?(c.x-old)/dt:0;if(target>.1&&!c.hazards)c.turnSignal=1;}
  }
 }
-export function extendTraffic(cars,z,rng,seq,{roadCars=false,gapScale=1,hideRetiredTraffic=false,workZone=null}={}){
- for(let l=0;l<LANES;l++){const staged=workZone&&l===workZone.lane;let far=Math.max(z+365,staged?workZone.spawnedThrough||0:0,...cars.filter(c=>c.lane===l||c.change?.to===l).map(c=>c.z));while(far<z+445){const start=far;far+=20+rng()*25+8*(.5+.5*Math.sin(far*.018+lanePhase(l)));if(rng()<.17)far+=15+rng()*18;const spacing=far-start;if(gapScale!==1)far=start+spacing*gapScale;const car=variedVehicle(++seq,far,l,rng,cars);
+export function extendTraffic(cars,z,rng,seq,{roadCars=false,gapScale=1,hideRetiredTraffic=false,workZone=null,fireSeed=null,fireSpawnState=null}={}){
+ for(let l=0;l<LANES;l++){const staged=workZone&&l===workZone.lane;let far=Math.max(z+365,staged?workZone.spawnedThrough||0:0,l===LANES-1&&fireSeed!==null?fireSpawnState?.through||0:0,...cars.filter(c=>!c.incidentStatic&&(c.lane===l||c.change?.to===l)).map(c=>c.z));while(far<z+445){const start=far;far+=20+rng()*25+8*(.5+.5*Math.sin(far*.018+lanePhase(l)));if(rng()<.17)far+=15+rng()*18;const spacing=far-start;if(gapScale!==1)far=start+spacing*gapScale;const car=variedVehicle(++seq,far,l,rng,cars);
   // Keep the scheduled right-lane slot vacant, without moving any active car.
+  const fire=fireSeed!==null&&l===LANES-1?fireClosureAhead(fireSeed,far):null;
+  if(fire&&far>=fire.taper-70&&far<=fire.end){if(fireSpawnState)fireSpawnState.through=far;if(staged)workZone.spawnedThrough=far;continue;}
   if(staged&&far>=workZone.warn-130&&far<=workZone.end){workZone.spawnedThrough=far;continue;}
   if(roadCars&&canFeature(car)){
    const chance=seeded(seq*145+11)(),type=chance<.10?'i3':chance<.15?'porsche':chance<.19?'defender':null;

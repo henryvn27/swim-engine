@@ -4,8 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const stride=3200, first=2240, approach=217;
 const hash=x=>{x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
 
-// Separate from the construction envelope (at most 1175..1837 of each
-// 3200m segment). The sign, truck and wreck are all outside the outside rail.
+// Legacy position lookup used in deterministic incident tests. Runtime
+// visualization now comes from the real closure and its physics actors.
 export function fireIncidentAt(seed,z){
  if(!Number.isFinite(z)||z<first-approach)return null;
  const section=Math.max(0,Math.floor((z-first+approach)/stride));
@@ -91,29 +91,18 @@ function texture(smoke){
 }
 export function createFireIncident(){
  const group=new T.Group();group.name='RoadsideFireIncident';group.visible=false;
- const {g:truck,lamps}=engine(),car=wreck(),sign=new T.Group();
- group.add(truck,car,sign);
- const canvas=document.createElement('canvas');canvas.width=256;canvas.height=112;
- const ctx=canvas.getContext('2d');ctx.fillStyle='#2a1a15';ctx.fillRect(0,0,256,112);
- ctx.strokeStyle='#ff8b3d';ctx.lineWidth=6;ctx.strokeRect(4,4,248,104);
- ctx.fillStyle='#ffb367';ctx.textAlign='center';ctx.font='bold 34px sans-serif';ctx.fillText('INCIDENT',128,48);ctx.fillText('AHEAD',128,86);
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
- const notice=new T.Mesh(new T.PlaneGeometry(3,1.31),new T.MeshBasicMaterial({map,side:T.DoubleSide}));notice.position.y=2.16;sign.add(notice);
- box(sign,charcoal,-1,.77,0,.09,1.65,.09);box(sign,charcoal,1,.77,0,.09,1.65,.09);
- const shoulder=new T.Group();group.add(shoulder);
- for(let i=0;i<4;i++){
-  const cone=new T.Mesh(new T.CylinderGeometry(.04,.19,.46,8),gold);cone.position.set(-1.94,.23,2.8+i*2);
-  shoulder.add(cone);box(shoulder,charcoal,-1.94,.031,2.8+i*2,.41,.068,.41);
- }
+ const {g:truck,lamps}=engine(),car=wreck();
+ group.add(truck,car);
  const fireTex=texture(false),smokeTex=texture(true),particles=[];
  for(let i=0;i<18;i++){
   const smoke=i>=7,mat=new T.SpriteMaterial({map:smoke?smokeTex:fireTex,color:smoke?0x383338:i<3?0xffba55:0xff6124,transparent:true,depthWrite:false,blending:smoke?T.NormalBlending:T.AdditiveBlending});
   const node=new T.Sprite(mat);group.add(node);particles.push({node,smoke,i});
  }
- return {group,update(stop,time,center,heading,outside,lessMotion){
-  group.visible=stop!==null;if(stop===null)return;
-  const place=(obj,d,x)=>{obj.position.set(center(stop+d)+outside+x,0,-stop-d);obj.rotation.y=heading(stop+d);};
-  place(truck,0,3.89);place(car,15,4.41);car.rotation.y+=.19;place(shoulder,3,3.43);place(sign,-111,2.41);
+ return {group,update(actors,time,center,heading,lessMotion){
+  const engineActor=actors?.find(c=>c.incidentRole==='engine'),wreckActor=actors?.find(c=>c.incidentRole==='wreck');
+  group.visible=!!engineActor&&!!wreckActor;if(!group.visible)return;
+  const place=(obj,a)=>{obj.position.set(center(a.z)+a.x,0,-a.z);obj.rotation.y=Number.isFinite(a.parkYaw)?a.parkYaw:-heading(a.z);};
+  place(truck,engineActor);place(car,wreckActor);
   for(const [i,o] of lamps.entries())o.material.emissiveIntensity=lessMotion?1.35:1.32+.59*Math.sin(time*9+(i%2)*Math.PI);
   for(const {node,smoke,i} of particles){
    const phase=lessMotion?i*.37%1:(time*(smoke?.24:.67)+i*.37)%1;
