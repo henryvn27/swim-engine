@@ -144,3 +144,29 @@ maximum edge height (one ordinary step). This is numeric verification of
 those known gaps, not a claim every pixel or the entire city is gap-free.
 Three-angle integrated browser comparison is still required to confirm the
 material appearance and detect any remaining adjacent geometry defect.
+
+### Power Plant Drive NW (north-block follow-up)
+
+The actual 2024 City of Atlanta aerial shows a continuous, narrow surfaced
+service drive between the power plant and academic buildings, without the
+split grass ridge visible in the 1506-north browser capture. OSM way 70866271
+has mapped centerline and one-way service tags. The USGS Georgia Statewide B2
+2018 classified-ground returns within 1.8m of its centerline support the
+stationed medians in `atlanta-hill-service.js`: at the south bend ~−1.88m,
+then at ~123m station −2.55m, ~157m −3.26m, ~181.9m −6.61m, relative to
+300m vertical datum. No adequate class-2 returns between ~127m and ~153m;
+the service road remains visible in the 2024 aerial, so this span is a
+bounded linear interpolation between observed ends (estimated, not a
+survey). A coarse-grid interpolation from non-road returns in this gap
+had yielded ~−12.6m; that is not supported on the actual route.
+
+Previous road y≈−5.95m at z≈−2718 was buried by measured terrain y≈−3.48m.
+The corrected service surface is shared by static physics and rendering,
+retains asphalt material, preserves other road meshes byte-identically,
+and joins the existing source connected terminal grades via local
+12m/14m tapers. Existing exact pavement clipping/graded verge/interface
+works only on this mapped service road, not all nearby terrain or roads.
+297 actual interior center samples: max profile interpolation error 0.082m,
+zero terrain surfaces above the road. Actual screenshot camera CPU rays
+also hit asphalt at the previously obscured segment. A browser re-render
+and separate visual check of adjoining building foundations remain required.

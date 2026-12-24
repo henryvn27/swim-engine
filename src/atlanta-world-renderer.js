@@ -1,3 +1,4 @@
+import {regradeHillServicePieces} from './atlanta-hill-service.js';
 import {createAdaptiveGround,adaptiveGroundMesh} from './atlanta-site-ground.js';
 import {prepareGroundIndex,meshHeightNear} from './atlanta-physical-region.js';
 import {mergeSurfaceTriangles} from './atlanta-road-network.js';
@@ -32,7 +33,7 @@ function land(cx,cz,r=1000,spacing=12){
 function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
- if(!prebuilt)regradeHillPromenadePieces(pieces,siteGrid,elev);
+ if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
  latestPieces=pieces;
  if(!prebuilt&&siteGrid&&cx+1000>siteGrid.x0&&cx-1000<siteGrid.x0+(siteGrid.width-1)*siteGrid.spacing&&cz+1000>siteGrid.z0&&cz-1000<siteGrid.z0+(siteGrid.height-1)*siteGrid.spacing){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};

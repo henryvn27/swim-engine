@@ -1,3 +1,4 @@
+import {regradeHillServicePieces} from './atlanta-hill-service.js';
 import {regradeHillPromenadePieces} from './atlanta-hill-promenade.js';
 import {ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
 import {createAdaptiveGround,adaptiveGroundMesh} from './atlanta-site-ground.js';
@@ -26,7 +27,7 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  if(terrainAt(cx,cz)==null)throw Error('District outside available terrain');
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
  const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls}).nearby(cx,cz,radius);
- const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt);
+ const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
 const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
  const site=terrain.hillGrid,within=site&&cx+radius>site.x0&&cx-radius<site.x0+(site.width-1)*site.spacing&&cz+radius>site.z0&&cz-radius<site.z0+(site.height-1)*site.spacing;
@@ -39,7 +40,7 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;
 const ground=[roadGround,land,lots,frontage,sidewalks.physical,bridges.groundMesh].filter(m=>m?.indices.length).map(m=>m.sampleIndex?m:prepareGroundIndex(m)),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
  const colliderGround=ground.flatMap(m=>splitColliderMesh(m)),colliderObstacles=obstacles.flatMap(m=>splitColliderMesh(m));
- return {cx,cz,radius,ground,obstacles,colliderGround,colliderObstacles,roadGround,land,siteGround:!!adaptive,hillPromenade,lots,frontage,sidewalks,pieces,bridges,profiles,terrainAt,rawTerrainAt};
+ return {cx,cz,radius,ground,obstacles,colliderGround,colliderObstacles,roadGround,land,siteGround:!!adaptive,hillPromenade,hillService,lots,frontage,sidewalks,pieces,bridges,profiles,terrainAt,rawTerrainAt};
 }
 export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,campusTreeStore=null,terrain,cx,cz,radius=720}){
  const [data,scenery,canopy,campusTrees]=await Promise.all([worldStore.around(cx,cz,radius+350),sceneryStore.around(cx,cz,radius+200),canopyStore?.around(cx,cz,radius).catch(()=>[])??[],campusTreeStore?.around(cx,cz,radius).catch(()=>[])??[]]);

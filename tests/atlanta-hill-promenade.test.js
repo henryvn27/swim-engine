@@ -13,7 +13,7 @@ const key=p=>p.roadId+':'+p.station;
 test('promenade uses measured class-2 pavement rather than the coarse DEM ridge; other roads byte-identical',()=>{
  const changed=q.pieces.filter(p=>p.hillPromenade);assert.equal(changed.length,31);assert.ok(changed.every(p=>HILL_PROMENADE_WAYS.has(p.way)&&isRoadsidePiece(p)));assert.ok(q.hillPromenade.maxCorrection>1.5);
  const beforeById=new Map(original.map(p=>[key(p),p])),ref=createSiteGround({grid,baseGroundAt:q.terrainAt});
- for(const p of q.pieces.filter(p=>!p.hillPromenade)){const before=beforeById.get(key(p));assert.ok(before);assert.deepEqual(p.vertices,before.vertices,'unrelated road geometry '+p.way);}
+ for(const p of q.pieces.filter(p=>!p.hillPromenade&&!p.hillMeasuredService)){const before=beforeById.get(key(p));assert.ok(before);assert.deepEqual(p.vertices,before.vertices,'unrelated road geometry '+p.way);}
  let max=0,total=0,count=0;
  for(const p of changed.filter(p=>p.way!=='562662574'))for(const [i,j] of [[0,3],[6,15]]){const x=(p.vertices[i]+p.vertices[j])/2,z=(p.vertices[i+2]+p.vertices[j+2])/2,h=(p.vertices[i+1]+p.vertices[j+1])/2,err=Math.abs(h-ref(x,z));max=Math.max(max,err);total+=err;count++}
  assert.ok(max<.075,max);assert.ok(total/count<.02);
