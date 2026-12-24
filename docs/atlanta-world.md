@@ -41,3 +41,16 @@ grid retain 280,678 valid samples. Region elevations 147.5–467.0 m; downtown
 238.9–330.0 m. The source stores bare-earth elevation, not bridge decks;
 road grade offsets are provisional preview only and cannot be used directly
 as driveable ramps. See terrain.json source and sample spacing.
+
+### Physical surface pilot
+Road surface generation subdivides original geographic ways into metre-scale
+triangles, spatially indexed for nearby loading. Grade offsets are inferred
+across actual connected node IDs with a bounded 6% approach slope; grade
+crossings with no shared node remain separate. This is a provisional
+road-deck model, not measured elevation. RigidCar now accepts optional
+shared ground trimeshes while the ordinary flat-ground game is unchanged.
+An actual I-75/I-85-area motorway OSM way 9108911 test on imported USGS heights
+drives 52.44 m (21.78 m/s final) with all four wheels in contact and zero
+other contacts. Junction surfaces, building/rail colliders, traffic,
+streaming lifecycle, close-up renderer and both product world selectors
+remain to be built and verified; this is not a playable beta.

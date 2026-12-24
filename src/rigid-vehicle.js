@@ -34,11 +34,13 @@ export function physicalContact(m,mass=CAR.mass){
  return {actual,impact,J,d,speedChange};
 }
 export class RigidCar {
- constructor({x=0,z=0,yaw=0,speed=0,carId='porsche',specOverride=null}={}){
+ constructor({x=0,z=0,y=0,yaw=0,speed=0,carId='porsche',specOverride=null,groundMeshes=null}={}){
   this.spec=specOverride??playerCar(carId);this.ev=this.spec.powertrain==='ev';this.mass=this.spec.mass??CAR.mass;
   this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=PHYSICS_STEP;this.world.integrationParameters.numSolverIterations=8;
-  this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(10000,.10,100000).setTranslation(0,-.1,0).setCollisionGroups(groups(1,2)).setFriction(.85));
-  this.chassis=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,.69+(this.spec.fleetType?Math.max(0,(this.spec.radii?.[0]??.335)-.335):0),z).setRotation(quaternion(yaw)).setCanSleep(false).setLinearDamping(.025).setAngularDamping(.22).setCcdEnabled(true));
+  this.groundHandles=new Set();this.ground=null;
+  if(groundMeshes?.length){for(const mesh of groundMeshes)this.addGroundMesh(mesh);}
+  else{this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(10000,.10,100000).setTranslation(0,-.1,0).setCollisionGroups(groups(1,2)).setFriction(.85));this.groundHandles.add(this.ground.handle);}
+  this.chassis=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y+.69+(this.spec.fleetType?Math.max(0,(this.spec.radii?.[0]??.335)-.335):0),z).setRotation(quaternion(yaw)).setCanSleep(false).setLinearDamping(.025).setAngularDamping(.22).setCcdEnabled(true));
   this.bodyCollider=this.world.createCollider(colliderFootprint(this.spec.colliderType??(this.ev?"i3":"hero"),this.spec.width,this.spec.length,this.spec.fleetType?Math.min(1.5,this.spec.height*.49):this.ev?.75:.66).setTranslation(0,.04,0).setMass(this.mass).setCollisionGroups(groups(2,1|4|8)).setFriction(.82).setRestitution(.08),this.chassis);
   // The visual roof is above the chassis center. A separate massless shell
   // collider prevents the car from clipping through the ground when overturned.
@@ -50,9 +52,15 @@ export class RigidCar {
   this.wet=false;this.steer=0;this.gear=1;this.shiftHold=0;this.direction=1;this.reverseHold=0;this.rpm=850;this.npcs=new Map();this.rails=new Map();this.acc=0;this.settled=false;this.impactGrace=0;this.scrapeRecovery=0;this.scrapeSeen=new Set();this.lastScrape=0;
   // Settle the four springs without throttle. This is normal initialization,
   // not a fake "moving" contact state.
-  for(let k=0;k<90;k++){this.vehicle.updateVehicle(PHYSICS_STEP,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,c=>c.handle===this.ground.handle);this.world.step();}
+  for(let k=0;k<90;k++){this.vehicle.updateVehicle(PHYSICS_STEP,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,c=>this.groundHandles.has(c.handle));this.world.step();}
   this.setSpeed(speed);this.launchBlend=speed>1?1:0;
  }
+ addGroundMesh({vertices,indices}){
+  if(!(vertices instanceof Float32Array)||!(indices instanceof Uint32Array)||vertices.length<9||indices.length<3)throw Error('Invalid physical ground mesh');
+  const c=this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setCollisionGroups(groups(1,2)).setFriction(.85));
+  this.groundHandles.add(c.handle);return c;
+ }
+ removeGroundMesh(c){if(!this.groundHandles.has(c.handle)||c===this.ground)return false;this.groundHandles.delete(c.handle);this.world.removeCollider(c,true);return true}
  syncTraffic(cars,center,heading){
   let ids=new Set();
   for(let v of cars){ids.add(v.id);let x=center(v.z)+v.x,z=-v.z,angle=Number.isFinite(v.parkYaw)?v.parkYaw:-heading(v.z)-Math.atan2(v.latVel||0,Math.max(v.speed,1)),height=v.incidentStatic?v.height:v.type===MARTA_BUS.type?MARTA_BUS.height:v.type==='defender'?playerCar('defender').height:v.type==='i3'?1.60:v.type==='ambulance'?2.431:v.type==='police'?1.639:v.type==='truck'?2.47:v.type==='hgv'?3.47:v.type==='prius'?1.525:v.type==='impala'?1.411:v.type==='armada'?1.855:v.type==='lincoln'?1.511:v.type==='suv'||v.type==='van'?1.5:1.3;let item=this.npcs.get(v.id);
@@ -94,11 +102,11 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
   }
   for(let [i,list] of this.rails)if(i<idx-8||i>idx+16){for(let c of list)this.world.removeCollider(c,true);this.rails.delete(i)}
  }
- contacts(){let hits=new Set();for(const body of this.playerColliders)this.world.contactPairsWith(body,c=>{if(c.handle===this.ground.handle||this.playerColliders.some(o=>o.handle===c.handle))return;let actual=false;this.world.contactPair(body,c,m=>{if(physicalContact(m,this.mass).impact)actual=true});if(actual){let npc=[...this.npcs.values()].find(n=>n.collider.handle===c.handle);hits.add(npc?.id??'barrier')}});return [...hits]}
+ contacts(){let hits=new Set();for(const body of this.playerColliders)this.world.contactPairsWith(body,c=>{if(this.groundHandles.has(c.handle)||this.playerColliders.some(o=>o.handle===c.handle))return;let actual=false;this.world.contactPair(body,c,m=>{if(physicalContact(m,this.mass).impact)actual=true});if(actual){let npc=[...this.npcs.values()].find(n=>n.collider.handle===c.handle);hits.add(npc?.id??'barrier')}});return [...hits]}
  applyScrapeFriction(dt){
   const hits=new Map(),playerV=this.chassis.linvel();
   for(const collider of this.playerColliders)this.world.contactPairsWith(collider,other=>{
-   if(other.handle===this.ground.handle||this.playerColliders.some(o=>o.handle===other.handle))return;
+   if(this.groundHandles.has(other.handle)||this.playerColliders.some(o=>o.handle===other.handle))return;
    let npc=[...this.npcs.values()].find(n=>n.collider.handle===other.handle),id=npc?.id??"barrier",velocity=npc?.body.linvel()||{x:0,y:0,z:0};
    this.world.contactPair(collider,other,m=>{
     const hit=physicalContact(m,this.mass);if(!hit.actual)return;
@@ -171,7 +179,7 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
    const pedal=this.ev?brakeDemand:1-(1-brakeDemand)**3.7;
    // Axle forces and brakes are actual controller inputs; rear grip drops when handbraking.
    for(let i=0;i<4;i++){let front=i<2;this.vehicle.setWheelSteering(i,front?-this.steer:0);this.vehicle.setWheelEngineForce(i,this.spec.drive==='front'?(front?engine*.5:0):this.spec.drive==='rear'||this.ev&&this.spec.drive!=='all'?(front?0:engine*.5):front?engine*.20:engine*.30);this.vehicle.setWheelBrake(i,pedal*(front?12:9)+(front?0:h*92)+(evDrive&& !front?evDrive.regen*38:0)+(!driveDemand&&!brakeDemand?1.7:0));this.vehicle.setWheelFrictionSlip(i,(front?2.65:3.1*(1-.70*h))*(this.ev?.88:1)*(this.wet?.82:1)*(this.spec.tireMultiplier??1));this.vehicle.setWheelSideFrictionStiffness(i,(front?1.45:1.55*(1-.48*h))*(this.ev?.84:1)*(this.wet?.85:1)*(this.spec.tireMultiplier??1));}
-   this.vehicle.updateVehicle(PHYSICS_STEP,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,c=>c.handle===this.ground.handle);
+   this.vehicle.updateVehicle(PHYSICS_STEP,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,c=>this.groundHandles.has(c.handle));
    // Grounded ABS approximation. Complement actual wheel braking up to
    // this car's speed-dependent combined grip, never add a second full stop.
    if(brakeDemand>.03&&[0,1,2,3].filter(i=>this.vehicle.wheelIsInContact(i)).length>=2){
@@ -224,7 +232,7 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
    }
    this.world.step();
    let point=this.chassis.translation();
-   if(point.y<.10){const lv=this.chassis.linvel();this.chassis.setTranslation({x:point.x,y:.16,z:point.z},true);this.chassis.setLinvel({x:lv.x,y:Math.max(0,lv.y),z:lv.z},true);}
+   if(this.ground&&point.y<.10){const lv=this.chassis.linvel();this.chassis.setTranslation({x:point.x,y:.16,z:point.z},true);this.chassis.setLinvel({x:lv.x,y:Math.max(0,lv.y),z:lv.z},true);}
    const playerHits=this.contacts();for(const id of playerHits)this.frameHits.add(id);
    for(const pc of this.playerColliders)this.world.contactPairsWith(pc,other=>{let n=[...this.npcs.values()].find(x=>x.collider.handle===other.handle);if(!n)return;this.world.contactPair(pc,other,m=>{const hit=physicalContact(m,this.mass);if(hit.impact)this.frameSeverity.set(n.id,Math.max(this.frameSeverity.get(n.id)||0,hit.speedChange));})});this.frameScrape=Math.max(this.frameScrape,clamp(this.applyScrapeFriction(PHYSICS_STEP)*4,0,1));
    if(playerHits.length)this.impactGrace=.7;else this.impactGrace=Math.max(0,this.impactGrace-PHYSICS_STEP);
@@ -232,7 +240,7 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
    for(const n of this.npcs.values()){
     if(n.fixedIncident)continue;
     this.world.contactPairsWith(n.collider,other=>{
-     if(other.handle===this.ground.handle)return;
+     if(this.groundHandles.has(other.handle))return;
      let actual=false;this.world.contactPair(n.collider,other,m=>{if(physicalContact(m).impact)actual=true;});
      if(actual){n.recovery=Math.max(n.recovery,1.1);n.damage=Math.max(n.damage,.75);}
     });
