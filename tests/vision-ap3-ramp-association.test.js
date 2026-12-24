@@ -35,3 +35,11 @@ test('actual long roadside surface continues to distant consecutive beams withou
  assert.equal(run(replace(-2,25)).status,'unresolved');
  assert.equal(run(replace(-1.5,40)).status,'unresolved');
 });
+test('a separately bounded distant stationary echo does not prevent measured-corridor cautious progress',()=>{
+ const d=JSON.parse(gunzipSync(fs.readFileSync(new URL('./fixtures/tesla-camera/ap3-ramp-distant-grazing.json.gz',import.meta.url))));
+ const run=packet=>associateAP3RampRadar(packet,d.evidence,d.bundle,d.speed,d.now);
+ assert.equal(run(d.packet).status,'caution');
+ const replace=(bearing,changes)=>({...d.packet,returns:d.packet.returns.map(r=>r.bearingDeg===bearing?{...r,...changes}:r)});
+ assert.equal(run(replace(-2,{rangeM:55})).status,'unresolved');
+ assert.equal(run(replace(-2,{rangeRateMps:-10})).status,'unresolved');
+});

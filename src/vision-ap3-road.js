@@ -19,6 +19,9 @@ export function navRoadGeometry(z){
  const add=(id,left,right,extra={})=>roads.push({id,left,right,...extra});
  const mark=(id,x,kind='dashed')=>markings.push({id,x,kind});
  const rail=(name,x)=>barriers.push({name,x});
+ // A real freeway has usable paved shoulders. The outside barrier must
+ // not be on the edge stripe, and branch interiors keep a narrow gore.
+ const outsideShoulder=2.75;
  const mainEdge=z<a.start?mainRight:splitMain;
  add('main',mainLeft,mainEdge);
  rail('main-left',mainLeft-.85);
@@ -28,7 +31,7 @@ export function navRoadGeometry(z){
   if(x<mainEdge-1e-6)mark('main-divider-'+i,x);
  }
  mark('main-right',mainEdge,z>=a.start&&z<a.end?'solid':'white');
- if(z<a.start){rail('main-right',mainRight+.85);return {roads,markings,barriers};}
+ if(z<a.start){rail('main-right',mainRight+outsideShoulder);return {roads,markings,barriers};}
  // One existing paint-defined lane peels right; smoothly gains a lane only
  // as the connecting road becomes its own freeway. No world teleport.
  const eastLeft=splitMain+diverge(z,a);
@@ -45,13 +48,13 @@ export function navRoadGeometry(z){
  if(eastLeft-mainEdge>=2.6){
   rail('main-right',mainEdge+.65);rail('east-left',eastLeft-.65);
  }
- if(z<b.start){rail('east-right',eastEdge+.85);return {roads,markings,barriers};}
+ if(z<b.start){rail('east-right',eastEdge+outsideShoulder);return {roads,markings,barriers};}
  // East freeway's right lane is now its own actual exit pavement ribbon.
  const exitLeft=eastEdge+diverge(z,b),exitEdge=exitLeft+T;
  add('exit',exitLeft,exitEdge,{controlledAccess:z<b.end});
  mark('exit-left',exitLeft,'solid');mark('exit-right',exitEdge,'white');
  if(exitLeft-eastEdge>=2.6){rail('east-right',eastEdge+.65);rail('exit-left',exitLeft-.65);}
- rail('exit-right',exitEdge+.85);
+ rail('exit-right',exitEdge+outsideShoulder);
  return {roads,markings,barriers};
 }
 // Abstract navigation topology may be consumed by the route planner. It

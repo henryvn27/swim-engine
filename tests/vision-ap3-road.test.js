@@ -48,3 +48,9 @@ test('original ramp lane keeps continuous right paint during auxiliary lane addi
   if(r.right-r.left<1.5*NAV_LANE)assert.equal(p.kind,'solid');
  }
 });
+test('outside freeway shoulder keeps the barrier separate from the right travel lane',()=>{
+ for(const z of [100,540,810,1200,1400,1600]){
+  const g=navRoadGeometry(z),outer=g.roads.at(-1),barrier=g.barriers.find(b=>b.name===outer.id+'-right');
+  assert(barrier&&barrier.x-outer.right>=2.7);
+ }
+});

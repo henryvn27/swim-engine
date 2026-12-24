@@ -35,13 +35,20 @@ export function associateAP3RampRadar(packet,evidence,bundle,speed,now){
   if(prev&&(!stationary(r)||!stationary(prev)||r.bearingDeg-prev.bearingDeg>1.05||Math.abs(r.rangeM-prev.rangeM)>15&&!continuous)){groups.push(group);group=[];}group.push(r);
  }
  if(group.length)groups.push(group);
- let checked=0,nearestUnknown=Infinity;
+ let checked=0,observedSurface=false,nearestUnknown=Infinity;
  for(const g of groups){
   const suspects=g.filter(possible);if(!suspects.length)continue;
-  if(g.length<5||Math.max(...g.map(r=>r.rangeM))-Math.min(...g.map(r=>r.rangeM))<12||!g.every(stationary))return unresolved();
+  if(g.length<5||Math.max(...g.map(r=>r.rangeM))-Math.min(...g.map(r=>r.rangeM))<12||!g.every(stationary)){
+   // An isolated, stationary echo well beyond both observed corridor and
+   // a conservative braking reserve stays UNKNOWN. It can bound caution
+   // only if a different group independently proves an exterior surface.
+   if(!g.every(stationary)||suspects.some(r=>r.rangeM<Math.max(90,speed*4.5)))return unresolved();
+   nearestUnknown=Math.min(nearestUnknown,...suspects.map(r=>r.rangeM));checked+=suspects.length;continue;
+  }
   const observations=g.map(r=>{const b=r.bearingDeg*rad,z=r.rangeM*Math.cos(b)+2.28,x=r.rangeM*Math.sin(b);const u=paint.position(x,z);return {r,u};});
   const exterior=observations.filter(o=>o.u!==null&&(o.u<-.065||o.u>1.065));
   if(exterior.length<5||exterior.some(o=>(o.u<0)!==(exterior[0].u<0))||observations.some(o=>o.u!==null&&o.u>=-.065&&o.u<=1.065))return unresolved();
+  observedSurface=true;
   for(const ret of suspects){
    const o=observations.find(v=>v.r===ret);
    if(o?.u===null){
@@ -53,7 +60,7 @@ export function associateAP3RampRadar(packet,evidence,bundle,speed,now){
    checked++;
   }
  }
- if(!checked)return unresolved();
+ if(!checked||!observedSurface)return unresolved();
  const reserve=Math.min(paint.far,nearestUnknown)-12;
  if(reserve<16)return unresolved();
  const speedLimitMph=Math.min(25,Math.sqrt(2*1.8*reserve)*2.23693629);

@@ -670,3 +670,16 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
  body[data-vision-generation=ap2] #vision-radar-status::before,
  body[data-vision-generation=ap2] #vision-sonar-status::before{content:attr(data-compact);font-size:8px;line-height:1.05}
 }
+
+/* October 2018 Navigation, kept separate from the assist and sensor panels. */
+#vision-navigation[hidden],#vision-nav-suggestion[hidden],#vision-era-nav[hidden],#vision-era-nav-future[hidden],body.pause-open #vision-navigation,body[data-vision-parking=true] #vision-navigation{display:none!important}
+#vision-navigation{position:fixed;z-index:5;right:max(16px,env(safe-area-inset-right));top:max(65px,calc(env(safe-area-inset-top) + 55px));width:250px;box-sizing:border-box;background:#090b0def;border:1px solid #ffffff26;border-radius:4px;padding:11px;color:#e7e9ec;font-size:12px;font-weight:500;display:grid;gap:7px}
+.vision-nav-heading,.vision-nav-guidance{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vision-nav-heading strong{color:#bfc3c9;font-size:12px}.vision-nav-guidance strong{line-height:1.35;font-size:14px}.vision-nav-guidance span{color:#8bc6ff;white-space:nowrap}
+#vision-navigation button,#vision-navigation select{font:inherit;color:#e7e9ec;background:#181c20;border:1px solid #ffffff30;border-radius:3px;min-height:32px;padding:5px 9px}
+#vision-navigation button:disabled{opacity:.45}#vision-navigation button[aria-pressed=true],#vision-nav-accept{color:#91caff;background:#12324d;border-color:#469fee}
+#vision-navigation label{color:#aeb5bd;font-size:11px}#vision-navigation select{width:100%}#vision-nav-status{margin:0;color:#aeb5bd;font-size:11px;line-height:1.3}
+#vision-nav-suggestion{display:grid;gap:6px;border-top:1px solid #ffffff26;padding-top:8px}#vision-nav-suggestion strong{color:#91caff;font-size:12px}
+.vision-nav-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+@media(max-width:700px) and (orientation:portrait){#vision-navigation{top:55px;right:10px;width:min(170px,44vw);padding:6px;gap:4px;font-size:10px}#vision-navigation button,#vision-navigation select{min-height:26px;font-size:10px;padding:3px 4px}#vision-nav-status,#vision-navigation label{font-size:9px}.vision-nav-guidance strong{font-size:11px}#vision-nav-suggestion strong{font-size:10px}}
+@media(orientation:landscape) and (max-height:450px){#vision-navigation{top:48px;right:12px;width:190px;padding:6px;gap:4px;font-size:10px}#vision-navigation button,#vision-navigation select{min-height:25px;font-size:10px;padding:3px 5px}#vision-nav-status,#vision-navigation label{font-size:9px}.vision-nav-guidance strong{font-size:11px}}
