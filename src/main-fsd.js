@@ -563,6 +563,12 @@ if(sim.state==="ready"&&throttle>.2&&!rigid){sim.speed=18;sim.vehicle.speed=sim.
 if(sim.state!=='crashed'){if(qaReplay)qaReplay.trace.add(control);rankedUI?.step(control);}
 let cruiseOptions=visionRadar?visionRadar.guard.update(visionRadarReport?.association,visionEgo.speed,visionTime,cruise.targetMph,visionFollowingDistance):{};
 if(visionRadar&&visionLaneChange?.pilot.active){const target=targetRadarEvidence(visionLaneTarget,visionLaneTime);if(target.status==='followable'||target.status==='occupied'){const t=visionRadar.leadCruiseLimit({...target,status:'tracked'},visionEgo.speed,visionTime,cruise.targetMph,visionFollowingDistance);cruiseOptions={...cruiseOptions,urgentBrake:cruiseOptions.urgentBrake||t.urgentBrake,hold:cruiseOptions.hold||t.hold,waitingForLead:cruiseOptions.waitingForLead||t.waitingForLead,targetLimitMph:Math.min(cruiseOptions.targetLimitMph??cruise.targetMph,t.targetLimitMph??cruise.targetMph),preferRegen:cruiseOptions.preferRegen||t.preferRegen};}}
+// AP2's radar association is derived from the observed lane. On loss of
+// that camera evidence, suppress throttle now rather than waiting for the
+// following radar packet to invalidate its previously clear association.
+// Cruise remains independently engaged, and braking/driver override still
+// take precedence. No scene or actor-state input enters this gate.
+if(visionSafety&&visionRadar&&!visionParking&&vision.evidence?.status!=='visible')cruiseOptions={...cruiseOptions,preventAcceleration:true};
 const pedals=cruise?cruise.update(visionEgo.speed,control,DT,cruiseOptions):control;let applied=applyVisionControl(pedals,control);
 if(visionParking){
  const authority=parkingAuthority({manual:control,mode:visionParkingMode,direction:visionSummonDirection,autoparkState:visionAutopark?.state,hold:visionParkingHold});
