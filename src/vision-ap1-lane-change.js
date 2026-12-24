@@ -31,11 +31,12 @@ export function reassociateCenteredTarget({prior,evidence,priorTime,sourceTime,n
  if(!left||!r)return null;const target={available:true,confidence:Math.min(prior.confidence,lane.confidence),inner:right?left:r,outer:right?r:left,reassociated:true};
  const pose=measuredLanePose(target);return pose&&Math.abs(pose.offset)<.35&&Math.abs(pose.heading)<.07?target:null;
 }
-export function createLaneChangePilot({allowSlowCrossing=false}={}){
+export function createLaneChangePilot({allowSlowCrossing=false,minimumEntryMph=30}={}){
+ const entry=allowSlowCrossing&&minimumEntryMph===22?22:30;
  let active=false,direction=null,started=null,centeredSince=null,lastAt=null,lastSteer=0,gapSince=null,status='Idle',lastFailure=null,lastMeasuredPose=null,lastMeasuredAt=-Infinity;
  function cancel(reason='Take over steering'){active=false;direction=null;started=null;centeredSince=null;lastAt=null;lastSteer=0;gapSince=null;status=reason;}
  function request({direction:side,activeSteering,speed,target,side:nearSide,front,time}){
-  const pose=measuredLanePose(target);if(active||!activeSteering||!['left','right'].includes(side)||!Number.isFinite(time)||!Number.isFinite(speed)||speed*MPH<30||speed*MPH>90||nearSide!=='no-return'||front!=='clear'||target?.partial||!pose||(side==='left'?-pose.offset:pose.offset)<1){status='Lane change unavailable';return false;}
+  const pose=measuredLanePose(target);if(active||!activeSteering||!['left','right'].includes(side)||!Number.isFinite(time)||!Number.isFinite(speed)||speed*MPH<entry||speed*MPH>90||nearSide!=='no-return'||front!=='clear'||target?.partial||!pose||(side==='left'?-pose.offset:pose.offset)<1){status='Lane change unavailable';return false;}
   lastFailure=null;lastMeasuredPose=pose;lastMeasuredAt=time;active=true;direction=side;started=time;lastAt=time;lastSteer=0;gapSince=null;centeredSince=null;status='Changing lane '+side;return true;
  }
  function update({target,side,front,frontReason,frontEvidence,time,speed,sourceTime=time,manualSteer=0}){

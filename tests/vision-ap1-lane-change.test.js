@@ -93,3 +93,10 @@ test('AP2 actual slow cautious final crossing continues only with fresh fully me
  }
  const legacy=createLaneChangePilot();assert(legacy.request(good));assert(legacy.update(sample).takeover);
 });
+test('AP3 simulator can initiate a slower confirmed change only with a clear measured target',()=>{
+ const slow={...good,speed:24/2.23693629};
+ assert(!createLaneChangePilot({allowSlowCrossing:true}).request(slow));
+ const newer=()=>createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});
+ assert(newer().request(slow));
+ for(const patch of [{speed:18/2.23693629},{side:'occupied'},{front:'caution'},{front:'unresolved'},{target:{...slow.target,partial:'inner'}}])assert(!newer().request({...slow,...patch}));
+});
