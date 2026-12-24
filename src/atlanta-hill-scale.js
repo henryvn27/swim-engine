@@ -1,0 +1,18 @@
+// Public exterior approach points in each OSM-aligned landmark frame. 20m
+// DEM cannot resolve individual stairs; this anchors authored steps to local
+// interpolated approach grade rather than burying/floating them by metres.
+// Local x=east and z=south after dominant facade rotation; units metres.
+export const HILL_APPROACH_POINTS=Object.freeze({
+ '42706705':[17.4,7.57], // Bradley bottom of photographed porch stair
+ '42706710':[0,16.0], // Carnegie bottom of monumental southern stair
+ '42706702':[0,15.7], // French southern fanlight-entry stair
+ '42706703':[0,18.2], // Lyman low south approach
+ // Tech Tower has separate street-grade stair treatment pending, since its
+ // existing door geometry is high and multiple entrances face different slopes.
+});
+export function hillApproachBase(id,frame,elevation){
+ const local=HILL_APPROACH_POINTS[String(id)];if(!local)return null;
+ const [x,z]=local,c=Math.cos(frame.angle),s=Math.sin(frame.angle);
+ const h=elevation(frame.x+c*x-s*z,frame.z+s*x+c*z);
+ return Number.isFinite(h)?h:null;
+}
