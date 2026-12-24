@@ -124,6 +124,11 @@ def summarize(a,buildings,ids):
             # calibrate the broad exterior silhouette, not interior layout.
             zones={'51305117':{'northPitched':z<-0.75,'southAnnex':z>0.5},'r7192095:0':{'westernRange':x<-26,'middleRange':(x>=-26)&(x<10),'roofConnector':(x>=10)&(x<24),'easternRange':x>=24}}[id]
             item['publicRoofZones']={k:{'count':int(mask.sum()),'p10p50p90p95p99max':quantile(q[mask,2],[10,50,90,95,99,100])} for k,mask in zones.items()}
+        if id=='184803195':
+            zones={'northwestRoof':(x<-20)&(z<-40),'northCentralRoof':(x>=-20)&(x<10)&(z<-40),'northeastRoof':(x>30)&(z<-40),'northTower':(x>10)&(x<27)&(z<-65),'westWing':(x<-55)&(z>-38),'eastWingNorth':(x>20)&(z>=-38)&(z<20),'eastWingSouth':(x>20)&(z>=20),'northGreenRoof':(x>-45)&(x<0)&(z<-55)}
+            item['historicRoofZones']={k:{'count':int(mask.sum()),'p10p50p90p95p99max':quantile(q[mask,2],[10,50,90,95,99,100])} for k,mask in zones.items()}
+            p=a[(~inside)&(edge<3)&(a[:,3]==2)];u=c*(p[:,0]-fx)+s*(p[:,1]-fz);v=-s*(p[:,0]-fx)+c*(p[:,1]-fz)
+            item['exteriorGroundZones']={k:{'count':int(mask.sum()),'p10p50p90':quantile(p[mask,2],[10,50,90])} for k,mask in {'northStreet':v<-78,'southPublicRoad':v>72,'westStreet':u<-89,'eastTrailSide':u>79,'courtyard':(u>-54)&(u<20)&(v>-39)}.items()}
         results[id]=item
     # Separate public Holland stack: high, isolated class-6 cluster outside
     # the L-shaped building footprint. Confirm measured top and near ground.

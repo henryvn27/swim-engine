@@ -242,3 +242,35 @@ test('source-oriented campus roof planes cover exact composite without holes, ov
  }
  assert.deepEqual(proofs[0],proofs[1],'roof planes are identical at both LODs');
 });
+
+test('Ponce City Market uses measured historic roof plates, actual tower and separate outdoor structures',()=>{
+ const base=274.990777,main=buildings.get('184803195'),court=buildings.get('619595557'),canopy=buildings.get('1365544414'),shed=buildings.get('223977988');
+ assert.equal(ATLANTA_LANDMARKS['184803195'].authoredFoundation,true);assert.equal(ATLANTA_LANDMARKS['1365544414'].openStructure,true);assert.equal(ATLANTA_LANDMARKS['223977988'].openStructure,true);
+ const ray=(m,x,z)=>new THREE.Raycaster(new THREE.Vector3(x,100,z),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0];
+ const local=(b,detail)=>{const m=createAtlantaLandmark(b,()=>0,{detail});m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);return m};
+ for(const detail of ['near','far']){
+  const m=local(main,detail);
+  for(const [x,z,mAbs] of [[-10.5,-63.2,312.98],[-60,0,310.01],[60,25,309.91]])assert.ok(Math.abs(ray(m,x,z).point.y+base-mAbs)<.10);
+  // Courtyard was previously a false 69×46m duplicated lawn block.
+  assert.equal(ray(m,-19,2),undefined);
+  const ys=[],roof=[];m.traverse(o=>{if(!o.isMesh)return;const hex=o.material.color.getHex(),p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){if(hex===0xa83332)ys.push(p.getY(i));if(hex===0xb9c3bd)roof.push(p.getY(i));}});
+  assert.ok(Math.abs(Math.max(...roof)+base-341.08)<.01,'measured tower apex');
+  assert.ok(Math.abs(Math.max(...ys)-Math.min(...ys)-4.8768)<.06,'manufacturer-confirmed overall letter height');
+  const min=new THREE.Box3().setFromObject(m,true).min.y+base;assert.ok(min<270.0,'brick extends to measured street foundation');
+  assert.ok(Math.abs(ray(local(court,detail),0,0).point.y+274.993225-282.40)<.06);
+  const open=local(canopy,detail);assert.ok(Math.abs(ray(open,0,0).point.y+274.611717-284.90)<.02);
+  assert.equal(new THREE.Raycaster(new THREE.Vector3(3,4,20),new THREE.Vector3(0,0,-1)).intersectObject(open,true).length,0,'open canopy below roof');
+  const train=local(shed,detail);assert.ok(Math.abs(ray(train,0,0).point.y+277.120639-290.1)<.02);
+  assert.equal(new THREE.Raycaster(new THREE.Vector3(10,9.0,1.5),new THREE.Vector3(-1,0,0)).intersectObject(train,true).length,0,'raised public shelter is open-sided');
+ }
+});
+
+import {resolveBuildingVolumes} from '../src/atlanta-building-volumes.js';
+import {isSolidBuilding} from '../src/atlanta-building-colliders.js';
+test('Ponce landmarks do not create a second floating tower or block the public open structures',()=>{
+ const main=buildings.get('184803195'),part=buildings.get('335151383');
+ const keep=resolveBuildingVolumes([main,part],new Set(Object.keys(ATLANTA_LANDMARKS))).buildings;
+ assert.deepEqual(keep.map(b=>b.id),['184803195']);
+ assert.equal(isSolidBuilding(buildings.get('1365544414')),false);
+ assert.equal(isSolidBuilding(buildings.get('223977988')),false);
+});
