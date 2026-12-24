@@ -21,7 +21,7 @@ import {optionalCampusTrees} from './atlanta-campus-trees.js';
 import {DistrictLoader} from './atlanta-district-loader.js';
 import modelUrl from './assets/packed-model3-surface-lamps-reviewed.glb?url';
 const places={tech:{x:-680,z:-2454.91,way:'303454543',spawn:{x:-680,z:-2454.91,yaw:Math.atan2(-82.53,1.48)},label:'Georgia Tech · North Avenue'},connector:{x:609.2,z:-217.47,way:'316454382',label:'I-75 / I-85 Downtown Connector'},varsity:{x:-189.63,z:-2517.36,way:'38976991',label:'The Varsity · North Avenue'},varsityParking:{x:-163.1,z:-2465.1,way:'562662277',spawn:{x:-163.1,z:-2465.1,yaw:0},label:'The Varsity · mapped parking entrance'}};
-const search=new URLSearchParams(location.search),streaming=search.get('stream')==='1',ambientRequested=search.get('traffic')==='1'&&!streaming,requested=search.get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
+const search=new URLSearchParams(location.search),streaming=search.get('stream')==='1',ambientRequested=search.get('traffic')==='1',requested=search.get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
 const picker=document.querySelector('#startPlace');picker.value=place;picker.addEventListener('change',()=>{location.search='?place='+picker.value+(streaming?'&stream=1':'')+(ambientRequested?'&traffic=1':'')});
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
 terrain.hillGrid=await fetch('/atlanta-data/hill-lidar-ground-v1.json').then(r=>r.ok?r.json():null).catch(()=>null);
@@ -47,21 +47,25 @@ async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged
 }
 let group=await buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
 function disposeGroup(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...cache.values()].includes(o.material))o.material.dispose()});}
-const modeStatus=startPoint.label+(streaming?' · streaming pilot':ambientRequested?' · casual ambient pilot':' · manual driving');
+const modeStatus=startPoint.label+(streaming&&ambientRequested?' · streamed ambient preview':streaming?' · streaming pilot':ambientRequested?' · casual ambient pilot':' · manual driving');
 let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0,lastPrepMs=0,lastViewWork=null,lastColliderSliceMs=0;
 if(streaming)try{loader=new DistrictLoader(terrain,{canopy:!!canopyPreview,campus:!!campusTreePreview});}catch(e){loadError=String(e);}
 function maybeStream(p,now){
  if(!loader||pendingRegion||now-lastLoadAt<1800||Math.hypot(p.x-runtime.cx,p.z-runtime.cz)<145)return;
  const vx=p.speed>1?p.vx/p.speed:-Math.sin(p.yaw),vz=p.speed>1?p.vz/p.speed:-Math.cos(p.yaw),cx=p.x+vx*105,cz=p.z+vz*105;
  pendingRegion=true;lastLoadAt=now;
- loader.load(cx,cz,runtime.radius).then(async next=>{
+ let ambientRequest=null;try{ambientRequest=ambient?.beginHandoff()??null;}catch(e){swapFailures++;loadError=String(e);pendingRegion=false;return;}
+ loader.load(cx,cz,runtime.radius,ambientRequest).then(async next=>{
   const check=runtime.region.verify(next);if(!check.ok){swapFailures++;loadError=check.reason;return;}
   const prep=performance.now(),view=await buildRegionView(next,next.data,next.scenery,next.canopy,next.campusTrees,true);lastViewWork=view.userData.viewWork;const staged=await runtime.region.stage(next);lastPrepMs=performance.now()-prep;if(!staged.ok){disposeGroup(view);swapFailures++;loadError=staged.reason;return;}lastColliderSliceMs=staged.worstMs;const begin=performance.now();
+  const ambientPlan=ambient?ambient.verifyHandoff(next,visibleAmbient):null;if(ambientPlan&&!ambientPlan.ok){runtime.region.discard(staged);disposeGroup(view);swapFailures++;loadError=ambientPlan.reason;return;}
   const installed=runtime.installPreparedDistrict(staged);
   if(!installed.ok){disposeGroup(view);swapFailures++;loadError=installed.reason;return;}
-  scene.remove(group);disposeGroup(group);group=view;scene.add(group);swapCount++;maxSwapMs=Math.max(maxSwapMs,performance.now()-begin);minWheelContacts=Math.min(minWheelContacts,runtime.pose().wheels.filter(w=>w.contact).length);loadError=null;
+  scene.remove(group);disposeGroup(group);group=view;scene.add(group);
+  if(ambientPlan){ambient.commitHandoff(ambientPlan,next);ambientSignals?.dispose();ambientSignals=null;try{ambientSignals=new AtlantaAmbientSignalView(scene,ambient.controlIndex,runtime,runtime.pose());ambientSignals.update(ambient.traffic.elapsed,true);}catch(e){console.warn('Streamed signal hardware unavailable',e);}}
+  swapCount++;maxSwapMs=Math.max(maxSwapMs,performance.now()-begin);minWheelContacts=Math.min(minWheelContacts,runtime.pose().wheels.filter(w=>w.contact).length);loadError=null;
   document.querySelector('#status').textContent=modeStatus;
- }).catch(e=>{swapFailures++;loadError=String(e)}).finally(()=>{pendingRegion=false});
+ }).catch(e=>{swapFailures++;loadError=String(e)}).finally(()=>{ambient?.cancelHandoff();pendingRegion=false});
 }
 addEventListener('pagehide',()=>loader?.dispose(),{once:true});
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
@@ -93,7 +97,7 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previ
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');
 if(canopyPreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
-document.querySelector('#trafficNote').textContent=ambient?'Local ambient traffic · estimated signal phases; junction behavior experimental.':(streaming?'Streaming manual pilot; ambient traffic disabled.':'Local manual pilot; ambient traffic off.');
+document.querySelector('#trafficNote').textContent=ambient?(streaming?'Streamed traffic preview · estimated signals; verified boundary handoffs.':'Local ambient traffic · estimated signal phases; junction behavior experimental.'):(streaming?'Streaming manual pilot; ambient traffic disabled.':'Local manual pilot; ambient traffic off.');
 document.querySelector('#status').textContent=ambientError?'Ambient preview unavailable · manual driving':modeStatus;
 window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,lastPrepMs,lastViewWork,lastColliderSliceMs,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version],ambientStats:()=>ambient?.stats()??{enabled:false,error:ambientError}};
 requestAnimationFrame(frame);

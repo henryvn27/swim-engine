@@ -8,9 +8,9 @@ export class DistrictLoader {
   this.worker.onerror=err=>{const p=this.pending;if(p){clearTimeout(p.timer);this.pending=null;p.reject(Error(err.message??'district worker failed'));}};
   this.worker.postMessage({kind:'init',terrain,canopy,campus});
  }
- load(cx,cz,radius=720){
+ load(cx,cz,radius=720,ambient=null){
   if(this.pending)throw Error('district load already pending');
-  return new Promise((resolve,reject)=>{const id=++this.id,timer=setTimeout(()=>{if(this.pending?.id===id){this.pending=null;reject(Error('district load timed out'));}},30000);this.pending={id,resolve,reject,timer};this.worker.postMessage({kind:'load',id,cx,cz,radius});});
+  return new Promise((resolve,reject)=>{const id=++this.id,timer=setTimeout(()=>{if(this.pending?.id===id){this.pending=null;reject(Error('district load timed out'));}},30000);this.pending={id,resolve,reject,timer};this.worker.postMessage({kind:'load',id,cx,cz,radius,ambient});});
  }
  dispose(){if(this.pending){clearTimeout(this.pending.timer);this.pending.reject(Error('district loader disposed'));this.pending=null;}this.worker.terminate();}
 }

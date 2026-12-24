@@ -17,8 +17,9 @@ export class AtlantaAmbientPhysics{
     n={body,collider};this.bodies.set(p.id,n);
    }else{n.body.setNextKinematicTranslation(position);n.body.setNextKinematicRotation(rotation);}
   }
-  for(const [id,n] of this.bodies)if(!ids.has(id)){this.world.removeRigidBody(n.body);this.bodies.delete(id);}
+  for(const id of this.bodies.keys())if(!ids.has(id))this.remove(id);
  }
+ remove(id){const n=this.bodies.get(id);if(!n)return false;this.world.removeRigidBody(n.body);return this.bodies.delete(id);}
  dispose(){for(const n of this.bodies.values())this.world.removeRigidBody(n.body);this.bodies.clear();}
 }
 

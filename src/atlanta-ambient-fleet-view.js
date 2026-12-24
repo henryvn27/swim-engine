@@ -35,7 +35,8 @@ export class AtlantaAmbientFleetView{
    car.root.position.set(p.x,p.y+.008,p.z);car.root.rotation.set(p.pitch??0,p.yaw,p.roll??0,'YXZ');
    for(const [id,w] of car.pivots){const support=p.wheels?.find(s=>s.id===id);w.pivot.position.y=w.baseY+(support?.suspension??0);w.pivot.rotation.y=id.endsWith('F')?car.steer:0;w.rolling.rotation.x=-car.distance/w.radius;}
   }
-  for(const [id,car] of this.vehicles)if(!ids.has(id)){this.scene.remove(car.root);for(const m of car.materials)m.dispose();this.vehicles.delete(id);}
+  for(const id of this.vehicles.keys())if(!ids.has(id))this.remove(id);
  }
+ remove(id){const car=this.vehicles.get(id);if(!car)return false;this.scene.remove(car.root);for(const m of car.materials)m.dispose();return this.vehicles.delete(id);}
  dispose(){this.sync([]);this.factory.dispose();}
 }

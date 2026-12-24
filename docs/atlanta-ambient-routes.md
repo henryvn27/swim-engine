@@ -268,3 +268,70 @@ estimated signal timings and kinematic body limitations remain unchanged.
 Signals in the finite traffic pilot are estimated two-axis cycles attached to real connected OSM controls, not a live GDOT timing plan. A natural NPC on North Avenue (mapped signal node 69250373 and approach crossing 3342859579) stopped on red, with its front bumper 0.65 m before the crossing station, then accelerated on green and passed the full junction release station. Actual browser trace and separate observation-camera images showed the active lamps; no debug input controlled the actor.
 
 The first images exposed roadside signal poles landing inside other approach lanes and unpainted mapped crossings where junction fan construction had abstained. Signal bases now search and verify clearance against the actual physical triangle mesh; the same placement is used for static scenery. Mapped ordinary-strip crosswalks are rendered from actual pavement edges; longitudinal road paint stops before connected at-grade signal intersections, and unrelated grade-separated roads remain untouched. Crosswalk style and pole locations are still illustrative, not surveyed. Existing opposing-axis policy and conflict-reservation tests remain separate from the single witnessed vehicle crossing.
+## Explicit streamed ambient preview handoff
+
+The stable streamed manual pilot remains unchanged by default. To test
+traffic across static region boundaries use the separate opt-in query
+atlanta-drive.html?place=tech&stream=1&traffic=1. No production or FSD
+controller integration is implied.
+
+The current static district owns only its ground/obstacle collider handles;
+the ambient session owns distinct kinematic actors and actual scene model
+instances. A streamed swap must not construct a new fleet. It works as a
+bounded transaction:
+
+1. Snapshot each actor's immutable compact route, station and ID, including
+   signal/control events. Suspend replenishment only while this worker
+   request is pending (normal actor movement and safe hidden retirement
+   continue). The worker loads the same ODbL relation records, builds the
+   new route pool and certifies each actor's unchanged remaining route on
+   the new physical road triangles, including source-way presence and
+   compatible signal/junction grouping.
+2. Stage new static ground and obstacles while the player/actors still
+   use the current scene. Immediately before installation, verify the
+   actor still has the same path, has not gone backward, and has all four
+   current tire contacts and fitted body orientation on both old and new
+   surfaces (≤3.5cm height change / ≤0.025 rad fitted angle change).
+   Check the current body hull against new physical obstacle triangles.
+3. If an actor cannot be retained, retire only when farther than 140m
+   AND wholly outside the current camera visibility envelope. Otherwise
+   reject the entire static handoff and retry later. No silent despawn,
+   back-snap, replacement route or missing-ground fallback. Stale worker
+   certificates never enable a swap. A denied swap can delay progress
+   near the finite region limit: this is intentionally conservative.
+4. Install verified static colliders in the same synchronous frame, preserve
+   all retained actor/body/collider IDs, model objects, route stations,
+   traffic clock and junction reservations. Switch only the active road
+   support reference and prevalidated offscreen spawn pool. Rebuild the
+   ambient signal hardware using the same unreset world clock. No new
+   actor appears on screen during the swap.
+
+CPU proof: start at the actual Tech pilot, drive 92m east, then stage the
+adjacent physical district centered at (−430,−2460), 250.05m center shift,
+radius720. All eight active remaining routes and six new pool paths
+verified on actual next mesh (worker-equivalent prep approximately
+243–402ms, outside the main-thread staging step in the preview).
+Actors continued 0.35–7m forward during static collider staging. At install
+all eight route stations, model object references, Rapier body and
+collider handles, exact body position/quaternion, and player pose remained
+unchanged. Signal clock and reservation object unchanged. Continued
+20sec after swap: 8 visible bodies and models, five hidden replacements
+total, four signal stops, eleven junction passes, zero axle faults,
+overlapping actors or player contacts. Adversarial tests require
+visible/near unsupported actors to block handoff, permit far-hidden
+retirement, reject stale or replaced paths, reject changed wheel height,
+and reject newly overlapping static obstacle triangles.
+
+Actual browser assembled regression, multiple long-distance swaps,
+visual signal head handoffs, and larger boundary/turn-around cases are
+still required before enabling traffic by default in streamed driving.
+
+Read-only local browser QA uses ambientStats().lastHandoff:
+retainedIds / retiredIds and continuity counts for actors, bodies,
+colliders and models; maxPoseDelta, maxRotationDelta, maxStationDelta,
+maxWheelHeightDelta, maxFitYDelta, maxFitAngleDelta, clockDelta and
+reservationsPreserved. Cumulative handoffs, handoffRetirements,
+handoffBlocked, replenishedAfterHandoff and supportFaults are separate.
+The actual CPU fixture recorded all eight continuity counts, all seven
+numeric deltas exactly zero, preserved reservations, and three further
+offscreen replacements after the first district swap.

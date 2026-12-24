@@ -22,22 +22,29 @@ export function checkAmbientAxles(path,roadGround,wheels,{diagnostic=null}={}){
  const startPose=ambientLanePose(path,first),endPose=ambientLanePose(path,last);
  const points=[{pos:point(startPose),distance:0,speed:startPose.speedLimit,r:{way:startPose.sourceWay}},...path.points.filter(p=>p.distance>first&&p.distance<last).map(p=>({...p,distance:p.distance-first})),{pos:point(endPose),distance:last-first,speed:0,r:{way:endPose.sourceWay}}];
  for(let i=points.length-2;i>=0;i--)points[i].speed=Math.min(points[i].speed,Math.sqrt(points[i+1].speed**2+4.8*(points[i+1].distance-points[i].distance)));
- const final={...path,points,distance:last-first},support=p=>ambientWheelSupport(p,roadGround,wheels);
+ const final={...path,points,distance:last-first};
+ return verifyAmbientPathRange(final,roadGround,wheels,{diagnostic})?final:null;
+}
+// Validate an unchanged final path from the supplied station through its
+// end. Never re-trim/mutate the actor's station or orientation at a region
+// handoff. The first partial segment uses its original interval tangent.
+export function verifyAmbientPathRange(path,roadGround,wheels,{fromStation=0,diagnostic=null}={}){
+ const points=path.points,first=Math.max(0,Math.min(path.distance,fromStation)),support=p=>ambientWheelSupport(p,roadGround,wheels);
+ if(!support(ambientLanePose(path,first)))return false;
  let previous=null;
  for(let i=1;i<points.length;i++){
-  const a=points[i-1],b=points[i],mid=ambientLanePose(final,(a.distance+b.distance)/2),from={...mid,x:a.pos[0],y:a.pos[1],z:a.pos[2]},to={...mid,x:b.pos[0],y:b.pos[1],z:b.pos[2]};
-  // Check the final trimmed shape, not the original pre-trim interval.
-  // No untested yaw discontinuity under an axle at a bend.
+  const a=points[i-1],b=points[i];if(b.distance<first)continue;
+  const start=Math.max(a.distance,first),mid=ambientLanePose(path,(a.distance+b.distance)/2),t=(start-a.distance)/Math.max(.000001,b.distance-a.distance),pos=a.pos.map((v,j)=>v+(b.pos[j]-v)*t),from={...mid,x:pos[0],y:pos[1],z:pos[2]},to={...mid,x:b.pos[0],y:b.pos[1],z:b.pos[2]};
   if(previous){const delta=Math.atan2(Math.sin(from.yaw-previous.yaw),Math.cos(from.yaw-previous.yaw)),pitchDelta=from.pitch-previous.pitch,n=Math.max(1,Math.ceil(Math.max(Math.abs(delta),Math.abs(pitchDelta))/.025));let lastPose=previous;
-   for(let j=1;j<=n;j++){const p={...from,yaw:previous.yaw+delta*j/n,pitch:previous.pitch+pitchDelta*j/n};if(!support(p)){diagnostic?.({station:a.distance,kind:'rotation-support',pose:p});return null;}
-    for(const w of wheels){const sweep=sweptWheelCoverage(roadGround,ambientWheelPoint(lastPose,w),ambientWheelPoint(p,w));if(!sweep.ok){diagnostic?.({station:a.distance,kind:'rotation-sweep',wheel:w.id,...sweep});return null;}}
+   for(let j=1;j<=n;j++){const p={...from,yaw:previous.yaw+delta*j/n,pitch:previous.pitch+pitchDelta*j/n};if(!support(p)){diagnostic?.({station:a.distance,kind:'rotation-support',pose:p});return false;}
+    for(const w of wheels){const sweep=sweptWheelCoverage(roadGround,ambientWheelPoint(lastPose,w),ambientWheelPoint(p,w));if(!sweep.ok){diagnostic?.({station:a.distance,kind:'rotation-sweep',wheel:w.id,...sweep});return false;}}
     lastPose=p;
    }
   }
   const checked=sweptAxles(roadGround,wheels,from,to,support);
-  if(!checked.ok){diagnostic?.({station:a.distance,end:b.distance,way:mid.sourceWay,kind:'linear-sweep',...checked});return null;}
+  if(!checked.ok){diagnostic?.({station:start,end:b.distance,way:mid.sourceWay,kind:'linear-sweep',...checked});return false;}
   previous=to;
  }
- return final;
+ return true;
 }
 const point=p=>[p.x,p.y,p.z];
