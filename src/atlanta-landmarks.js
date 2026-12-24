@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '536717630':{name:'Coca-Cola North Avenue Tower',height:122.8,model:'cocaColaNorth',heightSource:'Company 2011 official release gives 122.8m tower; 29 stories from corporate careers location; 2024 Fulton orthophoto and published architectural exterior views'},
  '25559294':{name:'Historic DeKalb Courthouse',height:16.2,model:'decaturCourthouse',heightSource:'estimated from NPS architectural description and public exterior photographs'},
  '184803195':{name:'Ponce City Market',height:66.09,model:'ponceCityMarket',heightSource:'2018-19 USGS classified tower apex341.08m above coarse base274.99m; north roof312.65m; east/west roof309.7m; sign designer 16ft',authoredFoundation:true},
  '619595557':{name:'Ponce City Market • public courtyard lawn and retail roof',height:7.65,model:'pcmCourtyard',heightSource:'USGS roof median282.32m, p99 282.61m above coarse base274.99m; 2024 aerial distinct turf rectangle'},
@@ -1544,7 +1545,53 @@ function guggenheim(m,f){
  for(let j=0;j<31;j++)m.box(-10.8+j*.72,12.59,z+.12,.25,.17,.22,stone);hillMortar(m,r,.15,10.65,0xb38d77,.19);}
 }
 
-const models={bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Public street-facing architectural mass: 1979 FABRAP granite tower.
+// Company reports 122.8m height; photos distinguish an inset dark glazing
+// grid, deeply relieved granite piers and diagonal projecting corner spine.
+// Original geometric text, no reproduced trademark script, photos or interiors.
+function cocaColaNorth(m,f){
+ const granite=0xb4aca0,light=0xc2b9a9,shade=0x998e81,glass=0x39454c,roof=0xb9b4a8,red=0x933637;
+ const r=f.ring,inner=r.map(([x,z])=>[x*.958,z*.958]),bodyTop=114.6,roofTop=118.1,base=3.3;
+ m.prism(r,0,base,granite);m.prism(inner,base,bodyTop-base,glass);
+ m.prism(r,bodyTop,roofTop-bodyTop,light);
+ const gridLevels=26,floor=(bodyTop-base)/gridLevels;
+ // Four long exterior elevations. Continuous structural granite lattice
+ // outlines the real deep glazing pockets; same bay rhythm at both LODs.
+ edges(r,(a,b,len,n,index)=>{
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=-Math.atan2(dz,dx);
+  const box=(t,y,w,h,d,col,offset=-d/2)=>m.box(a[0]+dx*t+n[0]*offset,y,a[1]+dz*t+n[1]*offset,w,h,d,col,angle);
+  if(len>29){
+   const bays=Math.round(len/3.05),margin=.58,span=len-2*margin,bay=span/bays;
+   for(let j=0;j<=bays;j++)box(margin+j*bay,base,.62,bodyTop-base,.88,granite);
+   for(let k=0;k<=gridLevels;k++){const y=base+k*floor;box(len/2,y-.05,len,.86,.94,light);if(m.near&&k<gridLevels)box(len/2,y+.86,len,.055,.19,shade,-.06);}
+   if(m.near)for(let k=0;k<gridLevels;k++)for(let j=0;j<bays;j++){const t=margin+(j+.5)*bay;const pt=(u,v)=>[a[0]+dx*u-n[0]*.90,v,a[1]+dz*u-n[1]*.90],y=base+k*floor+1.01,p=pt(t-.047,y),q=pt(t+.047,y),r=pt(t+.047,y+floor-1.24),s=pt(t-.047,y+floor-1.24);m.faces([p,q,r,p,r,s],0x727b7b);}
+   // Simple red geometric wordmark approximates the upper sign's presence,
+   // without reproducing the actual proprietary script or graphic.
+   const cx=(a[0]+b[0])/2+n[0]*.11,cz=(a[1]+b[1])/2+n[1]*.11;
+   const word='COCA-COLA',h=1.65,advance=1.25;
+   for(let j=0;j<word.length;j++){
+    const gl=word[j]==='-'?[[.1,.48,.9,.48]]:glyph[word[j]]??[],u=(j-(word.length-1)*.5)*advance;
+    // Exterior viewer's right vector is (n.z,-n.x).
+    for(const [x0,y0,x1,y1] of gl){const p=(u0,v)=>[cx+n[1]*(u+(u0-.5)*.95),115.8+v*h,cz-n[0]*(u+(u0-.5)*.95)];m.beam(p(x0,y0),p(x1,y1),.11,red);}
+   }
+  }else{
+   // Short corner return faces are granite or inset dark window strips.
+   // Keep visible diagonal spine/notches, not a generic rectangular slab.
+   const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],diagonal=Math.abs(dx)>.4&&Math.abs(dz)>.4;
+   if(!diagonal&&len>4.5){box(len/2,base,len,bodyTop-base,.40,granite);return;}
+   if(diagonal){for(let k=0;k<=gridLevels;k++){const y=base+k*floor,pt=(t,h)=>[a[0]+dx*t-n[0]*.13,h,a[1]+dz*t-n[1]*.13];m.faces([pt(0,y),pt(len,y),pt(len,y+.62),pt(0,y),pt(len,y+.62),pt(0,y+.62)],shade);}}
+   else box(len/2,base,len,bodyTop-base,.52,granite);
+  }
+ });
+ // The independently recognizable projecting spine is visible above roof at
+ // mapped northwest and southeast notched corners. Keep all geometry
+ // within OSM exterior silhouette, no rooftop equipment reconstructed.
+ const corners=[r.slice(4,9),r.slice(16,21)];
+ for(const q of corners)m.prism(q,base,122.8-base,granite);
+ // Neutral exterior roof exists as one cap; no private operational detail.
+ m.prism(inner,roofTop-.12,.15,roof);
+}
+const models={cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

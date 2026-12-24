@@ -274,3 +274,16 @@ test('Ponce landmarks do not create a second floating tower or block the public 
  assert.equal(isSolidBuilding(buildings.get('1365544414')),false);
  assert.equal(isSolidBuilding(buildings.get('223977988')),false);
 });
+
+test('Coca-Cola tower preserves measured crown spine and actual deep granite facade relief',()=>{
+ const b=buildings.get('536717630'),f=landmarkFrame(b.ring),r=f.ring;
+ const signedArea=r.reduce((s,a,i)=>s+a[0]*r[(i+1)%r.length][1]-a[1]*r[(i+1)%r.length][0],0);
+ const a=r[1],c=r[2],len=Math.hypot(c[0]-a[0],c[1]-a[1]),dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len,n=[dz*Math.sign(signedArea),-dx*Math.sign(signedArea)],bay=(len-1.16)/Math.round(len/3.05),y=3.3+((114.6-3.3)/26)*.55;
+ const bary=(q)=>q.reduce((p,v)=>[p[0]+v[0]/q.length,p[1]+v[1]/q.length],[0,0]);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail}),ray=new THREE.Raycaster();m.updateMatrixWorld(true);
+  function facade(t){const from=m.localToWorld(new THREE.Vector3(a[0]+dx*t+n[0]*8,y,a[1]+dz*t+n[1]*8)),to=m.localToWorld(new THREE.Vector3(a[0]+dx*t,y,a[1]+dz*t));ray.set(from,to.sub(from).normalize());return ray.intersectObject(m,true)[0];}
+  const pier=facade(.58+4*bay),window=facade(.58+4.5*bay);assert.equal(pier.object.material.color.getHex(),0xb4aca0);assert.ok(window.distance-pier.distance>.7,'window recess');
+  for(const [p,h] of [[[0,0],118.13],[bary(r.slice(5,8)),122.8],[bary(r.slice(17,20)),122.8]]){ray.set(m.localToWorld(new THREE.Vector3(p[0],130,p[1])),new THREE.Vector3(0,-1,0));assert.ok(Math.abs(ray.intersectObject(m,true)[0].point.y-h)<.01);}
+ }
+});
