@@ -16,7 +16,7 @@ const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/at
 const canopyPreview=await optionalLocalCanopy();
 const [data,scenery,canopy]=await Promise.all([store.around(startPoint.x,startPoint.z,1050),sceneryStore.around(startPoint.x,startPoint.z,1050),canopyPreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[]]);
 const styles=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
-const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,way:startPoint.way,radius:720,carId:'tesla'});
+const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,controls:data.controls,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,way:startPoint.way,radius:720,carId:'tesla'});
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a4bed1');scene.fog=new THREE.FogExp2('#a4bed1',.0017);const sky=makeSky();scene.add(sky);
 scene.add(new THREE.HemisphereLight('#edf4ff','#7a8271',2.2));const sun=new THREE.DirectionalLight('#fff3dc',2.2);sun.position.set(-3500,5500,-1400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);

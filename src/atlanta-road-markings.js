@@ -9,6 +9,7 @@ function segment(piece,f0,f1,c,half){
  return [...a,...b,...d,...d,...b,...e];
 }
 export function roadMarkings(piece){
+ if(piece.junction)return piece.paint;
  const {spec,highway,length,station}=piece;
  if(!spec||length<=0||!highway||!(/^(motorway|trunk|primary|secondary|tertiary)/.test(highway)))return [];
  const marks=[],layout=piece.laneLayout;

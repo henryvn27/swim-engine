@@ -1,0 +1,120 @@
+// Construct at-grade intersections only from shared OSM motor-road nodes.
+// Approaches and the intersection reuse identical mouth-edge vertices, so
+// the visible road and wheel collider are one continuous paved surface.
+import {grade,laneSpec} from './atlanta-world-geometry.js';
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const unit=(a,b)=>{let d=dist(a,b);return [(b[0]-a[0])/d,(b[1]-a[1])/d]};
+const eligible=r=>grade(r.tags).layer===0&&(!r.tags.bridge||r.tags.bridge==='no')&&(!r.tags.tunnel||r.tags.tunnel==='no')&&!/motorway|_link/.test(r.tags.highway??'')&&r.tags.junction!=='roundabout';
+const angle=(d)=>Math.atan2(d[1],d[0]);
+const signedArea=(a,b,c)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
+const tri=(a,b,c)=>signedArea(a,b,c)<0?[...a,...b,...c]:[...a,...c,...b];
+function rowAt(p,s){
+ const t=clamp((s-p.station)/p.length,0,1),v=p.vertices;
+ return [mix(v.slice(0,3),v.slice(6,9),t),mix(v.slice(3,6),v.slice(15,18),t)];
+}
+function slice(p,a,b){
+ const [l0,r0]=rowAt(p,a),[l1,r1]=rowAt(p,b),f=(a-p.station)/p.length,t=(b-p.station)/p.length;
+ const laneLayout=p.laneLayout?{...p.laneLayout,start:Object.fromEntries(['left','right'].map(k=>[k,p.laneLayout.start[k]+(p.laneLayout.end[k]-p.laneLayout.start[k])*f])),end:Object.fromEntries(['left','right'].map(k=>[k,p.laneLayout.start[k]+(p.laneLayout.end[k]-p.laneLayout.start[k])*t]))}:null;
+ return {...p,laneLayout,station:a,length:b-a,centre:[(l0[0]+r0[0]+l1[0]+r1[0])/4,(l0[2]+r0[2]+l1[2]+r1[2])/4],vertices:[...l0,...r0,...l1,...l1,...r0,...r1]};
+}
+export function junctionSurfaceHeight(junction,x,z){
+ const vertices=junction.vertices;
+ for(let i=0;i<vertices.length;i+=9){const a=vertices.slice(i,i+3),b=vertices.slice(i+3,i+6),c=vertices.slice(i+6,i+9),den=signedArea(a,b,c);if(Math.abs(den)<1e-6)continue;
+  const q=[x,0,z],u=signedArea(q,b,c)/den,v=signedArea(a,q,c)/den,w=1-u-v;
+  if(Math.min(u,v,w)>=-.00001)return u*a[1]+v*b[1]+w*c[1];}
+ return null;
+}
+export function joinRoadJunctions(roads,pieces,controls=[]){
+ const nodes=new Map(),byRoad=new Map(),stations=new Map(),crossingByNode=new Map(controls.map(c=>[String(c.id),c]));
+ for(const p of pieces){if(!byRoad.has(p.roadId))byRoad.set(p.roadId,[]);byRoad.get(p.roadId).push(p);}
+ for(const r of roads){let s=0;const ss=[];for(let i=0;i<r.points.length;i++){if(i)s+=dist(r.points[i-1],r.points[i]);ss.push(s)}stations.set(r.id,ss);
+  for(let i=0;i<r.points.length;i++){const id=String(r.nodes[i]);if(!nodes.has(id))nodes.set(id,[]);nodes.get(id).push({r,i,s:ss[i],point:r.points[i],total:s});}
+ }
+ const proposed=[];
+ for(const [id,rows] of nodes){
+  const arms=[];
+  for(const q of rows)for(const sign of [-1,1]){
+   const n=q.i+sign;if(n<0||n>=q.r.points.length)continue;const next=q.r.points[n];if(dist(q.point,next)<.02)continue;
+   arms.push({...q,sign,d:unit(q.point,next),width:laneSpec(q.r.tags).width});
+  }
+  if(arms.length<3||arms.length>6||arms.some(a=>!eligible(a.r))||arms.every(a=>a.r.tags.highway==='service'))continue;
+  arms.sort((a,b)=>angle(a.d)-angle(b.d));let minGap=2*Math.PI;
+  for(let i=0;i<arms.length;i++)minGap=Math.min(minGap,(angle(arms[(i+1)%arms.length].d)-angle(arms[i].d)+2*Math.PI)%(2*Math.PI));
+  // Acute channelized merges deserve their own geometry. Do not invent a
+  // broad junction plate spanning an ambiguous traffic island.
+  if(minGap<Math.PI/4)continue;
+  let radius=Math.max(...arms.map(a=>a.width/2))/Math.tan(minGap/2)+1.4;
+  // Include mapped perimeter crosswalks close to the junction, then end
+  // longitudinal lane paint beyond them. Do not stretch to distant crossings.
+  for(const a of arms){const ss=stations.get(a.r.id);for(let i=0;i<ss.length;i++){
+   const dx=ss[i]-a.s,t=crossingByNode.get(String(a.r.nodes[i]))?.tags;
+   if(Math.sign(dx)===a.sign&&Math.abs(dx)<=18&&t?.highway==='crossing'&&t.crossing!=='unmarked'&&t['crossing:markings']!=='no')radius=Math.max(radius,Math.abs(dx)+1.5);
+  }}
+  if(radius>23||arms.some(a=>a.sign>0?a.total-a.s<radius+.08:a.s<radius+.08))continue;
+  proposed.push({id,point:rows[0].point,arms,radius});
+ }
+ // Do not merge adjacent short intersections into an invented super-junction.
+ // Deterministic highest-degree/traffic-signal priority; remaining close
+ // junctions retain their prior strips rather than creating a gap.
+ const cuts=new Map(),junctions=[];
+ proposed.sort((a,b)=>b.arms.length-a.arms.length||Number(crossingByNode.get(b.id)?.tags.highway==='traffic_signals')-Number(crossingByNode.get(a.id)?.tags.highway==='traffic_signals')||a.id.localeCompare(b.id));
+ const sample=(r,s)=>{const p=(byRoad.get(r.id)??[]).find(p=>s>=p.station-1e-5&&s<=p.station+p.length+1e-5);return p&&!p.structure&&!p.tunnel?rowAt(p,s):null};
+ for(const j of proposed){const mouths=[],ranges=[],centerHeights=[];
+  let bad=false;
+  for(const a of j.arms){
+   const target=a.s+a.sign*j.radius,range=[Math.min(a.s,target),Math.max(a.s,target)];
+   if((cuts.get(a.r.id)??[]).some(c=>range[0]<c[1]+.05&&range[1]>c[0]-.05)){bad=true;break}
+   const ends=sample(a.r,target),center=sample(a.r,a.s);
+   if(!ends||!center){bad=true;break}
+
+   // If a road curves so sharply that its mouth crosses another, retain
+   // its original strips. The fan is intended for genuine ordinary streets.
+   mouths.push({a,target,ends});ranges.push({road:a.r.id,range});centerHeights.push((center[0][1]+center[1][1])/2);
+  }
+  if(bad)continue;
+  const center=[j.point[0],centerHeights.reduce((s,v)=>s+v,0)/centerHeights.length,j.point[1]];
+  if(Math.max(...centerHeights)-Math.min(...centerHeights)>.10)continue;
+  const rim=mouths.flatMap((m,i)=>m.ends.map(v=>({v,i,angle:angle([v[0]-center[0],v[2]-center[2]])}))).sort((a,b)=>a.angle-b.angle);
+  if(mouths.some((_,i)=>{const inds=rim.flatMap((r,k)=>r.i===i?[k]:[]);return inds.length!==2||!(inds[1]-inds[0]===1||inds[0]===0&&inds[1]===rim.length-1)}))continue;
+  const vertices=[],boundaryEdges=[];
+  for(let i=0;i<rim.length;i++){const a=rim[i],b=rim[(i+1)%rim.length];vertices.push(...tri(center,a.v,b.v));if(a.i!==b.i)boundaryEdges.push([a.v,b.v]);}
+  const paint=[],marked=new Set();
+  for(const m of mouths){
+   const a=m.a,ss=stations.get(a.r.id);
+   for(let i=0;i<ss.length;i++){
+    const s=ss[i],node=String(a.r.nodes[i]),control=crossingByNode.get(node),tag=control?.tags??{};
+    if(marked.has(node)||Math.abs(s-a.s)<1||Math.sign(s-a.s)!==a.sign||Math.abs(s-a.s)>j.radius-.75)continue;
+    const crossing=tag.highway==='crossing'&&tag.crossing!=='unmarked'&&tag['crossing:markings']!=='no'&&tag.crossing!=='no';
+    const spec=laneSpec(a.r.tags),incoming=spec.oneWay===-a.sign;
+    const stop=tag.highway==='stop'&&incoming;
+    if(!crossing&&!stop)continue;
+    // Mapping locates the crosswalk; paint style is a modeled pair of lines
+    // unless source specifically says zebra. No fictional stop bars.
+    const zebra=crossing&&(tag.crossing==='zebra'||/zebra|ladder/.test(tag['crossing:markings']??''));
+    const offsets=zebra?[0]:crossing?[-.75,.75]:[0],depth=zebra?.8:.13,mark=[];
+    for(const offset of offsets){const l=sample(a.r,s+offset-depth),r=sample(a.r,s+offset+depth);if(!l||!r)continue;
+     const n=Math.ceil(Math.hypot(l[1][0]-l[0][0],l[1][2]-l[0][2])/.45);
+     for(let i=0;i<n;i++){
+      if(zebra&&i%2)continue;
+      const a=.018+.964*i/n,b=.018+.964*(i+1)/n;
+      const corners=[mix(l[0],l[1],a),mix(l[0],l[1],b),mix(r[0],r[1],a),mix(r[0],r[1],b)];
+      let usable=true;for(const v of corners){const h=junctionSurfaceHeight({vertices},v[0],v[2]);if(h==null){usable=false;break}v[1]=h+.026}
+      if(usable)mark.push(...tri(corners[0],corners[1],corners[2]),...tri(corners[1],corners[3],corners[2]));
+     }
+    }
+    if(mark.length){paint.push({colour:'white',vertices:mark,node,kind:crossing?'mapped-crosswalk':'mapped-stop-line'});marked.add(node);}
+   }
+  }
+  for(const {road,range} of ranges){if(!cuts.has(road))cuts.set(road,[]);cuts.get(road).push(range)}
+  junctions.push({junction:true,junctionId:j.id,roadId:'junction:'+j.id,way:null,highway:'junction',centre:j.point,width:j.radius*2,vertices,layer:0,structure:null,paint,boundaryEdges,mouths:mouths.map(m=>({roadId:m.a.r.id,station:m.target,ends:m.ends}))});
+ }
+ const result=[];
+ for(const p of pieces){const ranges=cuts.get(p.roadId);if(!ranges?.length){result.push(p);continue}
+  let intervals=[[p.station,p.station+p.length]];
+  for(const [a,b] of ranges)intervals=intervals.flatMap(([u,v])=>b<=u||a>=v?[[u,v]]:[...(a>u?[[u,a]]:[]),...(b<v?[[b,v]]:[])]);
+  for(const [a,b] of intervals)if(b-a>1e-5)result.push(a===p.station&&b===p.station+p.length?p:slice(p,a,b));
+ }
+ return {pieces:result,junctions};
+}

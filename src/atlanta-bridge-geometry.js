@@ -22,7 +22,7 @@ export function buildBridgeGeometry(pieces,elevation){
  const ground=[],solid=[],batches=new Map(),supports=[],spans=new Map(),bucket=new Map();
  const add=(color,v,physics='solid')=>{if(!batches.has(color))batches.set(color,[]);batches.get(color).push(...v);if(physics==='solid')solid.push(...v);if(physics==='ground')ground.push(...v)};
  // Index lower road strips so a pier or retaining wall cannot occupy traffic.
- for(const p of pieces){const [l0,r0,l1,r1]=edges(p),a=mix(l0,r0,.5),b=mix(l1,r1,.5);
+ for(const p of pieces){if(p.junction)continue;const [l0,r0,l1,r1]=edges(p),a=mix(l0,r0,.5),b=mix(l1,r1,.5);
   for(let x=Math.floor((Math.min(a[0],b[0])-p.width/2-2)/24);x<=Math.floor((Math.max(a[0],b[0])+p.width/2+2)/24);x++)
    for(let z=Math.floor((Math.min(a[2],b[2])-p.width/2-2)/24);z<=Math.floor((Math.max(a[2],b[2])+p.width/2+2)/24);z++){
     let k=x+','+z;if(!bucket.has(k))bucket.set(k,[]);bucket.get(k).push({p,a,b})
@@ -35,6 +35,7 @@ export function buildBridgeGeometry(pieces,elevation){
   }return true;
  }
  for(const p of pieces){
+  if(p.junction)continue;
   const [l0,r0,l1,r1]=edges(p);
   if(!p.structure){
    // Approach walls are only built alongside an actually elevated fill and

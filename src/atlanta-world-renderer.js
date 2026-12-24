@@ -8,7 +8,8 @@ import {roofProfile} from './atlanta-building-roof.js';
 import {createAtlantaLandmark,ATLANTA_LANDMARKS} from './atlanta-landmarks.js';
 import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {buildBridgeGeometry,bridgeSurfaceHeight} from './atlanta-bridge-geometry.js';
-import {ribbon} from './atlanta-world-geometry.js';
+import {junctionSurfaceHeight} from './atlanta-road-junctions.js';
+import {ribbon,grade} from './atlanta-world-geometry.js';
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,varsityFrontageContains} from './atlanta-varsity-site.js';
@@ -21,16 +22,16 @@ function land(cx,cz,r=1000,spacing=12){
 }
 function surfaceAndPaint(data,g,cx,cz,prebuilt=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
- const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths}).nearby(cx,cz,radius),batches=new Map();
+ const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
- for(const piece of pieces){const color=/^(motorway|trunk)/.test(piece.highway)?'#42474a':piece.highway==='service'?'#797a76':'#636664';add(color,piece.vertices,0);add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
- const structures=pieces.filter(p=>p.structure),bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);
+ for(const piece of pieces){const color=(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?'#797a76':'#636664';add(color,piece.vertices,0);add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+ const junctions=pieces.filter(p=>p.junction),structures=pieces.filter(p=>p.structure),bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);
  add('#b5b3a8',frontage.sidewalk);add('#777871',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
  for(const r of data.paths){if(!r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius))continue;const pathPoints=[r.points[0]];
  for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));for(let j=1;j<=n;j++)pathPoints.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}
- const v=ribbon(pathPoints,r.tags.highway==='cycleway'?2.3:1.6);for(let i=0;i<v.length;i+=3)v[i+1]=(bridgeSurfaceHeight(structures,v[i],v[i+2],r.tags)??elev(v[i],v[i+2])??0)+.04;const kept=[];for(let i=0;i<v.length;i+=9){const x=(v[i]+v[i+3]+v[i+6])/3,z=(v[i+2]+v[i+5]+v[i+8])/3;if(!varsityFrontageContains(x,z))kept.push(...v.slice(i,i+9));}add('#aaa99e',kept);}
+ const v=ribbon(pathPoints,r.tags.highway==='cycleway'?2.3:1.6);for(let i=0;i<v.length;i+=3)v[i+1]=(bridgeSurfaceHeight(structures,v[i],v[i+2],r.tags)??elev(v[i],v[i+2])??0)+.04;const kept=[];for(let i=0;i<v.length;i+=9){const x=(v[i]+v[i+3]+v[i+6])/3,z=(v[i+2]+v[i+5]+v[i+8])/3;if(!varsityFrontageContains(x,z)&&!(grade(r.tags).layer===0&&junctions.some(j=>Math.hypot(x-j.centre[0],z-j.centre[1])<j.width&&junctionSurfaceHeight(j,x,z)!=null)))kept.push(...v.slice(i,i+9));}add('#aaa99e',kept);}
  for(const [c,v] of batches)if(v.length)g.add(triangles(v,c));
  return pieces.length;
 }

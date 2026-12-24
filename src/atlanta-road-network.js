@@ -1,4 +1,5 @@
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
+import {joinRoadJunctions} from './atlanta-road-junctions.js';
 import {buildLaneLayouts,laneLayoutAt} from './atlanta-lane-layout.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const key=(x,z,s)=>Math.floor(x/s)+','+Math.floor(z/s);
@@ -203,7 +204,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths
  const offsets=new Map();for(const [id,h] of height)offsets.set(id,h-base.get(id));
  return {offsets,coords,height,samples,spans:new Map([...byRoad].map(([id,v])=>[id,v.spans])),crossings:constraints};
 }
-export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[]}={}){
+export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[],controls=[]}={}){
  const p=profiles??buildGradeProfiles(roads,{elevation,paths}),{offsets,coords}=p;
  const pieces=[],tiles=new Map(),laneLayouts=buildLaneLayouts(roads);
  const insert=(piece)=>{
@@ -250,15 +251,16 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=
     const centre=xy(a.point,b.point,m),structure=spans.find(s=>st>=s.start-.001&&st<=s.end+.001);
     const layoutAt=u=>layoutRows?{left:mix(layoutRows[i-1].left,layoutRows[i].left,u),right:mix(layoutRows[i-1].right,layoutRows[i].right,u)}:null;
     const laneLayout=layout?{start:layoutAt(f),end:layoutAt(t),laneWidth:layout.step}:null;
-    insert({laneLayout,way:r.osmWay,roadId:r.id,tunnel:hasTunnel(r)||relativeLayer(r)<0,layer:relativeLayer(r),highway:r.tags.highway,spec,station:mix(a.station,b.station,f),length:len*(t-f),vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre,width,structure:structure??null,terrainGap:heightAt(m)-(elevation(...centre)??heightAt(m))});
+    pieces.push({laneLayout,way:r.osmWay,roadId:r.id,tunnel:hasTunnel(r)||relativeLayer(r)<0,layer:relativeLayer(r),highway:r.tags.highway,spec,station:mix(a.station,b.station,f),length:len*(t-f),vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre,width,structure:structure??null,terrainGap:heightAt(m)-(elevation(...centre)??heightAt(m))});
    }
   }
  }
+ const joined=joinRoadJunctions(roads,pieces,controls);pieces.length=0;tiles.clear();for(const piece of [...joined.pieces,...joined.junctions])insert(piece);
  function nearby(x,z,radius=128){const ids=new Set();for(let i=Math.floor((x-radius)/tileSize);i<=Math.floor((x+radius)/tileSize);i++)for(let j=Math.floor((z-radius)/tileSize);j<=Math.floor((z+radius)/tileSize);j++)for(const id of tiles.get(i+','+j)||[])ids.add(id);return [...ids].map(i=>pieces[i]).filter(p=>dist([x,z],p.centre)<=radius+p.width+step)}
- return {pieces,tiles,nearby,offsets,coords,tileSize,profiles:p};
+ return {pieces,tiles,nearby,offsets,coords,tileSize,profiles:p,junctions:joined.junctions};
 }
 export function mergeSurfaceTriangles(pieces){
- const vertices=new Float32Array(pieces.length*18),indices=new Uint32Array(pieces.length*6);
- for(let i=0;i<pieces.length;i++){vertices.set(pieces[i].vertices,i*18);for(let k=0;k<6;k++)indices[i*6+k]=i*6+k}
+ const vertices=new Float32Array(pieces.reduce((sum,p)=>sum+p.vertices.length,0)),indices=Uint32Array.from({length:vertices.length/3},(_,i)=>i);
+ let i=0;for(const p of pieces){vertices.set(p.vertices,i);i+=p.vertices.length}
  return {vertices,indices};
 }
