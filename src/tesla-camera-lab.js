@@ -22,7 +22,7 @@ export function localOrientation(config){
 export function verticalFov(horizontal,aspect){return T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(horizontal)/2)/aspect));}
 export class TeslaCameraLab{
  constructor(panel,{sensorIds=null,perceptionIds=['front-main']}={}){
-  this.perceptionIds=new Set(perceptionIds);this.roadPerceptionIds=new Set(perceptionIds);this.summonViewDirection=null;this.summonFrame=null;this.summonNext=0;this.summonObservation=null;this.leadOverlayDetector=null;this.leadOverlayKey=null;this.leadObservations=[];this.parkingMode=false;this.parkingSide=null;this.parkingObserver=null;this.parkingObservations=new Map();this.parkingDisplayObservations=new Map();this.parkingNext=0;this.parkingPrimaryNext=0;this.parkingIndex=0;this.sideObserver=null;this.sideDirection=null;this.sideObservations=new Map();this.sideNext=0;this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.legacyPerformance=import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='legacy';this.pixelReadback=new Uint8Array(CAMERA_WIDTH*CAMERA_HEIGHT*4);this.batchReadback=null;this.perfStats={draws:0,readbacks:0};this.laneGate=createLaneEvidenceGate();
+  this.perceptionIds=new Set(perceptionIds);this.roadPerceptionIds=new Set(perceptionIds);this.summonViewDirection=null;this.summonFrame=null;this.summonNext=0;this.summonObservation=null;this.leadOverlayDetector=null;this.leadOverlayKey=null;this.leadObservations=[];this.parkingMode=false;this.parkingSide=null;this.parkingObserver=null;this.parkingObservations=new Map();this.parkingDisplayObservations=new Map();this.parkingNext=0;this.parkingPrimaryNext=0;this.parkingIndex=0;this.sideObserver=null;this.sideDirection=null;this.sideObservations=new Map();this.sideNext=0;this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.legacyPerformance=import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='legacy';this.readLanesFirst=!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2readback')==='legacy');this.pixelReadback=new Uint8Array(CAMERA_WIDTH*CAMERA_HEIGHT*4);this.batchReadback=null;this.perfStats={draws:0,readbacks:0};this.laneGate=createLaneEvidenceGate();
   this.rig=CAMERA_RIG.filter(config=>!sensorIds||sensorIds.includes(config.id)).map(config=>{
    const canvas=document.createElement('canvas');canvas.width=CAMERA_WIDTH;canvas.height=CAMERA_HEIGHT;canvas.dataset.sensor=config.id;
    const figure=document.createElement('figure'),label=document.createElement('figcaption');figure.dataset.camera=config.id;
@@ -201,6 +201,16 @@ export class TeslaCameraLab{
   const batch=!this.legacyPerformance&&this.atlas&&ordered.length>=2&&ordered.length===laneViews.length&&ordered.every((tile,i)=>tile.y===ordered[0].y&&tile.x===ordered[0].x+i*CAMERA_WIDTH);
   const laneBatchViews=new Set(batch?laneViews:[]);
   const readTile=(target,x,y,w,h,buffer)=>{this.perfStats.readbacks++;renderer.readRenderTargetPixels(target,x,y,w,h,buffer);};
+  const unpackLaneBatch=()=>{
+    const rowWidth=ordered.length*CAMERA_WIDTH,needed=rowWidth*CAMERA_HEIGHT*4;
+    if(!this.batchReadback||this.batchReadback.length!==needed)this.batchReadback=new Uint8Array(needed);
+    readTile(this.atlas.target,ordered[0].x,ordered[0].y,rowWidth,CAMERA_HEIGHT,this.batchReadback);
+    for(let i=0;i<ordered.length;i++){
+     const pixels=new Uint8ClampedArray(CAMERA_WIDTH*CAMERA_HEIGHT*4),srcStride=rowWidth*4,dstStride=CAMERA_WIDTH*4;
+     for(let y=0;y<CAMERA_HEIGHT;y++){const off=(CAMERA_HEIGHT-y-1)*srcStride+i*dstStride;pixels.set(this.batchReadback.subarray(off,off+dstStride),y*dstStride);}
+     frames.push({id:ordered[i].view.config.id,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels});
+    }
+   };
   player.updateMatrixWorld(true);
   try{
    for(const view of selected){
@@ -241,18 +251,12 @@ export class TeslaCameraLab{
      if(!this.atlas||this.legacyPerformance)context.putImageData(new ImageData(pixels,CAMERA_WIDTH,CAMERA_HEIGHT),0,0);
      frames.push({id:config.id,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels});
     }
+    // The three consumed RGB tiles are already complete. Do not stall
+    // their CPU readback behind unrelated visual-only camera work.
+    if(batch&&this.readLanesFirst&&view===laneViews.at(-1))unpackLaneBatch();
     if(this.atlas&&this.primaryView===view&&(this.perceptionIds.has(config.id)||this.isParkingMeasuredView(view))&&!sensorOnly)this.atlas.captureDetail(renderer,scene,camera);
    }
-   if(batch){
-    const rowWidth=ordered.length*CAMERA_WIDTH,needed=rowWidth*CAMERA_HEIGHT*4;
-    if(!this.batchReadback||this.batchReadback.length!==needed)this.batchReadback=new Uint8Array(needed);
-    readTile(this.atlas.target,ordered[0].x,ordered[0].y,rowWidth,CAMERA_HEIGHT,this.batchReadback);
-    for(let i=0;i<ordered.length;i++){
-     const pixels=new Uint8ClampedArray(CAMERA_WIDTH*CAMERA_HEIGHT*4),srcStride=rowWidth*4,dstStride=CAMERA_WIDTH*4;
-     for(let y=0;y<CAMERA_HEIGHT;y++){const off=(CAMERA_HEIGHT-y-1)*srcStride+i*dstStride;pixels.set(this.batchReadback.subarray(off,off+dstStride),y*dstStride);}
-     frames.push({id:ordered[i].view.config.id,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels});
-    }
-   }
+   if(batch&&!this.readLanesFirst)unpackLaneBatch();
    // Sensor boundary for later perception: RGB pixels, capture time and ego speed only.
    if(primary){
     this.frames={time,egoSpeed,frames};this.frame++;
