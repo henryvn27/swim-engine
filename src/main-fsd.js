@@ -1,3 +1,4 @@
+import {mountPreviewEntry} from './atlanta-preview-entry.js';
 import {createEgoMotionSensor} from './vision-ego-sensor.js';
 import {parkingAuthority,parkingSignal} from './vision-ap2-parking-authority.js';
 import {mountTouchControls} from './touch-controls.js';
@@ -545,6 +546,8 @@ function pause(){
  persistProfile();vision?.cancel('Manual');cruise?.cancel();paused=true;clearInput();rearView();setPauseMenu(true);driveAudio.update(current,false);schedule();
 }
 $('#pause-resume').onclick=()=>begin();
+if(import.meta.env.DEV&&visionMode)mountPreviewEntry($('#world-button'),{product:'fsd',dev:true,canEnter:()=>paused&&!vision?.active&&!cruise?.active});
+
 $('#pause-restart').onclick=()=>begin(true);
 function rearView(){world.rearView=rearToggle||keys.has('v');$('#rearview').setAttribute('aria-pressed',String(world.rearView));world.needsRender=true;schedule()}
 $('#rearview').onpointerdown=e=>e.preventDefault();$('#rearview').onclick=()=>{rearToggle=!rearToggle;rearView()};

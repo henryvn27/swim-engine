@@ -25,7 +25,7 @@ export class CanopyPreview {
   return cells;
  }
 }
-export async function optionalLocalCanopy(){
+export async function optionalLocalCanopy(base='/atlanta-canopy-preview-2023'){
  if(typeof location==='undefined'||!['localhost','127.0.0.1'].includes(location.hostname))return null;
- return CanopyPreview.open('/atlanta-canopy-preview-2023').catch(()=>null);
+ return CanopyPreview.open(base).catch(()=>null);
 }

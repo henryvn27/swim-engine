@@ -7,6 +7,7 @@
     "test": "node --test",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "build:atlanta-preview": "node scripts/build-atlanta-preview.mjs",
     "build:fsd": "node scripts/build-fsd.mjs",
     "build:swim": "vite build --base=/games/swim/",
     "dev:fsd": "node scripts/dev-fsd.mjs",

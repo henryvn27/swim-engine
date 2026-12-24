@@ -1,3 +1,4 @@
+import {mountPreviewEntry} from './atlanta-preview-entry.js';
 import {recordDailyReplay,readBestDailyReplay,saveBestDailyReplay,playDailyReplay} from './daily-personal-replay.js';
 import {holdRoadForNavigation,finishRoadHandoff,warmPatrolVehicle} from './road-navigation.js';
 import {cardSelector} from './card-selector.js';
@@ -268,6 +269,12 @@ const modeSelector=cardSelector($('#home-mode'),{
  onActivate:()=>driveFromHome(),
 });
 const casualPauseConditions=()=>rigid&&!daily&&!wasRanked&&!rankedUI?.active();
+if(import.meta.env.DEV&&rigid&&!daily&&!rankedDrive){
+ const localEntry={product:'swim',dev:true,canEnter:()=>!wasRanked&&!rankedUI?.active(),beforeEnter:()=>persistProfile()};
+ mountPreviewEntry($('#home-world'),localEntry);
+ mountPreviewEntry($('#pause-world'),localEntry);
+}
+
 function refreshPauseConditions(){
  const available=casualPauseConditions();
  $('#pause-conditions').hidden=!available;

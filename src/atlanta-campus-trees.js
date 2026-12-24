@@ -16,4 +16,4 @@ export class CampusTreePreview{
   return rows;
  }
 }
-export async function optionalCampusTrees(){if(typeof location==='undefined'||!['localhost','127.0.0.1'].includes(location.hostname))return null;return CampusTreePreview.open('/atlanta-campus-trees-local').catch(()=>null)}
+export async function optionalCampusTrees(base='/atlanta-campus-trees-local'){if(typeof location==='undefined'||!['localhost','127.0.0.1'].includes(location.hostname))return null;return CampusTreePreview.open(base).catch(()=>null)}
