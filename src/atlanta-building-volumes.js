@@ -7,7 +7,7 @@ const contains=(r,x,z)=>{let yes=false;for(let i=0,j=r.length-1;i<r.length;j=i++
 const inside=(b,x,z)=>contains(b.ring,x,z)&&!(b.holes??[]).some(h=>contains(h,x,z));
 const part=b=>!!b.tags?.['building:part']&&b.tags['building:part']!=='no';
 const roof=b=>['roof','carport','canopy'].includes(b.tags?.['building:part']??b.tags?.building);
-const explicitHeight=b=>{const t=b.tags??{},h=parseFloat(t.height);return Number.isFinite(h)?h:(Number(t['building:levels'])||0)*3.2||null;};
+export const explicitHeight=b=>{const t=b.tags??{},h=parseFloat(t.height);return Number.isFinite(h)?h:(Number(t['building:levels'])||0)*3.2||null;};
 export function resolveBuildingVolumes(buildings,landmarkIds=new Set()){
  const entries=buildings.map(b=>({b,box:bounds(b.ring),area:area(b.ring)})),parents=entries.filter(e=>!part(e.b)),parts=entries.filter(e=>part(e.b)),grid=new Map(),n=80;
  for(const e of parents){const [a,b,c,d]=e.box;for(let i=Math.floor(a/n);i<=Math.floor(c/n);i++)for(let j=Math.floor(b/n);j<=Math.floor(d/n);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(e);}}
