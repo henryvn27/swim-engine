@@ -9,6 +9,6 @@ test('surfaces meet at real shared nodes and index both tile sides',()=>{
  const g=buildRoadSurfaces(roads,()=>30,{tileSize:20,step:5});const local=g.nearby(0,0,12);
  assert.ok(local.some(p=>p.way==='a'));assert.ok(local.some(p=>p.way==='b'));
  const prev=g.pieces.filter(p=>p.way==='a').at(-1),next=g.pieces.find(p=>p.way==='b');
- assert.deepEqual(prev.vertices.slice(6,9),next.vertices.slice(0,3));assert.equal(prev.vertices[7],35.56);
+ assert.deepEqual(prev.vertices.slice(6,9),next.vertices.slice(0,3));assert.equal(prev.vertices[7],next.vertices[1]); // terrain-aware approach joins without legacy 5.5m step
  const mesh=mergeSurfaceTriangles(local);assert.equal(mesh.vertices.length,local.length*18);assert.equal(mesh.indices.length,local.length*6);
 });

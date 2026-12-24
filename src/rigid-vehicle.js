@@ -34,12 +34,13 @@ export function physicalContact(m,mass=CAR.mass){
  return {actual,impact,J,d,speedChange};
 }
 export class RigidCar {
- constructor({x=0,z=0,y=0,yaw=0,speed=0,carId='porsche',specOverride=null,groundMeshes=null}={}){
+ constructor({x=0,z=0,y=0,yaw=0,speed=0,carId='porsche',specOverride=null,groundMeshes=null,obstacleMeshes=null}={}){
   this.spec=specOverride??playerCar(carId);this.ev=this.spec.powertrain==='ev';this.mass=this.spec.mass??CAR.mass;
   this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=PHYSICS_STEP;this.world.integrationParameters.numSolverIterations=8;
   this.groundHandles=new Set();this.ground=null;
   if(groundMeshes?.length){for(const mesh of groundMeshes)this.addGroundMesh(mesh);}
   else{this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(10000,.10,100000).setTranslation(0,-.1,0).setCollisionGroups(groups(1,2)).setFriction(.85));this.groundHandles.add(this.ground.handle);}
+  if(obstacleMeshes?.length){for(const mesh of obstacleMeshes)this.addObstacleMesh(mesh);}
   this.chassis=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y+.69+(this.spec.fleetType?Math.max(0,(this.spec.radii?.[0]??.335)-.335):0),z).setRotation(quaternion(yaw)).setCanSleep(false).setLinearDamping(.025).setAngularDamping(.22).setCcdEnabled(true));
   this.bodyCollider=this.world.createCollider(colliderFootprint(this.spec.colliderType??(this.ev?"i3":"hero"),this.spec.width,this.spec.length,this.spec.fleetType?Math.min(1.5,this.spec.height*.49):this.ev?.75:.66).setTranslation(0,.04,0).setMass(this.mass).setCollisionGroups(groups(2,1|4|8)).setFriction(.82).setRestitution(.08),this.chassis);
   // The visual roof is above the chassis center. A separate massless shell
@@ -59,6 +60,10 @@ export class RigidCar {
   if(!(vertices instanceof Float32Array)||!(indices instanceof Uint32Array)||vertices.length<9||indices.length<3)throw Error('Invalid physical ground mesh');
   const c=this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setCollisionGroups(groups(1,2)).setFriction(.85));
   this.groundHandles.add(c.handle);return c;
+ }
+ addObstacleMesh({vertices,indices}){
+  if(!(vertices instanceof Float32Array)||!(indices instanceof Uint32Array)||vertices.length<9||indices.length<3)throw Error('Invalid static obstacle mesh');
+  return this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setCollisionGroups(groups(1,2)).setFriction(.76));
  }
  removeGroundMesh(c){if(!this.groundHandles.has(c.handle)||c===this.ground)return false;this.groundHandles.delete(c.handle);this.world.removeCollider(c,true);return true}
  syncTraffic(cars,center,heading){
