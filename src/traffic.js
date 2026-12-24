@@ -120,7 +120,7 @@ function accel(v,front,desired=v.desired,boost=false){
  let g=Math.max(.25,gap(v,front)),delta=v.speed-front.speed,need=2.8+Math.max(0,v.speed*v.headway+v.speed*delta/(2*Math.sqrt(a*b)));
  return clamp(a*(1-free-(need/g)**2),-6,a);
 }
-function safeGap(c,surroundings,lane){
+export function safeGap(c,surroundings,lane){
  const {front,back}=neighbors(surroundings,c,lane,true),forward=front?gap(c,front):999,rear=back?gap(back,c):999;
  const closingFront=front?Math.max(0,c.speed-front.speed):0,closingRear=back?Math.max(0,back.speed-c.speed):0;
  const tune=profile(c);
