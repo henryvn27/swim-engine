@@ -1,0 +1,183 @@
+{
+  "source": "closed-track Q3 80 mph night measured radar+RGB geometry; normalized synchronized time for pure spatial projection regression",
+  "speed": 35.66716631172945,
+  "radar": {
+    "time": 8.58333333333334,
+    "returns": [
+      {
+        "bearingDeg": -20,
+        "rangeM": 34.75,
+        "rangeRateMps": -33.5
+      },
+      {
+        "bearingDeg": -19,
+        "rangeM": 36.5,
+        "rangeRateMps": -33.75
+      },
+      {
+        "bearingDeg": -18,
+        "rangeM": 38.75,
+        "rangeRateMps": -34
+      },
+      {
+        "bearingDeg": -17,
+        "rangeM": 41,
+        "rangeRateMps": -34
+      },
+      {
+        "bearingDeg": -16,
+        "rangeM": 43.75,
+        "rangeRateMps": -34.25
+      },
+      {
+        "bearingDeg": -15,
+        "rangeM": 47,
+        "rangeRateMps": -34.5
+      },
+      {
+        "bearingDeg": -14,
+        "rangeM": 50.5,
+        "rangeRateMps": -34.5
+      },
+      {
+        "bearingDeg": -13,
+        "rangeM": 54.5,
+        "rangeRateMps": -34.75
+      },
+      {
+        "bearingDeg": -12,
+        "rangeM": 59.25,
+        "rangeRateMps": -35
+      },
+      {
+        "bearingDeg": -11,
+        "rangeM": 64.5,
+        "rangeRateMps": -35
+      },
+      {
+        "bearingDeg": -10,
+        "rangeM": 70.75,
+        "rangeRateMps": -35.25
+      },
+      {
+        "bearingDeg": -9,
+        "rangeM": 77.25,
+        "rangeRateMps": -35.25
+      },
+      {
+        "bearingDeg": -8,
+        "rangeM": 84.75,
+        "rangeRateMps": -35.25
+      },
+      {
+        "bearingDeg": -7,
+        "rangeM": 92.25,
+        "rangeRateMps": -35.5
+      },
+      {
+        "bearingDeg": -1,
+        "rangeM": 72,
+        "rangeRateMps": -35.75
+      },
+      {
+        "bearingDeg": 0,
+        "rangeM": 72.5,
+        "rangeRateMps": -35.75
+      },
+      {
+        "bearingDeg": 7,
+        "rangeM": 104.75,
+        "rangeRateMps": -35.5
+      },
+      {
+        "bearingDeg": 8,
+        "rangeM": 77.75,
+        "rangeRateMps": -35.25
+      },
+      {
+        "bearingDeg": 9,
+        "rangeM": 67.75,
+        "rangeRateMps": -35.25
+      },
+      {
+        "bearingDeg": 10,
+        "rangeM": 60.75,
+        "rangeRateMps": -35
+      },
+      {
+        "bearingDeg": 11,
+        "rangeM": 55.75,
+        "rangeRateMps": -35
+      },
+      {
+        "bearingDeg": 12,
+        "rangeM": 51.25,
+        "rangeRateMps": -35
+      },
+      {
+        "bearingDeg": 13,
+        "rangeM": 47.75,
+        "rangeRateMps": -34.75
+      },
+      {
+        "bearingDeg": 14,
+        "rangeM": 44.75,
+        "rangeRateMps": -34.5
+      },
+      {
+        "bearingDeg": 15,
+        "rangeM": 42,
+        "rangeRateMps": -34.5
+      },
+      {
+        "bearingDeg": 16,
+        "rangeM": 39.75,
+        "rangeRateMps": -34.25
+      },
+      {
+        "bearingDeg": 17,
+        "rangeM": 37.5,
+        "rangeRateMps": -34
+      },
+      {
+        "bearingDeg": 18,
+        "rangeM": 35.75,
+        "rangeRateMps": -34
+      },
+      {
+        "bearingDeg": 19,
+        "rangeM": 34,
+        "rangeRateMps": -33.75
+      },
+      {
+        "bearingDeg": 20,
+        "rangeM": 32.5,
+        "rangeRateMps": -33.5
+      }
+    ]
+  },
+  "evidence": {
+    "status": "visible",
+    "sourceTime": 8.58333333333334,
+    "lane": {
+      "farLeft": {
+        "x": 135.92953048355383,
+        "y": 83
+      },
+      "farRight": {
+        "x": 179.8498953932732,
+        "y": 83
+      },
+      "left": {
+        "x": 22.655966293379148,
+        "y": 175
+      },
+      "right": {
+        "x": 298.65876396639663,
+        "y": 175
+      },
+      "confidence": 0.5729089808707722,
+      "fusionStatus": "Combined"
+    }
+  }
+}
