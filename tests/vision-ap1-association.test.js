@@ -103,3 +103,19 @@ test('near-center finishing permits braking for remaining remote stationary unce
  const r=associateLaneChangeConflict({...d.radar,returns:[...d.radar.returns,closer]},d.evidence,d.now,d.speed,{finishCentering:true});
  assert.ok(['unresolved','occupied'].includes(r.status),JSON.stringify(r));
 });
+
+test('actual right-crossing replay with a coherent exterior surface and a distant moving boundary return slows without certifying a gap',()=>{
+ const d=JSON.parse(fs.readFileSync(new URL('./fixtures/tesla-camera/ap1-right-boundary-93.json',import.meta.url)));
+ const r=associateLaneChangeConflict(d.radar,d.evidence,d.now,d.speed);
+ assert.equal(r.status,'caution');assert.equal(r.reason,'Distant closing echo');
+ // A real close in-lane return still blocks; no stale packet can grant caution.
+ const close={bearingDeg:0,rangeM:14,rangeRateMps:-d.speed};
+ const blocked=associateLaneChangeConflict({...d.radar,returns:[...d.radar.returns,close]},d.evidence,d.now,d.speed);
+ assert.ok(['unresolved','occupied'].includes(blocked.status),JSON.stringify(blocked));
+ for(const changes of [{rangeM:32},{rangeRateMps:-12},{rangeRateMps:-d.speed}]){
+  const radar={...d.radar,returns:d.radar.returns.map(r=>[2,3].includes(r.bearingDeg)?{...r,...changes}:r)};
+  const denied=associateLaneChangeConflict(radar,d.evidence,d.now,d.speed);
+  assert.ok(['unresolved','occupied'].includes(denied.status),JSON.stringify({changes,denied}));
+ }
+ assert.equal(associateLaneChangeConflict(d.radar,d.evidence,d.now+.3,d.speed).status,'unresolved');
+});

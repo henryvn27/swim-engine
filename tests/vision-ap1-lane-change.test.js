@@ -48,3 +48,20 @@ test('cautious slowing near the target center can finish without a false speed h
  assert(q.update({...args,target:makeTarget(2),time:1.1}).takeover);
  const o=createLaneChangePilot();assert(o.request(good));assert(o.update({...args,side:'occupied',time:1.1}).takeover);
 });
+
+test('actual centered-crossing frame reassociates the same freshly observed lane without inventing paint',async()=>{
+ const {readFileSync}=await import('node:fs');const {reassociateCenteredTarget}=await import('../src/vision-ap1-lane-change.js');
+ const {associateLaneChangeConflict}=await import('../src/vision-ap1-association.js');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap1-centered-reassociation-7.json',import.meta.url)));
+ const args={prior:d.prior,evidence:d.evidence,priorTime:d.priorTime,sourceTime:d.sourceTime,now:d.now,direction:d.direction,reason:d.targetReason};
+ const result=reassociateCenteredTarget(args);assert(result?.available);assert(!result.partial);assert(Math.abs(measuredLanePose(result).offset)<.35);
+ assert(result.inner.samples.every(s=>d.evidence.lane.leftSamples.some(p=>p.x===s.x&&p.y===s.y)));
+ assert(result.outer.samples.every(s=>d.evidence.lane.rightSamples.some(p=>p.x===s.x&&p.y===s.y)));
+ const lane={farLeft:result.inner.far,left:result.inner.near,farRight:result.outer.far,right:result.outer.near,confidence:result.confidence};
+ assert.equal(associateLaneChangeConflict(d.radar,{status:'visible',sourceTime:d.sourceTime,lane},d.now,d.speed).status,'clear');
+ const shifted=structuredClone(d.evidence);shifted.lane.leftSamples=shifted.lane.leftSamples.map(s=>({...s,x:s.x+15}));assert.equal(reassociateCenteredTarget({...args,evidence:shifted}),null);
+ assert.equal(reassociateCenteredTarget({...args,priorTime:d.priorTime-.4}),null);
+ assert.equal(reassociateCenteredTarget({...args,sourceTime:d.sourceTime+.1}),null);
+ assert.equal(reassociateCenteredTarget({...args,prior:{...d.prior,partial:'inner'}}),null);
+ assert.equal(reassociateCenteredTarget({...args,reason:'Outer: Target marking lacks fresh support within drift bound'}),null);
+});

@@ -1,0 +1,227 @@
+{
+  "radar": {
+    "time": 10.016300000000017,
+    "returns": [
+      {
+        "bearingDeg": -20,
+        "rangeM": 46,
+        "rangeRateMps": -22.25
+      },
+      {
+        "bearingDeg": -19,
+        "rangeM": 49.25,
+        "rangeRateMps": -22.25
+      },
+      {
+        "bearingDeg": -18,
+        "rangeM": 53,
+        "rangeRateMps": -22.5
+      },
+      {
+        "bearingDeg": -17,
+        "rangeM": 57.5,
+        "rangeRateMps": -22.5
+      },
+      {
+        "bearingDeg": -16,
+        "rangeM": 63,
+        "rangeRateMps": -22.75
+      },
+      {
+        "bearingDeg": -15,
+        "rangeM": 70,
+        "rangeRateMps": -22.75
+      },
+      {
+        "bearingDeg": -14,
+        "rangeM": 78.75,
+        "rangeRateMps": -22.75
+      },
+      {
+        "bearingDeg": -13,
+        "rangeM": 90.5,
+        "rangeRateMps": -23
+      },
+      {
+        "bearingDeg": -12,
+        "rangeM": 106,
+        "rangeRateMps": -23
+      },
+      {
+        "bearingDeg": -11,
+        "rangeM": 76.25,
+        "rangeRateMps": -2
+      },
+      {
+        "bearingDeg": -9,
+        "rangeM": 118.5,
+        "rangeRateMps": -2
+      },
+      {
+        "bearingDeg": -8,
+        "rangeM": 78,
+        "rangeRateMps": -5.5
+      },
+      {
+        "bearingDeg": -6,
+        "rangeM": 61.25,
+        "rangeRateMps": -4.75
+      },
+      {
+        "bearingDeg": -5,
+        "rangeM": 61.25,
+        "rangeRateMps": -4.75
+      },
+      {
+        "bearingDeg": -4,
+        "rangeM": 106.5,
+        "rangeRateMps": -5
+      },
+      {
+        "bearingDeg": -3,
+        "rangeM": 78,
+        "rangeRateMps": -5.25
+      },
+      {
+        "bearingDeg": -2,
+        "rangeM": 104.5,
+        "rangeRateMps": -7.75
+      },
+      {
+        "bearingDeg": -1,
+        "rangeM": 80,
+        "rangeRateMps": -8
+      },
+      {
+        "bearingDeg": 0,
+        "rangeM": 76.25,
+        "rangeRateMps": -8
+      },
+      {
+        "bearingDeg": 1,
+        "rangeM": 97,
+        "rangeRateMps": -23.5
+      },
+      {
+        "bearingDeg": 2,
+        "rangeM": 49.75,
+        "rangeRateMps": -8.25
+      },
+      {
+        "bearingDeg": 3,
+        "rangeM": 49.5,
+        "rangeRateMps": -8.25
+      },
+      {
+        "bearingDeg": 4,
+        "rangeM": 69,
+        "rangeRateMps": -23.5
+      },
+      {
+        "bearingDeg": 5,
+        "rangeM": 62.75,
+        "rangeRateMps": -23.5
+      },
+      {
+        "bearingDeg": 6,
+        "rangeM": 57.25,
+        "rangeRateMps": -23.5
+      },
+      {
+        "bearingDeg": 7,
+        "rangeM": 52.75,
+        "rangeRateMps": -23.5
+      },
+      {
+        "bearingDeg": 8,
+        "rangeM": 48.75,
+        "rangeRateMps": -23.25
+      },
+      {
+        "bearingDeg": 9,
+        "rangeM": 45.5,
+        "rangeRateMps": -23.25
+      },
+      {
+        "bearingDeg": 10,
+        "rangeM": 42.5,
+        "rangeRateMps": -23.25
+      },
+      {
+        "bearingDeg": 11,
+        "rangeM": 39.75,
+        "rangeRateMps": -23.25
+      },
+      {
+        "bearingDeg": 12,
+        "rangeM": 37.5,
+        "rangeRateMps": -23
+      },
+      {
+        "bearingDeg": 13,
+        "rangeM": 35.5,
+        "rangeRateMps": -23
+      },
+      {
+        "bearingDeg": 14,
+        "rangeM": 33.75,
+        "rangeRateMps": -22.75
+      },
+      {
+        "bearingDeg": 15,
+        "rangeM": 32,
+        "rangeRateMps": -22.75
+      },
+      {
+        "bearingDeg": 16,
+        "rangeM": 30.5,
+        "rangeRateMps": -22.75
+      },
+      {
+        "bearingDeg": 17,
+        "rangeM": 29.25,
+        "rangeRateMps": -22.5
+      },
+      {
+        "bearingDeg": 18,
+        "rangeM": 28,
+        "rangeRateMps": -22.5
+      },
+      {
+        "bearingDeg": 19,
+        "rangeM": 26.75,
+        "rangeRateMps": -22.25
+      },
+      {
+        "bearingDeg": 20,
+        "rangeM": 25.75,
+        "rangeRateMps": -22.25
+      }
+    ]
+  },
+  "evidence": {
+    "status": "visible",
+    "sourceTime": 10.08310000000002,
+    "lane": {
+      "farLeft": {
+        "x": 148.95776116899725,
+        "y": 78
+      },
+      "left": {
+        "x": 204.68899243170716,
+        "y": 174
+      },
+      "farRight": {
+        "x": 169.23087621696803,
+        "y": 74
+      },
+      "right": {
+        "x": 233.70931849791378,
+        "y": 94
+      },
+      "confidence": 0.5896784230111622
+    }
+  },
+  "now": 10.116400000000018,
+  "speed": 23.388604810781068
+}

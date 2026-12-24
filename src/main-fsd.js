@@ -77,7 +77,7 @@ if(visionMode){
  vision=createVisionAssist();cruise=createSpeedCruise();
  if(import.meta.env.VITE_SWIM_AP1_LAB==='true'||import.meta.env.DEV){const {sampleForwardRadar}=await import('./vision-ap1-radar.js');const {associateForwardLead,associateLaneChangeConflict}=await import('./vision-ap1-association.js');const {createLeadCruiseGuard,followingSeconds,leadCruiseLimit}=await import('./vision-ap1-follow.js');visionRadar={sampleForwardRadar,associateForwardLead,associateLaneChangeConflict,guard:createLeadCruiseGuard(),followingSeconds,leadCruiseLimit};const toggle=$('#vision-radar-toggle');const select=()=>setRadarPrimary(!visionRadarPrimary);toggle.addEventListener('click',select);toggle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select();}});}
  if(import.meta.env.DEV&&new URLSearchParams(location.search).get('laneChange')==='1'||import.meta.env.VITE_SWIM_AP1_LANE_CHANGE==='true'){
-  const {detectAdjacentLanes,trackTargetLane}=await import('./vision-ap1-adjacent-lanes.js');const {createLaneChangePilot,measuredLanePose}=await import('./vision-ap1-lane-change.js');const {createSignalQueue,canResumeCurrentLane}=await import('./vision-ap1-signal-queue.js');visionLaneChange={detectAdjacentLanes,trackTargetLane,measuredLanePose,pilot:createLaneChangePilot(),queue:createSignalQueue({minClear:.30}),canResumeCurrentLane};$('#vision-lane-change-controls').hidden=false;
+  const {detectAdjacentLanes,trackTargetLane}=await import('./vision-ap1-adjacent-lanes.js');const {createLaneChangePilot,measuredLanePose,reassociateCenteredTarget}=await import('./vision-ap1-lane-change.js');const {createSignalQueue,canResumeCurrentLane}=await import('./vision-ap1-signal-queue.js');visionLaneChange={detectAdjacentLanes,trackTargetLane,measuredLanePose,reassociateCenteredTarget,pilot:createLaneChangePilot(),queue:createSignalQueue({minClear:.30}),canResumeCurrentLane};$('#vision-lane-change-controls').hidden=false;
   $('#vision-lane-left').onclick=()=>requestLaneChange('left');$('#vision-lane-right').onclick=()=>requestLaneChange('right');
  }
  $('#vision-start-ap').onclick=()=>{if(vision.active&&cruise.active){visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();vision.cancel('Manual control');cruise.cancel();}else{if(!vision.active&&!vision.engage())return;if(!cruise.active)cruise.engage();}syncVision();};
@@ -154,6 +154,7 @@ function updateLaneChangeTracking(){
  const frame=latest.frames?.find(f=>f.id==='front-main');
  if(pilot.active){
   visionLaneTarget=visionLaneChange.trackTargetLane(frame,visionLaneTrackPrior,{allowInnerGap:latest.time-visionLaneFullTime<=.75});
+  if(!visionLaneTarget.available)visionLaneTarget=visionLaneChange.reassociateCenteredTarget({prior:visionLaneTrackPrior,evidence:vision.evidence,priorTime:visionLaneFullTime,sourceTime:latest.time,now:visionTime,direction:pilot.direction,reason:visionLaneTarget.reason})??visionLaneTarget;
   if(visionLaneTarget.available){visionLaneTrackPrior=visionLaneTarget;if(!visionLaneTarget.partial)visionLaneFullTime=latest.time;}visionLaneTime=latest.time;return;
  }
  const direction=queue.direction;if(!direction)return;

@@ -85,7 +85,11 @@ function exteriorStationarySurfaces(returns,lane,speed){
    if(w<5||(g[0].side<0?px.x>=l-w*.45:px.x<=r+w*.45))continue;
    const rz=ret.rangeM*Math.cos(ret.bearingDeg*RAD),rx=ret.rangeM*Math.sin(ret.bearingDeg*RAD);
    if(Math.min(...g.map(p=>Math.abs(p.ret.bearingDeg-ret.bearingDeg)))>3.05||rz>Math.max(...z)+35||rz<Math.min(...z))continue;
-   if(Math.abs(rx-mx-m*(rz-mz))>(ret.rangeM>=100?1.5:.6))continue;
+   // Integer-degree radar bins have a growing lateral uncertainty with
+   // range. Include the half-bin error plus the fitted-surface residual,
+   // capped at the existing maximum; never broaden the nearby fit itself.
+   const continuationTolerance=Math.min(1.5,Math.max(.6,ret.rangeM*Math.sin(.5*RAD)+.45));
+   if(Math.abs(rx-mx-m*(rz-mz))>continuationTolerance)continue;
    exterior.add(ret);
   }
  }
@@ -135,6 +139,16 @@ export function associateLaneChangeConflict(radar,evidence,now,speed,{followingS
   }
   // An exterior-only return still means caution, not a certified gap.
   if((possible.length||remoteExterior)&&possible.every(ret=>{const closing=Math.max(0,-ret.rangeRateMps);return ret.rangeM>=Math.max(30,6+1.2*speed)&&ret.rangeM-2.5*closing>=Math.max(18,6+speed)&&(closing<.1||ret.rangeM/closing>=6);}))return {status:'caution',reason:'Distant unconfirmed return',time:radar.time};
+  // A measured moving return just beyond the target boundary may overlap
+  // its uncertainty margin. During an existing maneuver, require a wide
+  // supported corridor, an independently resolved exterior surface, and
+  // a six-second closing horizon plus a conservative braking reserve.
+  // This is strong slowing, not a clear gap; interior, stopped, nearer,
+  // or fast-closing returns still cause the usual handoff.
+  if(remoteExterior&&possible.length&&possible.every(ret=>{
+   const px=projectRadarFootprint(ret),l=at(lane.left,lane.farLeft,px.y),r=at(lane.right,lane.farRight,px.y),w=r-l,closing=Math.max(0,-ret.rangeRateMps);
+   return px.y>=far-10&&px.y<=near+2&&w>=12&&(px.x<l||px.x>r)&&speed+ret.rangeRateMps>3&&ret.rangeM>=Math.max(35,6+1.5*speed)&&(closing<.1||ret.rangeM/closing>=6)&&ret.rangeM-closing*closing/5>=Math.max(18,6+speed);
+  }))return {status:'caution',reason:'Distant closing echo',time:radar.time};
   // An unresolved echo well beyond the immediate crossing remains a
   // caution, never permission to initiate. Actively decelerate and check
   // fresh evidence each step; any closer or tracked conflict still blocks.
