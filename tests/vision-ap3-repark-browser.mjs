@@ -32,9 +32,20 @@ try{
  await p.locator('[data-park-mode=parallel]').click();const switched=await snap();assert(Math.hypot(switched.x-last.x,switched.z-last.z)<.35);
  await p.waitForTimeout(500);const ready=await snap();assert(Math.hypot(ready.x-switched.x,ready.z-switched.z)<.12);
  await p.locator('#vision-autopark-start').click();
+ if(process.env.SWIM_INTERRUPT==='true'){
+  await p.waitForFunction(()=>window.__swimQA.autoparkReport()?.state==='exiting space'&&window.__swimQA.snapshot().speed>.4,{},{timeout:15000});
+  await p.evaluate(()=>window.__swimQA.visionCameraPause());
+  await p.waitForFunction(()=>window.__swimQA.autoparkReport()?.state==='sensor unavailable',{},{timeout:5000});
+  const lost=await snap(),command=await p.evaluate(()=>window.__swimQA.visionCommand());assert.equal(command.throttle,0);assert(command.brake>.5);
+  await p.waitForTimeout(1200);const stopped=await snap();assert(stopped.speed<.12);
+  await p.keyboard.down('d');await p.waitForTimeout(200);await p.keyboard.up('d');
+  await p.waitForTimeout(250);const status=await p.locator('#vision-parking-status').textContent();assert.equal(status,'Manual driving');
+  const manual=await snap(),m=await p.evaluate(()=>window.__swimQA.visionCommand());assert.equal(m.throttle,0);assert(!m.parkingControl);assert.equal(manual.impacts,0);assert.deepEqual(manual.parked,last.parked);
+  fs.writeFileSync(out+'/interruption.json',JSON.stringify({last,lost,command,stopped,manual,m,status},null,2));await p.screenshot({path:out+'/interruption.png'});console.log('INTERRUPTION PASS',JSON.stringify({lost,command,stopped,manual,m,status}));await p.close();
+ }else{
  const again=[];for(let i=0;i<900;i++){const s=await snap();again.push(s);if(i%25===0)console.log('RE-PARK',JSON.stringify(s));if(['complete','blocked','no space','not centered','cancelled'].includes(s.state))break;await p.waitForTimeout(150);}
  const end=again.at(-1);fs.writeFileSync(out+'/repark-trace.json',JSON.stringify({start,selected,last,switched,ready,end,again,errors},null,2));await p.screenshot({path:out+'/repark-final.png'});
  console.log('RE-PARK FINAL',JSON.stringify(end));
  assert(again.some(s=>s.state==='exiting space'));assert(again.some(s=>s.state==='scanning'));assert.equal(end.route,'navigation');assert.equal(end.state,'complete');assert.equal(end.impacts,0);assert(end.plan?.camera?.observations>=3);assert(Math.abs(end.x-75)<1&&Math.abs(end.z-1965)<1.5);assert.deepEqual(end.parked,last.parked);assert(end.t>last.t);
- await p.close();
+ await p.close();}
 }finally{await browser.close();}
