@@ -55,7 +55,9 @@ export function createAdaptiveGround({baseGroundAt,cx,cz,radius,spacing=10,siteG
  const x0=cx-radius,z0=cz-radius,coarse=(x,z)=>triangleSample(baseGroundAt,x0,z0,spacing,x,z);
  const grids=[siteGrid,...siteGrids].filter(g=>siteGridIntersects(g,x0,z0,cx+radius,cz+radius));
  const fineSpacing=spacing/Math.max(1,Math.round(spacing/2)),refined=(x,z)=>grids.some(g=>siteGridIntersects(g,x,z,x+spacing,z+spacing));
- const samplers=grids.map(grid=>({grid,at:createSiteGround({grid,baseGroundAt:coarse,roadSurfaceAt})}));
+ const samplers=grids.map(grid=>({grid,at:grid.fineGroundAt?(x,z)=>{
+  let y=grid.fineGroundAt(coarse,x,z);if(roadSurfaceAt){const road=roadSurfaceAt(x,z,y);if(Number.isFinite(road))y=Math.min(y,road-.20);}return y;
+ }:createSiteGround({grid,baseGroundAt:coarse,roadSurfaceAt})}));
  // Geographically separate measured patches share the very same coarse
  // terrain. Overlap, if any, deterministically prefers the original patch.
  const site=samplers.length===1?samplers[0].at:(x,z)=>samplers.find(({grid:g})=>x>=g.x0&&x<=g.x0+(g.width-1)*g.spacing&&z>=g.z0&&z<=g.z0+(g.height-1)*g.spacing)?.at(x,z)??coarse(x,z);

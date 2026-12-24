@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {buildRoadSurfaces,buildGradeProfiles,mergeSurfaceTriangles} from '../src/atlanta-road-network.js';
+import {elevationSampler} from '../src/atlanta-terrain.js';
+import {siteAdjustedElevation} from '../src/atlanta-site-grades.js';
+import {mappedParkingGrade} from '../src/atlanta-parking-connections.js';
+import {PCM_SITE_GROUND,pcmPavingForSite,PCM_PUBLIC_PAVING} from '../src/atlanta-pcm-site.js';
+import {createAdaptiveGround} from '../src/atlanta-site-ground.js';
+import {prepareGroundIndex,meshHeightNear} from '../src/atlanta-physical-region.js';
+import {parkingGroundMesh} from '../src/atlanta-parking-surface.js';
+const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url)));
+const {roads,paths,parking}=read('./fixtures/atlanta-pcm-site.json');
+const raw=elevationSampler(read('../public/atlanta-data/terrain.json'),300),e=siteAdjustedElevation(raw);
+const profiles=buildGradeProfiles(roads,{elevation:e,paths});
+const pieces=buildRoadSurfaces(roads,e,{profiles,step:6,paths}).nearby(1990,-2649,350),road=prepareGroundIndex(mergeSurfaceTriangles(pieces)),grade=mappedParkingGrade(pieces,e);
+const near=(x,z,h,delta)=>assert.ok(Math.abs(e(x,z)+300-h)<delta,JSON.stringify({x,z,actual:e(x,z)+300,h}));
+test('PCM source levels remain separate, bridge clearance is retained, access records unchanged',()=>{
+ near(2064,-2548.1,274.67,.4);near(2080.3,-2567.1,270.26,.4);assert.equal(e(1800,-2700),raw(1800,-2700));
+ const crossing=profiles.crossings.find(c=>c.upper==='1092952110'&&c.lower==='223977990');assert.ok(crossing,JSON.stringify(profiles.crossings));
+ assert.ok(crossing.clearance>=4-.001,JSON.stringify(crossing));
+ assert.deepEqual(roads,read('./fixtures/atlanta-pcm-site.json').roads);
+ for (const [x,z,h] of [[2064,-2548.1,274.67],[2080.3,-2567.1,270.26]]){
+  const y=meshHeightNear([road],x,z,e(x,z),3);assert.ok(Number.isFinite(y)&&Math.abs(y+300-h)<.8,JSON.stringify({x,z,y,h}));
+ }
+});
+test('source lot pavement is supported by actual mesh on both normal terrain lattices, central dividers remain open',()=>{
+ const cells=pcmPavingForSite(parking,1990,-2649,760);
+ assert.equal(cells.length,parking.length+PCM_PUBLIC_PAVING.length);assert.equal(pcmPavingForSite(parking,0,0,100),parking);
+ const mesh=prepareGroundIndex(parkingGroundMesh(cells,e,1990,-2649,760,{lotGrade:()=>grade}));
+ for(const config of [{cx:1990,cz:-2649,radius:1000,spacing:12,offset:.75},{cx:1990,cz:-2649,radius:720,spacing:10,offset:.85}]){
+  const a=createAdaptiveGround({baseGroundAt:(x,z)=>e(x,z)-config.offset,...config,siteGrids:[PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([road],x,z,y,1.5)});
+  for(const [x,z] of [[2023,-2532],[2025,-2531],[2024,-2531],[1932,-2535],[1951,-2533],[1930,-2585],[2051,-2548],[1940,-2622],[1960,-2626],[2040,-2562],[1983,-2534],[1997,-2534]]){
+   const v=meshHeightNear([mesh],x,z,e(x,z),5),g=a.groundAt(x,z);
+   assert.ok(Number.isFinite(v)&&v-g>.012&&v-g<1,JSON.stringify({x,z,spacing:config.spacing,v,g}));
+  }
+  for(const [x,z] of [[1990,-2530],[1957,-2530]])assert.ok(!Number.isFinite(meshHeightNear([mesh],x,z,e(x,z),5)),JSON.stringify({x,z}));
+ }
+});

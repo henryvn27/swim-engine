@@ -1,3 +1,4 @@
+import {pcmRoadBaseElevation} from './atlanta-pcm-site.js';
 import {HILL_PROMENADE_WIDTH} from './atlanta-hill-paving.js';
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {joinRoadJunctions} from './atlanta-road-junctions.js';
@@ -140,7 +141,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths
  if(!elevation)return legacyProfiles(roads,maxRampGrade??.06);
  maxRampGrade??=.045;
  const {byRoad,hits,sampleId}=prepare(roads,paths),base=new Map(),height=new Map(),coords=new Map(),graph=new Map(),samples=new Map();
- function add(id,p){coords.set(id,p);if(!base.has(id)){const h=elevation(...p);if(h!==null&&Number.isFinite(h)){base.set(id,h);height.set(id,h)}}}
+ function add(id,p,road){coords.set(id,p);if(!base.has(id)){const h=pcmRoadBaseElevation(road,p,elevation);if(h!==null&&Number.isFinite(h)){base.set(id,h);height.set(id,h)}}}
  function edge(a,b,d){if(!graph.has(a))graph.set(a,[]);graph.get(a).push({to:b,d})}
  for(const info of byRoad.values()){
   const row=[];
@@ -148,7 +149,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths
    const cuts=[...new Set(seg.cuts.map(t=>Math.round(t*1e8)/1e8))].sort((a,b)=>a-b);
    for(let j=0;j<cuts.length;j++){
     const t=cuts[j],id=sampleId(seg,t),p=xy(seg.a,seg.b,t);
-    add(id,p);
+    add(id,p,info.r);
     if(row.length&&row.at(-1).id===id)continue;
     if(row.length){const prev=row.at(-1),d=dist(prev.point,p);edge(prev.id,id,d);edge(id,prev.id,d)}
     row.push({id,point:p,station:seg.station+t*seg.len});

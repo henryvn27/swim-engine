@@ -1,3 +1,4 @@
+import {pcmSiteElevation} from './atlanta-pcm-site.js';
 import {hillApproachBase} from './atlanta-hill-scale.js';
 // Site-grade reconstruction for the public Varsity parcel. The bare-earth
 // 20 m DEM interpolates the adjacent freeway cut through the parking apron.
@@ -27,7 +28,7 @@ export function varsitySiteElevation(raw,x,z){
  pad=lerp(h,pad,northWeight);
  return pad;
 }
-export function siteAdjustedElevation(raw){return (x,z)=>varsitySiteElevation(raw,x,z)}
+export function siteAdjustedElevation(raw){const base=(x,z)=>varsitySiteElevation(raw,x,z);return (x,z)=>pcmSiteElevation(base,x,z)}
 export function varsityRetainingWall(raw,adjusted){
  const out=[];const step=4,x=bounds.west;
  for(let z=bounds.north+3;z<bounds.south-.1;z+=step){const t=Math.min(bounds.south,z+step),a=adjusted(x,z)-.2,b=adjusted(x,t)-.2,ga=Math.min(a,raw(x-.45,z)-.8),gb=Math.min(b,raw(x-.45,t)-.8);if(Math.max(a-ga,b-gb)<.15)continue;
