@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';import{chromium}from'playwright-core';
+const b=await chromium.launch({headless:true,executablePath:process.env.SWIM_BROWSER,args:['--use-angle=metal']});
+try{const p=await b.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_VIDEO_DIR?{recordVideo:{dir:process.env.SWIM_VIDEO_DIR,size:{width:1280,height:720}}}:{})}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic=empty&markings=dashed&laneChange=1&inspect=1&seed=43');
+ await p.locator('#vision-drive-inputs').waitFor({timeout:90000});await p.locator('#vision-cruise-speed').fill('32');await p.locator('#vision-cruise-speed').press('Tab');await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled);await p.locator('#vision-start-ap').click();await p.waitForFunction(()=>!document.querySelector('#vision-lane-right').disabled,{},{timeout:30000});
+ await p.locator('#vision-lane-right').click();await p.waitForFunction(()=>window.__swimQA.laneChange().active,{},{timeout:20000});
+ // Normal user speed control changes while the authorized merge is underway.
+ await p.locator('#vision-cruise-speed').fill('20');await p.locator('#vision-cruise-speed').press('Tab');
+ const trace=[];for(let i=0;i<150;i++){const s=await p.evaluate(()=>{const q=window.__swimQA,v=q.snapshot(),a=q.laneChange();return{t:v.time,x:v.x,mph:v.speed*2.237,impacts:v.impacts,as:document.querySelector('#vision-engage').getAttribute('aria-pressed'),cc:document.querySelector('#vision-cruise').getAttribute('aria-pressed'),active:a.active,status:document.querySelector('#vision-status').textContent,failure:a.failure};});trace.push(s);if(s.status==='Lane change complete'||s.as!=='true'||s.cc!=='true'||s.impacts>0)break;await p.waitForTimeout(100)}
+ console.log(JSON.stringify({trace,errors}));const last=trace.at(-1);assert(trace.some(s=>s.active&&s.mph<25&&Math.abs(s.x-3.7)>.75),'actually slowed before centered');assert.equal(last.status,'Lane change complete');assert(trace.every(s=>s.impacts===0&&s.as==='true'&&s.cc==='true'));assert.deepEqual(errors,[]);await p.close();
+}finally{await b.close();}

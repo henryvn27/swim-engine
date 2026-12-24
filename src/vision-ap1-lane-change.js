@@ -31,7 +31,7 @@ export function reassociateCenteredTarget({prior,evidence,priorTime,sourceTime,n
  if(!left||!r)return null;const target={available:true,confidence:Math.min(prior.confidence,lane.confidence),inner:right?left:r,outer:right?r:left,reassociated:true};
  const pose=measuredLanePose(target);return pose&&Math.abs(pose.offset)<.35&&Math.abs(pose.heading)<.07?target:null;
 }
-export function createLaneChangePilot(){
+export function createLaneChangePilot({allowSlowCrossing=false}={}){
  let active=false,direction=null,started=null,centeredSince=null,lastAt=null,lastSteer=0,gapSince=null,status='Idle',lastFailure=null,lastMeasuredPose=null,lastMeasuredAt=-Infinity;
  function cancel(reason='Take over steering'){active=false;direction=null;started=null;centeredSince=null;lastAt=null;lastSteer=0;gapSince=null;status=reason;}
  function request({direction:side,activeSteering,speed,target,side:nearSide,front,time}){
@@ -46,7 +46,12 @@ export function createLaneChangePilot(){
   // cruise has slowed during the crossing. Require both actually observed
   // target lines and a near-center pose; this never extends initial eligibility.
   const centerAtLowSpeed=!!pose&&!target.partial&&Math.abs(pose.offset)<.75&&Math.abs(pose.heading)<.12&&speed*MPH>=15;
-  const speedEligible=speed*MPH>=25||centerAtLowSpeed;
+  // AP2 may finish an already authorized, slow crossing if both actual
+  // target boundaries and a recent clear target radar observation remain
+  // available. Its initiation floor remains 30 mph and no unknown, stale,
+  // partial or occupied observation authorizes this extension.
+  const observedSlowCrossing=allowSlowCrossing&&!!pose&&!target.partial&&speed*MPH>=15&&Math.abs(pose.offset)<4.6&&Math.abs(pose.heading)<.3&&side==='no-return'&&front==='clear'&&Number.isFinite(frontEvidence?.time)&&frontEvidence.time<=time&&time-frontEvidence.time<=.25&&Number.isFinite(sourceTime)&&sourceTime<=time&&time-sourceTime<=.25;
+  const speedEligible=speed*MPH>=25||centerAtLowSpeed||observedSlowCrossing;
   const fresh=Number.isFinite(time)&&Number.isFinite(sourceTime)&&time-sourceTime<=.25&&speedEligible&&speed*MPH<=90&&side==='no-return'&&front!=='occupied';
   const freshGap=fresh&&target?.available===false&&(target.reason?.includes('Target marking lacks fresh support')||target.reason==='Target line supports do not overlap');
   const radarGap=fresh&&!!pose&&front==='unresolved'&&['in-lane return uncertain','no synchronized lane evidence','stale radar'].includes(frontReason);

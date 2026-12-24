@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';import {chromium} from 'playwright-core'
 const browser=await chromium.launch({headless:true,executablePath:process.env.SWIM_BROWSER,args:['--use-angle=metal']});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_VIDEO_DIR?{recordVideo:{dir:process.env.SWIM_VIDEO_DIR,size:{width:1280,height:720}}}:{})}),errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic=empty&markings=dashed&laneChange=1&inspect=1&seed=43');await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
+ await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic=empty&markings=dashed&laneChange=1&inspect=1&seed=43');await p.locator('#vision-drive-inputs').waitFor({timeout:90000});if(process.env.SWIM_TIME||process.env.SWIM_WEATHER)await p.evaluate(({time,weather})=>window.__swimQA.visionSetEnvironment({time,weather}),{time:process.env.SWIM_TIME||'day',weather:process.env.SWIM_WEATHER||'dry'});
  await p.locator('#vision-cruise-speed').fill('45');await p.locator('#vision-cruise-speed').press('Tab');await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled);await p.locator('#vision-start-ap').click();await p.waitForFunction(()=>Number(document.querySelector('.vision-cluster-speed strong').textContent)>35,{},{timeout:30000});
  if(process.env.SWIM_SIDE_CASE==='clear'){
   const direction=process.env.SWIM_DIRECTION||'right';await p.locator('#vision-lane-'+direction).click();const trace=[];

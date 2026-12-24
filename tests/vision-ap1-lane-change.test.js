@@ -65,3 +65,18 @@ test('actual centered-crossing frame reassociates the same freshly observed lane
  assert.equal(reassociateCenteredTarget({...args,prior:{...d.prior,partial:'inner'}}),null);
  assert.equal(reassociateCenteredTarget({...args,reason:'Outer: Target marking lacks fresh support within drift bound'}),null);
 });
+
+test('AP2 retains an already authorized crossing when actual traffic slows it below 25 mph and fresh target is clear',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap2-slow-crossing-93.json',import.meta.url)));
+ assert(d.speedMph<25&&d.speedMph>23);assert(Math.abs(measuredLanePose(d.target).offset)>1.8);
+ const newPilot=createLaneChangePilot({allowSlowCrossing:true});
+ assert(!newPilot.request({...good,speed:d.speed}));
+ assert(newPilot.request(good));
+ const sample={target:d.target,side:d.side,front:d.front,frontReason:d.frontReason,frontEvidence:{...d.frontEvidence,time:1.17},speed:d.speed,time:1.2,sourceTime:1.18};
+ assert(newPilot.update(sample).active,'a fresh observed clear target remains steerable during slowdown');
+ for(const patch of [{side:'occupied'},{front:'occupied'},{front:'unresolved',frontReason:'in-lane return uncertain'},{target:{...d.target,partial:'inner'}},{speed:4},{sourceTime:.8}]){
+  const p=createLaneChangePilot({allowSlowCrossing:true});assert(p.request(good));assert(p.update({...sample,...patch}).takeover);
+ }
+ const ap1=createLaneChangePilot();assert(ap1.request(good));assert(ap1.update(sample).takeover);
+});
