@@ -1,3 +1,4 @@
+import {hillApproachBase} from './atlanta-hill-scale.js';
 // Site-grade reconstruction for the public Varsity parcel. The bare-earth
 // 20 m DEM interpolates the adjacent freeway cut through the parking apron.
 // Anchors are modeled street edge elevations from the shared road profiles,
@@ -35,12 +36,12 @@ export function varsityRetainingWall(raw,adjusted){
 }
 // Keep the main commercial floor near the front entrance, while the
 // open drive-in canopy uses its actual engineered apron and deck base.
-export function landmarkBaseHeight(id,frame,elev){if(String(id)==='38977297')return elev(-190,-2479)??elev(frame.x,frame.z);return elev(frame.x,frame.z)??0;}
-export function foundationVertices(ring,base,elev){
+export function landmarkBaseHeight(id,frame,elev){if(String(id)==='38977297')return elev(-190,-2479)??elev(frame.x,frame.z);return hillApproachBase(id,frame,elev)??elev(frame.x,frame.z)??0;}
+export function foundationVertices(ring,base,elev,groundOffset=.85){
  const out=[];
  for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(length/3));
  for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,ax=lerp(a[0],b[0],u),az=lerp(a[1],b[1],u),bx=lerp(a[0],b[0],v),bz=lerp(a[1],b[1],v);
- const ay=Math.min(base,(elev(ax,az)??base)-.85),by=Math.min(base,(elev(bx,bz)??base)-.85);
+ const ay=Math.min(base,(elev(ax,az)??base)-groundOffset),by=Math.min(base,(elev(bx,bz)??base)-groundOffset);
  if(Math.max(base-ay,base-by)<.04)continue;
  out.push(ax,base,az,ax,ay,az,bx,base,bz,bx,base,bz,ax,ay,az,bx,by,bz);}
  }

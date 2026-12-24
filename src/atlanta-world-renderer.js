@@ -1,3 +1,7 @@
+import {createAdaptiveGround,adaptiveGroundMesh} from './atlanta-site-ground.js';
+import {prepareGroundIndex,meshHeightNear} from './atlanta-physical-region.js';
+import {mergeSurfaceTriangles} from './atlanta-road-network.js';
+import {HILL_APPROACH_POINTS} from './atlanta-hill-scale.js';
 import {shadeTurf} from './atlanta-ground-material.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
 import {resolveBuildingVolumes} from './atlanta-building-volumes.js';
@@ -15,10 +19,11 @@ import {buildAtlantaPavements,isRoadsidePiece,sampleDistrictGround} from './atla
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
-export function createAtlantaSceneBuilder(elev,mat,rawElev=elev){
-let latestPieces=[],latestPavement=null;
+export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null}={}){
+let latestPieces=[],latestPavement=null,latestGround=null;
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
+ if(latestGround){const m=adaptiveGroundMesh(latestGround),g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(m.uv,2));g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat("#869578"));}
  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx-r+i*spacing,z=cz-r+j*spacing;vs.push(x,(elev(x,z)??0)-.75,z);if(i&&j){const a=j*n+i;idx.push(a-n-1,a-1,a-n,a-n,a-1,a)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));const uv=new Float32Array(vs.length/3*2);for(let i=0;i<vs.length;i+=3){uv[i/3*2]=vs[i]/5;uv[i/3*2+1]=vs[i+2]/5}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat('#869578'));
@@ -27,13 +32,14 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
  latestPieces=pieces;
+ if(!prebuilt&&siteGrid&&cx+1000>siteGrid.x0&&cx-1000<siteGrid.x0+(siteGrid.width-1)*siteGrid.spacing&&cz+1000>siteGrid.z0&&cz-1000<siteGrid.z0+(siteGrid.height-1)*siteGrid.spacing){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
 let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  const bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);yield;
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
- const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
+ const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:latestGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
  latestPavement=sidewalk;add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);
  for(const [c,v] of batches){if(v.length)g.add(triangles(v,c));yield;}
  return pieces.length;
@@ -42,9 +48,9 @@ function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vecto
 function* buildingWork(data,g,cx,cz){
  const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),resolved=resolveBuildingVolumes(removeCoveredLandmarkParts(visualBuildings(data.buildings),ids),ids),visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  let landmarks=0,workCount=0;yield;
- for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),landmark=createAtlantaLandmark(b,elev,{detail:distance<300?'near':'far'});
+ for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,landmarkElev=HILL_APPROACH_POINTS[String(b.id)]&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:distance<300?'near':'far'});
   if(landmark){
-   if(!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,elev);if(v.length)g.add(triangles(v,'#918b83'));}
+   if(!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,actualGround??elev,actualGround?0:.85);if(v.length)g.add(triangles(v,'#918b83'));}
    g.add(landmark);landmarks++;continue;
   }
   const heights=b.ring.map(v=>elev(...v)??0).sort((a,b)=>a-b),base=heights[Math.floor(heights.length/2)],roof=roofProfile(b,s),shape=shapeFor(b),isRoof=['roof','carport','canopy'].includes(b.tags['building:part']??b.tags.building),rawMin=parseFloat(b.tags.min_height),hasTallRoof=isRoof&&(Number(b.tags['building:levels'])>2||Number(b.tags.height)>7||Number.isFinite(rawMin)&&rawMin>6),openRoof=isRoof&&!hasTallRoof,roofTop=openRoof?Math.min(5,Number.isFinite(parseFloat(b.tags.height))?Math.max(2.8,parseFloat(b.tags.height)):3.8):roof.eave,minHeight=Math.max(0,Math.min(roofTop-.2,openRoof?roofTop-.3:Number.isFinite(rawMin)?rawMin:0)),geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.2,roofTop-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
@@ -52,7 +58,7 @@ function* buildingWork(data,g,cx,cz){
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
   enqueue(s.wallColor,geo);
   if(openRoof){for(const [x,z] of b.ring.slice(0,-1).filter((_,i)=>i%2===0)){const ground=elev(x,z)??base,top=base+minHeight,height=Math.max(.3,top-ground);const post=new THREE.BoxGeometry(.18,height,.18).toNonIndexed();post.translate(x,ground+height/2,z);enqueue('#777a75',post);}}
-  const foundation=minHeight<.1?foundationVertices(b.ring,base,elev):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g);}
+  const foundation=minHeight<.1?foundationVertices(b.ring,base,actualGround??elev,actualGround?0:.85):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g);}
   if(!openRoof&&roof.vertices.length){enqueue(s.roofColor,triangleGeo(roof.vertices));if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
   else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+(openRoof?roofTop:s.height)+.075,0);enqueue(s.roofColor,face)}
 
@@ -69,5 +75,5 @@ function signals(data,g,cx,cz){
  for(let i=0;i<list.length;i++){let [x,z]=list[i].point,y=elev(x,z)??0;obj.position.set(x,y+2,z);obj.updateMatrix();poles.setMatrixAt(i,obj.matrix);obj.position.y=y+4;obj.updateMatrix();heads.setMatrixAt(i,obj.matrix)}
  g.add(poles,heads);
 }
-return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces,pavementMeshes:()=>latestPavement};
+return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces,pavementMeshes:()=>latestPavement,landSurface:()=>latestGround};
 }

@@ -1,3 +1,4 @@
+import {meshHeightNear} from './atlanta-physical-region.js';
 import {atlantaTurfTexture,shadeTurf,turfColors} from './atlanta-ground-material.js';
 import {ATLANTA_MODEL3} from './atlanta-vehicle-scale.js';
 import * as THREE from 'three';
@@ -17,6 +18,7 @@ const places={connector:{x:609.2,z:-217.47,way:'316454382',label:'I-75 / I-85 Do
 const search=new URLSearchParams(location.search),streaming=search.get('stream')==='1',requested=search.get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
 const picker=document.querySelector('#startPlace');picker.value=place;picker.addEventListener('change',()=>{location.search='?place='+picker.value+(streaming?'&stream=1':'')});
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
+terrain.hillGrid=await fetch('/atlanta-data/hill-lidar-ground-v1.json').then(r=>r.ok?r.json():null).catch(()=>null);
 const [canopyPreview,campusTreePreview]=await Promise.all([optionalLocalCanopy(),optionalCampusTrees()]);
 const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(startPoint.x,startPoint.z,1050),sceneryStore.around(startPoint.x,startPoint.z,1050),canopyPreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[],campusTreePreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[]]);
 const styles=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
@@ -30,8 +32,10 @@ const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','
  else if(turfColors.has(c)){material=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});}else material=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
 async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged=false){
  const group=new THREE.Group(),landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(region.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(region.land.indices,1));const uv=new Float32Array(region.land.vertices.length/3*2);for(let i=0;i<region.land.vertices.length;i+=3){uv[i/3*2]=region.land.vertices[i]/5;uv[i/3*2+1]=region.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(shadeTurf(landGeo),mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
- const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt);
- const args=[world,group,region.cx,region.cz],sceneryArgs=[scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces,pavement:region.sidewalks,parkingMesh:region.lots,landGrid:{radius:region.radius,spacing:10,offset:-.85}}];
+ const localGround=region.siteGround?(x,z)=>meshHeightNear([region.land],x,z,region.terrainAt(x,z)??0,9)??((region.terrainAt(x,z)??0)-.85):null;
+ const hill=terrain.hillGrid,refined=region.siteGround&&hill?(x,z)=>x+10>hill.x0&&x<hill.x0+(hill.width-1)*hill.spacing&&z+10>hill.z0&&z<hill.z0+(hill.height-1)*hill.spacing:null;
+ const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt,{externalGroundAt:localGround});
+ const args=[world,group,region.cx,region.cz],sceneryArgs=[scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces,pavement:region.sidewalks,parkingMesh:region.lots,landGrid:{radius:region.radius,spacing:10,offset:-.85,...(localGround?{groundAt:localGround,refined,fineSpacing:2}:{})}}];
  if(staged){const road=await surfaceAndPaintAsync(...args,region.pieces,region.sidewalks),built=await buildingsAsync(...args),trees=await addSceneryAsync(...sceneryArgs);group.userData.viewWork={road,built,trees};signals(...args);}else{surfaceAndPaint(...args,region.pieces,region.sidewalks);buildings(...args);signals(...args);addScenery(...sceneryArgs);}
  return group;
 }
