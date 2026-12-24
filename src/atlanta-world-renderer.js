@@ -20,7 +20,7 @@ import {signalPoleSite} from './atlanta-ambient-signal-view.js';
 import {laneSpec} from './atlanta-world-geometry.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
 import {roofProfile,withoutRoofTopCap} from './atlanta-building-roof.js';
-import {createAtlantaLandmark,ATLANTA_LANDMARKS,createAtlantaSupplementalBuildings,createPaideiaPublicSign} from './atlanta-landmarks.js';
+import {createAtlantaLandmark,ATLANTA_LANDMARKS,createAtlantaSupplementalBuildings} from './atlanta-landmarks.js';
 import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {buildAtlantaPavements,isRoadsidePiece,sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
@@ -80,7 +80,6 @@ function* buildingWork(data,g,cx,cz){
  for(const [c,a] of batches){const geometry=mergeGeometries(a,false);if(geometry){const mesh=new THREE.Mesh(geometry,mat(c));mesh.userData.atlantaBuilding=true;g.add(mesh);}a.forEach(x=>x.dispose());yield;}
  for(const [c,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat(c),a.length),obj=new THREE.Object3D();mesh.userData.atlantaWindow=true;for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix)}g.add(mesh);yield;}
  const supplemental=createAtlantaSupplementalBuildings({cx,cz,radius:760,verticalOrigin:300,detail:"near"});if(supplemental.length)g.add(...supplemental);
- const sign=createPaideiaPublicSign({cx,cz,radius:400,groundAt:latestGround?.groundAt??externalGroundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75)});if(sign)g.add(sign);
  return {count:visual.length+supplemental.length,landmarks:landmarks+supplemental.length,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts};
 }
 function signals(data,g,cx,cz){

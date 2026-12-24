@@ -382,11 +382,10 @@ function paideiaTudor(m,f){
  }
 
 }
-// Public roadside identity sign only, stylized at a broad scenic frontage.
-// Scale/position not a physical survey; never a gate, access marker,
-// route, collider, or actual school site plan. Source: published exterior
-// sign photographs (blue peaked panel, white serif lettering, low stone).
-export const PAIDEIA_PUBLIC_SIGN=Object.freeze({x:4437,z:-2858,normal:Object.freeze([.46,-.888]),width:4.9,rectHeight:.73,peakHeight:.57,boardBottom:.56});
+// Public identity sign asset. The original guessed placement was rejected;
+// do not attach this to a real-world scene until a public exterior reference
+// establishes its surroundings. Dimensions remain visual estimates.
+export const PAIDEIA_PUBLIC_SIGN=Object.freeze({width:4.9,rectHeight:.73,peakHeight:.57,boardBottom:.56});
 const signSerif={
  T:[[.06,.94,.94,.94,0],[.5,.94,.5,.09,1]],
  H:[[.14,.94,.14,.08,1],[.86,.94,.86,.08,1],[.14,.48,.86,.48,0]],
@@ -401,29 +400,31 @@ const signSerif={
 };
 for(let k=0;k<16;k++){const a=k*Math.PI/8,b=(k+1)*Math.PI/8;signSerif.O.push([.5+.43*Math.cos(a),.51+.43*Math.sin(a),.5+.43*Math.cos(b),.51+.43*Math.sin(b),Math.abs(Math.cos(a))>.5?1:0]);}
 function signLetter(m,ch,x,y,z,w,h,col){
- for(const [a,b,c,d,heavy] of signSerif[ch]??[]){const p=(u,v)=>[x+u*w,y+v*h,z],weight=h*(heavy?.065:.035);m.beam(p(a,b),p(c,d),weight,col);
+ for(const [a,b,c,d,heavy] of signSerif[ch]??[]){const p=(u,v)=>[x+u*w,y+v*h,z],weight=h*(heavy?.105:.050);m.beam(p(a,b),p(c,d),weight,col);
  // Small serif terminals give the original all-caps inscription the
  // characteristic roman type proportion rather than a sans stroke font.
- if(heavy&&Math.abs(a-c)<.02&&(b>.9||b<.1))m.beam(p(a-.14,b),p(a+.14,b),h*.037,col);
- if(heavy&&Math.abs(a-c)<.02&&(d>.9||d<.1))m.beam(p(c-.14,d),p(c+.14,d),h*.037,col);
+ if(heavy&&Math.abs(a-c)<.02&&(b>.9||b<.1))m.beam(p(a-.14,b),p(a+.14,b),h*.048,col);
+ if(heavy&&Math.abs(a-c)<.02&&(d>.9||d<.1))m.beam(p(c-.14,d),p(c+.14,d),h*.048,col);
  }
 }
-export function createPaideiaPublicSign({cx,cz,radius=760,groundAt=()=>0}={}){
- const p=PAIDEIA_PUBLIC_SIGN;if(Number.isFinite(cx)&&Number.isFinite(cz)&&Math.hypot(cx-p.x,cz-p.z)>radius)return null;
- const m=new MeshBatch(true),w=p.width,low=p.boardBottom,y=low+p.rectHeight,blue=0x173c84,white=0xe9e7d8,gray=0x9b9b8e;
+export function createPaideiaPublicSign({assetReview=false}={}){
+ if(!assetReview)return null;
+ const p=PAIDEIA_PUBLIC_SIGN;
+ const m=new MeshBatch(true),w=p.width,low=p.boardBottom,y=low+p.rectHeight,blue=0x214d9a,white=0xf0eadc,gray=0x9b9b8e;
  const outline=[[-w/2,low],[w/2,low],[w/2,y],[-w/2+w*.43,y],[-w/2+w*.31,y+p.peakHeight],[-w/2+w*.21,y+.10],[-w/2+w*.12,y+p.peakHeight],[-w/2,y+.08]];
  const face=new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(v=>new THREE.Vector2(...v))),{depth:.09,bevelEnabled:false});face.translate(0,0,-.045);m.add(face,blue);
  for(let i=2;i<outline.length-1;i++){const a=outline[i],b=outline[i+1];m.beam([a[0],a[1]-.016,.055],[b[0],b[1]-.016,.055],.035,white);}
  // Low rough stone plinth and two discrete supports, all decorative
  // scenery and not a representation of access/circulation infrastructure.
- m.box(0,-.12,0,w+.34,.37,.72,0x88887b);m.box(0,.22,0,w+.38,.11,.76,gray);
- for(const x of [-w*.37,w*.37])m.cylinder(x,.22,0,.05,.06,low-.18,gray,10);
- for(let i=0;i<13;i++){const x=-w/2+i*(w/12);m.box(x,.08,.36,.018,.14,.018,0x666c66);}
+ m.box(0,-.12,0,w+.34,.26,.70,0x77776e);
+ const stones=[0x8c8b80,0x9f9d90,0x79796e,0xb0aa99];
+ for(let i=0;i<13;i++){const x=-w/2+.15+i*(w/12),ww=.32+(Math.sin(i*3.1)+1)*.046;
+  m.box(x,.015,0,ww,.20+(Math.sin(i*7.1)+1)*.035,.69+(Math.sin(i*2.7)+1)*.10,stones[i%stones.length],(Math.sin(i*5.2))*.07);}
+ for(const x of [-w*.37,w*.37])m.cylinder(x,.18,0,.05,.06,low-.14,0xbfc1ba,12);
  const str='THE PAIDEIA SCHOOL',h=.31,advance=.238,start=-w*.421;
  let xx=start;for(const ch of str){if(ch===' '){xx+=advance*.65;continue;}signLetter(m,ch,xx,low+.19,.061,advance*.82,h,white);xx+=advance;}
  for(const yy of [low+.105,low+.575])m.beam([-w*.43,yy,.055],[w*.445,yy,.055],.018,white);
- const g=m.finish(),base=groundAt(p.x,p.z);if(!Number.isFinite(base))return null;
- g.position.set(p.x,base,p.z);g.rotation.y=Math.atan2(p.normal[0],p.normal[1]);g.name='Paideia public blue roadside name sign';g.userData={publicDecorativeSign:true,visualOnly:true,approximatePlacement:true};
+ const g=m.finish();g.name='Paideia public blue roadside name sign (unplaced asset)';g.userData={publicDecorativeSign:true,visualOnly:true,placementVerified:false};
  return g;
 }
 
