@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {laneSpec,grade,buildingHeight,ribbon} from './atlanta-world-geometry.js';
+import {createAtlantaLandmark} from './atlanta-landmarks.js';
 import {elevationSampler} from './atlanta-terrain.js';
 const [roads,buildings,manifest,terrain] = await Promise.all(['roads','buildings','manifest','terrain'].map(name=>fetch('./atlanta-data/'+name+'.json').then(r=>{if(!r.ok)throw Error(name);return r.json()})));
 const root = new THREE.Scene();root.background=new THREE.Color('#a9bed0');
@@ -48,6 +49,7 @@ for(const {group,color,verts} of batches.values()){
 // Real footprint polygons, grouped by tile and coarse palette for few draw calls.
 const buildingTiles=new Map();
 for(const b of buildings){
+ const landmark=createAtlantaLandmark(b,elevation);if(landmark){city.add(landmark);continue;}
  const shape=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z))), h=buildingHeight(b.tags);
  if(!Number.isFinite(h.height)||h.height>600)continue;
  const g=new THREE.ExtrudeGeometry(shape,{depth:h.height,bevelEnabled:false,steps:1});g.rotateX(-Math.PI/2);
@@ -71,4 +73,4 @@ controls.addEventListener('change',draw);
 addEventListener('resize',resize);resize();select('downtown');
 document.getElementById('downtown').onclick=()=>select('downtown');document.getElementById('perimeter').onclick=()=>select('perimeter');
 document.getElementById('status').textContent=manifest.stats.roads.toLocaleString()+' mapped road segments · '+manifest.stats.buildings.toLocaleString()+' building footprints';
-window.atlantaPreview={scene:root,manifest,cityMeshes:city.children.length,overviewMeshes:overview.children.length,select};
+window.atlantaPreview={scene:root,manifest,landmarks:city.children.filter(o=>o.userData.landmark).map(o=>({osmId:o.userData.osmId,name:o.name})),cityMeshes:city.children.length,overviewMeshes:overview.children.length,select};

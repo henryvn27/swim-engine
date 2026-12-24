@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import {ATLANTA_LANDMARKS,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
+const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
+const buildings=new Map(records.map(b=>[b.id,b]));
+function measure(model){let triangles=0,meshes=0;model.traverse(o=>{if(o.isMesh){meshes++;const p=o.geometry.attributes.position;assert(p.count>0&&p.count%3===0);for(let i=0;i<p.array.length;i++)assert(Number.isFinite(p.array[i]));triangles+=p.count/3;assert(!o.material.map&&!o.material.normalMap);}});return{meshes,triangles,box:new THREE.Box3().setFromObject(model,true)};}
+test('every named model is keyed to the actual public OSM footprint',()=>{
+ for(const [id,profile] of Object.entries(ATLANTA_LANDMARKS)){const record=buildings.get(id);assert(record,'missing OSM '+id);const frame=landmarkFrame(record.ring),s=Math.sin(frame.angle),c=Math.cos(frame.angle);
+  for(const [i,[x,z]] of frame.ring.entries()){const worldX=frame.x+c*x-s*z,worldZ=frame.z+s*x+c*z;assert(Math.hypot(worldX-record.ring[i][0],worldZ-record.ring[i][1])<1e-6);}
+  assert(profile.name&&profile.heightSource);
+ }
+ assert.equal(buildings.get('1300600861').tags.name,'Ten Twenty Spring');assert(ATLANTA_LANDMARKS['1300600861'].name.includes('EY'));
+ assert.equal(createAtlantaLandmark(records.find(b=>!ATLANTA_LANDMARKS[b.id])),null);
+});
+test('original mesh near/far silhouettes retain geographic anchoring and bounded GPU cost',()=>{
+ let totalNear=0,totalFar=0;
+ for(const [id,profile] of Object.entries(ATLANTA_LANDMARKS)){const b=buildings.get(id),height=18.75;const near=createAtlantaLandmark(b,()=>height,{detail:'near'}),far=createAtlantaLandmark(b,()=>height,{detail:'far'});assert(near&&far);assert.equal(near.position.y,height);assert.deepEqual(near.userData.footprint,b.ring);
+  const n=measure(near),f=measure(far);const xs=b.ring.map(p=>p[0]),zs=b.ring.map(p=>p[1]);
+  assert(n.triangles<=12000&&n.meshes<=18,profile.name+' near budget');assert(f.triangles<=5500&&f.meshes<=18,profile.name+' far budget');
+  assert(f.triangles<n.triangles,profile.name+' lower detail');assert(Math.abs(n.box.max.y-height-profile.height)<1.5,profile.name+' height');
+  assert(Math.abs(n.box.max.y-f.box.max.y)<.5,profile.name+' far roof silhouette');
+  for(const {box} of [n,f]){assert(box.min.x>=Math.min(...xs)-1.2&&box.max.x<=Math.max(...xs)+1.2&&box.min.z>=Math.min(...zs)-1.2&&box.max.z<=Math.max(...zs)+1.2,profile.name+' outside mapped footprint bounds');}
+  totalNear+=n.triangles;totalFar+=f.triangles;
+ }
+ console.log({landmarks:Object.keys(ATLANTA_LANDMARKS).length,totalNear,totalFar});
+});
+test('LOD selects the authored near/far groups rather than duplicate visible masses',()=>{
+ const m=createAtlantaLandmark(buildings.get('38977297'));assert(m.isLOD);assert.equal(m.levels.length,2);assert(m.levels[1].distance>=420);
+ const camera=new THREE.PerspectiveCamera();camera.position.copy(m.position);camera.position.y+=100;m.updateMatrixWorld(true);camera.updateMatrixWorld(true);m.update(camera);assert(m.levels[0].object.visible&&!m.levels[1].object.visible);
+ camera.position.y+=m.levels[1].distance+100;camera.updateMatrixWorld(true);m.update(camera);assert(!m.levels[0].object.visible&&m.levels[1].object.visible);
+});
