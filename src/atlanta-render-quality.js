@@ -55,7 +55,7 @@ export function atlantaEnvironment(renderer,scene){
  scene.environment=result.texture;scene.environmentIntensity=.22;return result;
 }
 // Explicit finish palettes for individually reference-reviewed exterior models.
-const landmarkFinishes=Object.freeze({fox:{0xbc9c72:'brick',0xd6bc90:'stone',0x77746c:'roof',0xb9b5a8:'roof',0xaeab9c:'roof',0x354344:'glass',0x293c40:'glass'},northAvenueNorth:{0x95513e:'brick',0x77736c:'roof',0xd4c1a6:'stone'},northAvenueEast:{0x95513e:'brick',0x77736c:'roof',0xd4c1a6:'stone'}});
+const landmarkFinishes=Object.freeze({fox:{0xbc9c72:'brick',0xd6bc90:'stone',0x77746c:'roof',0xb9b5a8:'roof',0xaeab9c:'roof',0x354344:'glass',0x293c40:'glass'},georgianTerrace:{0xa79a81:'brick',0xc7bca5:'stone',0x88877e:'roof',0x49667a:'glass'},northAvenueNorth:{0x95513e:'brick',0x77736c:'roof',0xd4c1a6:'stone'},northAvenueEast:{0x95513e:'brick',0x77736c:'roof',0xd4c1a6:'stone'}});
 export function upgradeAtlantaLandmarkMaterials(group,facadeMaterial=null){
  group.traverse(o=>{if(!o.isMesh||!o.material?.isMeshLambertMaterial||o.userData.billboardSurface)return;
   let landmark=null;for(let p=o.parent;p&&p!==group;p=p.parent)if(p.userData.landmark){landmark=p.userData;break;}if(!landmark)return;

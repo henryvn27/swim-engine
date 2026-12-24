@@ -411,3 +411,14 @@ test('Fox Theatre street marquee is on the east Peachtree edge, not the rear ser
   const box=measure(model).box;assert(Math.abs(box.max.y-35.8)<.02);
  }
 });
+
+test('Georgian Terrace separates the historic curved body and high glazed 1991 addition',()=>{
+ const b=buildings.get('886041064'),profile=ATLANTA_LANDMARKS[b.id];
+ assert.equal(profile.height,78.9);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail});const box=measure(m).box;assert(Math.abs(box.max.y-78.9)<.02);
+  const materials=new Map();m.traverse(o=>{if(o.isMesh){const hex=o.material.color.getHex(),p=o.geometry.attributes.position,ys=materials.get(hex)??[];for(let i=0;i<p.count;i++)ys.push(p.getY(i));materials.set(hex,ys)}});
+  assert(Math.max(...materials.get(0x49667a))>68,'distinct high glazed connector');
+  const brick=materials.get(0xa79a81);assert(brick.some(y=>Math.abs(y-37.31)<.03)&&brick.some(y=>Math.abs(y-68.20)<.03),'lower historic and higher modern roof masses');
+ }
+});

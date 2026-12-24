@@ -43,7 +43,7 @@ orbit.addEventListener('change',draw);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);draw()}
 addEventListener('resize',resize);resize();
 function dispose(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&!o.material.userData?.atlantaSharedFacade&&![...materialCache.values()].includes(o.material))o.material.dispose()})}
-const {land,surfaceAndPaint,buildings,signals,roadPieces,pavementMeshes,landSurface}=createAtlantaSceneBuilder(elev,mat,rawElev,{siteGrid,facadeMaterial});
+const {land,surfaceAndPaint,buildings,signals,roadPieces,pavementMeshes,landSurface}=createAtlantaSceneBuilder(elev,mat,rawElev,{siteGrid,facadeMaterial,dynamicLandmarkLOD:true});
 async function loadAt(cx,cz,resetCamera=true){
  const id=++generation;document.querySelector('#status').textContent='Loading nearby 512 m tiles…';
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
@@ -63,9 +63,9 @@ function varsityView(view){
  camera.position.set(x,(elev(x,z)??0)+3,z);orbit.target.set(tx,(elev(tx,tz)??0)+4.5,tz);orbit.update();draw();
 }
 const viewPick=document.querySelector('#detailView');viewPick.addEventListener('change',()=>{if(place.value==='varsity'&&viewPick.value!=='orbit')varsityView(viewPick.value);else loadAt(...places[place.value]);});
-const place=document.querySelector('#place');place.addEventListener('change',()=>{viewPick.value='orbit';viewPick.disabled=place.value!=='varsity';loadAt(...places[place.value]);});orbit.addEventListener('end',()=>{if(loadedCenter&&Math.hypot(orbit.target.x-loadedCenter[0],orbit.target.z-loadedCenter[1])>360)loadAt(orbit.target.x,orbit.target.z,false)});
+const place=document.querySelector('#place');place.addEventListener('change',()=>{viewPick.value='orbit';viewPick.disabled=place.value!=='varsity';loadAt(...places[place.value]);});orbit.addEventListener('end',()=>{if(loadedCenter&&Math.hypot(orbit.target.x-loadedCenter[0],orbit.target.z-loadedCenter[1])>220)loadAt(orbit.target.x,orbit.target.z,false)});
 await loadAt(...places[place.value]);
-if(new URLSearchParams(location.search).has("qa")&&["localhost","127.0.0.1"].includes(location.hostname)){window.atlantaCameraQA=(x,z,above,tx,tz,targetAbove)=>{camera.position.set(x,(elev(x,z)??0)+above,z);orbit.target.set(tx,(elev(tx,tz)??0)+targetAbove,tz);camera.lookAt(orbit.target);camera.updateMatrixWorld(true);draw();};}
+if(new URLSearchParams(location.search).has("qa")&&["localhost","127.0.0.1"].includes(location.hostname)){window.atlantaCameraQA=async(x,z,above,tx,tz,targetAbove)=>{if(loadedCenter&&Math.hypot(tx-loadedCenter[0],tz-loadedCenter[1])>200)await loadAt(tx,tz,false);camera.position.set(x,(elev(x,z)??0)+above,z);orbit.target.set(tx,(elev(tx,tz)??0)+targetAbove,tz);camera.lookAt(orbit.target);camera.updateMatrixWorld(true);draw();};}
 
 
 // Development-only visual inspection: identify which rendered surface

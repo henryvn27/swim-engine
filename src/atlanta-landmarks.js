@@ -55,6 +55,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ '886041064':{name:'The Georgian Terrace Hotel',height:78.90,model:'georgianTerrace',heightSource:'2018–19 USGS classified roof p95 381.74m, p99 385.757m, max389.49m, coarse DEM310.41m; 1911 historic volume and separate 1991 nineteen-story L-shaped addition from architect'},
  '208355446':{name:'Fox Theatre',height:35.80,model:'fox',heightSource:'2018–19 USGS roof p95 337.79m, high exterior minaret return 347.25m, ground DEM311.45m; 2024 Fulton aerial and official exterior views'},
  '42904130':{name:'The Westin Peachtree Plaza',height:230,model:'westin',heightSource:'architect-reported 754 ft'},
  '39448231':{name:'Atlanta Marriott Marquis',height:168.86,model:'marriott',heightSource:'architect-reported 554 ft converted to metres'},
@@ -952,6 +953,68 @@ function fox(m,f){
   g.translate(0,0,sz+direction*.43-(direction<0?.075:0));m.add(g,light);
  }
 
+}
+// Exterior-only, measured roof submasses from 2024 county aerial and USGS
+// roof bins. The restoration architect confirms the 19-story L-shaped addition
+// set back behind the original 1911 limestone-base Beaux-Arts hotel.
+function georgianTerrace(m,f){
+ const r=f.ring,brick=0xa79a81,stone=0xc7bca5,white=0xe0d9c5,dark=0x675f52,glass=0x49667a,roof=0x88877e;
+ const historic=campusClipZ(campusClipX(r,-41,9.5),-10.55,35),north=campusClipZ(campusClipX(r,-20.1,41),-35,-8),east=campusClipZ(campusClipX(r,11,41),-8,10.5);
+ // Low envelope preserves the actual footprint, including the linked base.
+ m.prism(r,0,3.1,stone);m.prism(r,3.1,5.3,brick);m.prism(r,8.4,.16,roof);
+ const lightBand=(ring,y,w=.24)=>edges(ring,(a,b,len,n)=>{const v=(p,h)=>[p[0]+n[0]*.065,h,p[1]+n[1]*.065];m.faces([v(a,y),v(b,y),v(b,y+w),v(a,y),v(b,y+w),v(a,y+w)],stone);});
+ const panels=(ring,base,top,levels,step)=>{
+  edges(ring,(a,b,len,n)=>{if(len<2.4)return;const both=(k,v)=>Math.abs(a[k]-v)<.05&&Math.abs(b[k]-v)<.05;if(both(1,-8)||both(0,11)||both(0,9.5)||both(1,-10.55))return;
+   const count=Math.max(1,Math.round(len/(m.near?step*1.15:step*2.15))),pitch=len/count;
+   const pt=(t,y,o=.045)=>[a[0]+(b[0]-a[0])*t/len+n[0]*o,y,a[1]+(b[1]-a[1])*t/len+n[1]*o];
+   const panel=(left,right,y0,y1,o,col)=>{left=Math.max(.08,left);right=Math.min(len-.08,right);if(right<=left||y1<=y0)return;const A=pt(left,y0,o),B=pt(right,y0,o),C=pt(right,y1,o),D=pt(left,y1,o);m.faces([A,B,C,A,C,D],col)};
+   const floor=(top-base)/levels;
+   for(let j=0;j<levels;j+=m.near?1:3)for(let i=0;i<count;i++){
+    const t=(i+.5)*pitch,ww=Math.min(1.7,pitch*.67),y=base+j*floor+floor*.21,h=floor*.58;
+    panel(t-ww/2-.12,t+ww/2+.12,y-.08,y+h+.08,.035,white);
+    panel(t-ww/2,t+ww/2,y,y+h,.055,glass);
+    if(m.near&&j%3===0)panel(t-.045,t+.045,y,y+h,.075,white);
+   }
+  });
+ };
+ for(const volume of [north,east])if(volume.length>2){
+  m.prism(volume,8.56,59.64,brick);m.prism(volume,68.20,.20,roof);
+  for(const h of [12.3,56.8,64.2,67.9])lightBand(volume,h,.32);
+  panels(volume,9.0,67.6,17,3.05);
+ }
+ if(historic.length>2){
+  m.prism(historic,8.56,28.75,brick);m.prism(historic,37.31,.16,roof);
+  for(const h of [8.82,12.20,28.90,35.7,37.25])lightBand(historic,h,h>35?.42:.24);
+  panels(historic,8.9,35.6,8,3.1);
+  // Ground-level tall arched openings on the original public street fronts.
+  edges(r,(a,b,len,n)=>{if(len<4.5||!(n[0]<-.6||n[1]>.7)||(a[1]+b[1])/2<-10.55||(a[0]+b[0])/2>9.5)return;
+   const count=Math.max(1,Math.floor(len/(m.near?4.2:7.4))),rot=Math.atan2(n[0],n[1]);
+   for(let i=0;i<count;i++){const t=(i+.5)/count,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;hillWindow(m,x+n[0]*.06,z+n[1]*.06,3.3,Math.min(2.05,len/count*.57),4.35,rot,true,stone);}
+  });
+ }
+ // Rounded historic southwest corner, source ring's curved frontage.
+ const sx=-35.05,sz=28.95,rr=4.9;
+ m.cylinder(sx,3.05,sz,rr,rr,37.0,brick,m.near?24:12);
+ for(const y of [3.22,8.40,12.20,28.90,35.7,39.9])m.cylinder(sx,y,sz,rr+.12,rr+.12,.2,stone,m.near?24:12);
+ // Curved front bays follow the actual footprint edge, not a buried
+ // approximate cylinder surface. As in the architect photo, their windows
+ // face outward around the Peachtree/Ponce corner.
+ edges(historic,(a,b,len,n)=>{
+  const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
+  if(x>-33.8||z<29.4||len<1.05||len>3.1)return;
+  const angle=Math.atan2(n[0],n[1]),surface=(w,y,h,o,col)=>{const p=(u,v)=>[x+Math.cos(angle)*u+n[0]*o,v,z-Math.sin(angle)*u+n[1]*o];m.faces([p(-w/2,y),p(w/2,y),p(w/2,y+h),p(-w/2,y),p(w/2,y+h),p(-w/2,y+h)],col)};
+  for(let j=0;j<8;j+=m.near?1:2){const y=9.65+j*3.34,ww=Math.min(1.45,len*.78);surface(ww+.16,y-.08,2.12,.06,white);surface(ww,y,1.96,.08,glass);if(m.near)surface(.065,y,1.96,.10,white);}
+ });
+ // Measured higher round glazed connector tower, distinct glass and roof form.
+ const cx=-14.8,cz=-6.5,cr=5.8;
+ m.cylinder(cx,8.56,cz,cr,cr,64.2,glass,m.near?32:18);
+ for(let j=0;j<(m.near?20:8);j++){const a=j*Math.PI*2/(m.near?20:8),x=cx+Math.cos(a)*(cr+.045),z=cz+Math.sin(a)*(cr+.045);m.beam([x,8.56,z],[x,72.76,z],.09,white);}
+ for(let y=11.5;y<72.76;y+=m.near?3.6:10.8){const sides=m.near?24:12;
+  for(let i=0;i<sides;i++){const p=(k,h)=>[cx+(cr+.10)*Math.cos(k*2*Math.PI/sides),h,cz+(cr+.10)*Math.sin(k*2*Math.PI/sides)];m.faces([p(i,y),p(i+1,y),p(i+1,y+.10),p(i,y),p(i+1,y+.10),p(i,y+.10)],white);}
+ }
+ m.cylinder(cx,72.76,cz,cr+.18,cr+.18,.42,stone,m.near?28:14);
+ m.cylinder(cx,73.18,cz,2.4,cr+.1,3.6,white,m.near?24:12);
+ m.cylinder(cx,76.78,cz,.2,2.4,1.55,white,m.near?24:12);m.cylinder(cx,78.33,cz,.045,.18,.57,white,8);
 }
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
@@ -1993,7 +2056,7 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
