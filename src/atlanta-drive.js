@@ -92,6 +92,7 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previ
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');
 if(canopyPreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
+document.querySelector('#trafficNote').textContent=ambient?'Limited local ambient traffic; junction signals and route turnover are incomplete.':(streaming?'Streaming manual pilot; ambient traffic disabled.':'Local manual pilot; ambient traffic off.');
 document.querySelector('#status').textContent=ambientError?'Ambient preview unavailable · manual driving':modeStatus;
 window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,lastPrepMs,lastViewWork,lastColliderSliceMs,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version],ambientStats:()=>ambient?.stats()??{enabled:false,error:ambientError}};
 requestAnimationFrame(frame);

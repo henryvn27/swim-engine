@@ -139,3 +139,24 @@ Still required: real browser footage/visual QA, full dynamic tire forces,
 varied vehicle fleet, signal/stop-sign timing and intersection priority,
 long-duration route turnover and streaming district handoff. No citywide
 traffic completion claim.
+
+### Visibility correction after actual browser playtest
+
+Eight matching model/body counters were not enough: the first real Tech
+browser test showed no cars, because proximity scoring had chosen Fowler
+side-street positions ~87m ahead of the hero, not actors on the visible
+North Avenue carriageway. Exact source-way priority now tries both directed
+segments of the player's actual start road within bounded route-search
+budget, and places an ahead and an opposite-direction ambient vehicle only
+at verified, axle-supported physical lane stations on that same way. No
+road/path state goes to the player driving controller.
+
+Actual Tech test with source way 303454543: one actor 31m ahead and 1m
+laterally (same direction); one 44m ahead and 12m laterally (oncoming).
+Both roof targets inside the actual 62° chase-camera projection and
+unoccluded by actual shared road/terrain/building collision geometry:
+normalized screen coordinates (0.00,0.02) and (−0.22,0.06). Eight models
+and bodies, all four wheel supports, 29.1m maximum travel over 3 seconds
+with zero player contacts and no actor overlap. Actual browser check still
+required; CPU ray evidence does not include tree canopies or rendered
+facades outside physical collision geometry.

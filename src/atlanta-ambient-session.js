@@ -9,13 +9,23 @@ export function chooseDistrictAmbientPaths({district,roads,relations,wheels,hero
  const world=buildAmbientGraph(roads,relations),surfaces=prepareAmbientSurfaces(district.pieces),r=district.radius-30,near=e=>Math.hypot(e.start[0]-hero.x,e.start[1]-hero.z)<460&&Math.hypot(e.start[0]-district.cx,e.start[1]-district.cz)<r;
  const candidates=world.edges.filter(near),out=[],fx=-Math.sin(hero.yaw??0),fz=-Math.cos(hero.yaw??0),goalX=hero.x+fx*55,goalZ=hero.z+fz*55;let state=seed>>>0,rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  if(!candidates.length)return {paths:out,attempted:0,graph:world.summary};
+ const sourceWay=String(district.start?.way??''),preferred=candidates.filter(e=>e.way===sourceWay);
+ const projection=e=>{const dx=e.end[0]-e.start[0],dz=e.end[1]-e.start[1],t=Math.max(0,Math.min(1,((hero.x-e.start[0])*dx+(hero.z-e.start[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(hero.x-e.start[0]-t*dx,hero.z-e.start[1]-t*dz);};
+ const direction=e=>((e.end[0]-e.start[0])*fx+(e.end[1]-e.start[1])*fz)>0?1:-1;
+ const sourceStarts=[1,-1].map(sign=>preferred.filter(e=>direction(e)===sign&&Math.max(...[e.start,e.end].map(p=>(p[0]-hero.x)*fx+(p[1]-hero.z)*fz))>26).sort((a,b)=>projection(a)-projection(b)||b.distance-a.distance||a.id.localeCompare(b.id))[0]).filter(Boolean);
  const priority=candidates.filter(e=>Math.hypot(e.start[0]-goalX,e.start[1]-goalZ)<140).sort((a,b)=>Math.hypot(a.start[0]-goalX,a.start[1]-goalZ)-Math.hypot(b.start[0]-goalX,b.start[1]-goalZ)||a.id.localeCompare(b.id)).slice(0,20);
  let check=0;
- while(check<attempts&&out.length<limit&&candidates.length){check++;const favored=check<=20?priority.shift():null,idx=favored?candidates.findIndex(e=>e.id===favored.id):Math.floor(rand()*candidates.length);if(idx<0)continue;const start=candidates[idx].id;candidates[idx]=candidates.at(-1);candidates.pop();
-  const route=ambientPath(world,{start,seed:state,minDistance:250,maxDistance:600,maxEdges:100,maxAttempts:550});if(!route||!route.edges.every(e=>Math.hypot(e.end[0]-district.cx,e.end[1]-district.cz)<r))continue;
-  const path=buildAmbientLanePath(route,surfaces);if(!path)continue;
-  const axles=checkAmbientAxles(path,district.roadGround,wheels);if(axles)out.push(axles);
- }
+ const tryRoute=(start,routeSeed)=>{check++;
+  const route=ambientPath(world,{start,seed:routeSeed,minDistance:250,maxDistance:600,maxEdges:100,maxAttempts:550});if(!route||!route.edges.every(e=>Math.hypot(e.end[0]-district.cx,e.end[1]-district.cz)<r))return false;
+  const path=buildAmbientLanePath(route,surfaces);if(!path)return false;
+  const axles=checkAmbientAxles(path,district.roadGround,wheels);if(!axles)return false;
+  out.push(axles);return true;
+ };
+ // The exact player's mapped road takes precedence over proximity. Retry
+ // bounded route search through its directed segment in both directions;
+ // an equally close side street is not useful visible traffic.
+ for(const e of sourceStarts)for(let k=1;k<=10&&check<attempts&&out.length<limit;k++)if(tryRoute(e.id,k))break;
+ while(check<attempts&&out.length<limit&&candidates.length){const favored=check<=24?priority.shift():null,idx=favored?candidates.findIndex(e=>e.id===favored.id):Math.floor(rand()*candidates.length);if(idx<0){check++;continue;}const start=candidates[idx].id;candidates[idx]=candidates.at(-1);candidates.pop();tryRoute(start,state);}
  return {paths:out,attempted:check,graph:world.summary};
 }
 const heroObstacle=car=>{const p=car.pose();return {id:'player',x:p.x,y:p.y-.69,z:p.z,yaw:p.yaw,length:car.spec.length,width:car.spec.width,height:car.spec.height??1.45,speed:p.speed};};
@@ -28,12 +38,12 @@ export function createDistrictAmbientSession({district,roads,relations,car,view,
  // Prefer one or two source-lane positions visible ahead within the first
  // 100m; no fabricated road placement, and retain the same spawn collision
  // checks. Remaining seeded actors spread around the finite district.
- const fx=-Math.sin(hero.yaw),fz=-Math.cos(hero.yaw),near=[];
+ const fx=-Math.sin(hero.yaw),fz=-Math.cos(hero.yaw),near=[],sourceWay=String(district.start?.way??'');
  for(const path of paths)for(let station=0;station<Math.min(path.distance-15,160);station+=4){
   const p=ambientLanePose(path,station),dx=p.x-hero.x,dz=p.z-hero.z,forward=dx*fx+dz*fz,lateral=Math.abs(dx*fz-dz*fx);
-  if(forward>26&&forward<110&&lateral<20)near.push({path,station,score:Math.abs(forward-50)+lateral*3});
+  if(p.sourceWay===sourceWay&&forward>26&&forward<70&&lateral<17){const same=Math.cos(p.yaw-hero.yaw)>.65,opposite=Math.cos(p.yaw-hero.yaw)<-.65;if(same||opposite)near.push({path,station,direction:same?1:-1,score:Math.abs(forward-(same?32:45))});}
  }
- near.sort((a,b)=>a.score-b.score);let n=0;for(const p of near){if(n>=2||n>=count)break;if(traffic.spawn(p.path,{station:p.station,obstacles:[keepClear]}))n++;}
+ near.sort((a,b)=>a.score-b.score);let n=0;for(const direction of [1,-1])for(const p of near){if(n>=count||p.direction!==direction)continue;if(traffic.spawn(p.path,{station:p.station,speed:direction===1?5:7,obstacles:[keepClear]})){n++;break;}}
  traffic.seed(paths,{seed,count:count-n,obstacles:[keepClear]});
  const support=p=>ambientWheelSupport(p,district.roadGround,wheels);let lastGood=[];
  function sync(){const poses=traffic.poses().map(support);if(poses.some(p=>!p))throw Error('Initial ambient axle support invalid');view.sync(poses);physics.sync(poses);lastGood=poses;}

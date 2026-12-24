@@ -81,5 +81,5 @@ export function ambientLanePose(path,s){
  // Smooth yaw over neighboring samples; actual 3D pitch comes from the
  // drivable surface, body center height added by the visual/physics adapter.
  const prev=p[Math.max(0,lo-1)].pos,next=p[Math.min(p.length-1,hi+1)].pos,dir=unit(prev,next);
- return {x:pos[0],y:pos[1],z:pos[2],yaw:Math.atan2(-dir[0],-dir[1]),pitch:Math.atan2(next[1]-prev[1],dist(prev,next)),speedLimit:lerp(a.speed,b.speed,t)};
+ return {x:pos[0],y:pos[1],z:pos[2],yaw:Math.atan2(-dir[0],-dir[1]),pitch:Math.atan2(next[1]-prev[1],dist(prev,next)),speedLimit:lerp(a.speed,b.speed,t),sourceWay:(t<.5?a.r?.way:b.r?.way)??a.r?.way??b.r?.way};
 }
