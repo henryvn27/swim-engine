@@ -160,3 +160,56 @@ and bodies, all four wheel supports, 29.1m maximum travel over 3 seconds
 with zero player contacts and no actor overlap. Actual browser check still
 required; CPU ray evidence does not include tree canopies or rendered
 facades outside physical collision geometry.
+
+## Source controls, estimated signal timing and finite lifecycle
+
+The local Tech tile crop includes 175 public motor-connected signal/stop/yield
+nodes (126 traffic-signal nodes). The source OSM nodes, direction tags, and
+connected directed edges determine applicability. A mapped stop node just
+before a junction is associated with the next actual connected junction,
+not a nearby projected crossing. Explicit control mapping failure rejects
+a candidate route. An approach crossing on the actual node sequence
+constrains the front bumper upstream of the crossing and signal. Stop
+lines remain estimated setbacks unless surveyed markings exist.
+
+An independent simulated clock uses 24 seconds green / 3 seconds yellow /
+2 seconds all-red per axis, with deterministic offsets per local junction
+group. Short actual connected-node topology groups signal nodes; never
+merge unrelated XY overlaps. No simultaneous green across the two modeled
+axes. Actual timings, protected-turn phases, lane assignments and mast arm
+layouts are not sourced and are not claimed. Green does not grant an
+unconditional turn: the policy reserves one ambient movement per conflict
+region, checks actual actor/hero occupancy, and performs a complete
+1.1-second stop-sign dwell. Unmarked intersections use conservative
+mapped road-class/arrival priority rather than asserting surveyed
+right-of-way. Unknown/unsupported explicit controls fail closed.
+
+The opt-in view shows approximate roadside heads facing the incoming
+road-edge directions, using the same world clock for red/yellow/green
+lens materials. Actual signal programs are not reproduced. No static
+black centerline poles are duplicated in traffic preview. The clock,
+reservations, road class and route data never enter driving-assist inputs.
+
+Actual CPU proof on the current physical atlas:
+- OSM North Avenue signal 13069533994, source route edge
+  303454543:69259143:8584487622: actor stopped on red for 27.25s,
+  then crossed, continued, 8,380 actual four-wheel support samples.
+- Fowler stop sign 8533230582, approach route edge
+  242205187:2487190306:8533230582: actor full stop for 1.18s,
+  then passed (2,308 support samples). Its actual connected conflict
+  junction is OSM node 2487190344.
+- Synthetic checks prove conflicting axes never both green, complete
+  dwell, non-overlap across crossing movement, bumper upstream of mapped
+  crosswalk, and head facing/lens state consistent with the clock.
+
+Finite lifecycle: preserve completed actors while visible or within 140m;
+remove only genuinely offscreen, far vehicles. An actor ID is never
+teleported or reused. At most one newly verified offscreen actor is
+replenished every two seconds from the bounded already-validated route pool,
+subject to model/collider/axle support and all existing spawn separation
+checks. The preview's visibility guard covers the whole car with a camera
+margin, not just its center. If no hidden valid lane candidate exists,
+density may temporarily fall rather than spawning in sight or crowding
+the hero. This is not yet dynamic route extension or a streamed citywide
+traffic system. Visual browser test of the new signal hardware and extended
+traffic run are still required.

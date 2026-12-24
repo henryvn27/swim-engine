@@ -1,6 +1,7 @@
 // Fixed-step deterministic ambient actor movement on verified lane paths.
 // All input occupancy is simulated world state for NPC traffic only; no
 // actor truth is delivered to the player Autopilot/sensor controller.
+import {AmbientJunctionPolicy} from './atlanta-ambient-controls.js';
 import {ambientLanePose} from './atlanta-ambient-pose.js';
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1],axes=y=>[[-Math.sin(y),-Math.cos(y)],[Math.cos(y),-Math.sin(y)]];
 export function ambientOverlap(a,b,buffer=0){
@@ -10,11 +11,12 @@ export function ambientOverlap(a,b,buffer=0){
 }
 function pose(a,s=a.station){return {...ambientLanePose(a.path,s),id:a.id,width:a.path.width,length:a.path.length,height:a.height,speed:a.speed};}
 export class AtlantaAmbientTraffic{
- constructor(){this.actors=new Map();this.elapsed=0;this.nextId=1;}
+ constructor(){this.actors=new Map();this.elapsed=0;this.nextId=1;this.policy=new AmbientJunctionPolicy();}
  poses(){return [...this.actors.values()].map(a=>pose(a));}
  spawn(path,{station=0,speed=0,id='ambient-'+this.nextId,height=1.445,obstacles=[]}={}){
   if(!path||!Number.isFinite(station)||station<0||station>=path.distance||!Number.isFinite(speed)||speed<0||this.actors.has(id))return null;
-  const a={id,path,station,speed:Math.min(speed,ambientLanePose(path,station).speedLimit),height};
+  if((path.controls??[]).some(e=>station>e.station-4&&station<e.release+2))return null;
+  const a={id,path,station,controlIndex:(path.controls??[]).filter(e=>e.release<=station).length,speed:Math.min(speed,ambientLanePose(path,station).speedLimit),height};
   const p=pose(a);if([...this.poses(),...obstacles].some(b=>ambientOverlap(p,b,1)))return null;
   this.nextId++;this.actors.set(id,a);return id;
  }
@@ -35,12 +37,14 @@ export class AtlantaAmbientTraffic{
   // poses of everyone else, preventing simultaneous intersecting claims.
   const reservations=new Map(this.poses().map(p=>[p.id,p]));
   const actors=[...this.actors.values()].sort((a,b)=>b.station-a.station||String(a.id).localeCompare(String(b.id)));
+  this.policy.begin(actors,obstacles,this.elapsed);
   for(const a of actors){const p=pose(a),old=a.station;let target=p.speedLimit;
    // Braking lookahead checks the actual curved path against oriented boxes.
    // No simple x/equal-lane guess, including actors from other source roads.
    const others=[...obstacles,...[...reservations.values()].filter(q=>q.id!==a.id)].filter(q=>Math.hypot(q.x-p.x,q.z-p.z)<Math.max(18,a.speed*a.speed/6+a.speed*1.4+12));
    const horizon=Math.min(a.path.distance-old,Math.max(8,a.speed*a.speed/6+a.speed*1.2+7));let clear=horizon;
    for(let s=0;s<=horizon&&others.length;s+=.75){if(others.some(b=>ambientOverlap(pose(a,old+s),b,.65))){clear=Math.max(0,s-.75);target=Math.min(target,Math.sqrt(2*2.4*Math.max(0,clear-1.4)));break;}}
+   const controlled=this.policy.limit(a,this.elapsed);if(Number.isFinite(controlled)){clear=Math.min(clear,controlled);target=Math.min(target,Math.sqrt(2*2.4*controlled));}
    const delta=target-a.speed,desired=Math.max(0,a.speed+Math.min(1.8*dt,Math.max(-3.8*dt,delta)));
    const requested=(a.speed+desired)*.5*dt;let advance=Math.min(a.path.distance-old,clear,requested),safe=0;
    // Conservative substep sweep against current reservations, including
@@ -52,5 +56,5 @@ export class AtlantaAmbientTraffic{
   }
   return this.poses();
  }
- remove(id){return this.actors.delete(id);}
+ remove(id){this.policy.resetActor({id});return this.actors.delete(id);}
 }
