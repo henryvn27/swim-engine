@@ -90,7 +90,7 @@ export class AmbientJunctionPolicy{
  begin(actors,obstacles,time){
   const active=new Set(actors.map(a=>a.id));for(const [group,id] of this.owners)if(!active.has(id))this.owners.delete(group);
   const requests=[];
-  for(const a of actors){a.controlIndex??=0;const evs=a.path.controls??[];let event=evs[a.controlIndex];
+  for(const a of actors){if(a.fault){this.resetActor(a);continue;}a.controlIndex??=0;const evs=a.path.controls??[];let event=evs[a.controlIndex];
    while(event&&a.station>=event.release-.001){this.resetActor(a);if(a.controlEvent===event.id)this.stats.junctionPasses++;a.controlEvent=null;a.arrived=null;a.dwell=null;a.controlIndex++;event=evs[a.controlIndex];}
    if(!event)continue;
    if(a.controlEvent!==event.id){a.controlEvent=event.id;a.arrived=null;a.dwell=null;a.waitCounted=false;}

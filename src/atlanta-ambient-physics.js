@@ -31,7 +31,7 @@ export function stepAtlantaAmbient({car,traffic,adapter,input={},dt=1/60,obstacl
  if(typeof onPoses!=='function')throw Error('Ambient bodies require a renderer pose consumer');
  const n=Math.max(1,Math.round(dt*120));if(Math.abs(dt-n/120)>1e-5||n>6)throw Error('Expected bounded 120Hz ambient substeps');
  let poses=[];for(let i=0;i<n;i++){const p=car.pose(),hero={id:'player',x:p.x,y:p.y-.69,z:p.z,yaw:p.yaw,speed:p.speed,width:car.spec.width,length:car.spec.length,height:car.spec.height??1.45};
-  const raw=traffic.step(1/120,[hero,...obstacles]);poses=raw.map(p=>{const adjusted=poseAdapter(p);if(!adjusted)throw Error('Ambient pose lost verified wheel support');return adjusted;});adapter.sync(poses);car.step(input,1/120);
+  const raw=traffic.step(1/120,[hero,...obstacles],poseAdapter);poses=raw.map(p=>{const adjusted=traffic.actors.get(p.id)?.frameSupport;if(!adjusted)throw Error('Ambient actor missing its last verified transform');return {...adjusted,speed:p.speed,id:p.id};});adapter.sync(poses);car.step(input,1/120);
  }
  onPoses(poses);
  return car.pose();

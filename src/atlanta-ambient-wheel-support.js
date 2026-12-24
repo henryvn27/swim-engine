@@ -1,3 +1,4 @@
+import {sweptAxles,ambientWheelPoint,sweptWheelCoverage} from './atlanta-ambient-sweep.js';
 import {meshHeightNear} from './atlanta-physical-region.js';
 import {ambientLanePose} from './atlanta-ambient-pose.js';
 // Four actual road surface samples under authored tire centers. This is
@@ -16,12 +17,27 @@ export function ambientWheelSupport(p,roadGround,wheels){
 }
 // Body corridor samples are supplemented by both axle footprints. Trim the
 // endpoints by half wheelbase so no tire gets placed past the validated path.
-export function checkAmbientAxles(path,roadGround,wheels,{spacing=1.25}={}){
+export function checkAmbientAxles(path,roadGround,wheels,{diagnostic=null}={}){
  const margin=Math.max(...wheels.map(w=>Math.abs(w.z)))+.2,first=margin,last=path.distance-margin;if(last-first<20)return null;
- for(let s=first;s<=last;s+=spacing)if(!ambientWheelSupport(ambientLanePose(path,s),roadGround,wheels))return null;
- if(!ambientWheelSupport(ambientLanePose(path,last),roadGround,wheels))return null;
- const points=[{pos:point(ambientLanePose(path,first)),distance:0,speed:ambientLanePose(path,first).speedLimit},...path.points.filter(p=>p.distance>first&&p.distance<last).map(p=>({...p,distance:p.distance-first})),{pos:point(ambientLanePose(path,last)),distance:last-first,speed:0}];
+ const startPose=ambientLanePose(path,first),endPose=ambientLanePose(path,last);
+ const points=[{pos:point(startPose),distance:0,speed:startPose.speedLimit,r:{way:startPose.sourceWay}},...path.points.filter(p=>p.distance>first&&p.distance<last).map(p=>({...p,distance:p.distance-first})),{pos:point(endPose),distance:last-first,speed:0,r:{way:endPose.sourceWay}}];
  for(let i=points.length-2;i>=0;i--)points[i].speed=Math.min(points[i].speed,Math.sqrt(points[i+1].speed**2+4.8*(points[i+1].distance-points[i].distance)));
- return {...path,points,distance:last-first};
+ const final={...path,points,distance:last-first},support=p=>ambientWheelSupport(p,roadGround,wheels);
+ let previous=null;
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],mid=ambientLanePose(final,(a.distance+b.distance)/2),from={...mid,x:a.pos[0],y:a.pos[1],z:a.pos[2]},to={...mid,x:b.pos[0],y:b.pos[1],z:b.pos[2]};
+  // Check the final trimmed shape, not the original pre-trim interval.
+  // No untested yaw discontinuity under an axle at a bend.
+  if(previous){const delta=Math.atan2(Math.sin(from.yaw-previous.yaw),Math.cos(from.yaw-previous.yaw)),pitchDelta=from.pitch-previous.pitch,n=Math.max(1,Math.ceil(Math.max(Math.abs(delta),Math.abs(pitchDelta))/.025));let lastPose=previous;
+   for(let j=1;j<=n;j++){const p={...from,yaw:previous.yaw+delta*j/n,pitch:previous.pitch+pitchDelta*j/n};if(!support(p)){diagnostic?.({station:a.distance,kind:'rotation-support',pose:p});return null;}
+    for(const w of wheels){const sweep=sweptWheelCoverage(roadGround,ambientWheelPoint(lastPose,w),ambientWheelPoint(p,w));if(!sweep.ok){diagnostic?.({station:a.distance,kind:'rotation-sweep',wheel:w.id,...sweep});return null;}}
+    lastPose=p;
+   }
+  }
+  const checked=sweptAxles(roadGround,wheels,from,to,support);
+  if(!checked.ok){diagnostic?.({station:a.distance,end:b.distance,way:mid.sourceWay,kind:'linear-sweep',...checked});return null;}
+  previous=to;
+ }
+ return final;
 }
 const point=p=>[p.x,p.y,p.z];

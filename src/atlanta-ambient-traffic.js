@@ -11,7 +11,7 @@ export function ambientOverlap(a,b,buffer=0){
 }
 function pose(a,s=a.station){return {...ambientLanePose(a.path,s),id:a.id,width:a.path.width,length:a.path.length,height:a.height,speed:a.speed};}
 export class AtlantaAmbientTraffic{
- constructor(){this.actors=new Map();this.elapsed=0;this.nextId=1;this.policy=new AmbientJunctionPolicy();}
+ constructor(){this.actors=new Map();this.elapsed=0;this.nextId=1;this.policy=new AmbientJunctionPolicy();this.supportFaults=[];this.supportFaultCount=0;}
  poses(){return [...this.actors.values()].map(a=>pose(a));}
  spawn(path,{station=0,speed=0,id='ambient-'+this.nextId,height=1.445,obstacles=[]}={}){
   if(!path||!Number.isFinite(station)||station<0||station>=path.distance||!Number.isFinite(speed)||speed<0||this.actors.has(id))return null;
@@ -30,15 +30,19 @@ export class AtlantaAmbientTraffic{
    if(this.spawn(p,{station:s,speed:0,obstacles}))added++;
   }return added;
  }
- step(dt,obstacles=[]){
+ step(dt,obstacles=[],validatePose=null){
   if(!Number.isFinite(dt)||dt<=0||dt>.055)throw Error('Ambient step must be <=55ms');
   this.elapsed+=dt;
   // Stable order. Include actors' already-reserved poses and unadvanced
   // poses of everyone else, preventing simultaneous intersecting claims.
   const reservations=new Map(this.poses().map(p=>[p.id,p]));
+  let validationError=null;const validate=p=>{validationError=null;try{return validatePose(p);}catch(e){validationError=String(e);return null;}};
   const actors=[...this.actors.values()].sort((a,b)=>b.station-a.station||String(a.id).localeCompare(String(b.id)));
   this.policy.begin(actors,obstacles,this.elapsed);
-  for(const a of actors){const p=pose(a),old=a.station;let target=p.speedLimit;
+  for(const a of actors){const p=pose(a),old=a.station;
+   if(a.fault){a.speed=0;reservations.set(a.id,pose(a));continue;}
+   if(validatePose&&!a.frameSupport){const initial=validate(p);if(!initial){this.recordSupportFault(a,old,p,validationError);this.remove(a.id);reservations.delete(a.id);continue;}a.frameSupport=initial;}
+   let target=p.speedLimit;
    // Braking lookahead checks the actual curved path against oriented boxes.
    // No simple x/equal-lane guess, including actors from other source roads.
    const others=[...obstacles,...[...reservations.values()].filter(q=>q.id!==a.id)].filter(q=>Math.hypot(q.x-p.x,q.z-p.z)<Math.max(18,a.speed*a.speed/6+a.speed*1.4+12));
@@ -50,11 +54,22 @@ export class AtlantaAmbientTraffic{
    // Conservative substep sweep against current reservations, including
    // crossing traffic. Stops rather than moving an actor through a blocker.
    const n=Math.max(1,Math.ceil(advance/.25));for(let i=1;i<=n;i++){const s=advance*i/n;if(others.some(b=>ambientOverlap(pose(a,old+s),b,.20)))break;safe=s;}
+   // Validate the proposed pose BEFORE committing the station or moving
+   // its Rapier body. A failed axle sample cannot produce a visual snap
+   // or poison every actor. Keep the last actually supported transform.
+   if(validatePose){const candidate=pose(a,old+safe),verified=validate(candidate);
+    if(!verified){this.recordSupportFault(a,old+safe,candidate,validationError);reservations.set(a.id,pose(a));continue;}
+    a.frameSupport=verified;
+   }
    a.station+=safe;a.speed=safe+1e-7<requested?0:desired;
    if(a.path.distance-a.station<.001)a.speed=0;
    reservations.set(a.id,pose(a));
   }
   return this.poses();
+ }
+ recordSupportFault(a,station,p,error=null){
+  a.speed=0;a.fault={id:a.id,station,retainedStation:a.station,way:p.sourceWay??null,reason:error?'wheel support validation: '+error:'verified wheel support unavailable',time:this.elapsed};
+  this.supportFaultCount++;this.supportFaults.push(a.fault);if(this.supportFaults.length>32)this.supportFaults.shift();this.policy.resetActor(a);
  }
  remove(id){this.policy.resetActor({id});return this.actors.delete(id);}
 }

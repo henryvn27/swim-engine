@@ -66,7 +66,7 @@ function maybeStream(p,now){
 addEventListener('pagehide',()=>loader?.dispose(),{once:true});
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
 let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(ATLANTA_MODEL3.mirrorWidth/size.x,ATLANTA_MODEL3.height/size.y,ATLANTA_MODEL3.length/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
-let ambient=null,ambientError=null,ambientSignals=null;
+let ambient=null,ambientError=null,ambientSignals=null,lastFaultCount=0;
 if(ambientRequested)try{
  const [asset,relations]=await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ambientModelUrl),fetch('/atlanta-world-v2/relations.json.gz').then(r=>{if(!r.ok)throw Error('Atlanta restrictions unavailable');return r.arrayBuffer()}).then(decodeGeoTile)]);
  const factory=buildAmbientModelFactory(asset.scene),view=new AtlantaAmbientFleetView(scene,factory);
@@ -88,7 +88,7 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previ
   const throttle=!atEdge&&key('w','ArrowUp')?1:0,brake=atEdge||key('s','ArrowDown')?1:0,steer=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0);
   const input={throttle,brake,steer,preventReverse:atEdge};if(ambient)ambient.step(input,1/60,visibleAmbient);else runtime.step(input,1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
  }
- const p=updateHero();if(ambientSignals)ambientSignals.update(ambient.traffic.elapsed);maybeStream(p,now);renderer.render(scene,camera);requestAnimationFrame(frame);
+ const p=updateHero();if(ambientSignals)ambientSignals.update(ambient.traffic.elapsed);if(ambient&&ambient.traffic.supportFaultCount!==lastFaultCount){lastFaultCount=ambient.traffic.supportFaultCount;document.querySelector('#trafficNote').textContent='Experimental traffic · '+lastFaultCount+' unsupported actor stop(s); other vehicles continue.';}maybeStream(p,now);renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');

@@ -213,3 +213,52 @@ density may temporarily fall rather than spawning in sight or crowding
 the hero. This is not yet dynamic route extension or a streamed citywide
 traffic system. Visual browser test of the new signal hardware and extended
 traffic run are still required.
+
+### Long-run axle-support regression and continuous validation
+
+The first 62-second browser signal test failed after approximately 17s.
+Reproduced on the actual Tech atlas at simulated t=17.55s: actor ambient-3
+entered station 183.802m on the narrow, kinked OSM service road 975583047.
+Its front-left authored tire footprint at x−524.120 / z−2332.741 had
+**no paved road triangle at any height**, even though its other three
+tires were supported. The original 1.25m discrete preflight missed the
+short uncovered interval. This was not a road elevation error, and no
+pavement was invented to make it pass.
+
+Preflight now checks the final trimmed path, not its untrimmed
+approximation. Every authored wheel has an exact linear footprint sweep
+over each actual lane-pose interval: intersect the wheel line with
+projected indexed road triangles and clip the supported parameter ranges
+to the expected deck-height tolerance. Require full union coverage, and
+sample body-fit checks at the triangle/residual selection boundaries.
+Check both sides and the small angular substeps of waypoint orientation
+changes. Tiny numerical tolerances handle triangle joins, not physical
+holes. No upper/lower bridge fallback or ground-center snap is permitted.
+
+Exact previously failed route candidate 242205187:8533230582:2487190306
+(seed 102) is now rejected **before spawn**. On its 183.107794–183.838569m
+interval the LF tire loses coverage from t=0.935894 to 1. The alternate
+candidate starting at 242205187:2487190344:8533230582 is also rejected.
+Four route candidates are rejected in the 44-attempt Tech pool; six fully
+verified paths remain, including both previously visible North Avenue
+actors (31m and 44m ahead).
+
+Unexpected runtime support rejection is isolated BEFORE station/physics
+commit. The individual actor retains its previous supported stationary
+pose, exposes a labeled support fault and remains an occupancy obstacle.
+Other actors continue and moving-body transforms are not snapped back. A
+faulted actor may retire only via the existing far/offscreen policy.
+Synthetic injected failure test proves one actor stops and the healthy
+actor continues while both visible/Rapier geometries stay synchronized.
+
+A 60-second CPU regression using the actual Georgia Tech road/building
+mesh, actual reviewed model, same seed and equivalent browser input
+sequence now passes. Hero moved 92.405m in the initial 12.3s (browser
+91.191m), then naturally coasted downhill. Eight actors/bodies maintained,
+17 distinct IDs, ten finishes / nine hidden removals / nine replenishments,
+eight actual signal stops, 19 junction passes, up to 235.36m actor travel,
+four supported wheels for every actor frame, zero reported hero contacts,
+zero actor overlaps, zero support faults and no global fleet error.
+No browser/GPU result is implied by this CPU proof. Actual long-duration
+assembled browser revalidation still required; the finite opt-in district,
+estimated signal timings and kinematic body limitations remain unchanged.

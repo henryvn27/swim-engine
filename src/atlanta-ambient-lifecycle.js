@@ -7,7 +7,7 @@ export class AmbientLifecycle{
  tick(traffic,hero,visible,support){
   const byId=new Map(traffic.poses().map(p=>[p.id,p]));
   const hidden=p=>Math.hypot(p.x-hero.x,p.z-hero.z)>this.distance&&!visible(p);
-  for(const [id,a] of traffic.actors){if(a.path.distance-a.station>.01)continue;if(!a.finished){a.finished=true;this.finished++;}
+  for(const [id,a] of traffic.actors){if(!a.fault&&a.path.distance-a.station>.01)continue;if(!a.finished){a.finished=true;this.finished++;}
    const p=byId.get(id);if(hidden(p)){traffic.remove(id);this.removed++;}
   }
   if(traffic.actors.size>=this.count||!this.paths.length||traffic.elapsed-this.lastSpawn<2)return;

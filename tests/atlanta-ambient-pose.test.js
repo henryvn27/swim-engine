@@ -39,6 +39,15 @@ test('same Rapier scene ambient actor brakes before stationary player, with actu
  try{a.spawn(p,{station:20,speed:8});let shown=0;for(let i=0;i<900;i++)stepAtlantaAmbient({car,traffic:a,adapter,onPoses:poses=>{shown+=poses.length;}});const [q]=a.poses();assert.ok(q.speed<.05);assert.ok(a.actors.values().next().value.station>58&&a.actors.values().next().value.station<70);assert.equal(shown,900);assert.equal(car.contacts().length,0);
  }finally{adapter.dispose();car.dispose();}
 });
+test('unexpected proposed support loss is isolated at last verified pose, never rolls back or freezes healthy car',async()=>{
+ await initRigidPhysics();const car=new RigidCar({x:50,z:50,y:0,carId:'tesla'}),traffic=new AtlantaAmbientTraffic(),adapter=new AtlantaAmbientPhysics(car.world);
+ traffic.spawn(p,{station:20,speed:6,id:'fault'});traffic.spawn(reverse,{station:20,speed:6,id:'healthy'});
+ let prev=20,visible=null,oldFault=null;try{for(let i=0;i<180;i++){stepAtlantaAmbient({car,traffic,adapter,onPoses:q=>{visible=q},poseAdapter:q=>{if(q.id==='fault'&&q.z< -27)return null;return q;}});
+  const f=traffic.actors.get('fault'),h=traffic.actors.get('healthy');assert.ok(f.station>=prev);prev=f.station;assert.ok(h.station>20);if(f.fault){if(oldFault==null)oldFault=f.station;assert.equal(f.station,oldFault);assert.equal(f.speed,0);assert.ok(f.fault.station>=f.fault.retainedStation);const p=visible.find(q=>q.id==='fault'),b=adapter.bodies.get('fault').body.translation();assert.ok(Math.hypot(p.x-b.x,p.z-b.z)<.0001);}
+ }
+ assert.ok(oldFault>20&&oldFault<28);assert.equal(traffic.supportFaultCount,1);assert.ok(traffic.actors.get('healthy').station>40);assert.equal(adapter.bodies.size,2);assert.ok(traffic.supportFaults[0].reason.includes('wheel support'));
+ }finally{adapter.dispose();car.dispose();}
+});
 test('two actual North Ave and Downtown Connector routes sample physical district pavement and grade, not centerline or DEM-only',async t=>{
  const base=new URL('../public/atlanta-world-v2/',import.meta.url);let rels;try{rels=await decodeGeoTile(await readFile(new URL('relations.json.gz',base)))}catch(e){if(e.code==='ENOENT')return t.skip('optional local ODbL data');throw e;}
  const store=await AtlantaTileStore.open('',{fetchBytes:p=>readFile(new URL(p,base))}),d=await store.around(-370,-2500,950),terrain=JSON.parse(await readFile(new URL('../public/atlanta-data/terrain.json',import.meta.url),'utf8'));terrain.hillGrid=JSON.parse(await readFile(new URL('../public/atlanta-data/hill-lidar-ground-v1.json',import.meta.url),'utf8'));
