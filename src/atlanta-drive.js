@@ -1,3 +1,4 @@
+import {mountTouchControls} from './touch-controls.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND} from './atlanta-pcm-site.js';
 import {AtlantaAmbientSignalView} from './atlanta-ambient-signal-view.js';
@@ -80,18 +81,20 @@ if(ambientRequested)try{
 }catch(e){ambientError=String(e);console.warn('Optional ambient preview unavailable',e);}
 addEventListener('pagehide',()=>{ambientSignals?.dispose();ambient?.dispose();},{once:true});
 const visibleAmbient=p=>{const w=(p.width??1.85)/2,l=(p.length??4.695)/2,h=p.height??1.445,sy=Math.sin(p.yaw),cy=Math.cos(p.yaw);for(const a of [-w,0,w])for(const b of [-l,0,l])for(const y of [0,h]){const v=new THREE.Vector3(p.x+cy*a+sy*b,p.y+y,p.z-sy*a+cy*b).project(camera);if(v.z>=-1&&v.z<=1&&Math.abs(v.x)<1.18&&Math.abs(v.y)<1.18)return true;}return false;};
-const down=new Set();addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>down.clear());
+const touch=mountTouchControls(document.querySelector('#touch'),{schedule:()=>{},canDrive:()=>!document.hidden,allowTiltUi:false});
+const down=new Set();addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>{down.clear();touch.clear();});document.addEventListener('visibilitychange',()=>{if(document.hidden){down.clear();touch.clear();}});
 let previous=performance.now(),acc=0;
 function updateHero(){
  const p=runtime.pose();hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
- const desired=new THREE.Vector3(p.x+backX*9,p.y+4.2,p.z+backZ*9);camera.position.lerp(desired,.16);camera.lookAt(p.x-backX*13,p.y+1.15,p.z-backZ*13);sky.position.copy(camera.position);sun.target.position.set(p.x,p.y,p.z);sun.position.set(p.x-22,p.y+40,p.z-15);document.querySelector('#speed').textContent=String(Math.round(p.speed*2.23694));
+ const portrait=camera.aspect<.85,back=portrait?12.5:9,height=portrait?5.2:4.2,ahead=portrait?8:13;
+ const desired=new THREE.Vector3(p.x+backX*back,p.y+height,p.z+backZ*back);camera.position.lerp(desired,.16);camera.lookAt(p.x-backX*ahead,p.y+1.15,p.z-backZ*ahead);sky.position.copy(camera.position);sun.target.position.set(p.x,p.y,p.z);sun.position.set(p.x-22,p.y+40,p.z-15);document.querySelector('#speed').textContent=String(Math.round(p.speed*2.23694));
  return p;
 }
 const start=runtime.pose();camera.position.set(start.x+Math.sin(start.yaw)*9,start.y+4,start.z+Math.cos(start.yaw)*9);
 const key=(...v)=>v.some(k=>down.has(k));
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;acc+=dt;
  while(acc>=1/60){const p=runtime.pose(),atEdge=Math.hypot(p.x-runtime.cx,p.z-runtime.cz)>runtime.radius-80;
-  const throttle=!atEdge&&key('w','ArrowUp')?1:0,brake=atEdge||key('s','ArrowDown')?1:0,steer=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0);
+  const pedals=touch.pedals(),brake=atEdge||key('s','ArrowDown')||pedals.brake?1:0,throttle=!brake&&(key('w','ArrowUp')||pedals.throttle)?1:0,keys=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0),steer=keys||touch.steer(1/60,false);
   const input={throttle,brake,steer,preventReverse:atEdge};if(ambient)ambient.step(input,1/60,visibleAmbient);else runtime.step(input,1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
  }
  const p=updateHero();if(ambientSignals)ambientSignals.update(ambient.traffic.elapsed);if(ambient&&ambient.traffic.supportFaultCount!==lastFaultCount){lastFaultCount=ambient.traffic.supportFaultCount;document.querySelector('#trafficNote').textContent='Experimental traffic · '+lastFaultCount+' unsupported actor stop(s); other vehicles continue.';}maybeStream(p,now);renderer.render(scene,camera);requestAnimationFrame(frame);

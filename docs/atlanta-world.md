@@ -66,3 +66,9 @@ rendered chase view. Road marking geometry comes from the same physical
 triangles; lane boundaries inferred from source counts are illustrative.
 Building type styles and near-facade grids are deterministic and preserve
 known material, colour, roof and levels tags; defaults explicitly estimated.
+
+### Local mobile manual-driving pilot
+
+The Atlanta pilot reuses SWIM's existing pointer-based TouchDrive controls, with independent multitouch steering and pedal holds; no motion permission is requested. Keyboard driving remains available. Portrait chase camera framing keeps the car above the pedals; landscape preserves the road view. Both pointer capture cancellation and page blur clear held controls.
+
+Actual Chromium viewport/touch emulation at 390×844: 204.02 m, peak22.72mph, 1,391 measured display frames (median16.7ms/p95 16.8ms/max100.1ms), all four wheels contacting and no impacts/page errors. One real streamed district swap retained all seven current NPCs' poses and IDs (an earlier normal offscreen retirement left seven at handoff), no support faults; all controls released after stopping. Separate 844×390 touch drive in the PCM entrance/parking lot: 43.79 m, simultaneous Gas+left steering produced an18.14° turn, then Brake stopped the car; no impacts/errors or wheel-contact loss. First manual test's off-road steering outcome was not counted as a successful route. These are actual desktop-host mobile-browser emulations, not measurements on a physical phone. The standalone local viewer still has no FSD engagement and is not a published shared beta.
