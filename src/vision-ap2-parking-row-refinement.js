@@ -22,7 +22,7 @@ export function createParkingRowRefinement(){
   for(const f of views.filter(f=>Math.abs(f.angle)<.28&&now-f.time<=.30)){
    const key=f.id+':'+f.time;if(seen.has(key))continue;seen.add(key);
    const corroborated=views.some(g=>g.id!==f.id&&Math.abs(wrap(g.angle-f.angle))<.065)||sonarFresh&&Math.abs(wrap(sonarAngle-f.angle))<.08;
-   if(corroborated)cameraVotes.push({reference:wrap(heading-f.angle),time:f.time});
+   if(corroborated)cameraVotes.push({reference:wrap(heading-f.angle),time:f.time,id:f.id});
   }
   cameraVotes=cameraVotes.filter(v=>now-v.time<.7);
   const echo=agreeing(echoVotes,.035),camera=agreeing(cameraVotes,.045);
@@ -33,8 +33,17 @@ export function createParkingRowRefinement(){
   const votes=useEcho?echo:camera;
   if(votes.length<2)return null;
   const observed=mean(votes),delta=wrap(observed-reference);
-  if(Math.abs(delta)<=.055||Math.abs(delta)>=(useEcho?.30:.22))return null;
+  const largeCamera=!useEcho&&camera.length>=3&&new Set(camera.map(v=>v.id)).size>=2&&Math.max(...camera.map(v=>v.time))-Math.min(...camera.map(v=>v.time))>=.20;
+  if(Math.abs(delta)<=.055||Math.abs(delta)>=(useEcho?.30:largeCamera?.35:.22))return null;
   return {reference:observed,delta,source:useEcho?'camera+sonar':'camera'};
  }
  return{update,reset};
+}
+
+// Actual side echo or genuinely supported painted stripe / row geometry.
+// A lone noisy line is not enough to keep accelerating into empty pavement.
+export function hasParkingRowSupport({now,cameraEvidence=[],sideDistance}={}){
+ if(Number.isFinite(sideDistance))return true;
+ return cameraEvidence.some(f=>Number.isFinite(f.time)&&f.time<=now&&now-f.time<=.35&&f.rowPaintCount>0&&
+  (f.rowParallel||f.rowDominant||f.lateralPaint?.some(p=>p.span>=1.5&&p.pixels>=16&&p.coverage>=.72)));
 }

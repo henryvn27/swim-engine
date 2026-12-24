@@ -25,3 +25,30 @@ test('row correction needs repeated consistent actual echoes with fresh paint an
  assert.equal(step(2.30,3),null);assert.equal(step(2.45,3.10),null);
  const result=step(2.60,3.24);assert(result);assert.equal(result.source,'camera+sonar');assert(Math.abs(result.reference+.12)<.001);
 });
+
+// Actual rendered seed1 white-neighbor regression: the false reference
+// remained +.123rad in local gyro coordinates, but successive independent
+// painted-camera observations at t2.90–3.20s saw the true row +.236–.253rad.
+// Require multiple independent fresh views before accepting this larger
+// correction, rather than refusing a valid correction or chasing one frame.
+test('large measured row correction needs repeated agreeing independent cameras',()=>{
+ const r=createParkingRowRefinement(),base={reference:.1228,scanStartedAt:1.5,travel:3};
+ const first=r.update({...base,now:3.76,heading:.0956,cameraEvidence:[
+  {id:'left-pillar',time:3.6063,rowAngle:.2357,rowPaintCount:1},
+  {id:'left-repeater',time:3.7397,rowAngle:.2446,rowPaintCount:3}
+ ]});
+ assert.equal(first,null);
+ const result=r.update({...base,now:3.90,heading:.1005,cameraEvidence:[
+  {id:'left-pillar',time:3.873,rowAngle:.2451,rowPaintCount:3},
+  {id:'left-repeater',time:3.7397,rowAngle:.2446,rowPaintCount:3}
+ ]});
+ assert(result);assert.equal(result.source,'camera');assert(Math.abs(result.reference+.145)<.015);assert(Math.abs(result.delta+.268)<.015);
+});
+import {hasParkingRowSupport} from '../src/vision-ap2-parking-row-refinement.js';
+test('actual late lost-row camera trace cannot grant continued scan authority',()=>{
+ const evidence=[{id:'left-pillar',time:6.9,rowAngle:.576,rowPaintCount:1,rowParallel:false,rowDominant:false,lateralPaint:[]},{id:'left-repeater',time:7,rowAngle:-.628,rowPaintCount:1,rowParallel:false,rowDominant:false,lateralPaint:[]}];
+ assert.equal(hasParkingRowSupport({now:7.1,cameraEvidence:evidence,sideDistance:null}),false);
+ assert.equal(hasParkingRowSupport({now:7.1,cameraEvidence:evidence,sideDistance:3.2}),true);
+ assert.equal(hasParkingRowSupport({now:7.1,cameraEvidence:[{time:7,rowPaintCount:2,rowParallel:true}]}),true);
+ assert.equal(hasParkingRowSupport({now:7.1,cameraEvidence:[{time:6,rowPaintCount:2,rowParallel:true}]}),false);
+});
