@@ -961,7 +961,7 @@ function georgianTerrace(m,f){
  const r=f.ring,brick=0xa79a81,stone=0xc7bca5,white=0xe0d9c5,dark=0x675f52,glass=0x49667a,roof=0x88877e;
  const historic=campusClipZ(campusClipX(r,-41,9.5),-10.55,35),north=campusClipZ(campusClipX(r,-20.1,41),-35,-8),east=campusClipZ(campusClipX(r,11,41),-8,10.5);
  // Low envelope preserves the actual footprint, including the linked base.
- m.prism(r,0,3.1,stone);m.prism(r,3.1,5.3,brick);m.prism(r,8.4,.16,roof);
+ m.prism(r,0,2.15,stone);m.prism(r,2.15,6.25,brick);m.prism(r,8.4,.16,roof);
  const lightBand=(ring,y,w=.24)=>edges(ring,(a,b,len,n)=>{const v=(p,h)=>[p[0]+n[0]*.065,h,p[1]+n[1]*.065];m.faces([v(a,y),v(b,y),v(b,y+w),v(a,y),v(b,y+w),v(a,y+w)],stone);});
  const panels=(ring,base,top,levels,step)=>{
   edges(ring,(a,b,len,n)=>{if(len<2.4)return;const both=(k,v)=>Math.abs(a[k]-v)<.05&&Math.abs(b[k]-v)<.05;if(both(1,-8)||both(0,11)||both(0,9.5)||both(1,-10.55))return;
@@ -989,7 +989,9 @@ function georgianTerrace(m,f){
   // Ground-level tall arched openings on the original public street fronts.
   edges(r,(a,b,len,n)=>{if(len<4.5||!(n[0]<-.6||n[1]>.7)||(a[1]+b[1])/2<-10.55||(a[0]+b[0])/2>9.5)return;
    const count=Math.max(1,Math.floor(len/(m.near?4.2:7.4))),rot=Math.atan2(n[0],n[1]);
-   for(let i=0;i<count;i++){const t=(i+.5)/count,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;hillWindow(m,x+n[0]*.06,z+n[1]*.06,3.3,Math.min(2.05,len/count*.57),4.35,rot,true,stone);}
+   for(let i=0;i<count;i++){const t=(i+.5)/count,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;hillWindow(m,x+n[0]*.06,z+n[1]*.06,2.42,Math.min(2.05,len/count*.57),5.15,rot,true,stone);
+    if(m.near)hillWindow(m,x+n[0]*.055,z+n[1]*.055,.47,Math.min(.95,len/count*.35),1.12,rot,true,stone);
+   }
   });
  }
  // Rounded historic southwest corner, source ring's curved frontage.
@@ -1004,6 +1006,23 @@ function georgianTerrace(m,f){
   if(x>-33.8||z<29.4||len<1.05||len>3.1)return;
   const angle=Math.atan2(n[0],n[1]),surface=(w,y,h,o,col)=>{const p=(u,v)=>[x+Math.cos(angle)*u+n[0]*o,v,z-Math.sin(angle)*u+n[1]*o];m.faces([p(-w/2,y),p(w/2,y),p(w/2,y+h),p(-w/2,y),p(w/2,y+h),p(-w/2,y+h)],col)};
   for(let j=0;j<8;j+=m.near?1:2){const y=9.65+j*3.34,ww=Math.min(1.45,len*.78);surface(ww+.16,y-.08,2.12,.06,white);surface(ww,y,1.96,.08,glass);if(m.near)surface(.065,y,1.96,.10,white);}
+  const ww=Math.min(1.22,len*.76);
+  surface(ww+.16,2.4,4.15,.08,stone);surface(ww,2.55,3.86,.11,glass);
+  surface(.075,2.55,3.86,.14,white);
+  // Stone medallion band and layered sill relief, proportioned to the
+  // reference rather than an identical copy of historic carving.
+  const center=new THREE.Vector3(x+n[0]*.13,7.0,z+n[1]*.13),disc=new THREE.CircleGeometry(Math.min(.40,len*.29),m.near?14:8);disc.rotateY(angle);disc.translate(...center);m.add(disc,stone);
+  for(const y of [8.2,12.1,28.7,35.65])surface(len*.96,y,.15,.10,stone);
+ });
+ // Limestone corner courses and shallow pilasters on the two historic
+ // street facades: these remain within the mapped exterior envelope.
+ edges(historic,(a,b,len,n)=>{
+  if(len<5.5||!(n[0]<-.6||n[1]>.7))return;
+  const count=Math.max(1,Math.round(len/(m.near?6.0:10))),dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=Math.atan2(n[0],n[1]);
+  for(let i=0;i<=count;i++){const t=Math.min(len-.28,Math.max(.28,i*len/count)),x=a[0]+dx*t+n[0]*.10,z=a[1]+dz*t+n[1]*.10;
+   m.box(x,2.18,z,.26,5.9,.18,stone,ang);
+   m.box(x,7.93,z,.43,.26,.24,white,ang);
+  }
  });
  // Measured higher round glazed connector tower, distinct glass and roof form.
  const cx=-14.8,cz=-6.5,cr=5.8;
