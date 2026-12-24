@@ -15,10 +15,12 @@ export class CanopyPreview {
   this.cache.set(key,bytes);if(this.cache.size>48)this.cache.delete(this.cache.keys().next().value);return bytes;
  }
  async around(cx,cz,radius=760){
-  const cells=[];
-  for(let x=Math.floor((cx-radius)/512);x<=Math.floor((cx+radius)/512);x++)for(let z=Math.floor((cz-radius)/512);z<=Math.floor((cz+radius)/512);z++){
-   const tile=await this.tile(x,z);if(!tile)continue;
-   for(let j=0;j<64;j++)for(let i=0;i<64;i++){const fraction=tile[j*64+i]/100;if(fraction<.45)continue;const px=x*512+i*8+4,pz=z*512+j*8+4;if(Math.hypot(px-cx,pz-cz)<radius)cells.push({x:px,z:pz,fraction});}
+  const cells=[],tiles=[];
+  for(let x=Math.floor((cx-radius)/512);x<=Math.floor((cx+radius)/512);x++)for(let z=Math.floor((cz-radius)/512);z<=Math.floor((cz+radius)/512);z++)if(this.index.has(x+','+z))tiles.push([x,z]);
+  for(let i=0;i<tiles.length;i+=4){const batch=tiles.slice(i,i+4),loaded=await Promise.all(batch.map(([x,z])=>this.tile(x,z)));
+   for(let k=0;k<batch.length;k++){const [x,z]=batch[k],tile=loaded[k];if(!tile)continue;
+    for(let j=0;j<64;j++)for(let u=0;u<64;u++){const fraction=tile[j*64+u]/100;if(fraction<.45)continue;const px=x*512+u*8+4,pz=z*512+j*8+4;if(Math.hypot(px-cx,pz-cz)<radius)cells.push({x:px,z:pz,fraction});}
+   }
   }
   return cells;
  }
