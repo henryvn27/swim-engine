@@ -6,7 +6,7 @@ import {DISTRICT_START,MALL_LOT,districtParkingActors} from './vision-ap3-distri
 import {projectBranchCar,spawnBranchTraffic,stepBranchTraffic} from './vision-ap3-branch-traffic.js';
 const center=()=>0,heading=()=>0,rampWidth=()=>0;
 // Deliberate player-selected new-drive starts only, never planner inputs.
-const STARTS=Object.freeze({'connector-start':{x:0,z:0},'connector-mid':{x:0,z:-760},'east-start':{x:22.4,z:-900},'mall-start':{x:MALL_LOT.centerX,z:-(MALL_LOT.south+10)}});
+const STARTS=Object.freeze({'connector-start':{x:0,z:0},'connector-mid':{x:0,z:-760},'east-start':{x:22.4,z:-900},'mall-start':{x:MALL_LOT.centerX,z:-(MALL_LOT.centerZ-17)}});
 export function navigationStartPose(id){
  const p=STARTS[id];if(!p||!Object.hasOwn(STARTS,id))throw Error('Unknown navigation start');
  return {...p};

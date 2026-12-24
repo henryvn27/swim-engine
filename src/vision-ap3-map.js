@@ -25,7 +25,7 @@ export const NAV_MAP_STARTS=Object.freeze([
  {id:'connector-start',label:'Connector south',segmentId:'connector-approach',progressM:0},
  {id:'connector-mid',label:'Connector northbound',segmentId:'connector-through',progressM:260},
  {id:'east-start',label:'East freeway',segmentId:'east-freeway',progressM:200},
- {id:'mall-start',label:'Shopping mall lot',segmentId:'mall',progressM:10}
+ {id:'mall-start',label:'Shopping mall lot',segmentId:'mall',progressM:30}
 ]);
 export const NAV_MAP_DESTINATIONS=Object.freeze([
  {id:'connector-through',label:'Connector',segmentId:'connector-through',progressM:0},
