@@ -11,8 +11,8 @@ export async function decodeGeoTile(bytes){
 }
 export class AtlantaTileStore{
  constructor(manifest,{fetchBytes,maxCached=48,batchSize=4}={}){
-  if(manifest.schema!==2||manifest.tileSizeMetres!==512||!Array.isArray(manifest.tileIndex))throw Error('Unsupported Atlanta tile manifest');
-  this.manifest=manifest;this.fetchBytes=fetchBytes;this.maxCached=maxCached;this.batchSize=batchSize;this.cache=new Map();this.pending=new Map();this.index=new Map(manifest.tileIndex.map(t=>[key(...t.tile),t]));
+  if(![1,2].includes(manifest.schema)||manifest.tileSizeMetres!==512||!Array.isArray(manifest.tileIndex))throw Error('Unsupported Atlanta tile manifest');
+  this.manifest=manifest;this.layers=manifest.schema===2?['roads','paths','buildings','controls']:['landcover','water','parking','vegetation','streetFurniture','barriers','landmarks','walkways','rail','buildingStyle'];this.fetchBytes=fetchBytes;this.maxCached=maxCached;this.batchSize=batchSize;this.cache=new Map();this.pending=new Map();this.index=new Map(manifest.tileIndex.map(t=>[key(...t.tile),t]));
  }
  static async open(base,options={}){
   const root=base.replace(/\/$/,'');
@@ -31,7 +31,7 @@ export class AtlantaTileStore{
   const n=this.manifest.tileSizeMetres,cells=[];
   for(let i=Math.floor((x-radius)/n);i<=Math.floor((x+radius)/n);i++)for(let j=Math.floor((z-radius)/n);j<=Math.floor((z+radius)/n);j++)if(this.index.has(key(i,j)))cells.push([i,j]);
   cells.sort((a,b)=>Math.hypot((a[0]+.5)*n-x,(a[1]+.5)*n-z)-Math.hypot((b[0]+.5)*n-x,(b[1]+.5)*n-z));
-  const tables={roads:new Map(),paths:new Map(),buildings:new Map(),controls:new Map()};
+  const tables=Object.fromEntries(this.layers.map(k=>[k,new Map()]));
   for(let i=0;i<cells.length;i+=this.batchSize){
    for(const tile of await Promise.all(cells.slice(i,i+this.batchSize).map(([u,v])=>this.tile(u,v)))){
     if(!tile)continue;for(const [kind,table] of Object.entries(tables))for(const feature of tile[kind]??[])table.set(feature.id,feature);
