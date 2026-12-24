@@ -7,13 +7,14 @@ A browser driving game and a separate experimental driving-assistance simulator 
 
 ## Develop locally
 
-Use Node.js 22 or later.
+Use Node.js 22.12 or later in the Node 22 series (the version used by CI), or Node.js 24 LTS.
 
 ```sh
 npm ci
-npm run dev
-# SWIM: http://127.0.0.1:5173/
-# FSD development: VITE_SWIM_VISION=true VITE_SWIM_AP1_LAB=true VITE_SWIM_AP1_LANE_CHANGE=true npm run dev -- --open /fsd.html
+npm run dev       # SWIM: http://127.0.0.1:5173/
+# In a separate terminal, or after stopping the first dev server:
+npm run dev:fsd   # open the printed FSD URL
+# Run the checks from another terminal:
 npm test
 npm run build:swim
 npm run build:fsd
@@ -23,6 +24,15 @@ Both apps import the shared engine from `src/`. Their entry points are `src/main
 
 ## Contributions and license
 
-Run the combined automated tests plus both real browser smoke flows when changing shared code. FSD experimental lane changes can disengage if sensor confidence is lost; scenario and sensor work is a simulator feature, not a real-world safety claim.
+Run the combined automated tests plus the real browser smoke for both apps when changing shared code:
+
+```sh
+npx playwright-core install chromium
+npm run test:browser
+```
+
+The smoke starts and stops its own local server; it verifies SWIM driving, pause and return to the menu, and FSD sensor displays, Autopilot engagement and movement on desktop and phone-sized viewports. It uses actual keyboard and touch input, never production credentials or debug hooks. If Chromium is already installed elsewhere, set `SWIM_BROWSER` to the absolute executable path instead of downloading it. CI currently runs the unit tests and both production builds; the browser smoke is a separate local check.
+
+The older `tests/browser-smoke.mjs` has a historical Nightline offline leg and is not the first-clone smoke command. FSD experimental lane changes can disengage if sensor confidence is lost; scenario and sensor work is a simulator feature, not a real-world safety claim.
 
 Original SWIM code is MIT licensed; third-party assets, fonts, recordings, and dependencies retain their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Optional recordings without verified public redistribution rights are not included in the open-source snapshot. The application can build without those recordings. No production leaderboard credentials or user data are required for local development.
