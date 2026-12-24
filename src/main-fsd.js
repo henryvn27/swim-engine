@@ -195,7 +195,7 @@ if(visionMode){
   if(ap2){
    $('#vision-parking-back').onclick=()=>switchVisionParking(false);
    for(const b of document.querySelectorAll('[data-park-mode]'))b.onclick=()=>{if(b.dataset.parkMode!==visionParkingMode)switchVisionParking(true,b.dataset.parkMode);};
-   $('#vision-autopark-start').onclick=()=>{if(!visionAutopark)return;const mode=visionParkingMode;if(visionParkingManual||visionAutopark.state==='ready'){visionParkingManual=false;visionParkingHold=true;visionAutopark.start();schedule();}else if(['complete','blocked','cancelled','not centered','no space'].includes(visionAutopark.state)){switchVisionParking(true,mode);visionParkingHold=true;visionAutopark.start();schedule();}else{visionAutopark.cancel();visionParkingHold=true;}syncVision();};
+   $('#vision-autopark-start').onclick=()=>{if(!visionAutopark)return;if(visionParkingManual||visionAutopark.state==='ready'){visionParkingManual=false;visionParkingHold=true;visionAutopark.start();schedule();}else if(['complete','blocked','cancelled','not centered','no space'].includes(visionAutopark.state)){visionParkingHold=true;visionAutoparkReport=null;world.showParkingPlan(null);visionAutopark.start();schedule();}else{visionAutopark.cancel();visionParkingHold=true;}syncVision();};
    const release=()=>{visionSummonDirection=null;syncVision();};
    for(const b of document.querySelectorAll('[data-summon]')){
     const press=()=>{if(!visionParking||paused)return;visionParkingManual=false;visionParkingHold=true;visionSummonDirection=b.dataset.summon;syncVision();schedule();};
@@ -692,7 +692,7 @@ function tick(now){
  world.frame(sim.snapshot(),1/60,{sensorTime:visionMode?visionTime:undefined,sensorEgoSpeed:visionEgo?.speed,sensorOnly:visionMode&&document.hidden});document.body.classList.add('ready');$('#loading').hidden=true;loaded=true;
  }
  let dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;if(visionNav?.map?.holdDrive){dt=0;acc=0;}if(visionMode&&!paused)visionTime+=dt;
- if(ap3&&!paused&&!visionParking)refreshVisionUltrasonic();
+ if((ap3||visionParking)&&!paused)refreshVisionUltrasonic();
  if(!paused){acc+=dt;while(acc>=DT){const pad=visionMode&&(document.hidden||!document.hasFocus())?null:navigator.getGamepads?.()[0],axis=pad?.axes?.[0]||0,analog=Math.abs(axis)>.10?axis:0;
 const throttle=Math.max(+down('w','arrowup','throttle'),pad?.buttons?.[7]?.value||0);
 if(sim.state==="ready"&&throttle>.2&&!rigid){sim.speed=18;sim.vehicle.speed=sim.speed;}previous=current;const control={throttle,brake:Math.max(+down('s','arrowdown','brake'),pad?.buttons?.[6]?.value||0),steer:+down('d','arrowright','right')-+down('a','arrowleft','left')||analog,handbrake:+down(' ','handbrake')||pad?.buttons?.[0]?.value||0};

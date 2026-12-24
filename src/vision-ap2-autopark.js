@@ -41,13 +41,21 @@ export function createParkingGapScanner({side=-1,kind='parallel'}={}){
   }
   return{state:gap?'gap detected':'scanning',gap,pose:current,echoBins:bins.size};
  }
- return{update,pose,reset(){startHeading=null;lastHeading=0;x=0;z=0;lastPacket=-Infinity;gap=null;bins=new Map();}};
+ return{update,pose,reset(reference=null){startHeading=reference;lastHeading=0;x=0;z=0;lastPacket=-Infinity;gap=null;bins=new Map();}};
 }
 const brakeControl=()=>({parkingControl:true,preventReverse:true,throttle:0,brake:.65,steer:0});
 function move(speed,reverse,wanted,steer=0,target=.9){
  if(Boolean(reverse)!==(wanted<0))return{...brakeControl(),gearRequest:wanted};
  const brake=speed>target+.18?.08:0;
- return{parkingControl:true,preventReverse:true,gearRequest:wanted,throttle:brake?0:Math.min(.17,Math.max(0,(target-speed)*.6)),brake,steer};
+ return{parkingControl:true,preventReverse:true,gearRequest:wanted,throttle:brake?0:Math.min(wanted<0?.22:.17,Math.max(0,(target-speed)*.6)),brake,steer};
+}
+// Bound reverse speed by measured clearance, the maximum accepted packet
+// age, conservative braking and an independent remaining-distance taper.
+function reverseTarget(packet,desired,remaining=Infinity){
+ const near=packet?.sensors?.filter(s=>Number.isFinite(s.rangeM)&&Number.isFinite(s.echoBearingDeg)&&Math.abs(wrap((s.echoBearingDeg-180)*RAD))<42*RAD).map(s=>s.rangeM)??[];
+ const clearance=near.length?Math.min(...near):4.5;
+ const stopSpeed=Math.max(0,Math.sqrt(.5*.5+4*Math.max(0,clearance-.45))-.5);
+ return Math.min(desired,Math.max(.25,stopSpeed),Math.max(.35,remaining*.95));
 }
 function nearObstacle(packet,reverse,speed){
  const sensors=packet?.sensors??[];
@@ -92,45 +100,71 @@ export function createParkingCameraMap({side=-1,kind='parallel'}={}){
  return{update,confirm,reset(){bins=[];seen.clear();},snapshot:()=>bins.map(b=>({z:b.z,n:b.n,views:[...b.views],travel:b.maxZ-b.minZ}))};
 }
 export function createAutoparkController({side=-1,kind='parallel',cameraRequired=false}={}){
- const scanner=createParkingGapScanner({side,kind}),cameraMap=createParkingCameraMap({side,kind});let state='ready',plan=null;
- function start(){scanner.reset();cameraMap.reset();state='scanning';plan=null;}
+ const scanner=createParkingGapScanner({side,kind}),cameraMap=createParkingCameraMap({side,kind});let state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set();
+ function start(){scanner.reset();cameraMap.reset();state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();}
  function cancel(){state='cancelled';}
  function update(input={}){
   const {packet,speed,reverse}=input;
+  // Align to the painted row, not the vehicle's heading when Start happened.
+  // Use current RGB-derived orientation of two distinct stripes; compensate
+  // for ego gyro rotation between the image timestamp and this control tick.
+  if(cameraRequired&&!rowLocked&&state==='scanning'){
+   const observed=(input.cameraEvidence??[]).filter(f=>Number.isFinite(f.rowAngle)&&f.time<=input.now&&input.now-f.time<=.30&&(f.rowDominant||(kind==='parallel'?f.rowParallel:f.rowPerpendicular)));
+   for(const view of observed){
+    const key=view.id+':'+view.time;
+    if(rowSeen.has(key))continue;rowSeen.add(key);
+    const angle=wrap(view.rowAngle+(Number.isFinite(input.yawRate)?input.yawRate*(input.now-view.time):0));
+    const reference=wrap(input.heading-angle);
+    rowVotes.push({reference,time:view.time});
+   }
+   rowVotes=rowVotes.filter(v=>input.now-v.time<.8);
+   const consensus=rowVotes.filter(v=>rowVotes.some(other=>Math.abs(v.time-other.time)>.09&&Math.abs(wrap(v.reference-other.reference))<.06));
+   if(consensus.length>=2){
+    const reference=Math.atan2(consensus.reduce((a,v)=>a+Math.sin(v.reference),0),consensus.reduce((a,v)=>a+Math.cos(v.reference),0));
+    // Preserve the established straight approach for small calibration errors.
+    // Where a row is clearly rotated, start a fresh row-aligned odometry frame.
+    if(Math.abs(wrap(input.heading-reference))>.045){
+     scanner.reset(reference);cameraMap.reset();
+    }
+    rowLocked=true;
+   }
+  }
   const sensed=scanner.update(input),pose=sensed.pose;if(state==='scanning'||state==='confirming')cameraMap.update(input.cameraEvidence,pose,input);
   const respond=(control=brakeControl())=>({state,control,plan,pose,echoBins:sensed.echoBins??0,cameraLines:cameraMap.snapshot()});
   if(['ready','complete','blocked','cancelled','not centered','no space'].includes(state))return respond();
   if(sensed.state==='sensor unavailable')return {...respond(),state:'sensor unavailable'};
   if(nearObstacle(packet,reverse,speed)){state='blocked';return respond();}
   if(state==='scanning'||state==='confirming'){
+   const alignSteer=rowLocked?Math.max(-.65,Math.min(.65,-pose.heading*3)):0;
+   if(rowLocked&&Math.abs(pose.heading)>.07)return respond(move(speed,reverse,1,alignSteer,1.1));
    if(sensed.gap){
-    const observed=cameraMap.confirm(sensed.gap);if(cameraRequired&&!observed){state='confirming';if(pose.z>sensed.gap.centerZ+5){state='no space';return respond();}return respond(move(speed,reverse,1,0,.60));}
+    const observed=cameraMap.confirm(sensed.gap);if(cameraRequired&&!observed){state='confirming';if(pose.z>sensed.gap.centerZ+5){state='no space';return respond();}return respond(move(speed,reverse,1,alignSteer,.60));}
     const g=observed?{...sensed.gap,centerZ:observed.centerZ,camera:observed}:sensed.gap,r=5.3,dx=Math.abs(g.centerX-pose.x);
     if(dx<2||dx>6.4){state='no space';return respond();}
     const angle=kind==='parallel'?Math.acos(1-dx/(2*r)):Math.PI/2,travel=kind==='parallel'?2*r*Math.sin(angle):6.9;
     plan={...g,angle,launchZ:g.centerZ+travel,launchX:pose.x};
     state='positioning';
    }else if(pose.z>45){state='no space';return respond();}
-   else return respond(move(speed,reverse,1,0,1.65));
+   else return respond(move(speed,reverse,1,alignSteer,1.65));
   }
   if(state==='positioning'){
    if(pose.z>=plan.launchZ-.12){state='stopping';return respond();}
-   return respond(move(speed,reverse,1,0,Math.min(1.55,Math.max(.3,(plan.launchZ-pose.z)*.8))));
+   return respond(move(speed,reverse,1,rowLocked?Math.max(-.45,Math.min(.45,-pose.heading*3)):0,Math.min(1.55,Math.max(.3,(plan.launchZ-pose.z)*.8))));
   }
   if(state==='stopping'){
    if(speed>.07)return respond();state='reverse turn';
   }
   if(state==='reverse turn'){
    if(pose.heading*(-side)>=plan.angle-(kind==='perpendicular'?.045:0)){state=kind==='perpendicular'?'perp align':'counterturn';}
-   else return respond(move(speed,reverse,-1,side,1.3));
+   else return respond(move(speed,reverse,-1,side,reverseTarget(packet,2.0)));
   }
   if(state==='perp align'){
    if(Math.abs(pose.x-plan.centerX)<.3||pose.x*side>plan.centerX*side){state='settling';return respond();}
-   return respond(move(speed,reverse,-1,0,.55));
+   return respond(move(speed,reverse,-1,0,reverseTarget(packet,1.7,Math.abs(pose.x-plan.centerX))));
   }
   if(state==='counterturn'){
    if(pose.heading*(-side)<=.035){state='settling';return respond();}
-   return respond(move(speed,reverse,-1,-side,1.3));
+   return respond(move(speed,reverse,-1,-side,reverseTarget(packet,2.0)));
   }
   if(state==='settling'){
    if(speed>.06)return respond();
