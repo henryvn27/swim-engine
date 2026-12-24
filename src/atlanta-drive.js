@@ -1,3 +1,4 @@
+import {ATLANTA_MODEL3} from './atlanta-vehicle-scale.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -53,7 +54,7 @@ function maybeStream(p,now){
 }
 addEventListener('pagehide',()=>loader?.dispose(),{once:true});
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
-let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(1.84/size.x,1.43/size.y,4.45/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
+let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(ATLANTA_MODEL3.mirrorWidth/size.x,ATLANTA_MODEL3.height/size.y,ATLANTA_MODEL3.length/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
 const down=new Set();addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>down.clear());
 let previous=performance.now(),acc=0;
 function updateHero(){
