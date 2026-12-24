@@ -7,7 +7,13 @@ import {mapMatchNavigationFix} from '../src/vision-ap3-gnss.js';
 const graph=createRouteGraph(navMapSegments());
 test('display map covers every real road segment and route junction',()=>{
  assert.deepEqual(Object.keys(NAV_MAP_ROADS).sort(),graph.ids);
- for(const id of graph.ids)for(const e of graph.segment(id).next){assert.deepEqual(NAV_MAP_ROADS[id].at(-1),NAV_MAP_ROADS[e.to][0]);}
+ const on=(p,a,b)=>Math.abs(Math.hypot(p[0]-a[0],p[1]-a[1])+Math.hypot(p[0]-b[0],p[1]-b[1])-Math.hypot(a[0]-b[0],a[1]-b[1]))<.002;
+ const meet=(a,b,c,d)=>{if([a,b].some(p=>on(p,c,d))||[c,d].some(p=>on(p,a,b)))return true;const turn=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return turn(a,b,c)*turn(a,b,d)<0&&turn(c,d,a)*turn(c,d,b)<0;};
+ for(const id of graph.ids)for(const e of graph.segment(id).next){
+  const a=NAV_MAP_ROADS[id],b=NAV_MAP_ROADS[e.to];
+  if(graph.segment(id).controlledAccess||['downtown','downtown-west'].includes(id))assert.deepEqual(a.at(-1),b[0]);
+  else assert(a.slice(1).some((p,i)=>b.slice(1).some((q,j)=>meet(a[i],p,b[j],q))),id+' and '+e.to+' must meet on map');
+ }
  assert.equal(mapPoint(graph,{segmentId:'missing',progressM:0}),null);
  assert.equal(mapPoint(graph,{segmentId:'east-ramp',progressM:900}),null);
 });
@@ -39,4 +45,9 @@ test('route planner shows the actual route distance, maneuver count and alternat
  const b=mapRouteDetails(graph,west.route,west.start,'downtown');
  assert.equal(b.distanceM,840);assert.equal(b.maneuvers,1);assert.equal(b.arrivalSegment,'downtown-west');
  assert.deepEqual(b.destinationPoint,mapPoint(graph,{segmentId:'downtown-west',progressM:0}));
+});
+
+test('mall route is available from both real highway approaches and the local grid',()=>{
+ for(const start of ['connector-start','east-start','connector-mid']){const draft=mapDraft(graph,null,start,'mall');assert(draft.valid);assert.equal(draft.route.at(-1),'mall');assert(Number.isFinite(mapRouteDetails(graph,draft.route,draft.start,'mall').distanceM));}
+ assert(mapDraft(graph,{segmentId:'local-west-mid',progressM:20},null,'mall').valid);
 });

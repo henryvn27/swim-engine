@@ -46,10 +46,11 @@
 </aside><aside id="vision-navigation" hidden aria-label="Navigate on Autopilot">
  <div class="vision-nav-heading"><strong>Navigation</strong><button id="vision-nav-enable" type="button" aria-pressed="false" disabled>Navigate</button></div>
  <div class="vision-nav-destination"><label for="vision-nav-destination">Destination</label>
- <select id="vision-nav-destination"><option value="downtown">Downtown district</option><option value="east-through">East freeway</option><option value="connector-through">Connector</option></select></div>
+ <select id="vision-nav-destination"><option value="downtown">Downtown district</option><option value="mall">Shopping mall</option><option value="east-through">East freeway</option><option value="connector-through">Connector</option></select></div>
  <button id="vision-nav-map-open" type="button" aria-label="Open full navigation map"><svg id="vision-nav-minimap" aria-hidden="true"></svg><span>View map <span aria-hidden="true">↗</span></span></button>
  <div class="vision-nav-guidance"><strong id="vision-nav-maneuver">Waiting for map signal</strong><span id="vision-nav-distance"></span></div>
  <p id="vision-nav-status">Select a destination and start Autopilot.</p>
+ <button type="button" id="vision-mall-park" hidden>Parking at mall</button>
  <div id="vision-nav-suggestion" hidden role="group" aria-label="Confirm recommended lane change">
   <strong id="vision-nav-reason"></strong><div class="vision-nav-actions"><button id="vision-nav-accept" type="button">Confirm</button><button id="vision-nav-decline" type="button">Dismiss</button></div>
  </div>
@@ -59,8 +60,8 @@
   <div class="vision-route-map-heading"><div><strong id="vision-nav-map-title">Plan route</strong><small id="vision-nav-map-drive-status">Drive paused while map is open</small></div><button type="button" id="vision-nav-map-close" aria-label="Close map">×</button></div>
   <div class="vision-route-map-body">
    <div class="vision-route-map-fields">
-    <div class="vision-map-field"><span class="vision-map-endpoint from" aria-hidden="true"></span><label for="vision-nav-map-start">Start</label><select id="vision-nav-map-start"><option value="">Current position</option><option value="connector-start">Connector south</option><option value="connector-mid">Connector northbound</option><option value="east-start">East freeway</option></select><button type="button" id="vision-nav-map-mode-start" aria-pressed="false">Pick start</button></div>
-    <div class="vision-map-field"><span class="vision-map-endpoint to" aria-hidden="true"></span><label for="vision-nav-map-end">Destination</label><select id="vision-nav-map-end"><option value="downtown">Downtown</option><option value="east-through">East freeway</option><option value="connector-through">Connector</option></select><button type="button" id="vision-nav-map-mode-end" aria-pressed="true">Pick destination</button></div>
+    <div class="vision-map-field"><span class="vision-map-endpoint from" aria-hidden="true"></span><label for="vision-nav-map-start">Start</label><select id="vision-nav-map-start"><option value="">Current position</option><option value="connector-start">Connector south</option><option value="connector-mid">Connector northbound</option><option value="east-start">East freeway</option><option value="mall-start">Shopping mall lot</option></select><button type="button" id="vision-nav-map-mode-start" aria-pressed="false">Pick start</button></div>
+    <div class="vision-map-field"><span class="vision-map-endpoint to" aria-hidden="true"></span><label for="vision-nav-map-end">Destination</label><select id="vision-nav-map-end"><option value="downtown">Downtown</option><option value="mall">Shopping mall</option><option value="east-through">East freeway</option><option value="connector-through">Connector</option></select><button type="button" id="vision-nav-map-mode-end" aria-pressed="true">Pick destination</button></div>
    </div>
    <div class="vision-route-map-canvas">
     <div class="vision-map-instruction" id="vision-map-instruction">Choose a destination on the map</div>

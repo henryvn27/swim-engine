@@ -82,8 +82,8 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
    const from=i*12,to=from+12,mid=from+6,list=[];
    if(customSegments){
     for(const segment of customSegments(from,to)){
-     const {x0,x1}=segment,span=segment.to-segment.from,angle=Math.atan2(x1-x0,span);
-     const c=this.world.createCollider(RAPIER.ColliderDesc.cuboid(.11,.46,Math.hypot(span,x1-x0)/2+.03).setTranslation((x0+x1)/2,.46,-(segment.from+segment.to)/2).setRotation(quaternion(-angle)).setCollisionGroups(groups(8,2|4)).setFriction(.45).setRestitution(.05));list.push(c);
+     const {x0,x1}=segment,span=segment.to-segment.from,angle=Math.atan2(x1-x0,span),halfHeight=(segment.heightM??.92)/2;
+     const c=this.world.createCollider(RAPIER.ColliderDesc.cuboid(.11,halfHeight,Math.hypot(span,x1-x0)/2+.03).setTranslation((x0+x1)/2,halfHeight,-(segment.from+segment.to)/2).setRotation(quaternion(-angle)).setCollisionGroups(groups(8,2|4)).setFriction(.45).setRestitution(.05));list.push(c);
     }
    }else for(const side of [-1,1]){
     const edge=z=>center(z)+side*(width*.5+.16)+(side>0?rampAt(z):0);

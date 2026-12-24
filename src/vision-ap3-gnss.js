@@ -3,9 +3,11 @@
 // navigation system receives ONLY a coarse map segment and progress, not
 // position, lane identity, road geometry, or steering path.
 import {NAV_JUNCTIONS,navRoadGeometry} from './vision-ap3-road.js';
+import {DISTRICT_START,DISTRICT_END,districtMapMatch} from './vision-ap3-district.js';
 const q=(v,step)=>Math.round(v/step)*step;
 export function mapMatchNavigationFix({eastM,northM,time}={}){
- if(![eastM,northM,time].every(Number.isFinite)||northM<0||northM>1800)return null;
+ if(![eastM,northM,time].every(Number.isFinite)||northM<0||northM>DISTRICT_END)return null;
+ if(northM>=DISTRICT_START)return districtMapMatch({eastM,northM,time});
  const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit,c=NAV_JUNCTIONS.alternate;
  const possibilities=navRoadGeometry(northM).roads.filter(r=>eastM>=r.left-1.2&&eastM<=r.right+1.2);
  // At a fork or between independently separated roads, do not resolve an

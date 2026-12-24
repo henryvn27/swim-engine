@@ -1,6 +1,7 @@
 // AP3 navigation test environment: actual split road surface geometry.
 // This belongs to the simulated WORLD (renderer/physics/virtual sensors),
 // not the driver or route-intent policy. Lane markings remain visible paint.
+import {DISTRICT_START,districtMapSegments,districtPavedBands,districtBoundarySegments} from './vision-ap3-district.js';
 export const NAV_LANE=3.7;
 export const NAV_EAST_WIDEN=Object.freeze({start:705,end:825});
 export const NAV_JUNCTIONS=Object.freeze({
@@ -16,6 +17,7 @@ const T= NAV_LANE;
 const mainLeft=-2.5*T,mainRight=2.5*T,splitMain=1.5*T;
 export function navRoadGeometry(z){
  if(!Number.isFinite(z))throw Error('Invalid station');
+ if(z>=DISTRICT_START)return {roads:districtPavedBands(z).map((r,i)=>({id:'district-band-'+i,...r,controlledAccess:false})),markings:[],barriers:[]};
  const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit,c=NAV_JUNCTIONS.alternate;
  const roads=[],markings=[],barriers=[];
  const add=(id,left,right,extra={})=>roads.push({id,left,right,...extra});
@@ -80,15 +82,16 @@ export function navMapSegments(){
  return [
   {id:'connector-approach',lengthM:a.start,controlledAccess:true,next:[{to:'connector-through',kind:'continue'},{to:'east-ramp',kind:'interchange',side:'right'}]},
   {id:'connector-through',lengthM:c.start-a.start,controlledAccess:true,next:[{to:'connector-north',kind:'continue'},{to:'west-ramp',kind:'exit',side:'right'}]},
-  {id:'connector-north',lengthM:1800-c.start,controlledAccess:true,next:[]},
+  {id:'connector-north',lengthM:DISTRICT_START-c.start,controlledAccess:true,next:[{to:'connector-local',kind:'continue'}]},
   {id:'west-ramp',lengthM:c.end-c.start,controlledAccess:true,next:[{to:'west-approach',kind:'continue'}]},
   {id:'west-approach',lengthM:1600-c.end,controlledAccess:true,next:[{to:'downtown-west',kind:'continue'}]},
-  {id:'downtown-west',lengthM:200,controlledAccess:false,arrivalFor:'downtown',next:[]},
+  {id:'downtown-west',lengthM:DISTRICT_START-1600,controlledAccess:false,arrivalFor:'downtown',next:[{to:'local-west-south',kind:'continue'}]},
   {id:'east-ramp',lengthM:a.end-a.start,controlledAccess:true,next:[{to:'east-freeway',kind:'continue'}]},
   {id:'east-freeway',lengthM:b.start-a.end,controlledAccess:true,next:[{to:'east-through',kind:'continue'},{to:'downtown-exit',kind:'exit',side:'right'}]},
-  {id:'east-through',lengthM:1800-b.start,controlledAccess:true,next:[]},
+  {id:'east-through',lengthM:DISTRICT_START-b.start,controlledAccess:true,next:[{to:'east-through-local',kind:'continue'}]},
   {id:'downtown-exit',lengthM:b.end-b.start,controlledAccess:true,next:[{to:'downtown',kind:'continue'}]},
-  {id:'downtown',lengthM:250,controlledAccess:false,next:[]}
+  {id:'downtown',lengthM:DISTRICT_START-b.end,controlledAccess:false,next:[{to:'local-east-south',kind:'continue'}]},
+  ...districtMapSegments()
  ];
 }
 
@@ -97,11 +100,12 @@ export function navMapSegments(){
 export function navRailSegments(from,to){
  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return [];
  const segments=[];
- for(let a=from;a<to;a+=3){
-  const b=Math.min(to,a+3),start=navRoadGeometry(a+1e-5).barriers,end=navRoadGeometry(b-1e-5).barriers;
+ const freewayEnd=Math.min(to,DISTRICT_START);
+ for(let a=from;a<freewayEnd;a+=3){
+  const b=Math.min(freewayEnd,a+3),start=navRoadGeometry(a+1e-5).barriers,end=navRoadGeometry(b-1e-5).barriers;
   for(const f of start){const r=end.find(v=>v.name===f.name);if(r)segments.push({name:f.name,from:a,to:b,x0:f.x,x1:r.x});}
  }
- return segments;
+ return [...segments,...districtBoundarySegments(Math.max(from,DISTRICT_START),to)];
 }
 
 // Roadside lighting is shared scene geometry, not a perception input.

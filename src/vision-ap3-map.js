@@ -1,29 +1,37 @@
 // Schematic public road map. These screen coordinates are display-only;
 // live position is derived from the same coarse GNSS fix as route intent.
 import {routeFrom} from './vision-ap3-route.js';
+import {districtStreetRects,DISTRICT_START} from './vision-ap3-district.js';
 const SVG='http://www.w3.org/2000/svg';
+// Surface streets use one consistent diagram coordinate scale. The freeway
+// is compressed to make room for the district, but every connection meets.
+const diagram=(x,z)=>[Math.round((49.8+x*2.65)*1000)/1000,Math.round((137-(z-DISTRICT_START)*.52)*1000)/1000];
+const LOCAL_ROADS=Object.fromEntries(districtStreetRects.map(r=>[r.id,r.axis==='north'?[diagram((r.left+r.right)/2,r.south),diagram((r.left+r.right)/2,r.north)]:[diagram(r.left,(r.south+r.north)/2),diagram(r.right,(r.south+r.north)/2)]]));
 export const NAV_MAP_ROADS=Object.freeze({
- 'connector-approach':[[58,224],[58,161]],
- 'connector-through':[[58,161],[58,101]],
- 'connector-north':[[58,101],[58,18]],
- 'east-ramp':[[58,161],[91,148],[123,133],[153,119]],
- 'east-freeway':[[153,119],[171,99],[171,56]],
- 'east-through':[[171,56],[171,18]],
- 'downtown-exit':[[171,56],[200,44],[240,34],[270,34]],
- downtown:[[270,34],[310,34]],
- 'west-ramp':[[58,101],[83,85],[99,67]],
- 'west-approach':[[99,67],[99,33],[121,18]],
- 'downtown-west':[[121,18],[141,18]]
+ 'connector-approach':[[40,224],[40,199]],
+ 'connector-through':[[40,199],[40,174]],
+ 'connector-north':[[40,174],LOCAL_ROADS['connector-local'][0]],
+ 'east-ramp':[[40,199],[69,192],[94,182],[110,170]],
+ 'east-freeway':[[110,170],[110,156]],
+ 'east-through':[[110,156],LOCAL_ROADS['east-through-local'][0]],
+ 'downtown-exit':[[110,156],[142,151],[155,145]],
+ downtown:[[155,145],LOCAL_ROADS['local-east-south'][0]],
+ 'west-ramp':[[40,174],[57,165],[73,153]],
+ 'west-approach':[[73,153],[76,146]],
+ 'downtown-west':[[76,146],LOCAL_ROADS['local-west-south'][0]],
+ ...LOCAL_ROADS
 });
 export const NAV_MAP_STARTS=Object.freeze([
  {id:'connector-start',label:'Connector south',segmentId:'connector-approach',progressM:0},
  {id:'connector-mid',label:'Connector northbound',segmentId:'connector-through',progressM:260},
- {id:'east-start',label:'East freeway',segmentId:'east-freeway',progressM:200}
+ {id:'east-start',label:'East freeway',segmentId:'east-freeway',progressM:200},
+ {id:'mall-start',label:'Shopping mall lot',segmentId:'mall',progressM:10}
 ]);
 export const NAV_MAP_DESTINATIONS=Object.freeze([
  {id:'connector-through',label:'Connector',segmentId:'connector-through',progressM:0},
  {id:'east-through',label:'East freeway',segmentId:'east-through',progressM:0},
- {id:'downtown',label:'Downtown',segmentId:'downtown',progressM:0}
+ {id:'downtown',label:'Downtown',segmentId:'downtown',progressM:0},
+ {id:'mall',label:'Shopping mall',segmentId:'mall',progressM:0}
 ]);
 export function mapPoint(graph,fix){
  const s=graph.segment(fix?.segmentId),p=NAV_MAP_ROADS[fix?.segmentId];if(!s||!p||!Number.isFinite(fix.progressM)||fix.progressM<0||fix.progressM>s.lengthM)return null;
@@ -35,7 +43,7 @@ export function mapDraft(graph,fix,startId,destination){
  if(startId&&!start||!NAV_MAP_DESTINATIONS.some(v=>v.id===destination))return {valid:false,route:null,start:null};
  const origin=start?.segmentId??fix?.segmentId;
  const route=origin?routeFrom(graph,origin,destination):null;
- return {start:start??null,route,valid:!start&&!origin||!!route&&(!start||route.length>1)};
+ return {start:start??null,route,valid:!start&&!origin||!!route&&(!start||route.length>1||start.id==='mall-start'&&destination==='mall')};
 }
 // Distances use the published route graph, not screen pixels or car pose.
 export function mapRouteDetails(graph,route,origin,destination){
@@ -59,8 +67,8 @@ function drawBase(root){
  root.replaceChildren();root.setAttribute('viewBox','0 0 332 240');root.setAttribute('preserveAspectRatio','xMidYMid meet');
  const roads=svg('g',{class:'nav-map-roads'}),route=svg('g',{class:'nav-map-route'}),labels=svg('g'),pins=svg('g'),location=svg('g',{class:'nav-map-location'});
  for(const points of Object.values(NAV_MAP_ROADS))roads.append(svg('polyline',{points:poly(points),class:'nav-map-road-outline'}));
- for(const [id,points] of Object.entries(NAV_MAP_ROADS)){const p=poly(points);roads.append(svg('polyline',{points:p,class:'nav-map-road'}));route.append(svg('polyline',{points:p,'data-road':id,class:'nav-map-route-line',visibility:'hidden'}));}
- labels.append(roadLabel(48,140,'CONNECTOR',{transform:'rotate(-90 48 140)'}),roadLabel(182,106,'EAST FREEWAY'),roadLabel(252,21,'Downtown'),roadLabel(75,59,'West exit'),roadLabel(100,10,'Downtown west'));
+ for(const [id,points] of Object.entries(NAV_MAP_ROADS)){const p=poly(points);roads.append(svg('polyline',{points:p,class:'nav-map-road'+(LOCAL_ROADS[id]?' nav-map-local-road':'')}));route.append(svg('polyline',{points:p,'data-road':id,class:'nav-map-route-line',visibility:'hidden'}));}
+ labels.append(roadLabel(30,209,'CONNECTOR',{transform:'rotate(-90 30 209)'}),roadLabel(124,169,'EAST FREEWAY'),roadLabel(164,145,'Downtown'),roadLabel(70,157,'West exit'),roadLabel(70,109,'Market St'),roadLabel(105,39,'Plaza St'),roadLabel(152,74,'East Ave',{transform:'rotate(-90 152 74)'}),roadLabel(94,80,'West Ave',{transform:'rotate(-90 94 80)'}),roadLabel(213,87,'Mall Drive'),roadLabel(245,29,'Shopping mall'));
  root.append(roads,route,labels,pins,location);
  const dot=svg('g',{visibility:'hidden'});dot.append(svg('circle',{r:8,class:'nav-map-location-halo'}),svg('path',{d:'M0 -5.5 L4.5 4 L0 2.2 L-4.5 4 Z',class:'nav-map-location-arrow'}));location.append(dot);
  return {route,pins,location:dot};

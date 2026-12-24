@@ -1,4 +1,5 @@
 import {navRoadGeometry,navRailSegments,NAV_JUNCTIONS,navigationLampSites} from './vision-ap3-road.js';
+import {DISTRICT_START,MALL_LOT,MALL_BUILDING,districtCuts,districtPavedBands,districtPaintSegments,districtBoundarySegments} from './vision-ap3-district.js';
 import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARALLEL_BAY_WIDTH} from './vision-ap2-parking-route.js';
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
@@ -705,10 +706,58 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    m.color.setHex(snow?0xc3ccd0:color);m.map=snow?this.snowTex:map;m.needsUpdate=true;
   }
  }
+ addDistrictChunk(g,a,b){
+  const flat=()=>0,cuts=districtCuts(a,b);
+  // Union cross sections prevent overlapping road meshes / painted seams at
+  // intersections. Render the same physical rects the map transducer sees.
+  for(let i=0;i<cuts.length-1;i++){
+   const lo=cuts[i],hi=cuts[i+1];
+   for(const r of districtPavedBands((lo+hi)*.5))g.add(roadRibbon(lo,hi,r.left,r.right,roadmat,0,flat));
+  }
+  const line=(x1,z1,x2,z2,width,height,material,y)=>{
+   const length=Math.hypot(x2-x1,z2-z1);if(length<.001)return;
+   const m=mesh(box(width,height,length),material,(x1+x2)/2,y,-(z1+z2)/2);
+   m.rotation.y=-Math.atan2(x2-x1,z2-z1);g.add(m);
+  };
+  for(const p of districtPaintSegments(a,b)){
+   let {x1,z1,x2,z2}=p;
+   if(x1===x2){z1=Math.max(a,z1);z2=Math.min(b,z2);if(z2<=z1)continue;}
+   else if(z1<a||z1>=b)continue;
+   line(x1,z1,x2,z2,p.kind==='yellow'?.12:.055,.014,p.kind==='yellow'?edge:stripe,.014);
+  }
+  for(const c of districtBoundarySegments(a,b))if(c.name.startsWith('district-curb'))
+   line(c.x0,c.from,c.x1,c.to,.22,.14,medianMat,.07);
+  // One continuous retail building, a glazed entrance and canopy facing the
+  // real parking area. The four physical wall segments use the same bounds.
+  const m=MALL_BUILDING,mz=(m.south+m.north)*.5;
+  if(mz>=a&&mz<b){
+   const cx=(m.left+m.right)*.5,w=m.right-m.left,d=m.north-m.south,h=m.height;
+   g.add(mesh(box(w,h,d),this.buildMats[1],cx,h*.5,-mz));
+   g.add(mesh(box(w+.45,.32,d+.45),concrete,cx,h+.16,-mz));
+   for(let z=m.south+4;z<m.north-3;z+=6){
+    g.add(mesh(box(.14,2.7,4.9),glass,m.left-.08,1.8,-z));
+    g.add(mesh(box(.20,.13,5.05),railmat,m.left-.14,3.23,-z));
+   }
+   g.add(mesh(box(.22,5.5,11),medianMat,m.left-.18,2.75,-mz));
+   g.add(mesh(box(.24,3.3,7.6),glass,m.left-.32,1.8,-mz));
+   g.add(mesh(box(4.0,.25,10.8),concrete,m.left-1.65,4.5,-mz));
+   this.mallSignMat??=(()=>{const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const c=canvas.getContext('2d');c.fillStyle='#eee9df';c.fillRect(0,0,512,128);c.fillStyle='#26313a';c.font='bold 45px Arial';c.textAlign='center';c.fillText('SWIM MALL',256,81);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return new T.MeshStandardMaterial({map:tex,roughness:.72});})();
+   const sign=mesh(new T.PlaneGeometry(8.8,2.2),this.mallSignMat,m.left-.36,5.8,-mz);sign.rotation.y=-Math.PI/2;g.add(sign);
+  }
+  // Scaled local light fixtures outside the lot and road intersections.
+  for(let z=MALL_LOT.south+8;z<MALL_LOT.north-4;z+=18)if(z>=a&&z<b){
+   for(const x of [MALL_LOT.left-1.0,MALL_LOT.right+1.0]){
+    if(districtPavedBands(z).some(r=>x>=r.left&&x<=r.right))continue;
+    g.add(mesh(box(.13,6.0,.13),railmat,x,3,-z));g.add(mesh(box(.66,.16,.27),lampMaterial,x,5.95,-z));
+    const pool=mesh(new T.PlaneGeometry(18,22),this.poolMat,x,.009,-z);pool.rotation.x=-Math.PI/2;g.add(pool);
+   }
+  }
+ }
  chunk(n){
   if(this.route==='navigation'){
-   const a=n*CHUNK,b=a+CHUNK,g=new T.Group(),flat=()=>0;
-   g.add(roadRibbon(a,b,-140,140,turf,-.09,flat));
+   const a=n*CHUNK,chunkEnd=a+CHUNK,b=Math.min(chunkEnd,DISTRICT_START),g=new T.Group(),flat=()=>0;
+   g.add(roadRibbon(a,chunkEnd,-140,140,turf,-.09,flat));
+   if(a<b){
    // Use the same world geometry for visible paint and physical rail data.
    // Separate bands at a fork avoid stretching one surface across the gore.
    const cuts=[a,b,...Object.values(NAV_JUNCTIONS).flatMap(j=>[j.start,j.end]).filter(z=>z>a&&z<b)].sort((x,y)=>x-y);
@@ -767,6 +816,8 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
      g.add(mesh(buildingRoof(towerW,towerD,(form+1)%FOOTPRINTS.length),concrete,towerX,towerH+.04,-towerZ));
     }
    }
+   }
+   if(chunkEnd>DISTRICT_START)this.addDistrictChunk(g,Math.max(a,DISTRICT_START),chunkEnd);
    batchChunk(g);this.scene.add(g);this.chunks.set(n,g);return;
   }
   if(this.route==='parking'){
@@ -1003,7 +1054,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const oncoming=[];const interval=34,shift=(s.time||0)*20,origin=Math.floor((s.z+shift)/interval);
   const colors=[0xc8c8c3,0x65696e,0x22242a,0x8e2128,0x304f6e],models=['sedan','suv','prius','impala','lincoln','armada','van'];
   if(rural)oncoming.push(...RURAL_ROUTE.scenicTraffic(s.z,s.time||0,(this.rearView||this.sensorLab?.active)?145:12,this.visibleDistance));
-  else if(!parking)for(let j=origin-(this.rearView?5:2);j<=origin+7;j++){for(let lane=0;lane<(this.compact?1:2);lane++){const q=rng((j*97+lane*1367+81927)>>>0),z=j*interval-shift+q()*11+lane*15;if(z<s.z-((this.rearView||this.sensorLab?.active)?145:12)||z>s.z+this.visibleDistance)continue;let type=models[Math.floor(q()*models.length)];oncoming.push({id:-100000-j*2-lane,type,x:OPP_L+2.8+(lane*2)*LANE,z,speed:20,physicalYaw:Math.PI-routeHeading(z),length:type==='armada'?4.6:type==='van'?4.9:4.5,width:1.95,color:colors[Math.floor(q()*colors.length)],wheelDistance:shift,braking:false,turnSignal:0,scenic:true});}}
+  else if(!parking)for(let j=origin-(this.rearView?5:2);j<=origin+7;j++){for(let lane=0;lane<(this.compact?1:2);lane++){const q=rng((j*97+lane*1367+81927)>>>0),z=j*interval-shift+q()*11+lane*15;if(z<s.z-((this.rearView||this.sensorLab?.active)?145:12)||z>s.z+this.visibleDistance||navigation&&z>=DISTRICT_START)continue;let type=models[Math.floor(q()*models.length)];oncoming.push({id:-100000-j*2-lane,type,x:OPP_L+2.8+(lane*2)*LANE,z,speed:20,physicalYaw:Math.PI-routeHeading(z),length:type==='armada'?4.6:type==='van'?4.9:4.5,width:1.95,color:colors[Math.floor(q()*colors.length)],wheelDistance:shift,braking:false,turnSignal:0,scenic:true});}}
   let shadowCount=0,wetCount=0,sprayCount=0,policeCount=0,policeLensCount=0,beamCount=0;const wetColor=new T.Color();
   const addWetLampPair=(x,z,angle,width,length,kind,braking)=>{
    if(wetCount>WET_LAMP_CAP-2)return;

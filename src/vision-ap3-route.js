@@ -13,7 +13,7 @@ export function createRouteGraph(segments){
    return Object.freeze({to:e.to,kind:e.kind,...(e.kind==='continue'?{}:{side:e.side})});
   });
   if(new Set(next.map(e=>e.to)).size!==next.length)throw Error('Duplicate map connection');
-  byId.set(s.id,Object.freeze({id:s.id,lengthM:s.lengthM,controlledAccess:s.controlledAccess,...(typeof s.arrivalFor==='string'&&!s.controlledAccess?{arrivalFor:s.arrivalFor}:{}),next:Object.freeze(next)}));
+  byId.set(s.id,Object.freeze({id:s.id,lengthM:s.lengthM,controlledAccess:s.controlledAccess,...(s.manualOnly===true&&!s.controlledAccess?{manualOnly:true}:{}),...(typeof s.arrivalFor==='string'&&!s.controlledAccess?{arrivalFor:s.arrivalFor}:{}),next:Object.freeze(next)}));
  }
  for(const s of byId.values()){for(const e of s.next)if(!byId.has(e.to))throw Error('Unresolved map connection');if(s.arrivalFor&&(!byId.has(s.arrivalFor)||byId.get(s.arrivalFor).controlledAccess))throw Error('Unresolved destination');}
  return Object.freeze({segment:id=>byId.get(id),ids:Object.freeze([...byId.keys()].sort())});
@@ -38,11 +38,24 @@ export function routeFrom(graph,from,destination){
 }
 // Expose a coarse navigation display and intended branch only. This
 // observation is deliberately not suitable for actuation or exact lane pose.
+export function manualDistrictState(graph,fix,now){
+ const segment=graph?.segment(fix?.segmentId);
+ const local=!!segment?.manualOnly&&Number.isFinite(now)&&Number.isFinite(fix.time)&&fix.time<=now&&now-fix.time<=1&&Number.isFinite(fix.confidence)&&fix.confidence>=.6&&fix.confidence<=1&&Number.isFinite(fix.progressM)&&fix.progressM>=0&&fix.progressM<=segment.lengthM;
+ return {local,parkingAvailable:local&&segment.id==='mall'};
+}
 export function observeNavigation(graph,reading,planned,destination,now){
  const unavailable=()=>({status:'unavailable'});
  const seg=graph?.segment(reading?.segmentId);
  if(!seg||!graph.segment(destination)||!Number.isFinite(now)||!Number.isFinite(reading?.time)||reading.time>now||now-reading.time>1||!Number.isFinite(reading.confidence)||reading.confidence<.6||reading.confidence>1||!Number.isFinite(reading.progressM)||reading.progressM<0||reading.progressM>seg.lengthM)return unavailable();
- if(!seg.controlledAccess)return {status:'off-highway',arrived:arrives(graph,seg.id,destination)};
+ if(!seg.controlledAccess){
+  const arrived=arrives(graph,seg.id,destination);
+  // Local streets can display a route, never an AP3-driving maneuver.
+  if(seg.manualOnly||graph.segment(destination).manualOnly){
+   const route=routeFrom(graph,seg.id,destination);
+   return {status:'off-highway',manual:true,arrived,...(route?{route}:{} )};
+  }
+  return {status:'off-highway',arrived};
+ }
  if(arrives(graph,seg.id,destination))return {status:'arrived',arrived:true};
  let route=Array.isArray(planned)&&arrives(graph,planned.at(-1),destination)&&planned.includes(seg.id)?planned.slice(planned.indexOf(seg.id)):null;
  if(route&&!route.every((id,i)=>graph.segment(id)&&(i===route.length-1||graph.segment(id).next.some(e=>e.to===route[i+1]))))route=null;

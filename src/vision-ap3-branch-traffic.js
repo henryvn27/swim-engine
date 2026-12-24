@@ -2,7 +2,9 @@
 // not the navigation driver, and never feeds planned poses to perception.
 import {LANE,stepTraffic,vehicle} from './traffic.js';
 import {NAV_EAST_WIDEN,NAV_JUNCTIONS,navRoadGeometry} from './vision-ap3-road.js';
+import {DISTRICT_START} from './vision-ap3-district.js';
 export function branchLaneCenter(lane,z){
+ z=Math.min(z,DISTRICT_START-.01);
  if(lane===3){
   if(z<NAV_JUNCTIONS.alternate.start)return LANE;
   const r=navRoadGeometry(z).roads.find(v=>v.id==='west-exit');return (r.left+r.right)/2;
@@ -27,7 +29,7 @@ export function spawnBranchTraffic(cars,z,rng,seq){
  for(const lane of [3,4,5]){
   const start=lane===5?NAV_EAST_WIDEN.end+18:-Infinity;
   let far=Math.max(z+340,start,...cars.filter(c=>c.lane===lane).map(c=>c.z));
-  while(far<z+450){far+=70+rng()*45;cars.push(projectBranchCar(vehicle(++seq,far,lane,rng)));}
+  while(far<Math.min(z+450,DISTRICT_START-30)){far+=70+rng()*45;if(far>=DISTRICT_START-30)break;cars.push(projectBranchCar(vehicle(++seq,far,lane,rng)));}
  }
  return seq;
 }
