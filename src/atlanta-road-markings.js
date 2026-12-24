@@ -9,8 +9,8 @@ function segment(piece,f0,f1,c,half){
  const a=line(f0,-1),b=line(f0,1),d=line(f1,-1),e=line(f1,1);
  return [...a,...b,...d,...d,...b,...e];
 }
-export function roadMarkings(piece,cuts=[]){
- if(piece.junction)return piece.paint;
+export function roadMarkings(piece,cuts=[],suppressed=null){
+ if(piece.junction)return (piece.paint??[]).filter(m=>!suppressed?.has(String(m.node)));
  const {spec,highway,length,station}=piece;
  if(!spec||length<=0||!highway||!(/^(motorway|trunk|primary|secondary|tertiary)/.test(highway)))return [];
  const marks=[],layout=piece.laneLayout;
@@ -47,9 +47,9 @@ export function roadMarkings(piece,cuts=[]){
 // Mapped pedestrian crossings on ordinary road strips, including junctions
 // whose fan could not be built. The junction painter owns its own markings;
 // do not duplicate them. Interpolate exact strip edges and heights.
-export function mappedStripCrossings(roads,pieces,controls=[]){
+export function mappedStripCrossings(roads,pieces,controls=[],suppressed=null){
  const eligible=new Map(controls.filter(c=>c.connected&&c.tags.highway==='crossing'&&c.tags.crossing!=='no'&&c.tags.crossing!=='unmarked'&&c.tags['crossing:markings']!=='no').map(c=>[String(c.id),c]));
- const painted=new Set(pieces.flatMap(p=>p.junction?(p.paint??[]).filter(m=>m.kind==='mapped-crosswalk').map(m=>String(m.node)):[]));
+ const painted=new Set([...(suppressed??[]),...pieces.flatMap(p=>p.junction?(p.paint??[]).filter(m=>m.kind==='mapped-crosswalk').map(m=>String(m.node)):[])]);
  const byRoad=new Map(),out=[];
  for(const p of pieces)if(!p.junction&&!p.structure&&!p.tunnel&&p.spec){if(!byRoad.has(p.roadId))byRoad.set(p.roadId,[]);byRoad.get(p.roadId).push(p);}
  for(const r of roads){const strips=byRoad.get(r.id);if(!strips?.length||!r.nodes)continue;let station=0;

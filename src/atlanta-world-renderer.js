@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {visualBuildings} from './atlanta-tile-store.js';
 import {buildRoadSurfaces} from './atlanta-road-network.js';
+import {northPathCrossingPaint} from './atlanta-path-reference-crossings.js';
 import {roadMarkings,mappedStripCrossings,signalPaintExclusions} from './atlanta-road-markings.js';
 import {signalPoleSite} from './atlanta-ambient-signal-view.js';
 import {laneSpec} from './atlanta-world-geometry.js';
@@ -39,11 +40,12 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
  latestPieces=pieces;
- const signalCuts=signalPaintExclusions(roads,data.controls);
+ const signalCuts=signalPaintExclusions(roads,data.controls),pathPaint=northPathCrossingPaint(data.paths??[],pieces,elev);
  if(!prebuilt&&[siteGrid,STADIUM_FIELD_GROUND,PCM_SITE_GROUND].some(g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000))){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,siteGrids:[STADIUM_FIELD_GROUND,PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
-let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece,signalCuts.get(piece.roadId)))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
- for(const m of mappedStripCrossings(roads,pieces,data.controls))add('#edede1',m.vertices);
+let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece,signalCuts.get(piece.roadId),pathPaint.nodes))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+ for(const m of mappedStripCrossings(roads,pieces,data.controls,pathPaint.nodes))add('#edede1',m.vertices);
+ for(const m of pathPaint.paint)add('#edede1',m.vertices);
  const bridges=buildBridgeGeometry(pieces,elev,data.paths),frontage=varsityFrontage(pieces,elev);yield;
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);

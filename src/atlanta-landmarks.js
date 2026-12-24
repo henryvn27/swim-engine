@@ -1549,6 +1549,19 @@ function guggenheim(m,f){
 // Company reports 122.8m height; photos distinguish an inset dark glazing
 // grid, deeply relieved granite piers and diagonal projecting corner spine.
 // Original geometric text, no reproduced trademark script, photos or interiors.
+// OSM sometimes splits an otherwise single straight facade into several
+// nodes. Merge only nearly collinear intermediate points for the facade
+// rhythm; the structural footprint and notches remain the original ring.
+export function cocaColaFacadeRing(r){
+ const out=r.slice();let changed=true;
+ while(changed&&out.length>8){changed=false;for(let i=0;i<out.length;i++){
+  const a=out[(i+out.length-1)%out.length],b=out[i],c=out[(i+1)%out.length],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],l=Math.hypot(...u),m=Math.hypot(...v),d=Math.hypot(c[0]-a[0],c[1]-a[1]);
+  if(l<.25||m<.25||d<.25)continue;
+  const dot=(u[0]*v[0]+u[1]*v[1])/(l*m),offset=Math.abs(u[0]*v[1]-u[1]*v[0])/d;
+  if(dot>.996&&offset<.28){out.splice(i,1);changed=true;break;}
+ }}
+ return out;
+}
 function cocaColaNorth(m,f){
  const granite=0xb4aca0,light=0xc2b9a9,shade=0x998e81,glass=0x39454c,roof=0xb9b4a8,red=0x933637;
  const r=f.ring,inner=r.map(([x,z])=>[x*.958,z*.958]),bodyTop=114.6,roofTop=118.1,base=3.3;
@@ -1557,7 +1570,7 @@ function cocaColaNorth(m,f){
  const gridLevels=26,floor=(bodyTop-base)/gridLevels;
  // Four long exterior elevations. Continuous structural granite lattice
  // outlines the real deep glazing pockets; same bay rhythm at both LODs.
- edges(r,(a,b,len,n,index)=>{
+ edges(cocaColaFacadeRing(r),(a,b,len,n,index)=>{
   const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=-Math.atan2(dz,dx);
   const box=(t,y,w,h,d,col,offset=-d/2)=>m.box(a[0]+dx*t+n[0]*offset,y,a[1]+dz*t+n[1]*offset,w,h,d,col,angle);
   if(len>29){
