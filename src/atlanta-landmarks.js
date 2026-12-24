@@ -350,8 +350,10 @@ function tech(m,f){
  for(const h of [4.85,8.8,12.65,16.45,21.15,24.15,26.2])band(m,tr,h,trim,h===26.2?.28:.17);
  // Front porch has two recessed Roman arches, pale archivolts and a central
  // granite column; upper central tower has a broad Roman arch and triad.
- for(let i of [-1,1])archPanel(tx+i*1.80,towerZ+.03,.98,2.73,3.43,[0,1],true);
- m.box(tx,1.0,towerZ+.22,.32,3.2,.28,trim);m.box(tx,4.56,towerZ+.06,tw+.12,.30,.75,trim);
+ // Actual forecourt stair landing is ~1.95m in world elevation, so the
+ // local threshold at base +1.66 meets it without shifting measured roof.
+ for(let i of [-1,1])archPanel(tx+i*1.80,towerZ+.03,1.66,2.73,2.75,[0,1],true);
+ m.box(tx,1.66,towerZ+.22,.32,2.56,.28,trim);m.box(tx,1.53,towerZ+.20,6.8,.13,.43,trim);m.box(tx,4.56,towerZ+.06,tw+.12,.30,.75,trim);
  for(const y of [5.45,9.4,23.6])for(let i=-1;i<=1;i++)archPanel(tx+i*1.49,towerZ+.03,y,1.09,y>20?1.67:2.42,[0,1],false);
  archPanel(tx,towerZ+.03,16.3,4.96,4.55,[0,1],true);
  m.box(tx-1.68,16.6,towerZ+.20,.15,3.8,.18,trim);m.box(tx+1.68,16.6,towerZ+.20,.15,3.8,.18,trim);
