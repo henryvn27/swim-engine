@@ -214,19 +214,61 @@ function campusBody(m,r,eave,col){
  // Only exterior walls; no coplanar roof cap below a pitched surface.
  for(let j=0;j<r.length;j++){const a=r[j],b=r[(j+1)%r.length],v=[a[0],0,a[1]],w=[b[0],0,b[1]],x=[b[0],eave,b[1]],y=[a[0],eave,a[1]];m.faces([v,w,x,v,x,y],col);}
 }
-function campusHipped(m,r,eave,top,col){
- // Triangulate the actual source roof sub-envelope. Shared barycentric edges
- // have equal elevation and normalization; bays/notches remain unfilled.
- const tris=THREE.ShapeUtils.triangulateShape(r.map(p=>new THREE.Vector2(...p)),[]),n=m.near?6:3,faces=[],samples=[];
- const dist=p=>Math.min(...r.map((a,i)=>{const b=r[(i+1)%r.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t);}));
- for(const tri of tris){const [a,b,c]=tri.map(i=>r[i]),grid=[];
-  for(let j=0;j<=n;j++){grid[j]=[];for(let i=0;i<=n-j;i++){const p=[a[0]+(b[0]-a[0])*i/n+(c[0]-a[0])*j/n,a[1]+(b[1]-a[1])*i/n+(c[1]-a[1])*j/n];grid[j][i]=samples.length;samples.push({p,d:dist(p)});}}
-  for(let j=0;j<n;j++)for(let i=0;i<n-j;i++){faces.push([grid[j][i],grid[j][i+1],grid[j+1][i]]);if(i<n-j-1)faces.push([grid[j][i+1],grid[j+1][i+1],grid[j+1][i]]);}
- }
- const max=Math.max(...samples.map(v=>v.d));if(!(max>.15))return;
- const xyz=i=>{const {p,d}=samples[i];return[p[0],eave+(top-eave)*d/max,p[1]];};
- m.faces(faces.flatMap(f=>f.map(xyz)),col);
+// Clip exact affine roof faces to the real, possibly concave source
+// footprint. Earcut supplies only the 2D coverage partition; every resulting
+// triangle lies on a source-oriented planar facet (no sampled distance spikes).
+const campusPlaneValue=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2];
+const campusPlaneDiff=(p,q)=>p.map((v,i)=>v-q[i]);
+function campusHalfPlane(r,plane){
+ const out=[];for(let j=0;j<r.length;j++){const a=r[j],b=r[(j+1)%r.length],va=campusPlaneValue(plane,a),vb=campusPlaneValue(plane,b),aa=va>=-1e-8,bb=vb>=-1e-8;if(aa)out.push(a);if(aa!==bb){const t=va/(va-vb);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}
+ return out.filter((p,i)=>!i||Math.hypot(p[0]-out[i-1][0],p[1]-out[i-1][1])>1e-8);
 }
+// Actual broad ridge line in frame coordinates. Two slope planes make a
+// gable; lateral end planes fit the observed hips where appropriate.
+function campusRidge(axis,eave,top,ridge,lo,hi,ends=null){
+ const rise=top-eave,positive=rise/(ridge-lo),negative=-rise/(hi-ridge);
+ const p=(k,b)=>axis==='x'?[0,k,b]:[k,0,b],long=(k,b)=>axis==='x'?[k,0,b]:[0,k,b];
+ const planes=[p(positive,eave-positive*lo),p(negative,eave-negative*hi)];
+ if(ends){const [a,b,c,d]=ends,u=rise/(b-a),v=-rise/(d-c);planes.push(long(u,eave-u*a),long(v,eave-v*d));}
+ return planes;
+}
+function campusPlanarRoof(m,r,groups,color,wall){
+ if(r.length<3)return;
+ const tris=THREE.ShapeUtils.triangulateShape(r.map(p=>new THREE.Vector2(...p)),[]),visible=[];
+ const h=q=>Math.max(...groups.map(g=>Math.min(...g.map(p=>campusPlaneValue(p,q)))));
+ // Enumerate regions of each profile's minimum plane, then choose the
+ // maximum where roof masses actually intersect. All contours are straight
+ // exact plane intersections, so both detail levels share identical massing.
+ function emit(poly,planes,i=0){
+  if(poly.length<3)return;
+  if(i<groups.length){
+   const g=groups[i];for(let j=0;j<g.length;j++){
+    let clipped=poly;const p=g[j];
+    for(let k=0;k<g.length;k++)if(k!==j){clipped=campusHalfPlane(clipped,campusPlaneDiff(g[k],p));if(clipped.length<3)break;}
+    if(clipped.length>=3)emit(clipped,[...planes,p],i+1);
+   }return;
+  }
+  for(let j=0;j<planes.length;j++){const p=planes[j];let q=poly;
+   for(let k=0;k<planes.length;k++)if(k!==j){const delta=campusPlaneDiff(p,planes[k]);if(delta.every(v=>Math.abs(v)<1e-9)&&k<j){q=[];break;}q=campusHalfPlane(q,delta);if(q.length<3)break;}
+   if(q.length<3||Math.abs(area(q))<1e-8)continue;
+   const v=v=>[v[0],campusPlaneValue(p,v),v[1]];
+   for(let k=1;k<q.length-1;k++){const a=v(q[0]),b=v(q[k]),c=v(q[k+1]);visible.push(a,b,c);}
+  }
+ }
+ for(const tri of tris)emit(tri.map(i=>r[i]),[]);
+ if(visible.length)m.faces(visible,color);
+ // Exact matching wall tops along each exterior edge. Split at every plane
+ // crossing (including hidden profiles) before interpolating the height.
+ const all=groups.flat();
+ for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],cuts=[0,1];
+  for(let j=0;j<all.length;j++)for(let k=j+1;k<all.length;k++){const d=campusPlaneDiff(all[j],all[k]),v=campusPlaneValue(d,a),w=campusPlaneValue(d,b);if(v*w<0)cuts.push(v/(v-w));}
+  cuts.sort((a,b)=>a-b);for(let j=1;j<cuts.length;j++){if(cuts[j]-cuts[j-1]<1e-6)continue;
+   const point=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],a0=point(cuts[j-1]),b0=point(cuts[j]);const v=[a0[0],0,a0[1]],w=[b0[0],0,b0[1]],x=[b0[0],h(b0),b0[1]],y=[a0[0],h(a0),a0[1]];
+   m.faces([v,w,x,v,x,y],wall);
+  }
+ }
+}
+function campusClipZ(r,min,max){return campusClipX(r.map(([x,z])=>[z,x]),min,max).map(([z,x])=>[x,z]);}
 function paideiaSmallRoof(m,f){
  const base=293.845313,brick=0x986d58,stone=0xb8b0a1,roof=0x686c68,flat=0xb4b1a5,glass=0x82918b,r=f.ring;
  // Visible original long northern pitch and stepped lower flat-roof annex
@@ -254,7 +296,28 @@ function paideiaRoofRanges(m,f){
  // Four independent visible roof silhouettes identified in the overhead,
  // without attaching unsupported individual room/building use labels.
  const zones=[[-66,-25.85,302.35,306.65,0x82847a],[-25.85,10.23,303.15,306.80,0x88897e],[10.23,24.65,300.40,307.58,0x74766e],[24.65,66,300.80,306.31,0x85867a]];
- for(const [min,max,eaveAbs,topAbs,col] of zones){const part=campusClipX(r,min,max);if(part.length<3)continue;campusBody(m,part,eaveAbs-base,wall);campusHipped(m,part,eaveAbs-base,topAbs-base,col);}
+ const ridge=(axis,eave,top,mid,lo,hi,ends)=>campusRidge(axis,eave-base,top-base,mid,lo,hi,ends);
+ const constant=h=>[[0,0,h-base]];
+ const part=(min,max,profiles,col,zmin=-100,zmax=100)=>campusPlanarRoof(m,campusClipZ(campusClipX(r,min,max),zmin,zmax),profiles,col,wall);
+ // County 2025 overhead aligned to the public footprint frame: the broad
+ // west hip runs north/south at x≈−52; the long south-facing roof ridge
+ // runs east/west at z≈9.8. A small northeast roof is visibly flat.
+ const westSouth=ridge('x',302.35,306.65,9.8,-2.5,19.26);
+ part(-66,-42.3,[ridge('z',302.35,306.65,-52.1,-65.65,-42.3,[-19.26,-8.1,8.7,19.26]),westSouth,constant(302.35)],0x82847a);
+ part(-42.3,-25.85,[constant(303.25)],0x9a9c92,-100,-1.0);
+ part(-42.3,-25.85,[westSouth,constant(302.35)],0x82847a,-1.0,100);
+ // Long middle ridge at z≈6.8, with three shallow cross roofs seen on
+ // its north-facing slope. Planar intersections replace sampled ripples.
+ const midMain=ridge('x',303.15,306.80,6.8,-9.01,18.33);
+ for(const [min,max,x] of [[-25.85,-17,-22],[-17,-6,-12],[-6,10.23,.1]])part(min,max,[midMain,ridge('z',302.9,306.0,x,x-3.7,x+3.7,[-10,-1.5,4.0,10]),constant(303.15)],0x88897e);
+ // Short hip linking the two larger ranges, visibly oriented perpendicular
+ // to the long ridges; its source p95 height is 307.58m.
+ part(10.23,24.65,[ridge('z',300.40,307.58,17.6,10.23,24.65,[-4.72,-.3,8.6,15.65]),ridge('x',300.40,303.9,8,-4.72,15.65),constant(300.40)],0x74766e);
+ // East principal roof ridge at z≈8.2 with two shallow cross roofs and
+ // a lower eastern wing. Preserve the actual mapped footprint notches.
+ const eastMain=ridge('x',300.8,306.31,8.2,-3.1,18.15,[24.65,29.5,51.8,55.1]);
+ for(const [min,max,x] of [[24.65,43.5,34.5],[43.5,54.7,47.2]])part(min,max,[eastMain,ridge('z',300.8,305.5,x,x-3.6,x+3.6,[-3.2,1.5,7.0,12]),constant(300.8)],0x85867a);
+ part(54.7,66,[ridge('x',300.6,303.85,11.4,0.12,16.16,[54.7,57.7,62.5,65.65]),constant(300.6)],0x85867a);
  // Two modest raised roof envelopes on the middle broad range, visible as
  // pale simple forms in current overhead; high isolated returns are excluded.
  for(const x of [-15.7,-3.65]){m.box(x,306.35-base,4.7,2.25,1.55,2.20,0xc0bfb0);if(m.near)m.box(x,307.76-base,4.7,2.36,.14,2.30,0xd0cfc5);}

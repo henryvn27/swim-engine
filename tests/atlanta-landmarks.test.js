@@ -211,10 +211,34 @@ test('public Druid Hills exterior roof ranges preserve measured scale, notches a
   const ridge=ray(g,0,-3.955),eave=ray(g,0,-7),annex=ray(g,0,2);
   assert(Math.abs(ridge.point.y+293.845313-309.75)<.25);assert(Math.abs(eave.point.y+293.845313-306.95)<.25);
   assert(Math.abs(annex.point.y+293.845313-308.22)<.1);assert.equal(ray(g,8,5),undefined,'small mapped notch stays unfilled');
-  for(const [x,z,min,max,col] of [[-46,1,305.4,306.8,0x82847a],[-14,5,305.8,306.8,0x88897e],[17,7,305.8,307.6,0x74766e],[45,8,305.2,306.4,0x85867a]]){
+  for(const [x,z,min,max,col] of [[-52.1,0,306.55,306.75,0x82847a],[-46,9.8,306.55,306.75,0x82847a],[-35,-10,303.2,303.3,0x9a9c92],[-14,6.8,306.7,306.9,0x88897e],[-22,-1.5,305.9,306.1,0x88897e],[17.6,5,307.45,307.65,0x74766e],[45,8.2,306.2,306.4,0x85867a],[60,11.4,303.75,303.95,0x85867a]]){
    const h=ray(joint,x,z);assert(h.point.y+293.518933>=min&&h.point.y+293.518933<=max);assert.equal(h.object.material.color.getHex(),col);
   }
   assert.equal(ray(joint,5,-15),undefined,'composite notch stays empty');
   assert(Math.abs(ray(joint,-3.65,4.7).point.y+293.518933-307.9)<.05);
  }
+});
+
+test('source-oriented campus roof planes cover exact composite without holes, overlaps or LOD slope jitter',()=>{
+ const b=buildings.get('r7192095:0'),f=landmarkFrame(b.ring);
+ const expected=Math.abs(f.ring.reduce((sum,a,i)=>{const q=f.ring[(i+1)%f.ring.length];return sum+a[0]*q[1]-a[1]*q[0]},0))/2;
+ const roofColors=new Set([0x82847a,0x9a9c92,0x88897e,0x74766e,0x85867a]),proofs=[];
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail});let area=0,surfaces=[],slopes=new Set();
+  m.traverse(o=>{if(!o.isMesh||!roofColors.has(o.material.color.getHex()))return;const p=o.geometry.attributes.position;
+   for(let i=0;i<p.count;i+=3){
+    const xyz=j=>[p.getX(j),p.getY(j),p.getZ(j)],a=xyz(i),b=xyz(i+1),c=xyz(i+2),det=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
+    area+=Math.abs(det)/2;surfaces.push(...a,...b,...c);
+    if(Math.abs(det)<.002)continue;
+    const dx=((b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]))/det;
+    const dz=((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))/det;
+    assert.ok(Math.min(Math.abs(dx),Math.abs(dz))<.005,'each exact facet tilts on its selected ridge axis');
+    slopes.add([Math.round(dx*1000),Math.round(dz*1000)].join(','));
+   }
+  });
+  assert.ok(Math.abs(area-expected)<.01,'exact projected roof coverage');
+  assert.ok(slopes.size<36,'only deliberate planar ridge slopes, not a dense fan of jagged triangle normals');
+  proofs.push(surfaces);
+ }
+ assert.deepEqual(proofs[0],proofs[1],'roof planes are identical at both LODs');
 });
