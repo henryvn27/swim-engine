@@ -3,6 +3,7 @@
 // or parking-space IDs. This is an arcade simulation, not vehicle software.
 import {createParkingPaintMap} from './vision-ap2-parking-paint-map.js';
 import {parkingSignal} from './vision-ap2-parking-authority.js';
+import {createParkingRowRefinement} from './vision-ap2-parking-row-refinement.js';
 const RAD=Math.PI/180;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const median=a=>{const v=[...a].sort((x,y)=>x-y);return v[Math.floor(v.length/2)];};
@@ -157,14 +158,15 @@ export function measuredParkingRowAngle(packet,side){
 }
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export function createAutoparkController({side=-1,kind='parallel',cameraRequired=false,district=false}={}){
- const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind}),visualPaintMap=createParkingPaintMap();let paintPlan=null,state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null,refineVotes=[],refineSeen=new Set(),rowRefined=false,correctionStart=null,correctionAttempts=0;
+ const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind}),visualPaintMap=createParkingPaintMap();let paintPlan=null,state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null,rowRefined=false,correctionStart=null,correctionAttempts=0,initialScanHeading=null,shortApproachEligible=false;
  const refineParallel=kind==='parallel'&&!district&&cameraRequired;
- function start(){scanner.reset();cameraMap.reset();visualPaintMap.reset();paintPlan=null;state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;refineVotes=[];refineSeen.clear();rowRefined=false;correctionStart=null;correctionAttempts=0;}
+ const rowRefinement=createParkingRowRefinement();
+ function start(){scanner.reset();cameraMap.reset();visualPaintMap.reset();paintPlan=null;state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;rowRefinement.reset();rowRefined=false;correctionStart=null;correctionAttempts=0;initialScanHeading=null;shortApproachEligible=false;}
  function cancel(){state='cancelled';}
  function update(input={}){
   const {packet,speed,reverse}=input;
-  const drive=(speed,reverse,wanted,steer,target)=>move(speed,reverse,wanted,steer,district&&wanted>0?Math.min(target,parkingSearchTarget({packet,radar:input.radar,kind,now:input.now,heading:0,rowLocked:true,approachChecked:true})):target,district);
-  if(state==='scanning')scanStartedAt??=input.now;
+  const drive=(speed,reverse,wanted,steer,target)=>move(speed,reverse,wanted,steer,(district||refineParallel)&&wanted>0?Math.min(target,parkingSearchTarget({packet,radar:input.radar,kind,now:input.now,heading:0,rowLocked:true,approachChecked:true})):target,district||refineParallel);
+  if(state==='scanning'){scanStartedAt??=input.now;initialScanHeading??=input.heading;}
   // Align to the painted row, not the vehicle's heading when Start happened.
   // Use current RGB-derived orientation of two distinct stripes; compensate
   // for ego gyro rotation between the image timestamp and this control tick.
@@ -175,7 +177,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
    const fresh=(input.cameraEvidence??[]).filter(f=>Number.isFinite(f.rowAngle)&&f.time>Math.max(nudgeFinishTime,scanStartedAt)&&f.time<=input.now&&input.now-f.time<=.30);
    const sonarAngle=measuredParkingRowAngle(currentPacket,side);
    const observed=fresh.filter(f=>(f.rowDominant||(kind==='parallel'?f.rowParallel:f.rowPerpendicular)||f.lateralPaint?.some(p=>p.span>=(kind==='parallel'?1.5:2.4)&&p.coverage>.72&&p.pixels>=16&&p.near>=3.8))&&(!Number.isFinite(closeSide)||closeSide>=1.9||Math.abs(f.rowAngle)<.22)&&
-    (Math.abs(f.rowAngle)<=.30||fresh.some(other=>other.id!==f.id&&other.rowPaintCount>0&&Math.abs(wrap(other.rowAngle-f.rowAngle))<.085)||sonarAngle!==null&&Math.abs(wrap(sonarAngle-f.rowAngle))<.15));
+    (Math.abs(f.rowAngle)<=(refineParallel?.16:.30)||fresh.some(other=>other.id!==f.id&&other.rowPaintCount>0&&Math.abs(wrap(other.rowAngle-f.rowAngle))<.085)||sonarAngle!==null&&Math.abs(wrap(sonarAngle-f.rowAngle))<.15));
    for(const view of observed){
     const key=view.id+':'+view.time;
     if(rowSeen.has(key))continue;rowSeen.add(key);
@@ -206,38 +208,26 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
     if(Math.abs(wrap(input.heading-reference))>.045){
      scanner.reset(reference);cameraMap.reset();visualPaintMap.reset();paintPlan=null;
     }
+    if(refineParallel)shortApproachEligible=Math.abs(wrap(initialScanHeading-reference))<.075;
     rowLocked=true;
    }
   }
   let sensed=scanner.update(input),pose=sensed.pose;
   if(refineParallel&&rowLocked&&!rowRefined&&state==='scanning'&&!sensed.gap){
-   const views=(input.cameraEvidence??[]).filter(f=>f.time<=input.now&&input.now-f.time<=.3&&f.time>scanStartedAt&&Number.isFinite(f.rowAngle)&&Math.abs(f.rowAngle)<.28&&f.rowPaintCount>0);
    const sonar=measuredParkingRowAngle(currentPacket,side);
-   for(const f of views){
-    const key=f.id+':'+f.time;if(refineSeen.has(key))continue;refineSeen.add(key);
-    const angle=wrap(f.rowAngle+(Number.isFinite(input.yawRate)?input.yawRate*(input.now-f.time):0));
-    const corroborated=views.some(g=>g.id!==f.id&&Math.abs(wrap(g.rowAngle-f.rowAngle))<.065)||sonar!==null&&Math.abs(wrap(sonar-angle))<.08;
-    if(corroborated)refineVotes.push({reference:wrap(input.heading-angle),time:f.time});
-   }
-   refineVotes=refineVotes.filter(v=>input.now-v.time<.7);
-   const agreeing=refineVotes.filter(v=>refineVotes.some(w=>Math.abs(v.time-w.time)>.09&&Math.abs(wrap(v.reference-w.reference))<.045));
-   if(agreeing.length>=2){
-    const reference=Math.atan2(agreeing.reduce((a,v)=>a+Math.sin(v.reference),0),agreeing.reduce((a,v)=>a+Math.cos(v.reference),0));
-    const delta=wrap(reference-(input.heading-pose.heading));
-    if(Math.abs(delta)>.055&&Math.abs(delta)<.22){
-     // Reacquire at the newly observed orientation, rather than parking in
-     // a falsely rotated coordinate map. No old projected paint/echo bins
-     // survive the coordinate reset.
-     scanner.reset(reference);cameraMap.reset();visualPaintMap.reset();paintPlan=null;rowRefined=true;approachTarget=null;approachChecked=false;approachVotes=[];paintVotes=[];paintSeen.clear();approachStart=null;
-     sensed=scanner.update({...input,dt:0});pose=sensed.pose;
-    }
+   const result=rowRefinement.update({now:input.now,heading:input.heading,yawRate:input.yawRate??0,reference:wrap(input.heading-pose.heading),scanStartedAt,cameraEvidence:input.cameraEvidence,sonarAngle:sonar,sonarTime:currentPacket?.time,travel:pose.z});
+   if(result){
+    // Reacquire at the corroborated orientation. Old projected paint and
+    // echo bins must not survive a coordinate reset.
+    scanner.reset(result.reference);cameraMap.reset();visualPaintMap.reset();paintPlan=null;rowRefined=true;shortApproachEligible=Math.abs(wrap(initialScanHeading-result.reference))<.075;approachTarget=null;approachChecked=false;approachVotes=[];paintVotes=[];paintSeen.clear();approachStart=null;
+    sensed=scanner.update({...input,dt:0});pose=sensed.pose;
    }
   }
   if(state==='scanning'||state==='confirming')cameraMap.update(input.cameraEvidence,pose,input);
   if(['scanning','confirming','positioning','reposition reverse','stopping'].includes(state)&&!paintPlan){visualPaintMap.update(input.cameraEvidence,pose,input);if(plan)paintPlan=visualPaintMap.confirm(plan);}
   const respond=(control=brakeControl())=>({state,control,plan,paintPlan,pose,signal:parkingSignal({state,plan}),advice,echoBins:sensed.echoBins??0,cameraLines:cameraMap.snapshot()});
   if(['ready','complete','blocked','cancelled','not centered','no space'].includes(state))return respond();
-  if(sensed.state==='sensor unavailable'||district&&cameraRequired&&!input.cameraEvidence?.some(f=>Number.isFinite(f.time)&&f.time<=input.now&&input.now-f.time<=.45))return {...respond(),state:'sensor unavailable'};
+  if(sensed.state==='sensor unavailable'||(district||refineParallel&&!['scanning','confirming'].includes(state))&&cameraRequired&&!input.cameraEvidence?.some(f=>Number.isFinite(f.time)&&f.time<=input.now&&input.now-f.time<=.45))return {...respond(),state:'sensor unavailable'};
   if(nearObstacle(packet,reverse,speed)||(!reverse&&(state==='scanning'||state==='confirming')&&parkingSearchTarget({packet,radar:input.radar,kind,now:input.now,heading:pose.heading,rowLocked,approachChecked})<.26)){
    if(packet.sensors?.some(s=>s.id.endsWith('-'+(side<0?'left':'right')+'-outer')&&Number.isFinite(s.rangeM)&&s.rangeM<.30))advice='Too close to parked cars. Move away, then try again.';
    state='blocked';return respond();
@@ -265,16 +255,16 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
    }
 
    if(cameraRequired&&rowLocked&&!approachChecked){
-    const desired=kind==='parallel'?2.95:3.15,tolerance=kind==='parallel'?1.0:.52;
+    const desired=kind==='parallel'?(shortApproachEligible?2.3:2.95):3.15,tolerance=kind==='parallel'?(shortApproachEligible?.58:1.0):.52;
     approachStart??=pose.z;
     if(approachTarget!==null){
-     const error=approachTarget-pose.x,wantedHeading=clamp(error*.42,district?-.34:-.28,district?.34:.28);
+     const error=approachTarget-pose.x,wantedHeading=clamp(error*.42,district||shortApproachEligible?-.34:-.28,district||shortApproachEligible?.34:.28);
      if(Math.abs(error)<.18&&Math.abs(pose.heading)<.065){
       approachTarget=null;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();
       approachStart=pose.z;
      }else{
       if(pose.z-approachStart>12){state='no space';advice='Move alongside the parking row, then try again.';return respond();}
-      return {...respond(searchMotion(input,pose,rowLocked,approachChecked,clamp((wantedHeading-pose.heading)*3.4,-.65,.65),Math.min(district?3.1:2.4,(district?1.5:1.15)+Math.abs(error)*1.0),district?kind:'perpendicular',district)),state:'adjusting approach'};
+      return {...respond(searchMotion(input,pose,rowLocked,approachChecked,clamp((wantedHeading-pose.heading)*3.4,-.65,.65),Math.min(district?3.1:shortApproachEligible?2.7:2.4,(district||shortApproachEligible?1.5:1.15)+Math.abs(error)*1.0),district?kind:'perpendicular',district)),state:'adjusting approach'};
      }
     }
     if(Math.abs(pose.heading)>.10)return respond(drive(speed,reverse,1,alignSteer,district?1.5:1.1));
@@ -290,7 +280,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
      if(Math.abs(correction)<=tolerance)approachChecked=true;
      else if(approachTravel+Math.abs(correction)<=3.5){
       approachTravel+=Math.abs(correction);approachTarget=pose.x+correction;
-      return {...respond(drive(speed,reverse,1,clamp(correction*1.4,-.65,.65),district?1.4:1.1)),state:'adjusting approach'};
+      return {...respond(drive(speed,reverse,1,clamp(correction*1.4,-.65,.65),district||shortApproachEligible?1.4:1.1)),state:'adjusting approach'};
      }else{state='no space';advice='Move alongside the parking row, then try again.';return respond();}
     }else if(!Number.isFinite(distance)){
      for(const f of input.cameraEvidence??[]){
@@ -307,7 +297,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
       const correction=side*clamp(paint-desired-.55,.45,district?2.75:1.5);
       if(approachTravel+Math.abs(correction)>3.5){state='no space';advice='Move closer to the parking row, then try again.';return respond();}
       approachTravel+=Math.abs(correction);approachTarget=pose.x+correction;
-      return {...respond(drive(speed,reverse,1,clamp(correction*1.4,-.65,.65),district?1.4:1.1)),state:'adjusting approach'};
+      return {...respond(drive(speed,reverse,1,clamp(correction*1.4,-.65,.65),district||shortApproachEligible?1.4:1.1)),state:'adjusting approach'};
      }
     }
     // Don't indefinitely delay a valid, already-observed parking gap.
@@ -333,11 +323,11 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
   }
   if(state==='reposition reverse'){
    if(pose.z<=plan.launchZ+.12){state='stopping';return respond();}
-   return respond(drive(speed,reverse,-1,rowLocked?clamp(pose.heading*3,-.45,.45):0,reverseTarget(packet,district?1.6:1.0,pose.z-plan.launchZ)));
+   return respond(drive(speed,reverse,-1,rowLocked?clamp(pose.heading*3,-.45,.45):0,reverseTarget(packet,district||refineParallel?1.6:1.0,pose.z-plan.launchZ)));
   }
   if(state==='positioning'){
    if(pose.z>=plan.launchZ-.12){state='stopping';return respond();}
-   const target=Math.min(district?2.3:1.55,Math.max(.3,(plan.launchZ-pose.z)*.8)),cmd=drive(speed,reverse,1,rowLocked?Math.max(-.45,Math.min(.45,-pose.heading*3)):0,target);
+   const target=Math.min(district||refineParallel?2.3:1.55,Math.max(.3,(plan.launchZ-pose.z)*.8)),cmd=drive(speed,reverse,1,rowLocked?Math.max(-.45,Math.min(.45,-pose.heading*3)):0,target);
    if(refineParallel&&!reverse&&speed>target+.18)return respond({...cmd,throttle:0,brake:clamp((speed-target)*.48,.12,.75)});
    return respond(cmd);
   }
@@ -346,7 +336,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
   }
   if(state==='reverse turn'){
    if(pose.heading*(-side)>=plan.angle-(kind==='perpendicular'?.045:0)){state=kind==='perpendicular'?'perp align':'counterturn';}
-   else return respond(drive(speed,reverse,-1,side,reverseTarget(packet,district?2.5:2.0)));
+   else return respond(drive(speed,reverse,-1,side,reverseTarget(packet,district||refineParallel?2.5:2.0)));
   }
   if(state==='perp align'){
    if(Math.abs(pose.x-plan.centerX)<.3||pose.x*side>plan.centerX*side){state='settling';return respond();}
@@ -354,7 +344,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
   }
   if(state==='counterturn'){
    if(pose.heading*(-side)<=.035){state='settling';return respond();}
-   return respond(drive(speed,reverse,-1,-side,reverseTarget(packet,district?2.5:2.0)));
+   return respond(drive(speed,reverse,-1,-side,reverseTarget(packet,district||refineParallel?2.5:2.0)));
   }
   if(state==='centering'){
    const err=plan.centerZ-pose.z,wanted=err<0?-1:1,heading=wrap(pose.heading);
