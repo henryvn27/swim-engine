@@ -22,7 +22,7 @@ export function localOrientation(config){
 export function verticalFov(horizontal,aspect){return T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(horizontal)/2)/aspect));}
 export class TeslaCameraLab{
  constructor(panel,{sensorIds=null,perceptionIds=['front-main']}={}){
-  this.perceptionIds=new Set(perceptionIds);this.roadPerceptionIds=new Set(perceptionIds);this.summonViewDirection=null;this.summonFrame=null;this.summonNext=0;this.summonObservation=null;this.leadOverlayDetector=null;this.leadOverlayKey=null;this.leadObservations=[];this.parkingMode=false;this.parkingSide=null;this.parkingObserver=null;this.parkingObservations=new Map();this.parkingNext=0;this.parkingIndex=0;this.sideObserver=null;this.sideDirection=null;this.sideObservations=new Map();this.sideNext=0;this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.legacyPerformance=import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='legacy';this.pixelReadback=new Uint8Array(CAMERA_WIDTH*CAMERA_HEIGHT*4);this.batchReadback=null;this.perfStats={draws:0,readbacks:0};this.laneGate=createLaneEvidenceGate();
+  this.perceptionIds=new Set(perceptionIds);this.roadPerceptionIds=new Set(perceptionIds);this.summonViewDirection=null;this.summonFrame=null;this.summonNext=0;this.summonObservation=null;this.leadOverlayDetector=null;this.leadOverlayKey=null;this.leadObservations=[];this.parkingMode=false;this.parkingSide=null;this.parkingObserver=null;this.parkingObservations=new Map();this.parkingDisplayObservations=new Map();this.parkingNext=0;this.parkingPrimaryNext=0;this.parkingIndex=0;this.sideObserver=null;this.sideDirection=null;this.sideObservations=new Map();this.sideNext=0;this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.legacyPerformance=import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='legacy';this.pixelReadback=new Uint8Array(CAMERA_WIDTH*CAMERA_HEIGHT*4);this.batchReadback=null;this.perfStats={draws:0,readbacks:0};this.laneGate=createLaneEvidenceGate();
   this.rig=CAMERA_RIG.filter(config=>!sensorIds||sensorIds.includes(config.id)).map(config=>{
    const canvas=document.createElement('canvas');canvas.width=CAMERA_WIDTH;canvas.height=CAMERA_HEIGHT;canvas.dataset.sensor=config.id;
    const figure=document.createElement('figure'),label=document.createElement('figcaption');figure.dataset.camera=config.id;
@@ -56,7 +56,7 @@ export class TeslaCameraLab{
    old.label.firstChild.nodeValue=old.originalLabel;old.label.lastChild.textContent=this.parkingMode?'Preview':old.config.id==='front-main'?'Steering':this.perceptionIds.has(old.config.id)?'Lane check':'Preview';
    old.figure.setAttribute('aria-label','View '+old.originalLabel);
   }
-  this.primaryView=next;this.atlas.detailReady=false;
+  this.primaryView=next;this.parkingPrimaryNext=0;this.atlas.detailReady=false;
   const overlay=document.querySelector('#vision-camera-overlay'),holder=document.querySelector('#vision-primary-overlay'),badge=document.querySelector('#vision-primary-label');
   if(next){
    next.originalLabel??=next.label.firstChild.nodeValue;next.figure.dataset.camera='chase';
@@ -160,27 +160,35 @@ export class TeslaCameraLab{
  }
  configureParkingObserver(observer){this.parkingObserver=observer;}
  parkingEvidence(now){return [...this.parkingObservations.values()].filter(o=>o.time<=now&&now-o.time<=.5);}
- setParkingMode(active,side=null){this.setSideDirection(null);this.parkingMode=Boolean(active);this.parkingSide=active?side:null;this.setSummonDirection(null);this.parkingObservations.clear();this.leadOverlayKey=null;this.annotateLead(null,0);this.parkingNext=0;this.parkingIndex=0;for(const view of this.rig){this.drawParkingObservation(view,null);delete view.figure.dataset.parkingScan;}this.perceptionIds=active?new Set():new Set(this.roadPerceptionIds);this.frames=null;this.nextCapture=0;this.nextPreview=0;this.annotate(null,false);}
+ setParkingMode(active,side=null){this.setSideDirection(null);this.parkingMode=Boolean(active);this.parkingSide=active?side:null;this.setSummonDirection(null);this.parkingObservations.clear();this.parkingDisplayObservations.clear();this.leadOverlayKey=null;this.annotateLead(null,0);this.parkingNext=0;this.parkingPrimaryNext=0;this.parkingIndex=0;for(const view of this.rig){this.drawParkingObservation(view,null);delete view.figure.dataset.parkingScan;}this.perceptionIds=active?new Set():new Set(this.roadPerceptionIds);this.frames=null;this.nextCapture=0;this.nextPreview=0;this.annotate(null,false);}
  setActive(active){this.active=Boolean(active);this.panel.hidden=!this.active;if(!active){this.frames=null;this.annotationKey=null;this.laneGate.reset();this.sideObservations.clear();this.sideNext=0;}this.nextCapture=0;this.nextPreview=0;}
  capture(renderer,scene,player,sky,time,egoSpeed,{sensorOnly=false,frameEMA=1/60}={}){
   if(!this.active||!player.userData.heroReady)return;
   const primary=time>=this.nextCapture;
   const preview=this.rig.some(camera=>!this.perceptionIds.has(camera.config.id))&&!sensorOnly&&this.pilotOnly&&this.previewAll&&time>=this.nextPreview&&(this.atlas||!primary);
-  const checkSide=this.sideObserver&&this.sideDirection&&time>=this.sideNext;const checkParking=this.parkingObserver&&this.parkingMode&&this.parkingSide&&time>=this.parkingNext;const checkSummon=this.parkingMode&&this.summonViewDirection&&time>=this.summonNext;
-  if(!primary&&!preview&&!checkSide&&!checkParking&&!checkSummon)return;
+  const checkSide=this.sideObserver&&this.sideDirection&&time>=this.sideNext;const checkParking=this.parkingObserver&&this.parkingMode&&this.parkingSide&&time>=this.parkingNext;const checkSummon=this.parkingMode&&this.summonViewDirection&&time>=this.summonNext;const selectedParking=this.parkingMode&&this.parkingObserver&&this.parkingSide&&this.isParkingMeasuredView(this.primaryView)&&this.primaryView?.config.id.includes(this.parkingSide<0?'left':'right');const checkParkingPrimary=selectedParking&&!sensorOnly&&time>=this.parkingPrimaryNext;
+  if(!primary&&!preview&&!checkSide&&!checkParking&&!checkSummon&&!checkParkingPrimary)return;
   const secondary=this.rig.filter(camera=>!this.perceptionIds.has(camera.config.id)&&!this.isParkingMeasuredView(camera));
   const selected=primary?(this.pilotOnly?this.rig.filter(camera=>this.perceptionIds.has(camera.config.id)):[...this.rig]):[];
   if(preview){
    const laneCapture=primary&&this.perceptionIds.size>0;
-   const budget=this.atlas?(this.legacyPerformance?(frameEMA<.019?4:frameEMA<.024?3:frameEMA<.033?2:1):(frameEMA<.021?(laneCapture?1:3):frameEMA<.029?(laneCapture?1:2):1)):1;
+   let budget=this.atlas?(this.legacyPerformance?(frameEMA<.019?4:frameEMA<.024?3:frameEMA<.033?2:1):(frameEMA<.021?(laneCapture?1:3):frameEMA<.029?(laneCapture?1:2):1)):1;
+   // On frames with high-resolution primary detail, do less optional preview work.
+   if(checkParkingPrimary&&frameEMA>.020)budget=Math.max(1,budget-1);
    for(let n=0;n<Math.min(budget,secondary.length);n++)selected.push(secondary[this.previewIndex++%secondary.length]);
    this.nextPreview=time+(this.atlas?(this.legacyPerformance?(frameEMA>.045?.06:0):(frameEMA>.060?.055:0)):.10);
   }
-  let sideView=null,parkingView=null,summonView=null;
+  let sideView=null,summonView=null,controlParkingView=null;const parkingViews=new Set();
   if(checkSide){const candidates=this.rig.filter(v=>v.config.id===this.sideDirection+'-pillar'||v.config.id===this.sideDirection+'-repeater');
     if(candidates.length){sideView=candidates[(this.sideIndex++||0)%candidates.length];if(!selected.includes(sideView))selected.push(sideView);this.sideNext=time+.10;}}
   if(checkParking){const candidates=this.rig.filter(v=>v.config.id===(this.parkingSide<0?'left':'right')+'-pillar'||v.config.id===(this.parkingSide<0?'left':'right')+'-repeater');
-    if(candidates.length){parkingView=candidates[this.parkingIndex++%candidates.length];if(!selected.includes(parkingView))selected.push(parkingView);this.parkingNext=time+.12;}}
+    if(candidates.length){const parkingView=candidates[this.parkingIndex++%candidates.length];controlParkingView=parkingView;parkingViews.add(parkingView);if(!selected.includes(parkingView))selected.push(parkingView);this.parkingNext=time+.12;}}
+  // Keep the normal two-view scan unchanged; when the driver enlarges a
+  // measured parking camera, refresh that image and its actual RGB evidence
+  // together more often for display only. Control always gets the original
+  // two-view scan schedule, regardless of the driver's selected view. Reduce
+  // only this optional detail cadence under load.
+  if(checkParkingPrimary){parkingViews.add(this.primaryView);if(!selected.includes(this.primaryView))selected.push(this.primaryView);this.parkingPrimaryNext=time+(frameEMA<.022?.045:frameEMA<.034?.070:.12);}
   if(checkSummon){summonView=this.rig.find(v=>v.config.id===(this.summonViewDirection==='forward'?'front-main':'rear'));if(summonView&&!selected.includes(summonView))selected.push(summonView);this.summonNext=time+.12;}
   if(primary)this.nextCapture=this.single?Infinity:time+.5;
   const started=performance.now();
@@ -200,7 +208,7 @@ export class TeslaCameraLab{
     camera.position.copy(player.localToWorld(new T.Vector3(...config.position)));
     camera.quaternion.copy(player.getWorldQuaternion(new T.Quaternion())).multiply(localOrientation(config));
     camera.updateMatrixWorld(true);sky.position.copy(camera.position);
-    const needsPixels=this.perceptionIds.has(config.id)||view===sideView||view===parkingView||view===summonView;
+    const needsPixels=this.perceptionIds.has(config.id)||view===sideView||parkingViews.has(view)||view===summonView;
     // Only small preview cards use a lower fill resolution. Every consumed
     // camera keeps its original, calibrated 320×180 pixel raster.
     const previewScale=this.legacyPerformance||needsPixels||this.primaryView===view?1:frameEMA>.026?.5:.75;
@@ -213,12 +221,12 @@ export class TeslaCameraLab{
      const pixels=new Uint8ClampedArray(rgba.length),stride=CAMERA_WIDTH*4;for(let y=0;y<CAMERA_HEIGHT;y++)pixels.set(rgba.subarray((CAMERA_HEIGHT-y-1)*stride,(CAMERA_HEIGHT-y)*stride),y*stride);
      this.summonFrame={id:config.id,config,time,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels};
     }
-    if(view===parkingView){
+    if(parkingViews.has(view)){
      readTile(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
      const pixels=new Uint8ClampedArray(rgba.length),stride=CAMERA_WIDTH*4;
      for(let y=0;y<CAMERA_HEIGHT;y++)pixels.set(rgba.subarray((CAMERA_HEIGHT-y-1)*stride,(CAMERA_HEIGHT-y)*stride),y*stride);
      const observed=this.parkingObserver({id:config.id,time,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels},config,this.parkingSide);
-     if(observed){this.parkingObservations.set(config.id,observed);this.drawParkingObservation(view,observed);}else this.drawParkingObservation(view,null);
+     if(observed){if(view===controlParkingView)this.parkingObservations.set(config.id,observed);this.parkingDisplayObservations.set(config.id,observed);}else this.parkingDisplayObservations.delete(config.id);this.drawParkingObservation(view,observed);
     }
     if(view===sideView){
      readTile(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
@@ -261,9 +269,9 @@ export class TeslaCameraLab{
   if(this.parkingMode){
    for(const svg of this.panel.ownerDocument.querySelectorAll('#vision-camera-overlay,#vision-wide-overlay,#vision-narrow-overlay')){svg.dataset.state='searching';for(const path of svg.querySelectorAll('path'))path.setAttribute('d','');}
    for(const view of this.rig){
-    const observation=this.parkingObservations.get(view.config.id),summon=this.summonFrame?.id===view.config.id,measured=this.isParkingMeasuredView(view);
+    const observation=this.parkingDisplayObservations.get(view.config.id),summon=this.summonFrame?.id===view.config.id,measured=this.isParkingMeasuredView(view);
     const tag=summon?(this.summonObservation?.camera===view.config.id?'Obstacle':'Path check'):measured?(observation?.displayLines?.length?observation.displayLines.length+' paint candidate'+(observation.displayLines.length===1?'':'s'):'Checking paint'):'Preview';
-    if(view!==this.primaryView){if(view.label.lastChild.textContent!==tag)view.label.lastChild.textContent=tag;}
+    if(view!==this.primaryView){const compactTag=measured&&!summon?(observation?.displayLines?.length?observation.displayLines.length+' mark'+(observation.displayLines.length===1?'':'s'):'Scanning'):tag;if(view.label.lastChild.textContent!==compactTag)view.label.lastChild.textContent=compactTag;}
     else{const badge=this.panel.ownerDocument.querySelector('#vision-primary-label');if(badge){const label=view.originalLabel+(measured?' · '+tag:'');if(badge.textContent!==label)badge.textContent=label;}}
     if(measured)view.figure.dataset.parkingScan=(summon&&this.summonObservation?.camera===view.config.id)?'obstacle':observation?.displayLines?.length?'detected':'searching';
     else delete view.figure.dataset.parkingScan;
