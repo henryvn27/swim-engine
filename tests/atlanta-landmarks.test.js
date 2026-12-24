@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import {ATLANTA_LANDMARKS,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
-const buildings=new Map(records.map(b=>[b.id,b]));
+const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
+const buildings=new Map([...records,...outside].map(b=>[b.id,b]));
 function measure(model){let triangles=0,meshes=0;model.traverse(o=>{if(o.isMesh){meshes++;const p=o.geometry.attributes.position;assert(p.count>0&&p.count%3===0);for(let i=0;i<p.array.length;i++)assert(Number.isFinite(p.array[i]));triangles+=p.count/3;assert(!o.material.map&&!o.material.normalMap);}});return{meshes,triangles,box:new THREE.Box3().setFromObject(model,true)};}
 test('every named model is keyed to the actual public OSM footprint',()=>{
  for(const [id,profile] of Object.entries(ATLANTA_LANDMARKS)){const record=buildings.get(id);assert(record,'missing OSM '+id);const frame=landmarkFrame(record.ring),s=Math.sin(frame.angle),c=Math.cos(frame.angle);

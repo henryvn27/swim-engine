@@ -6,6 +6,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '25559294':{name:'Historic DeKalb Courthouse',height:16.2,model:'decaturCourthouse',heightSource:'estimated from NPS architectural description and public exterior photographs'},
+ '184803195':{name:'Ponce City Market',height:50,model:'ponceCityMarket',heightSource:'OSM 50 m; roof sign height 16 feet from sign designer'},
+ '51290125':{name:'Paideia • historic Tudor building',height:11.7,model:'paideiaTudor',heightSource:'estimated from two exterior reference angles and 2025 county roof image'},
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
@@ -176,6 +179,126 @@ function varsityParking(m,f){
  edges(ring,(a,b,len,n)=>{if(len<24)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;for(let t=3;t<len-3;t+=3.25){const x=a[0]+dx*t-n[0]*.6,z=a[1]+dz*t-n[1]*.6;m.beam([x,4.27,z],[x-n[0]*4.3+dx*1.6,4.27,z-n[1]*4.3+dz*1.6],.12,0xb79232);}});
  }
 }
+// Original Tudor/Arts-and-Crafts landmark exterior only. Public photograph,
+// Atlanta historic district description, and 2025 county overhead imagery.
+function paideiaTudor(m,f){
+ const {ring}=f,brick=0x894b3c,cream=0xe3d9c3,timber=0x3e3831,slate=0x777b76,glass=0x53635d,trim=0x424843;
+ m.prism(ring,0,3.45,brick);m.prism(ring,3.45,2.92,cream);band(m,ring,3.46,timber,.20);band(m,ring,6.34,timber,.18);
+ // Tudor vertical half-timbering and paired narrow mullioned windows.
+ edges(ring,(a,b,len,n)=>{if(len<2.1)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=-Math.atan2(dz,dx),step=m.near?.72:1.45;
+ const at=t=>[a[0]+dx*t+n[0]*.055,a[1]+dz*t+n[1]*.055];
+ for(let t=.34;t<len-.12;t+=step){const [x,z]=at(t);m.box(x,3.48,z,.13,2.82,.13,timber,angle);}
+ for(let t=1.15;t<len-1;t+=m.near?2.05:3.8){const [x,z]=at(t);for(const y of [.82,4.0]){m.box(x,y,z,1.22,1.85,.16,glass,angle);m.box(x,y+.68,z,.10,1.2,.20,timber,angle);m.box(x,y+.8,z,1.22,.075,.19,timber,angle);if(m.near){for(let k of [-.33,.33])m.box(x+dx*k,y,z+dz*k,.06,1.85,.22,timber,angle);m.box(x,y+1.3,z,1.22,.06,.20,timber,angle);}m.box(x,y-.08,z,1.32,.13,.21,trim,angle);}}
+ if(m.near){for(let y=.42;y<3.4;y+=.32){const [x1,z1]=at(.03),[x2,z2]=at(len-.03);m.beam([x1,y,z1],[x2,y,z2],.024,0xb0876b);}for(let t=.3;t<len-.9;t+=.82){const [x,z]=at(t),[x2,z2]=at(t+.72);m.beam([x,3.60,z],[x2,4.03,z2],.10,timber);m.beam([x2,3.60,z2],[x,4.03,z],.10,timber);}}
+ });
+ // Gabled roof pieces reproduce the steep intersecting ridge silhouette;
+ // the main range runs parallel to the street; cross-gables end on façades.
+ const roof=(x,z,w,d,y,h,axis='x',gableCream=true)=>{
+ const p=[[-w/2+x,y,-d/2+z],[w/2+x,y,-d/2+z],[w/2+x,y,d/2+z],[-w/2+x,y,d/2+z]],ridge=axis==='x'?[[-w/2+x,y+h,z],[w/2+x,y+h,z]]:[[x,y+h,-d/2+z],[x,y+h,d/2+z]];
+ if(axis==='x'){m.faces([p[0],p[1],ridge[1],p[0],ridge[1],ridge[0],p[2],p[3],ridge[0],p[2],ridge[0],ridge[1]],slate);m.faces([p[0],ridge[0],p[3],p[1],p[2],ridge[1]],gableCream?cream:brick);}
+ else {m.faces([p[0],p[3],ridge[1],p[0],ridge[1],ridge[0],p[1],ridge[0],ridge[1],p[1],ridge[1],p[2]],slate);m.faces([p[0],p[1],ridge[0],p[3],ridge[1],p[2]],gableCream?cream:brick);}
+ for(const [u,v] of (axis==='x'?[[p[0],p[1]],[p[2],p[3]]]:[[p[0],p[3]],[p[1],p[2]]]))m.beam(u,v,.16,timber);
+ for(let j=0;j<2;j++){const a=axis==='x'?(j?p[1]:p[0]):(j?p[3]:p[0]),b=axis==='x'?(j?p[2]:p[3]):(j?p[2]:p[1]),r=ridge[j];m.beam(a,r,.15,timber);m.beam(b,r,.15,timber);m.beam(a,b,.14,timber);
+ for(let t=.12;t<.95;t+=m.near?.15:.3){const lo=a.map((v,k)=>v+(b[k]-v)*t),hi=lo.slice();hi[1]=y+h*(1-Math.abs(t*2-1));m.beam(lo,hi,.11,timber);}
+ }
+ };
+ roof(-1.7,.12,13.8,13.0,6.35,3.92,'x');
+ roof(-5.3,-3.95,5.45,5.28,6.34,3.8,'z');roof(.65,-4.15,8.85,8.0,6.34,4.55,'z');roof(-.1,3.5,7.66,9.48,6.34,4.10,'z');roof(6.66,-2.72,3.5,6.1,5.75,1.9,'z');
+ // Two tall red-brick chimneys and pale stone cap, characteristic public silhouette.
+ for(const [x,z,h] of [[-5.2,-3.2,11.7],[1.4,3,11.25]]){m.box(x,8.4,z,.98,h-8.4,.94,brick);m.box(x,h-.22,z,1.15,.22,1.06,0xb5a18c);if(m.near)for(let i=-1;i<=1;i++)m.box(x+i*.28,h-.76,z-.49,.065,.5,.065,0x6e493b);}
+ for(const [x,z] of [[-3.52,-6.47],[5.27,-8.1],[-4.03,8.1]])m.box(x,0,z,.34,6.34,.34,brick);
+ if(m.near){for(const [x,z] of [[-5.3,-6.49],[.6,-8.17],[-.1,8.17]]){m.box(x,4.22,z,2.4,1.74,.17,glass);for(let i=-2;i<=2;i++)m.box(x+i*.46,4.22,z+(z<0?-.1:.1),.095,1.74,.10,timber);}}
+}
+// Ponce City Market (original Sears warehouse): public Jamestown exterior
+// photos, original signage designer's measured 16ft letters, and 2024 orthophoto.
+function ponceCityMarket(m,f){
+ const {ring}=f,brick=0x965c46,brickDark=0x7d4e3d,brickLight=0xb07b5d,roofColor=0xd3d1c5,glass=0x66808a,trim=0xc3b69e,signRed=0xa93332;
+ m.prism(ring,0,34.9,brick);m.prism(ring,34.9,.6,roofColor);band(m,ring,34.9,brickDark,.40);band(m,ring,1.3,trim,.24);
+ // broad industrial window bays and occasional raised reddish vertical piers.
+ // Paint-like geometric quads keep the massive repeating façade GPU-cheap.
+ const panel=(a,b,y,h,color)=>{m.faces([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y,a[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]]],color);};
+ edges(ring,(a,b,len,n)=>{if(len<4.5)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,step=m.near?5.85:10.5,cols=Math.max(1,Math.floor(len/step)),bw=len/cols;const at=(u,off=.055)=>[a[0]+dx*u+n[0]*off,a[1]+dz*u+n[1]*off];
+ for(let i=0;i<cols;i++){const c=(i+.5)*bw,ww=bw*(m.near?.65:.69);for(let k=0;k<(m.near?8:7);k++){const y=2.6+k*4.0+(m.near?0:.24),h=2.45;
+ panel(at(c-ww/2),at(c+ww/2),y,h,glass);panel(at(c-ww/2,.075),at(c+ww/2,.075),y-.12,.16,trim);
+ if(m.near){panel(at(c-.075,.085),at(c+.075,.085),y,h,trim);panel(at(c-ww/2,.09),at(c+ww/2,.09),y+h*.48,.10,trim);}
+ }
+ if(m.near){const u=(i+1)*bw-.16;panel(at(u-.17,.075),at(u+.15,.075),.4,33.9,brickLight);}
+ }
+ });
+ // Landmark tower at the orthophoto's north roof protrusion, not in courtyard.
+ // Crown is pale limestone horizontal cornice and tall dark arched openings.
+ const tx=18.7,tz=-75.1,tw=15.9,td=18.2,tr=rectangle(tw,td,tx,tz);
+ m.box(tx,34.8,tz,tw,11.85,td,brick);
+ // North-facing tower continues down through the original brick facade.
+ const tzFace=tz-td*.5-.07;for(let i=-1;i<=1;i++)for(let k=0;k<8;k++){m.box(tx+i*3.25,2.6+k*4.0,tzFace,2.2,2.35,.13,glass);m.box(tx+i*3.25,2.44+k*4.0,tzFace-.07,2.38,.16,.10,trim);}for(let x of [tx-6.4,tx+6.4])m.box(x,.8,tzFace,.85,34,.2,brickDark);for(const y of [35.6,42.5,46.6])band(m,tr,y,trim,.32);
+ edges(tr,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;for(let i=0;i<3;i++){const c=(i+.5)*len/3,at=u=>[a[0]+dx*u+n[0]*.12,a[1]+dz*u+n[1]*.12];panel(at(c-1.32),at(c+1.32),39.3,5.8,0x37474b);panel(at(c-1.5),at(c+1.5),45.1,.2,trim);}});
+ m.box(tx,46.65,tz,tw+.5,.55,td+.5,trim);m.roof(tx,tz,tw+.5,td+.5,47.2,2.8,roofColor);
+ // Flag visible in photographer and developer references; pole excluded from OSM tower height.
+ m.beam([tx,49.9,tz],[tx,51.2,tz],.065,trim);
+ if(m.near){for(let i=0;i<6;i++){const y=50.4+i*.13,mcolor=i%2?0xf0eee2:0xaa3e3e;m.faces([[tx,y,tz],[tx+1.55,y,tz],[tx+1.55,y+.13,tz],[tx,y,tz],[tx+1.55,y+.13,tz],[tx,y+.13,tz]],mcolor);}m.faces([[tx,50.79,tz+.01],[tx+.58,50.79,tz+.01],[tx+.58,51.18,tz+.01],[tx,50.79,tz+.01],[tx+.58,51.18,tz+.01],[tx,51.18,tz+.01]],0x365477);}
+ // Green rooftop surface on the actual central-north roof from orthophoto.
+ m.box(-26,35.5,-63,47,.12,22,0x839455);if(m.near){m.box(-26,35.63,-63,45,.045,1.25,trim);m.box(-26,35.63,-63,1.25,.045,20,trim);}
+ // Courtyard low concourse/green roof visually confirmed in current aerials.
+ m.box(-18,0,0,69,5.1,46,brickDark);m.box(-18,5.1,0,69,.22,46,trim);m.box(-18,5.33,0,61,.10,39,0x839455);for(let i=0;i<9;i++){const x=-18+(i-4)*6.9;m.box(x,.2,23.12,5.85,3.18,.11,glass);m.box(x,3.34,23.17,5.9,.12,.11,trim);}m.box(-18,3.61,23.15,68,1.4,.15,brickDark);
+ // Roof mechanical blocks and parapets on known roof zones.
+ if(m.near){for(const [x,z,w,d] of [[53,-50,14,9],[43,45,10,15],[-66,-55,9,12],[-73,-6,7,11],[48,65,13,9],[61,20,10,12],[-32,-60,12,8]])m.box(x,35.5,z,w,1.3,d,0x949893);}
+ // Original geometric roof lettering. 16 ft tall according to the project's
+ // sign designer. Text runs along south-facing courtyard roof above the center.
+ Object.assign(glyph,{P:[[0,0,0,1],[0,1,.9,1],[.9,1,.9,.55],[.9,.55,0,.55]],N:[[0,0,0,1],[0,1,1,0],[1,0,1,1]],M:[[0,0,0,1],[0,1,.5,.45],[.5,.45,1,1],[1,1,1,0]],K:[[0,0,0,1],[0,.48,1,1],[0,.48,1,0]]});
+ for(let i=0;i<10;i++)m.beam([-56+i*6.6,35.25,-38.56],[-56+i*6.6,36.6,-38.56],.15,0x656363);
+ m.beam([-62,36.48,-38.56],[8,36.48,-38.56],.15,0x656363);letters(m,'PONCE CITY MARKET',-27,36.55,-38.65,4.8768,'x',signRed,0x551c14);varsityLetters(m,'PONCE CITY MARKET',{x:-18,y:3.81,z:23.26,h:1.05,span:49},trim);
+}
+// Historic Decatur Square courthouse, 1917–18 reconstruction. The NPS
+// nomination identifies north/south Corinthian porticoes and arched center
+// windows; the cupola was never rebuilt. 2025 roof image shows green hipped
+// central covering, pale-metal raised center and flat-roofed lateral wings.
+function decaturCourthouse(m,f){
+ const {w,d}=f,stone=0xb9b5a7,trim=0xdad6c8,shadow=0x99978e,glass=0x354b48,roof=0x66765e,metal=0x9eaaa3;
+ const bw=w*.69,bd=d*.82,wingW=(w-bw)/2,wingD=d*.50;
+ const core=rectangle(bw,bd),wingH=8.8,coreH=11.2;
+ m.prism(core,0,coreH,stone);for(const dir of [-1,1])m.box(dir*(bw/2+wingW/2),0,0,wingW,wingH,wingD,stone);
+ for(const y of [1.35,3.9,10.75,11.12])band(m,core,y,trim,.22);
+ // Actual flat-roofed lateral wings.
+ for(const dir of [-1,1]){const wx=dir*(bw/2+wingW/2);m.box(wx,wingH,0,wingW-.15,.25,wingD-.18,trim);const wr=rectangle(wingW,wingD,wx,0);band(m,wr,wingH-.13,trim,.19);band(m,wr,3.86,trim,.14);masonryWindows(m,wr,.9,7.2,2,glass,3.6,false);}
+
+ // Classical hipped roof with raised pale center, no invented tower.
+ const r=rectangle(bw,bd),ir=rectangle(bw*.60,bd*.56);
+ for(let i=0;i<4;i++){const j=(i+1)%4,a=[r[i][0],coreH,r[i][1]],b=[r[j][0],coreH,r[j][1]],c=[ir[j][0],14.0,ir[j][1]],e=[ir[i][0],14.0,ir[i][1]];m.faces([a,b,c,a,c,e],roof);}
+ m.prism(ir,14,.55,metal);
+ // Masonry joints and window bays. Arched glass is original geometric shape.
+ const arch=(x,y,z,ww,h,dir,arched=true)=>{const points=[[-ww/2,0],[ww/2,0],[ww/2,h*.62]];if(arched)for(let i=0;i<=12;i++){const a=i*Math.PI/12;points.push([Math.cos(a)*ww/2,h*.62+Math.sin(a)*h*.38]);}else points.push([ww/2,h],[-ww/2,h]);const sh=new THREE.Shape(points.map(([u,v])=>new THREE.Vector2(u,v)));const g=new THREE.ExtrudeGeometry(sh,{depth:.055,bevelEnabled:false});g.translate(x,y,z+dir*.06);m.add(g,glass);
+ m.box(x,y-.12,z+dir*.075,ww+.21,.13,.15,trim);if(m.near){for(let i=-1;i<=1;i++)m.box(x+i*ww*.26,y+.05,z+dir*.15,.055,h*.72,.04,shadow);m.box(x,y+h*.41,z+dir*.15,ww-.08,.055,.04,shadow);if(arched)for(let k=0;k<10;k++){const a=k*Math.PI/10,b=(k+.86)*Math.PI/10,pp=[x+Math.cos(a)*(ww/2+.10),y+h*.62+Math.sin(a)*(h*.38+.10),z+dir*.12],qq=[x+Math.cos(b)*(ww/2+.10),y+h*.62+Math.sin(b)*(h*.38+.10),z+dir*.12];m.beam(pp,qq,.12,trim);}}
+ };
+ for(const dir of [-1,1]){
+ const wallZ=dir*bd/2;
+ for(let i=-3;i<=3;i++){const x=i*bw/8.5;arch(x,5.55,wallZ,1.65,2.95,dir);if(i!==0)arch(x,1.78,wallZ,1.62,2.38,dir,false);}
+ m.box(0,1.38,wallZ+dir*.08,2.2,3.82,.14,0x594738);m.box(0,1.38,wallZ+dir*.17,.09,3.8,.08,shadow);
+ // Four round Corinthian columns on stone-cut square bases.
+ const pz=dir*(d*.5-.58),pw=bw*.48,ph=10.1;
+ for(let i=0;i<4;i++){const x=(i-1.5)*pw/3.45;
+ m.box(x,.25,pz,1.35,1.45,1.36,stone);m.box(x,1.65,pz,1.48,.27,1.42,trim);m.cylinder(x,1.92,pz,.47,.60,7.78,trim,20);
+ m.cylinder(x,9.68,pz,.66,.47,.42,trim,12);m.box(x,10.10,pz,1.62,.22,1.60,trim);
+ if(m.near)for(let j=0;j<8;j++){const a=j*Math.PI/4;m.beam([x+Math.cos(a)*.42,9.73,pz+Math.sin(a)*.42],[x+Math.cos(a)*.58,10.06,pz+Math.sin(a)*.58],.13,shadow);}
+ }
+ // Deep entablature, gabled portico clock and decorated sawtooth cornice.
+ m.box(0,10.30,pz,pw+.75,1.02,1.55,trim);m.box(0,11.31,pz,pw+.91,.19,1.74,shadow);
+ Object.assign(glyph,{D:[[0,0,0,1],[0,1,.7,1],[.7,1,1,.72],[1,.72,1,.28],[1,.28,.7,0],[.7,0,0,0]],L:[[0,1,0,0],[0,0,1,0]],B:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[.85,.55,.95,0],[.95,0,0,0]],U:[[0,1,0,.1],[0,.1,1,.1],[1,.1,1,1]]});
+ if(m.near)varsityLetters(m,'DEKALB COUNTY COURT HOUSE',{x:0,y:10.53,z:pz+dir*.84,h:.46,span:pw*.9,direction:dir},shadow);
+ const facadeZ=pz+dir*.83,peakY=13.65;const p=[[-pw*.56,11.5,facadeZ],[pw*.56,11.5,facadeZ],[0,peakY,facadeZ]];
+ m.faces(p,stone);m.beam(p[0],p[2],.26,trim);m.beam(p[1],p[2],.26,trim);m.beam(p[0],p[1],.22,trim);
+ m.faces([p[0],p[2],[-pw*.56,11.5,wallZ],p[2],[0,peakY,wallZ],[-pw*.56,11.5,wallZ],p[1],[pw*.56,11.5,wallZ],p[2],p[2],[pw*.56,11.5,wallZ],[0,peakY,wallZ]],roof);
+ const disk=new THREE.CylinderGeometry(.70,.70,.16,28);disk.rotateX(Math.PI/2);disk.translate(0,12.32,facadeZ+dir*.09);m.add(disk,trim);
+ const cz=facadeZ+dir*.20;m.beam([0,12.32,cz],[-.31,12.53,cz],.07,glass);m.beam([0,12.32,cz],[.41,12.4,cz],.055,glass);
+ if(m.near){for(let i=0;i<12;i++){const a=i*Math.PI/6;m.beam([Math.cos(a)*.51,12.32+Math.sin(a)*.51,cz],[Math.cos(a)*.59,12.32+Math.sin(a)*.59,cz],.035,glass);}for(let i=-7;i<=7;i++)m.box(i*pw/15,11.29,facadeZ,.12,.23,.15,trim);}
+ // Centered stone stair and low balustrades inside footprint margin.
+ for(let i=0;i<5;i++)m.box(0,i*.22,pz-dir*(i*.32+.14),2.45,.22,.72,stone);
+ if(m.near)for(let i=-3;i<=3;i++){if(Math.abs(i)<2)continue;m.box(i*1.12,1.1,pz,.12,.85,.12,trim);}
+ }
+ // Fine courses in the central granite masonry; the source has pronounced
+ // light mortar lines and large ashlar blocks, not a flat white box.
+ if(m.near)edges(core,(a,b,len,n)=>{for(let y=.55;y<10.6;y+=.65)m.beam([a[0]+n[0]*.025,y,a[1]+n[1]*.025],[b[0]+n[0]*.025,y,b[1]+n[1]*.025],.025,shadow);});
+ for(const dir of [-1,1]){const x=dir*bw*.37,z=dir*bd*.33;m.box(x,11.3,z,1.32,4.9,1.36,stone);m.box(x,16.02,z,1.43,.18,1.43,trim);}
+}
 function tech(m,f){const {ring,w,d}=f,brick=0x853f35,trim=0xc3ae94,slate=0x414952;
  m.prism(ring,0,1.1,0x888b86);m.prism(ring,1.1,14.1,brick);band(m,ring,1.35,trim,.28);band(m,ring,14.4,trim,.32);masonryWindows(m,ring,1.4,12.6,4);
  // Low hipped slate wings; seven-storey central tower on the south face.
@@ -314,7 +437,7 @@ function capitol(m,f){
  // Minimal original silhouette of the public statue atop the gold dome.
  m.cylinder(0,67.8,0,.36,.7,2.9,stone,8);m.cylinder(0,70.7,0,.38,.38,.65,stone,8);m.beam([0,70.4,0],[.8,72.15,0],.20,stone);
 }
-const models={varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+const models={decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);return m.finish();};
