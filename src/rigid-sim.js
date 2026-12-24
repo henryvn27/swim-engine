@@ -11,7 +11,7 @@ import {ScoreBank} from './score-bank.js';
 import {RigidCar} from './rigid-vehicle.js';
 import {tunedCar} from './garage-tuning.js';
 import {LANE,LANES,heading,center,DT,PAVED_WIDTH,SHOULDER} from './sim.js';
-import {seeded,initialTraffic,stepTraffic,extendTraffic,vehicle,safeGap} from './traffic.js';
+import {seeded,initialTraffic,stepTraffic,extendTraffic,vehicle,safeGap,scenarioCutInGap} from './traffic.js';
 import {RURAL_ROUTE} from './rural-route.js';
 import {NAV_WORLD_ROUTE,navigationStartPose} from './vision-ap3-world-route.js';
 import {PARKING_ROUTE,parkingActors,parkingStart} from './vision-ap2-parking-route.js';
@@ -50,7 +50,7 @@ export class RigidSimulation{
   if(!this.visionCourse||!['normal','stopgo','cutin','side'].includes(kind))return false;
   this.finishVisionEvent();this.visionEvent=kind==='normal'?null:{kind,status:'waiting',actorId:null,startedAt:null,original:null,requestedAt:this.time,attempted:[]};return true;
  }
- finishVisionEvent(){const e=this.visionEvent;if(!e||!e.original)return;const c=this.traffic.find(v=>v.id===e.actorId);if(c){c.desired=e.original.desired;c.cooldown=Math.min(c.cooldown,e.original.cooldown);c.decisionTimer=Math.min(c.decisionTimer,e.original.decisionTimer);if(e.kind==='stopgo')c.emergency=0;if(e.kind==='cutin'&&c.change?.t<0)c.change=null;}e.original=null;}
+ finishVisionEvent(){const e=this.visionEvent;if(!e||!e.original)return;const c=this.traffic.find(v=>v.id===e.actorId);if(c){c.desired=e.original.desired;c.cooldown=Math.min(c.cooldown,e.original.cooldown);c.decisionTimer=Math.min(c.decisionTimer,e.original.decisionTimer);if(e.kind==='stopgo')c.emergency=0;if(e.kind==='cutin'&&c.change){if(c.change.t<0)c.change=null;else delete c.change.visionCutIn;}}e.original=null;}
  // Scenario traffic is a game-only actor selection. The driving-assist
  // sensors still receive the ordinary rendered scene and simulated measurements.
  retryVisionScenario(e){
@@ -59,21 +59,21 @@ export class RigidSimulation{
  }
  selectVisionCutIn(e,playerLane){
   const ego={id:-1,x:this.x,z:this.z,lane:playerLane,speed:this.speed,length:this.spec.length,width:this.spec.width,headway:.8,desired:Math.max(1,this.speed)};
-  const surroundings=[...this.traffic,ego],near=Math.max(22,this.speed*1.45),far=Math.min(125,Math.max(68,this.speed*2.7));
-  const canMerge=c=>safeGap(c,surroundings,playerLane).safe;
-  const existing=this.traffic.filter(c=>!c.police&&!c.hazards&&!c.panic&&!c.emergency&&!c.change&&!e.attempted.includes(c.id)&&Math.abs(c.lane-playerLane)===1&&Math.abs(c.x-(playerLane-2)*LANE)>2.5&&c.z-this.z>near&&c.z-this.z<far&&Math.abs(c.speed-this.speed)<18&&canMerge(c));
-  existing.sort((a,b)=>Math.abs(a.z-this.z-near-10)-Math.abs(b.z-this.z-near-10));
+  const surroundings=[...this.traffic,ego],moving=this.speed>=5;
+  const near=moving?Math.max(10,this.speed*.55):18,far=moving?Math.max(18,this.speed*1.05):48;
+  const canMerge=c=>scenarioCutInGap(c,surroundings,playerLane);
+  const existing=this.traffic.filter(c=>!c.police&&!c.hazards&&!c.panic&&!c.emergency&&!c.change&&!e.attempted.includes(c.id)&&Math.abs(c.lane-playerLane)===1&&Math.abs(c.x-(playerLane-2)*LANE)>2.5&&c.z-this.z>near&&c.z-this.z<far&&(!moving||c.speed<=this.speed-1.5)&&Math.abs(c.speed-this.speed)<18&&canMerge(c));
+  existing.sort((a,b)=>Math.abs(a.z-this.z-near)-Math.abs(b.z-this.z-near));
   if(existing.length)return existing[0];
-  if(this.time-e.requestedAt<1.25)return null;
-  // Prefer an existing nearby car; when the natural flow cannot provide one,
-  // introduce a normal physical vehicle into a checked open slot, never on top
-  // of an existing vehicle or by teleporting it through an occupied lane.
+  if(this.time-e.requestedAt<.5)return null;
+  // Prefer a real nearby car. For sparse traffic, add one physical actor
+  // in a genuinely free adjacent slot before it moves into ego's lane.
   const lanes=[playerLane+1,playerLane-1].filter(l=>l>=this.route.minLane&&l<=this.route.maxLane);
   const nextId=this.seq+1;
-  for(let distance=Math.max(near+7,32);distance<=far;distance+=4){
+  for(let distance=near;distance<=far;distance+=2){
    for(const lane of lanes){
     const c=vehicle(nextId,this.z+distance,lane,seeded(this.seed*811+nextId*131));
-    c.speed=c.desired=Math.max(7,Math.min(30,this.speed-1.5));c.cooldown=12;c.decisionTimer=12;
+    c.speed=c.desired=Math.max(2,this.speed-3.5);c.cooldown=12;c.decisionTimer=12;
     if(!safeGap(c,surroundings,lane).safe||!canMerge(c))continue;
     this.seq=nextId;this.traffic.push(c);e.spawned=true;return c;
    }
@@ -123,7 +123,7 @@ export class RigidSimulation{
    else c=this.selectVisionSide(e,playerLane);
    if(!c)return;
    e.actorId=c.id;e.startedAt=this.time;e.status='active';e.original={desired:c.desired,cooldown:c.cooldown||0,decisionTimer:c.decisionTimer||0};e.targetLane=playerLane;
-   if(e.kind==='cutin'){e.initialSide=Math.abs(c.x-(playerLane-2)*LANE);c.cooldown=12;c.decisionTimer=12;c.change={from:c.lane,to:playerLane,t:-.5,duration:2.4,startX:c.x};}
+   if(e.kind==='cutin'){e.initialSide=Math.abs(c.x-(playerLane-2)*LANE);c.cooldown=12;c.decisionTimer=12;c.change={from:c.lane,to:playerLane,t:-.2,duration:1.6,startX:c.x,visionCutIn:true};}
   }
   const c=this.traffic.find(v=>v.id===e.actorId),elapsed=this.time-e.startedAt;
   if(!c){this.retryVisionScenario(e);return;}

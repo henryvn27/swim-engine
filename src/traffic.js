@@ -129,6 +129,18 @@ export function safeGap(c,surroundings,lane){
  const rearMargin=Math.max(9,(back?.speed||0)*.58)+closingRear*Math.max(1.10,timeUntilOverlap);
  return {front,back,safe:forward>frontMargin&&rear>rearMargin&&(!back||accel(back,c)>-2.0)};
 }
+// Only the explicitly requested Vision cut-in actor accepts a deliberately
+// short gap behind it. Still enforce ordinary margins to every other car,
+// and require a non-overlapping projected gap to the player.
+export function scenarioCutInGap(c,surroundings,lane){
+ const normal=safeGap(c,surroundings,lane);
+ if(normal.back?.id!==-1)return normal.safe;
+ const ego=normal.back,otherCars=surroundings.filter(v=>v.id!==-1);
+ if(!safeGap(c,otherCars,lane).safe)return false;
+ const remaining=c.change?Math.max(0,-c.change.t)+Math.max(0,c.change.duration-Math.max(0,c.change.t)):1.8;
+ const rear=gap(ego,c),closing=Math.max(0,ego.speed-c.speed);
+ return rear>2.5&&rear-closing*remaining>2.5;
+}
 // A nearby fictional emergency actor is treated as a courtesy event. It does
 // not make civilians panic or invent a gap; ordinary gap checks still apply.
 function approachingEmergency(c,cars){return cars.filter(o=>o!==c&&(o.emergencyVehicle||o.police&&!o.parkedTrap)&&o.sirenActive!==false&&!o.hazards&&o.speed>c.speed+1.5&&o.z<c.z-7&&c.z-o.z<75&&Math.abs(o.x-c.x)<LANE*.70).sort((a,b)=>b.z-a.z)[0]||null;}
@@ -174,7 +186,7 @@ export function stepTraffic(cars,dt,player=null,road=null){
   }
   c.playerThreat=playerThreat;
   if(c.change){
-   const candidate=safeGap(c,surroundings,c.change.to);
+   const candidate=c.change.visionCutIn===true?{safe:scenarioCutInGap(c,surroundings,c.change.to)}:safeGap(c,surroundings,c.change.to);
    const controlledTestTarget=import.meta.env?.DEV===true&&c.change.qaTrackTarget===true;
    if(!controlledTestTarget&&c.change.t<0&&!candidate.safe){c.change=null;c.cooldown=1.6;c.signalTail=0;}
    else if(!controlledTestTarget&&!c.change.returning&&c.change.t>=0&&c.change.t<c.change.duration*.5&&!candidate.safe){c.change={from:c.lane,to:c.lane,t:0,duration:1.45,startX:c.x,returning:true};c.cooldown=2.3;c.signalTail=0;}

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {seeded,initialTraffic,stepTraffic,vehicle,neighbors,connectorMergePace,LANE} from '../src/traffic.js';
+import {seeded,initialTraffic,stepTraffic,vehicle,neighbors,safeGap,scenarioCutInGap,connectorMergePace,LANE} from '../src/traffic.js';
 test('dense seeded traffic is staggered and every lane populated',()=>{let a=initialTraffic(seeded(23)),b=initialTraffic(seeded(23));assert.deepEqual(a,b);assert(a.length>45);for(let l=0;l<5;l++){let q=a.filter(c=>c.lane===l);assert(q.length>6);for(let i=1;i<q.length;i++)assert(q[i].z-q[i-1].z>19)}});
 test('traffic reacts to a slower leader and does not teleport laterally',()=>{let r=seeded(7),a=vehicle(1,0,2,r),b=vehicle(2,31,2,r);a.speed=25;b.speed=14;a.cooldown=10;b.cooldown=10;for(let i=0;i<30;i++)stepTraffic([a,b],1/60);assert(a.speed<25);assert(a.z<b.z);assert.equal(a.x,0);a.cooldown=0;let old=a.x;stepTraffic([a,b],1/60);assert(a.change);assert(Math.abs(a.x-old)<.25)});
 test('lane change reserves lane with pre-signal, then aborts if new gap closes',()=>{let r=seeded(7),a=vehicle(1,0,2,r),b=vehicle(2,31,2,r);a.speed=25;b.speed=14;a.cooldown=0;b.cooldown=10;stepTraffic([a,b],1/60);assert(a.change&&a.change.t<0);assert.equal(a.x,0);assert.equal(a.turnSignal,Math.sign(a.change.to-a.lane));let obstruction=vehicle(3,1,a.change.to,r);obstruction.cooldown=10;stepTraffic([a,b,obstruction],1/60);assert.equal(a.change,null);assert.equal(a.turnSignal,0);assert.equal(a.x,0)});
@@ -88,4 +88,16 @@ test('endless traffic adds both playable cars without changing seeded positions 
    assert.equal(matches.length,1);assert(matches[0].speed>0);assert(matches[0].width>1.7);
   }
  }
+});
+
+test('short rear gap is reserved exclusively for an explicit Vision stress actor, not ordinary traffic',()=>{
+ const c=vehicle(9,17,3,seeded(9)),ego={id:-1,x:0,z:0,lane:2,speed:20,width:1.9,length:4.7};
+ Object.assign(c,{speed:17,desired:17,cooldown:100,change:{from:3,to:2,t:-.2,duration:1.6,startX:c.x}});
+ assert.equal(safeGap(c,[c,ego],2).safe,false);assert(scenarioCutInGap(c,[c,ego],2));
+ const third=vehicle(10,20,2,seeded(10));third.speed=20;
+ assert.equal(scenarioCutInGap(c,[c,ego,third],2),false,'other traffic remains protected by ordinary margins');
+ stepTraffic([c],1/60,ego);assert.equal(c.change,null,'ordinary NPC cancels the tight move');
+ c.change={from:3,to:2,t:-.2,duration:1.6,startX:c.x,visionCutIn:true};
+ stepTraffic([c],1/60,ego);assert(c.change,'only scenario actor attempts the tight merge');
+ c.z=6;assert.equal(scenarioCutInGap(c,[c,ego],2),false,'never start with overlapping or projected overlapping footprints');
 });
