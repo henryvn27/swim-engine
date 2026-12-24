@@ -59,7 +59,9 @@ export function districtParkingActors(seed=43){
  const {centerX,centerZ}=MALL_LOT;
  const right=parkingActors(seed,'perpendicular').filter(c=>c.x>0);
  const left=parkingActors(seed,'parallel').filter(c=>c.x<0);
- return [...left,...right].map((c,i)=>({...c,id:900001+i,x:c.x+centerX,z:c.z+centerZ,parkedDistrict:true}));
+ // A second genuine open parallel bay farther up the same lot.
+ const additional=[28,42,49].map(z=>({...left.at(-1),z}));
+ return [...left,...right,...additional].map((c,i)=>({...c,id:900001+i,x:c.x+centerX,z:c.z+centerZ,parkedDistrict:true}));
 }
 export function districtParkingMarkings(){
  const {centerX,centerZ,south,north}=MALL_LOT,marks=[];

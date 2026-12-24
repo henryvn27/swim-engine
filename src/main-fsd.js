@@ -1,3 +1,4 @@
+import {createParkingExitHistory} from './vision-ap3-parking-exit.js';
 import {createEgoMotionSensor} from './vision-ego-sensor.js';
 import {parkingAuthority,parkingSignal} from './vision-ap2-parking-authority.js';
 import {mountTouchControls} from './touch-controls.js';
@@ -196,7 +197,7 @@ if(visionMode){
   if(ap2){
    $('#vision-parking-back').onclick=()=>switchVisionParking(false);
    for(const b of document.querySelectorAll('[data-park-mode]'))b.onclick=()=>{if(b.dataset.parkMode!==visionParkingMode)switchVisionParking(true,b.dataset.parkMode);};
-   $('#vision-autopark-start').onclick=()=>{if(!visionAutopark)return;if(visionParkingManual||visionAutopark.state==='ready'){visionParkingManual=false;visionParkingHold=true;visionAutopark.start();schedule();}else if(['complete','blocked','cancelled','not centered','no space'].includes(visionAutopark.state)){visionParkingHold=true;visionAutoparkReport=null;world.showParkingPlan(null);visionAutopark.start();schedule();}else{visionAutopark.cancel();visionParkingHold=true;}syncVision();};
+   $('#vision-autopark-start').onclick=()=>{if(!visionAutopark)return;if(parkingExitHistory.active){parkingExitHistory.invalidate();world.sensorLab.setSummonDirection(null);visionAutopark.cancel();visionParkingHold=true;syncVision();return;}if(visionParkingManual||visionAutopark.state==='ready'){visionParkingManual=false;visionParkingHold=true;startParkingRequest();schedule();}else if(['complete','blocked','cancelled','not centered','no space'].includes(visionAutopark.state)){visionParkingHold=true;visionAutoparkReport=null;world.showParkingPlan(null);startParkingRequest();schedule();}else{visionAutopark.cancel();parkingExitHistory.invalidate();visionParkingHold=true;}syncVision();};
    const release=()=>{visionSummonDirection=null;syncVision();};
    for(const b of document.querySelectorAll('[data-summon]')){
     const press=()=>{if(!visionParking||paused)return;visionParkingManual=false;visionParkingHold=true;visionSummonDirection=b.dataset.summon;syncVision();schedule();};
@@ -388,17 +389,26 @@ function applyVisionControl(pedals,manual){
 }
 // A new parking exercise or a run restart must revoke the previous motion
 // authority, discard its measured pose/plan and require a fresh user request.
+const parkingExitHistory=createParkingExitHistory();
 function resetVisionParkingAuthority(){
  if(!visionSummon)return;
  visionParkingHold=false;visionParkingManual=false;visionSummonDirection=null;visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;
- visionSummon.reset();visionAutopark?.cancel();visionAutopark=visionParking&&visionParkingMode!=='summon'?visionAutoparkFactory({side:visionParkingMode==='parallel'?-1:1,kind:visionParkingMode,cameraRequired:true}):null;visionAutoparkReport=null;
+ visionSummon.reset();visionAutopark?.cancel();visionAutopark=visionParking&&visionParkingMode!=='summon'?visionAutoparkFactory({side:visionParkingMode==='parallel'?-1:1,kind:visionParkingMode,cameraRequired:true,district:ap3&&visionParkingInPlace}):null;visionAutoparkReport=null;
  world.showParkingPlan(null);world.sensorLab.showSummonObservation(null);
+}
+function startParkingRequest(){
+ if(ap3&&visionParkingInPlace&&parkingExitHistory.available){
+  if(parkingExitHistory.start({...visionEgo,now:visionTime},visionParkingMode==='parallel'?'left':'right')){visionAutoparkReport={state:'exiting space'};world.sensorLab.setSummonDirection('forward');return;}
+  parkingExitHistory.invalidate();visionParkingHold=false;visionAutoparkReport={state:'ready',advice:'Stop in the aisle, then find a space.'};return;
+ }
+ visionAutopark.start();
 }
 function switchVisionParking(active,mode='summon',inPlace=visionParkingInPlace){
  if(!visionSummon)return;
  const keepWorld=!!inPlace&&sim.route.id==='navigation';
  if(active&&keepWorld&&!visionParkingInPlace&&!visionNav?.mallAvailable)return;
  if(visionNav){visionNav.map?.close();if(!keepWorld){visionNav.startId=null;visionNav.fix=null;visionNav.session.reset();visionNav.gnss.reset();visionNav.adjacentTime=-Infinity;visionNav.localManual=false;visionNav.mallAvailable=false;}else visionNav.session.setEnabled(false);$('#vision-navigation').hidden=active;}
+ if(!active||!keepWorld||mode==='summon'||parkingExitHistory.active||!parkingExitHistory.available)parkingExitHistory.invalidate();
  visionParking=active;visionParkingInPlace=active&&keepWorld;visionParkingMode=mode;resetVisionParkingAuthority();
  $('#vision-parking-back').textContent=visionParkingInPlace?'Drive':'Highway';
  vision.cancel('Manual');cruise.cancel();visionRadar?.guard.reset();visionRadar?.ap2Association?.reset();visionSafety?.reset();visionSafetyResult=null;visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();visionLaneNotice=null;
@@ -427,7 +437,7 @@ function syncVision(){
   $('#vision-parking-help').textContent=summon?'Drive manually, or hold a Summon direction.':'Drive manually, or find a space and park.';
   $('#vision-summon-buttons').hidden=!summon;const parkButton=$('#vision-autopark-start');parkButton.hidden=summon;
   if(summon){world.sensorLab.setSummonDirection(visionSummonDirection);$('#vision-parking-status').textContent=status==='obstacle'?(visionSummonReport?.cameraStop?'Camera + sensor · stopped':'Obstacle detected · stopped'):status==='sensor unavailable'?'Waiting for sensors':status==='crawling'?'Moving '+(visionSummonDirection||''):status==='changing direction'?'Changing direction':status==='manual'?'Manual driving':'Ready';}
-  else{const states={scanning:'Scanning for a space',confirming:'Checking painted space','adjusting approach':'Adjusting parking clearance','reposition reverse':'Repositioning alongside space',positioning:'Space confirmed · positioning',stopping:'Preparing to reverse','reverse turn':'Reversing into space',counterturn:'Straightening','perp align':'Backing into space',settling:'Finishing',complete:'Parked',blocked:'Obstacle detected · stopped','sensor unavailable':'Waiting for sensors',cancelled:'Cancelled','not centered':'Stopped · not centered','no space':'No suitable space',manual:'Manual driving'};$('#vision-parking-status').textContent=states[status]||'Ready';parkButton.textContent=['complete','blocked','cancelled','not centered','no space'].includes(status)?'Try again':!status||status==='ready'||status==='manual'?'Find space & park':'Cancel parking';}
+  else{const states={'exiting space':'Pulling out into the aisle','crossing aisle':'Aligning with the other parking row','aisle reached':'Aisle reached',scanning:'Scanning for a space',confirming:'Checking painted space','adjusting approach':'Adjusting parking clearance','reposition reverse':'Repositioning alongside space',positioning:'Space confirmed · positioning',stopping:'Preparing to reverse','reverse turn':'Reversing into space',counterturn:'Straightening','perp align':'Backing into space',settling:'Finishing',complete:'Parked',blocked:'Obstacle detected · stopped','sensor unavailable':'Waiting for sensors',cancelled:'Cancelled','not centered':'Stopped · not centered','no space':'No suitable space',manual:'Manual driving'};$('#vision-parking-status').textContent=states[status]||'Ready';parkButton.textContent=['complete','blocked','cancelled','not centered','no space'].includes(status)?'Try again':!status||status==='ready'||status==='manual'?'Find space & park':'Cancel parking';}
   const evidence=$('#vision-parking-evidence'),plan=visionAutoparkReport?.plan;
   let detail='';
   if(summon&&visionSummonCameraObservation&&Number.isFinite(visionSummonCameraObservation.rangeM))detail='Camera obstacle · '+(visionSummonCameraObservation.rangeM*3.28084).toFixed(1)+' ft';
@@ -727,12 +737,24 @@ if(visionRadar&&visionLaneChange?.pilot.active){const target=targetRadarEvidence
 if(visionSafety&&visionRadar&&!visionParking&&vision.evidence?.status!=='visible')cruiseOptions={...cruiseOptions,preventAcceleration:true};
 const pedals=cruise?cruise.update(visionEgo.speed,control,DT,cruiseOptions):control;let applied=applyVisionControl(pedals,control);
 if(visionParking){
- const authority=parkingAuthority({manual:control,mode:visionParkingMode,direction:visionSummonDirection,autoparkState:visionAutopark?.state,hold:visionParkingHold});
+ const authority=parkingAuthority({manual:control,mode:visionParkingMode,direction:visionSummonDirection,autoparkState:parkingExitHistory.active?parkingExitHistory.state:visionAutopark?.state,hold:visionParkingHold});
  if(authority.owner==='manual'){
-  if(authority.driver){visionParkingManual=true;visionParkingHold=false;visionSummonDirection=null;visionSummon.reset();visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;world.sensorLab.showSummonObservation(null);if(visionAutopark&&visionAutopark.state!=='ready')visionAutopark.cancel();visionAutoparkReport=null;}
+  if(authority.driver){parkingExitHistory.invalidate();world.sensorLab.setSummonDirection(null);visionParkingManual=true;visionParkingHold=false;visionSummonDirection=null;visionSummon.reset();visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;world.sensorLab.showSummonObservation(null);if(visionAutopark&&visionAutopark.state!=='ready')visionAutopark.cancel();visionAutoparkReport=null;}
   applied=control;
  }else if(authority.owner==='autopark'){
-  visionAutoparkReport=visionAutopark.update({packet:visionUltrasonicReport?.packet,radar:visionRadarReport?.packet,now:visionTime,dt:DT,...visionEgo,cameraEvidence:world.sensorLab.parkingEvidence(visionTime)});applied=visionAutoparkReport.control;
+  const input={packet:visionUltrasonicReport?.packet,radar:visionRadarReport?.packet,now:visionTime,dt:DT,...visionEgo,cameraEvidence:world.sensorLab.parkingEvidence(visionTime)};
+  if(ap3&&visionParkingInPlace&&parkingExitHistory.active){
+   const frame=world.sensorLab.summonFrame;
+   const key=[frame?.time,input.packet?.time,'exit'].join('|');
+   if(key!==visionSummonCameraKey){visionSummonCameraKey=key;visionSummonCameraObservation=frame&&visionSummonCameraObserver?.(frame,frame.config,input.packet,visionTime,'forward');}
+   visionAutoparkReport=parkingExitHistory.update(input,frame,visionSummonCameraObservation);
+   if(visionAutoparkReport.state==='aisle reached'){parkingExitHistory.finish();world.sensorLab.setSummonDirection(null);visionAutopark.start();}
+   else if(['blocked','no space'].includes(visionAutoparkReport.state)){parkingExitHistory.invalidate();world.sensorLab.setSummonDirection(null);visionAutopark.cancel();}
+  }else{
+   visionAutoparkReport=visionAutopark.update(input);
+   if(ap3&&visionParkingInPlace)parkingExitHistory.record(visionAutoparkReport,input);
+  }
+  applied=visionAutoparkReport.control;
  }else{
   const frame=world.sensorLab.summonFrame,packet=visionUltrasonicReport?.packet,key=[frame?.time,packet?.time,visionSummonDirection].join('|');
   if(key!==visionSummonCameraKey){visionSummonCameraKey=key;visionSummonCameraObservation=visionSummonDirection&&frame&&visionSummonCameraObserver?visionSummonCameraObserver(frame,frame.config,packet,visionTime,visionSummonDirection):null;world.sensorLab.showSummonObservation(visionSummonCameraObservation);}
