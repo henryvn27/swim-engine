@@ -306,11 +306,7 @@ body[data-drive-input=touch] #drive-prompt .drive-touch{display:block}
 }
 @media(max-height:475px){#settings-controls .control-guide dl div{padding-block:4px}}
 
-.mode-beta{
- display:inline-flex;align-items:center;justify-content:center;padding:2px 4px;gap:0;
- border:1px solid currentColor;font-size:9px;font-weight:730;letter-spacing:.035em;
- line-height:1;color:inherit;opacity:.72;text-transform:uppercase;vertical-align:middle;white-space:nowrap
-}
+
 #home-daily .daily-link-title{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #daily-brief h2 .mode-beta{margin-inline-start:1px;transform:translateY(-2px)}
 

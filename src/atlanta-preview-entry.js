@@ -27,8 +27,10 @@ export function previewExitURL(href,{dev=false}={}){
 export function mountPreviewEntry(anchor,{product,canEnter=()=>true,beforeEnter=()=>{},dev=false,placement='afterend'}={}){
  const url=previewEntryURL(location.href,product,{dev});
  if(!anchor||!url)return null;
- const button=document.createElement('button');button.type='button';button.className='swim-choice';
- button.textContent=product==='fsd'?'Atlanta preview · manual driving':'Explore Atlanta (preview)';
+ const button=document.createElement('button');button.type='button';button.className='swim-choice atlanta-preview-choice';
+ const label=document.createElement('span');label.textContent=product==='fsd'?'Atlanta · manual driving':'Explore Atlanta';
+ const badge=document.createElement('span');badge.className='mode-beta';badge.textContent='Beta';
+ button.append(label,document.createTextNode(' '),badge);
  button.title='Unscored local driving · experimental traffic · no Autopilot';
  button.style.cssText='width:100%;margin-top:6px';
  button.addEventListener('click',()=>{if(!canEnter())return;beforeEnter();location.assign(url.href);});
