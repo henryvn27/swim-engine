@@ -9,7 +9,8 @@ import {createAtlantaLandmark,ATLANTA_LANDMARKS} from './atlanta-landmarks.js';
 import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {buildBridgeGeometry,bridgeSurfaceHeight} from './atlanta-bridge-geometry.js';
 import {ribbon} from './atlanta-world-geometry.js';
-export function createAtlantaSceneBuilder(elev,mat){
+import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
+export function createAtlantaSceneBuilder(elev,mat,rawElev=elev){
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
@@ -23,6 +24,7 @@ function surfaceAndPaint(data,g,cx,cz,prebuilt=null){
  for(const piece of pieces){const color=/^(motorway|trunk)/.test(piece.highway)?'#42474a':piece.highway==='service'?'#797a76':'#636664';add(color,piece.vertices,0);for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  const structures=pieces.filter(p=>p.structure),bridges=buildBridgeGeometry(pieces,elev);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
+ if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
  for(const r of data.paths){if(!r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius))continue;const pathPoints=[r.points[0]];
  for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));for(let j=1;j<=n;j++)pathPoints.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}
  const v=ribbon(pathPoints,r.tags.highway==='cycleway'?2.3:1.6);for(let i=0;i<v.length;i+=3)v[i+1]=(bridgeSurfaceHeight(structures,v[i],v[i+2],r.tags)??elev(v[i],v[i+2])??0)+.04;add('#aaa99e',v);}
@@ -34,11 +36,15 @@ function buildings(data,g,cx,cz){
  const batches=new Map(),windows=new Map(),visual=removeCoveredLandmarkParts(visualBuildings(data.buildings),new Set(Object.keys(ATLANTA_LANDMARKS))).filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  let landmarks=0;
  for(const b of visual){const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),landmark=createAtlantaLandmark(b,elev,{detail:distance<300?'near':'far'});
-  if(landmark){g.add(landmark);landmarks++;continue;}
-  const base=elev(...p)??0,roof=roofProfile(b,s),shape=shapeFor(b),geo=new THREE.ExtrudeGeometry(shape,{depth:roof.eave,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base,0);
+  if(landmark){
+   if(!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,elev);if(v.length)g.add(triangles(v,'#918b83'));}
+   g.add(landmark);landmarks++;continue;
+  }
+  const heights=b.ring.map(v=>elev(...v)??0).sort((a,b)=>a-b),base=heights[Math.floor(heights.length/2)],roof=roofProfile(b,s),shape=shapeFor(b),geo=new THREE.ExtrudeGeometry(shape,{depth:roof.eave,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base,0);
   const enqueue=(color,geometry)=>{if(!batches.has(color))batches.set(color,[]);batches.get(color).push(geometry)};
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
   enqueue(s.wallColor,geo);
+  const foundation=foundationVertices(b.ring,base,elev);if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g);}
   if(roof.vertices.length){enqueue(s.roofColor,triangleGeo(roof.vertices));if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
   else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+s.height+.015,0);enqueue(s.roofColor,face)}
 

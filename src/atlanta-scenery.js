@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {treeExclusions,treeSpacing} from './atlanta-tree-placement.js';
+import {parkingPolygonGeometry,isSurfaceParking} from './atlanta-parking-surface.js';
+import {varsityGroundPaint} from './atlanta-varsity-site.js';
 export function pointInRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
 const inside=(p,x,z)=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRing(x,z,h));
 function centroid(r){return r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0])}
@@ -9,7 +11,7 @@ function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2
 export function addScenery(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[]}={}){
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
- const blocked=treeExclusions(world);
+ const blocked=treeExclusions({...world,parking:data.parking});
  // Keep explicit tree nodes; canopy is satellite-classified cover, not a trunk survey.
  for(const f of data.vegetation??[])if(f.geometryType==='point'&&f.tags.natural==='tree'&&nearby(...f.point)){const [x,z]=f.point,h=Number(f.tags.height);trees.push({x,z,h:Number.isFinite(h)&&h>2&&h<40?h:6+rand(x+z)*5,mapped:true})}
  const spacing=treeSpacing(trees);
@@ -28,8 +30,9 @@ export function addScenery(data,group,elev,mat,cx,cz,radius=760,{world={},canopy
   }
  }
  for(const f of data.water??[])for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z)))polygon(p,'#6d9cab',-.26);
- for(const f of data.parking??[])if(!['multi-storey','underground'].includes(f.tags.parking))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z)))polygon(p,'#737570',-.2);
+ for(const f of data.parking??[])if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev));}
 
+ if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g)group.add(new THREE.Mesh(g,mat(c)));geos.forEach(x=>x.dispose())}
  if(trees.length){const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.12,.22,1,6),mat('#796044'),trees.length),leaves=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),mat('#ffffff'),trees.length),o=new THREE.Object3D();for(let i=0;i<trees.length;i++){const {x,z,h}=trees[i],y=elev(x,z)??0;o.position.set(x,y+h*.22,z);o.scale.set(Math.max(.8,h*.13),h*.44,Math.max(.8,h*.13));o.updateMatrix();trunks.setMatrixAt(i,o.matrix);o.position.set(x,y+h*.68,z);o.scale.set(h*.32,h*.41,h*.32);o.rotation.y=rand(x+z)*Math.PI;o.updateMatrix();leaves.setMatrixAt(i,o.matrix);leaves.setColorAt(i,new THREE.Color(['#557a43','#658c48','#3e6741','#789752'][Math.floor(rand(x*19+z*31)*4)]))}group.add(trunks,leaves)}
  const lamps=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&f.tags.highway==='street_lamp'&&nearby(...f.point));

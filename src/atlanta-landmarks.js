@@ -3,6 +3,7 @@
 // documented in docs/atlanta-landmarks.md. No external imagery or texture assets.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
@@ -320,7 +321,7 @@ export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}
  const model=detail==='lod'?new THREE.LOD():new THREE.Group();
  if(detail==='lod'){model.addLevel(make(true),0);model.addLevel(make(false),Math.max(420,Math.max(f.w,f.d,profile.height)*6.5));}
  else model.add(make(detail!=='far'));
- model.position.set(f.x,elevation(f.x,f.z)??0,f.z);model.rotation.y=-f.angle;
+ model.position.set(f.x,landmarkBaseHeight(building.id,f,elevation),f.z);model.rotation.y=-f.angle;
  model.name=profile.name;model.userData={osmId:String(building.id),landmark:true,...profile,footprint:building.ring,frame:{x:f.x,z:f.z,angle:f.angle,w:f.w,d:f.d}};
  return model;
 }

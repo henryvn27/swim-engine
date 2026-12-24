@@ -5,11 +5,13 @@ import {elevationSampler} from './atlanta-terrain.js';
 import {addScenery} from './atlanta-scenery.js';
 import {createAtlantaSceneBuilder} from './atlanta-world-renderer.js';
 import {optionalLocalCanopy} from './atlanta-canopy-preview.js';
+import {siteAdjustedElevation} from './atlanta-site-grades.js';
 import {asphaltTextures,groundTexture} from './world-textures.js';
 const places={varsity:[-189.63,-2517.36],tech:[-685.06,-2587.16],techsquare:[-151.75,-3086.32],ey:[-300.81,-3740.27],google:[-34.68,-4010.56],downtown:[150,400],paideia:[4419.11,-2829.04],ponce:[1990,-2649],emory:[5668,-4513],decatur:[8420.32,-3083.92]};
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
-const elev=elevationSampler(terrain,300);
+const rawElev=elevationSampler(terrain,300),elev=siteAdjustedElevation(rawElev);
 const canopyPreview=await optionalLocalCanopy();
+if(canopyPreview)document.querySelector('.foot').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a9bed0');
 scene.fog=new THREE.FogExp2('#a9bed0',.00065);
 scene.add(new THREE.HemisphereLight('#eaf2ff','#65755c',2.35));
@@ -19,7 +21,7 @@ const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,2,9000),orbit
 const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=groundTexture('grass');
 grass.repeat.set(1,1);
 const mat=c=>{if(!materialCache.has(c)){let m;
- if(['#42474a','#797a76','#636664'].includes(c))m=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});
+ if(['#42474a','#797a76','#636664','#737570'].includes(c))m=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});
  else if(c==='#869578')m=new THREE.MeshStandardMaterial({map:grass,color:'#c9d4c0',roughness:1,side:THREE.DoubleSide});
  else m=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
  materialCache.set(c,m);}return materialCache.get(c)};
@@ -29,7 +31,7 @@ orbit.addEventListener('change',draw);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);draw()}
 addEventListener('resize',resize);resize();
 function dispose(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...materialCache.values()].includes(o.material))o.material.dispose()})}
-const {land,surfaceAndPaint,buildings,signals}=createAtlantaSceneBuilder(elev,mat);
+const {land,surfaceAndPaint,buildings,signals}=createAtlantaSceneBuilder(elev,mat,rawElev);
 async function loadAt(cx,cz,resetCamera=true){
  const id=++generation;document.querySelector('#status').textContent='Loading nearby 512 m tiles…';
  const [data,scenery,canopy]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
@@ -41,7 +43,7 @@ async function loadAt(cx,cz,resetCamera=true){
  window.atlantaNeighborhood={place:[cx,cz],count:v.count,landmarks:v.landmarks,pieces,sceneryStats,dataCounts:{roads:data.roads.length,paths:data.paths.length,controls:data.controls.length}};draw();
 }
 function varsityView(view){
- const views={street:[-190,-2464,-184,-2482],parking:[-144,-2500,-188,-2502],sign:[-251,-2482,-222,-2488]};
+ const views={street:[-186,-2450,-185,-2484],parking:[-140,-2515,-183,-2503],sign:[-230,-2448,-228,-2484]};
  const [x,z,tx,tz]=views[view]??views.street;
  camera.position.set(x,(elev(x,z)??0)+3,z);orbit.target.set(tx,(elev(tx,tz)??0)+4.5,tz);orbit.update();draw();
 }

@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {siteAdjustedElevation,foundationVertices,varsityRetainingWall,landmarkBaseHeight} from '../src/atlanta-site-grades.js';
+test('Varsity apron is supported without raising the adjacent freeway or unrelated terrain',()=>{
+ const raw=(x,z)=>x<-225?-5:0,e=siteAdjustedElevation(raw);
+ assert.equal(e(-240,-2500),-5);assert.equal(e(-190,-2450),0);
+ assert.ok(e(-230,-2500)>-1.1);assert.ok(Math.abs(e(-190,-2477)+.3)<.1);
+ assert.ok(varsityRetainingWall(raw,e).length>0);
+});
+test('foundation follows irregular terrain below a level building floor, not floating panels',()=>{
+ const ring=[[0,0],[12,0],[12,12],[0,12],[0,0]],e=x=>x/4;
+ const v=foundationVertices(ring,3,e);assert.ok(v.length>100);
+ for(let i=0;i<v.length;i+=3)assert.ok(v[i+1]<=3);
+ assert.ok(v.some((n,i)=>i%3===1&&n<0));
+});
+test('Varsity main floor samples public front entrance, not centroid on slope',()=>{const e=(x,z)=>z;assert.equal(landmarkBaseHeight('38977297',{x:-190,z:-2520},e),-2479);});

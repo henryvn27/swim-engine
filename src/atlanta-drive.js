@@ -16,17 +16,17 @@ const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/at
 const canopyPreview=await optionalLocalCanopy();
 const [data,scenery,canopy]=await Promise.all([store.around(startPoint.x,startPoint.z,1050),sceneryStore.around(startPoint.x,startPoint.z,1050),canopyPreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[]]);
 const styles=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
-const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,buildings:visualBuildings(data.buildings),terrain,way:startPoint.way,radius:720,carId:'tesla'});
+const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,way:startPoint.way,radius:720,carId:'tesla'});
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a4bed1');scene.fog=new THREE.FogExp2('#a4bed1',.0017);const sky=makeSky();scene.add(sky);
 scene.add(new THREE.HemisphereLight('#edf4ff','#7a8271',2.2));const sun=new THREE.DirectionalLight('#fff3dc',2.2);sun.position.set(-3500,5500,-1400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.32,1800);
 const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=groundTexture('grass');grass.repeat.set(1,1);
-const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
+const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','#737570'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
  else if(c==='#879877'){material=new THREE.MeshStandardMaterial({map:grass,color:'#c9d4c0',roughness:1,side:THREE.DoubleSide});}else material=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
 const group=new THREE.Group();scene.add(group);
 const landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(runtime.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(runtime.land.indices,1));const uv=new Float32Array(runtime.land.vertices.length/3*2);for(let i=0;i<runtime.land.vertices.length;i+=3){uv[i/3*2]=runtime.land.vertices[i]/5;uv[i/3*2+1]=runtime.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(landGeo,mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
-const {surfaceAndPaint,buildings,signals}=createAtlantaSceneBuilder(runtime.terrainAt,mat);
+const {surfaceAndPaint,buildings,signals}=createAtlantaSceneBuilder(runtime.terrainAt,mat,runtime.rawTerrainAt);
 surfaceAndPaint(data,group,runtime.start.x,runtime.start.z,runtime.pieces);buildings(data,group,runtime.start.x,runtime.start.z);signals(data,group,runtime.start.x,runtime.start.z);addScenery(scenery,group,runtime.terrainAt,mat,runtime.start.x,runtime.start.z,760,{world:data,canopy});
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
 let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(1.84/size.x,1.43/size.y,4.45/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
@@ -47,6 +47,7 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previ
  updateHero();renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
+if(canopyPreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
 document.querySelector('#status').textContent=startPoint.label+' · manual driving';
 window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,datasets:[store.manifest.version,sceneryStore.manifest.version]};
 requestAnimationFrame(frame);

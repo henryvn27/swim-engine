@@ -4,7 +4,7 @@ function distance2(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Ma
 export function treeExclusions(world={}){
  const size=32,grid=new Map(),key=(x,z)=>Math.floor(x/size)+','+Math.floor(z/size);
  const add=(bounds,check)=>{for(let i=Math.floor(bounds[0]/size);i<=Math.floor(bounds[2]/size);i++)for(let j=Math.floor(bounds[1]/size);j<=Math.floor(bounds[3]/size);j++){let k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(check)}};
- for(const b of world.buildings??[])for(const p of b.polygons??[]){
+ for(const b of [...(world.buildings??[]),...(world.parking??[]).filter(f=>!['multi-storey','underground'].includes(f.tags?.parking))])for(const p of b.polygons??[]){
   const ring=p.outer;if(ring.length<4)continue;const xx=ring.map(a=>a[0]),zz=ring.map(a=>a[1]);
   add([Math.min(...xx),Math.min(...zz),Math.max(...xx),Math.max(...zz)],(x,z)=>inRing(x,z,ring)&&!(p.holes??[]).some(h=>inRing(x,z,h)));
  }
