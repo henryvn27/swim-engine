@@ -10,6 +10,7 @@ import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {buildBridgeGeometry,bridgeSurfaceHeight} from './atlanta-bridge-geometry.js';
 import {ribbon} from './atlanta-world-geometry.js';
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
+import {roadFoundationVertices} from './atlanta-road-foundations.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev){
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
@@ -21,7 +22,7 @@ function surfaceAndPaint(data,g,cx,cz,prebuilt=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths}).nearby(cx,cz,radius),batches=new Map();
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
- for(const piece of pieces){const color=/^(motorway|trunk)/.test(piece.highway)?'#42474a':piece.highway==='service'?'#797a76':'#636664';add(color,piece.vertices,0);for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+ for(const piece of pieces){const color=/^(motorway|trunk)/.test(piece.highway)?'#42474a':piece.highway==='service'?'#797a76':'#636664';add(color,piece.vertices,0);add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  const structures=pieces.filter(p=>p.structure),bridges=buildBridgeGeometry(pieces,elev);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
