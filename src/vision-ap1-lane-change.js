@@ -9,6 +9,20 @@ export function measuredLanePose(target){
  const center=y=>ground((at(target.inner,y)+at(target.outer,y))/2,y);let a=null;for(let row=far;row<=near-5&&!a;row+=1)a=center(row);const b=center(near);if(!a||!b||a.z-b.z<1)return null;
  const heading=(a.x-b.x)/(a.z-b.z),offset=b.x-heading*b.z;return Number.isFinite(offset)&&Number.isFinite(heading)&&Math.abs(heading)<.5?{offset,heading,near:b,far:a}:null;
 }
+// AP3 only: physically observed adjacent paint must describe a usable travel
+// lane, not the early narrow portion of a shoulder/lane-add taper. Both width
+// measurements are projected within the common supported image rows.
+export function measuredLaneWidth(target){
+ if(!target?.available||target.partial||target.confidence<.30||!target.inner?.far||!target.outer?.far||!target.inner?.near||!target.outer?.near)return null;
+ const lo=Math.max(target.inner.far.y,target.outer.far.y),hi=Math.min(target.inner.near.y,target.outer.near.y);
+ if(!Number.isFinite(lo)||!Number.isFinite(hi)||hi-lo<16)return null;
+ const width=y=>{const a=ground(at(target.inner,y),y),b=ground(at(target.outer,y),y);return a&&b?{width:Math.abs(b.x-a.x),z:a.z}:null;};
+ const near=width(hi),far=width(lo+Math.min(8,(hi-lo)/3));if(!near||!far||far.z-near.z<3||near.z>24)return null;
+ return {near:near.width,far:far.width};
+}
+export function ap3TargetWidthReady(target){
+ const w=measuredLaneWidth(target);return !!w&&w.near>=3.45&&w.far>=3.45&&w.near<=4.5&&w.far<=4.5&&Math.abs(w.far-w.near)<=.38;
+}
 // At the end of a real crossing, the normal lane detector can already see
 // the target lane as the ego lane while the adjacent-marking tracker rejects
 // its fit. Reassociate only two fresh, actually sampled lines matching the

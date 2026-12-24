@@ -19,10 +19,15 @@ export function createSignalQueue({minClear=.25,maxAge=.25}={}){
 // confirm the original lane. Retain that lane only when independently
 // fresh, centered, and the measured target remains one whole lane away.
 // Mid-crossing loss, stale imagery and all other failure types still hand off.
-export function canResumeCurrentLane(failure,evidence,now,direction){
+export function canResumeCurrentLane(failure,evidence,now,direction,{allowPreCrossCaution=false}={}){
  const lane=evidence?.lane;
- if(!['left','right'].includes(direction)||!['occupied','unresolved'].includes(failure?.front)||failure.side!=='no-return'||!Number.isFinite(failure.elapsed)||!Number.isFinite(failure.age)||failure.age<0||failure.age>.25||evidence?.status!=='visible'||!Number.isFinite(evidence.sourceTime)||now-evidence.sourceTime<0||now-evidence.sourceTime>.25||!(lane?.confidence>=.30)||Math.abs(lane.headingNormalized)>=.18)return false;
+ const cautious=allowPreCrossCaution&&failure?.front==='caution'&&['Distant unconfirmed return','Distant closing echo'].includes(failure.frontReason)&&Number.isFinite(failure.frontEvidence?.time)&&now-failure.frontEvidence.time>=0&&now-failure.frontEvidence.time<=.25;
+ if(!['left','right'].includes(direction)||!cautious&&!['occupied','unresolved'].includes(failure?.front)||failure.side!=='no-return'||!Number.isFinite(failure.elapsed)||!Number.isFinite(failure.age)||failure.age<0||failure.age>.25||evidence?.status!=='visible'||!Number.isFinite(evidence.sourceTime)||now-evidence.sourceTime<0||now-evidence.sourceTime>.25||!(lane?.confidence>=.30)||Math.abs(lane.headingNormalized)>=.18)return false;
  const sign=direction==='left'?-1:1;
+ // A low-speed AP3 request can encounter a distant caution immediately
+ // after admission. Requeue only while the original lane is independently
+ // centered and the target still measures essentially a whole lane away.
+ if(cautious)return failure.elapsed<=.75&&!lane.partial&&Math.abs(lane.crossTrackNormalized)<.27&&Math.abs(lane.headingNormalized)<.10&&Number.isFinite(failure.pose?.offset)&&sign*failure.pose.offset>=2.9&&Math.abs(failure.pose.heading)<.10;
  if(failure.pose)return failure.elapsed<=1.8&&Number.isFinite(failure.pose.offset)&&sign*failure.pose.offset>=2.7&&Math.abs(failure.pose.heading)<.14&&Math.abs(lane.crossTrackNormalized)<.52;
  // A dashed outside marking can disappear immediately after the signal was
  // admitted, before any meaningful crossing. Only a freshly confirmed

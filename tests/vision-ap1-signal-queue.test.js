@@ -46,3 +46,16 @@ test('losing the outside dashed marking before crossing requeues only with a con
  assert(!canResumeCurrentLane(lost,{...current,status:'unavailable'},5.05,'right'));
  assert(!canResumeCurrentLane(lost,{...current,lane:{...current.lane,crossTrackNormalized:.4}},5.05,'right'));
 });
+test('AP3 early distant caution requeues a still-centered genuine target without losing Autosteer',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-early-caution-requeue.json',import.meta.url)));
+ const run=(f=d.failure,e=d.evidence,now=d.now)=>canResumeCurrentLane(f,e,now,d.direction,{allowPreCrossCaution:true});
+ assert(!canResumeCurrentLane(d.failure,d.evidence,d.now,d.direction));
+ assert(run());
+ assert(!run({...d.failure,elapsed:1.2}));
+ assert(!run({...d.failure,pose:{...d.failure.pose,offset:1.5}}));
+ assert(!run({...d.failure,side:'occupied'}));
+ assert(!run({...d.failure,frontReason:'unknown'}));
+ assert(!run({...d.failure,frontEvidence:{...d.failure.frontEvidence,time:d.now-1}}));
+ assert(!run(d.failure,{...d.evidence,lane:{...d.evidence.lane,crossTrackNormalized:.5}}));
+});

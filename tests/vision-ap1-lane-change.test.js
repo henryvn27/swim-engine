@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {createLaneChangePilot,measuredLanePose} from '../src/vision-ap1-lane-change.js';
-const makeTarget=(offset=3.7)=>{const p=(x,z)=>{const f=160/Math.tan(Math.PI/6),pitch=-5*Math.PI/180;const y=-1.45,zz=-z,cy=y*Math.cos(pitch)+zz*Math.sin(pitch),cz=-y*Math.sin(pitch)+zz*Math.cos(pitch);return{x:160+f*x/-cz,y:90-f*cy/-cz}};return {available:true,confidence:.8,inner:{far:p(offset-1.85,32),near:p(offset-1.85,17)},outer:{far:p(offset+1.85,32),near:p(offset+1.85,17)}};};
+const makeTarget=(offset=3.7,near=17)=>{const p=(x,z)=>{const f=160/Math.tan(Math.PI/6),pitch=-5*Math.PI/180;const y=-1.45,zz=-z,cy=y*Math.cos(pitch)+zz*Math.sin(pitch),cz=-y*Math.sin(pitch)+zz*Math.cos(pitch);return{x:160+f*x/-cz,y:90-f*cy/-cz}};return {available:true,confidence:.8,inner:{far:p(offset-1.85,32),near:p(offset-1.85,near)},outer:{far:p(offset+1.85,32),near:p(offset+1.85,near)}};};
 const good={direction:'right',activeSteering:true,speed:22,target:makeTarget(),side:'no-return',front:'clear',time:1};
 test('camera-projected measured target points recover a lateral offset',()=>{const r=measuredLanePose(makeTarget());assert(Math.abs(r.offset-3.7)<.15);assert(Math.abs(r.heading)<.03);});
 test('lane change requires driver-requested eligible sensed target and nearby clearance',()=>{for(const patch of [{activeSteering:false},{speed:6},{side:'occupied'},{side:'unknown'},{front:'unresolved'},{target:{available:false}}]){const c=createLaneChangePilot();assert(!c.request({...good,...patch}));}const c=createLaneChangePilot();assert(c.request(good));const result=c.update({target:makeTarget(),side:'no-return',front:'clear',time:1.1,speed:22});assert(result.active&&result.steer>0);});
@@ -99,4 +99,13 @@ test('AP3 simulator can initiate a slower confirmed change only with a clear mea
  const newer=()=>createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});
  assert(newer().request(slow));
  for(const patch of [{speed:18/2.23693629},{side:'occupied'},{front:'caution'},{front:'unresolved'},{target:{...slow.target,partial:'inner'}}])assert(!newer().request({...slow,...patch}));
+});
+test('AP3 waits for a fully measured usable-width target rather than entering a widening shoulder',async()=>{
+ const {readFileSync}=await import('node:fs');const {measuredLaneWidth,ap3TargetWidthReady}=await import('../src/vision-ap1-lane-change.js');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-taper-narrow-target.json',import.meta.url)));
+ const w=measuredLaneWidth(d.target);assert(w.near<3.45);assert(!ap3TargetWidthReady(d.target));
+ assert(ap3TargetWidthReady(makeTarget(3.7,9)));
+ assert(!ap3TargetWidthReady(makeTarget()),'short distant image support is not enough for the stricter AP3 admission');
+ assert(!ap3TargetWidthReady({...makeTarget(),partial:'inner'}));
+ assert(!ap3TargetWidthReady({available:false}));
 });
