@@ -1,0 +1,22 @@
+import {laneSpec} from './atlanta-world-geometry.js';
+function inRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
+function distance2(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0;return (x-a[0]-dx*t)**2+(z-a[1]-dz*t)**2;}
+export function treeExclusions(world={}){
+ const size=32,grid=new Map(),key=(x,z)=>Math.floor(x/size)+','+Math.floor(z/size);
+ const add=(bounds,check)=>{for(let i=Math.floor(bounds[0]/size);i<=Math.floor(bounds[2]/size);i++)for(let j=Math.floor(bounds[1]/size);j<=Math.floor(bounds[3]/size);j++){let k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(check)}};
+ for(const b of world.buildings??[])for(const p of b.polygons??[]){
+  const ring=p.outer;if(ring.length<4)continue;const xx=ring.map(a=>a[0]),zz=ring.map(a=>a[1]);
+  add([Math.min(...xx),Math.min(...zz),Math.max(...xx),Math.max(...zz)],(x,z)=>inRing(x,z,ring)&&!(p.holes??[]).some(h=>inRing(x,z,h)));
+ }
+ for(const r of world.roads??[]){if(r.tags?.tunnel&&r.tags.tunnel!=='no')continue;const w=laneSpec(r.tags??{}).width/2+1.0;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];
+  add([Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w],(x,z)=>distance2(x,z,a,b)<w*w);
+ }}
+ return (x,z)=>(grid.get(key(x,z))??[]).some(f=>f(x,z));
+}
+export function treeSpacing(existing=[],radius=4.8){
+ const grid=new Map(),size=radius,key=(x,z)=>Math.floor(x/size)+','+Math.floor(z/size);
+ const add=t=>{const k=key(t.x,t.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(t);};
+ existing.forEach(add);
+ const near=(x,z)=>{const i=Math.floor(x/size),j=Math.floor(z/size);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if((grid.get((i+dx)+','+(j+dz))??[]).some(t=>Math.hypot(t.x-x,t.z-z)<radius))return true;return false};
+ return {add,near};
+}
