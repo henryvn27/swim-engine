@@ -34,11 +34,10 @@ export function buildingStyle(building){
 }
 // Original window planes along the actual footprint edges, limited to near LOD.
 // Face planes inset from ends/corners, use outward winding and a small offset.
-export function facadeWindows(building,{distance=0,limit=1400}={}){
- const style=buildingStyle(building);if(distance>260||style.type==='industrial')return [];
+export function facadeWindows(building,{distance=0,limit=1400,style=buildingStyle(building),roof=null}={}){if(distance>260||style.type==='industrial')return [];
  const ring=building.ring;if(!ring?.length||ring.length<4)return [];
  let twice=0;for(let i=1;i<ring.length;i++)twice+=ring[i-1][0]*ring[i][1]-ring[i][0]*ring[i-1][1];
- const sign=twice>=0?1:-1, floorHeight=roofProfile(building,style).eave/style.levels,windows=[];
+ const sign=twice>=0?1:-1, floorHeight=(roof??roofProfile(building,style)).eave/style.levels,windows=[];
  for(let i=1;i<ring.length;i++){
   const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);if(length<2.8)continue;
   const ux=dx/length,uz=dz/length,nx=sign*uz,nz=-sign*ux;

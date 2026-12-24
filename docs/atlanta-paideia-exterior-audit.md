@@ -35,3 +35,17 @@ a broad roof around 304.75–307.9 m and distinct higher-edge returns.
 These are geometry evidence, not completed facade models. Compare
 current exterior images before subdividing the composite or attributing
 the current building arrangement; the 2018–19 scan predates newer construction.
+
+## Surrounding untagged residential roof form
+
+For the general neighborhood, not any identified private household, the
+existing source-footprint roof renderer previously left most irregular
+small houses as flat blocks. A bounded estimated hip surface now
+triangulates the exact concave outer footprint, uses shared subdivided
+edges and inward distance to the source boundary to give a plausible
+pitch, preserves the existing overall height estimate and never crosses
+a footprint notch. Explicit mapped roof forms, holes, large footprints,
+and uncertain outlines are not reinterpreted. Far roofs use a simpler
+three-subdivision mesh; near roofs use five. These are architectural
+approximations, not measured roof designs. The visual/physical city
+ground remains unchanged.
