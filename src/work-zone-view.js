@@ -27,10 +27,12 @@ export class WorkZoneView{
    part.instanceMatrix.setUsage(T.DynamicDrawUsage);this.root.add(part);return part;
   });
   this.matrix=new T.Object3D();
-  this.signs=[['ROAD WORK','AHEAD'],['RIGHT LANE','CLOSED'],['END','ROAD WORK']].map(words=>{
+  this.incidentSigns=[['INCIDENT','AHEAD'],['RIGHT LANE','CLOSED'],['END','INCIDENT']].map(signTexture);
+  this.workSigns=[['ROAD WORK','AHEAD'],['RIGHT LANE','CLOSED'],['END','ROAD WORK']].map(signTexture);
+  this.signs=this.workSigns.map(map=>{
    const group=new T.Group(),pole=new T.Mesh(new T.BoxGeometry(.075,1.55,.07),rubber);
    pole.position.y=.78;group.add(pole);
-   const board=new T.Mesh(new T.PlaneGeometry(1.72,.9675),new T.MeshBasicMaterial({map:signTexture(words),side:T.DoubleSide}));
+   const board=new T.Mesh(new T.PlaneGeometry(1.72,.9675),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
    board.position.y=1.63;group.add(board);this.root.add(group);return group;
   });
  }
@@ -41,7 +43,7 @@ export class WorkZoneView{
    this.previousTaper=zone.taper;
    const positions=[zone.warn,zone.taper-110,zone.end+8];
    for(const [i,sign] of this.signs.entries()){
-    const at=positions[i];
+    const at=positions[i];sign.children[1].material.map=(zone.kind==='fire'?this.incidentSigns:this.workSigns)[i];
     sign.position.set(center(at)+9.63,.035,-at);
     sign.rotation.y=-heading(at)-.14;
    }

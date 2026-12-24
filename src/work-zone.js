@@ -9,12 +9,32 @@ export function workZoneAhead(seed,z){
  const taper=first+index*PERIOD;
  return {id:index,taper,warn:taper-WARNING,close:taper+TAPER,end:taper+TAPER+CLOSED,lane:WORK_LANE};
 }
+// Same seeded incident locations as the original roadside decoration.
+const mix=x=>{x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
+function fireStop(seed,section){return 2240+section*PERIOD+mix((seed>>>0)^Math.imul(section+1,9337))%141;}
+export function fireClosureAhead(seed,z){
+ let i=Math.max(0,Math.floor((z-2240-45-42)/PERIOD));
+ let stop=fireStop(seed,i);if(z>stop+45+42)stop=fireStop(seed,++i);
+ return {id:'fire-'+i,kind:'fire',stop,taper:stop-83,warn:stop-338,close:stop-11,end:stop+45,lane:WORK_LANE};
+}
+export function roadClosureAhead(seed,z){
+ const work=workZoneAhead(seed,z),fire=fireClosureAhead(seed,z);
+ return fire.taper<work.taper?fire:work;
+}
+export function fireVehicles(zone){
+ const common={lane:WORK_LANE,speed:0,desired:0,ambientRole:'fire-incident',incidentStatic:true,hazards:true,passed:true,latVel:0};
+ const id=-1000000-2*Number(zone.id.slice(5));
+ return [
+  {...common,id,type:'truck',incidentRole:'engine',x:7.90,z:zone.stop,width:2.60,length:7.30,height:2.85,color:0xa62427},
+  {...common,id:id-1,type:'sedan',incidentRole:'wreck',x:7.65,z:zone.stop+15,width:2.10,length:4.45,height:1.35,color:0x59484a,parkYaw:.19}
+ ];
+}
 export function workZoneCones(zone){
  const out=[],outer=LANE*2.47,edge=LANE*1.53;
  for(let i=0;i<=9;i++)out.push({x:outer+(edge-outer)*i/9,z:zone.taper+8*i});
- for(let i=1;i<=8;i++)out.push({x:edge,z:zone.close+12*i});
+ for(let i=1;i<=8;i++){const z=zone.close+12*i;if(z<zone.end)out.push({x:edge,z});}
  // Three cones across the closed lane make the end of the taper unmistakable.
- for(const x of [LANE*1.79,LANE*2.16,LANE*2.45])out.push({x,z:zone.close+9});
+ for(const x of [LANE*1.79,LANE*2.16,LANE*2.45])out.push({x,z:zone.close+(zone.kind==='fire'?-3:9)});
  return out;
 }
 // Soft props never impersonate solid barriers or end a clean streak. Sweep

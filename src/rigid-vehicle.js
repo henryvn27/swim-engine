@@ -55,15 +55,15 @@ export class RigidCar {
  }
  syncTraffic(cars,center,heading){
   let ids=new Set();
-  for(let v of cars){ids.add(v.id);let x=center(v.z)+v.x,z=-v.z,angle=Number.isFinite(v.parkYaw)?v.parkYaw:-heading(v.z)-Math.atan2(v.latVel||0,Math.max(v.speed,1)),height=v.type===MARTA_BUS.type?MARTA_BUS.height:v.type==='defender'?playerCar('defender').height:v.type==='i3'?1.60:v.type==='ambulance'?2.431:v.type==='police'?1.639:v.type==='truck'?2.47:v.type==='hgv'?3.47:v.type==='prius'?1.525:v.type==='impala'?1.411:v.type==='armada'?1.855:v.type==='lincoln'?1.511:v.type==='suv'||v.type==='van'?1.5:1.3;let item=this.npcs.get(v.id);
+  for(let v of cars){ids.add(v.id);let x=center(v.z)+v.x,z=-v.z,angle=Number.isFinite(v.parkYaw)?v.parkYaw:-heading(v.z)-Math.atan2(v.latVel||0,Math.max(v.speed,1)),height=v.incidentStatic?v.height:v.type===MARTA_BUS.type?MARTA_BUS.height:v.type==='defender'?playerCar('defender').height:v.type==='i3'?1.60:v.type==='ambulance'?2.431:v.type==='police'?1.639:v.type==='truck'?2.47:v.type==='hgv'?3.47:v.type==='prius'?1.525:v.type==='impala'?1.411:v.type==='armada'?1.855:v.type==='lincoln'?1.511:v.type==='suv'||v.type==='van'?1.5:1.3;let item=this.npcs.get(v.id);
    if(!item){
     // NPC controllers prescribe acceleration, not position. Every traffic body
     // has finite mass and participates in the same Rapier collision solver.
     const mass=v.type===MARTA_BUS.type?MARTA_BUS.mass:v.type==='defender'?playerCar('defender').mass:v.type==='i3'?1345:v.type==='porsche'?1505:v.type==='ambulance'?3800:v.type==='police'?1850:v.type==='truck'?4000:v.type==='hgv'?8000:v.type==='impala'?1750:v.type==='prius'?1510:v.type==='armada'?2150:v.type==='lincoln'?1800:v.type==='suv'||v.type==='van'?1850:1550;
-    let body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,height*.5+.01,z).setRotation(quaternion(angle)).enabledTranslations(true,false,true).enabledRotations(false,true,false).setCanSleep(false).setCcdEnabled(true).setLinearDamping(.005).setAngularDamping(.7));
+    let body=this.world.createRigidBody((v.incidentStatic?RAPIER.RigidBodyDesc.fixed():RAPIER.RigidBodyDesc.dynamic()).setTranslation(x,height*.5+.01,z).setRotation(quaternion(angle)).enabledTranslations(true,false,true).enabledRotations(false,true,false).setCanSleep(false).setCcdEnabled(true).setLinearDamping(.005).setAngularDamping(.7));
     body.setLinvel({x:-Math.tan(angle)*v.speed,y:0,z:-v.speed},true);
-    let collider=this.world.createCollider(colliderFootprint(v.type,v.width,v.length,height).setMass(mass).setCollisionGroups(groups(4,2|4|8)).setFriction(.72).setRestitution(.08),body);
-    item={body,collider,id:v.id,recovery:0,joining:0,disabled:false,steering:0,damage:0,pullTarget:null,parked:false};this.npcs.set(v.id,item)}
+    let collider=this.world.createCollider((v.incidentStatic?RAPIER.ColliderDesc.cuboid(v.width/2,height/2,v.length/2):colliderFootprint(v.type,v.width,v.length,height)).setMass(mass).setCollisionGroups(groups(4,2|4|8)).setFriction(.72).setRestitution(.08),body);
+    item={body,collider,id:v.id,fixedIncident:!!v.incidentStatic,recovery:0,joining:0,disabled:false,steering:0,damage:0,pullTarget:null,parked:false};this.npcs.set(v.id,item)}
    item.target={x,y:height*.5,z};item.angle=angle;item.roadHeading=heading(v.z);
    // Follow road curvature with a short forward estimate and finite tire
    // authority. A fixed lateral cap understeered CPU cars into the rail.
@@ -183,6 +183,7 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
    if(v>8&&this.impactGrace<=0){let av=this.chassis.angvel(),limit=h>.1?.95:.60;let stability=Math.abs(slip)>(h>.1?.38:.20)?Math.exp(-PHYSICS_STEP*7):1;this.chassis.setAngvel({x:av.x,y:clamp(av.y*stability,-limit,limit),z:av.z},true);if(Math.abs(slip)>(h>.1?.45:.24)){let f=-localSide*PHYSICS_STEP*2.8;lin.x+=Math.cos(p.yaw)*f;lin.z-=Math.sin(p.yaw)*f;}}
    this.chassis.setLinvel({x:lin.x*drag,y:lin.y,z:lin.z*drag},true);
    for(const n of this.npcs.values()){
+    if(n.fixedIncident)continue;
     let q=n.body.translation(),nv=n.body.linvel(),av=n.body.angvel(),ny=yawFrom(n.body.rotation());
     const delta=Math.atan2(Math.sin(n.angle-ny),Math.cos(n.angle-ny));
     const magnitude=Math.hypot(nv.x,nv.z);
@@ -224,6 +225,7 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
    if(playerHits.length)this.impactGrace=.7;else this.impactGrace=Math.max(0,this.impactGrace-PHYSICS_STEP);
    for(const id of this.frameHits){let n=this.npcs.get(id);if(n){let strength=this.frameSeverity.get(id)||0;n.damage=Math.max(n.damage,strength);n.recovery=Math.max(n.recovery,strength<.65?.60:1.65);if(strength>4.5)n.disabled=true;}}
    for(const n of this.npcs.values()){
+    if(n.fixedIncident)continue;
     this.world.contactPairsWith(n.collider,other=>{
      if(other.handle===this.ground.handle)return;
      let actual=false;this.world.contactPair(n.collider,other,m=>{if(physicalContact(m).impact)actual=true;});
