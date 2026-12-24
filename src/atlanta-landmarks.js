@@ -55,6 +55,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ '208355682':{name:'Hotel Indigo Midtown (Cox-Carlton)',height:45.67,model:'hotelIndigo',heightSource:'USGS 2018–19 roof p50 351.69m / p99 356.81m / max357.05m above DEM311.38m; NPS 1925 red-brick 12-story exterior and public opposing exterior photographs'},
  '886041064':{name:'The Georgian Terrace Hotel',height:78.90,model:'georgianTerrace',heightSource:'2018–19 USGS classified roof p95 381.74m, p99 385.757m, max389.49m, coarse DEM310.41m; 1911 historic volume and separate 1991 nineteen-story L-shaped addition from architect'},
  '208355446':{name:'Fox Theatre',height:35.80,model:'fox',heightSource:'2018–19 USGS roof p95 337.79m, high exterior minaret return 347.25m, ground DEM311.45m; 2024 Fulton aerial and official exterior views'},
  '42904130':{name:'The Westin Peachtree Plaza',height:230,model:'westin',heightSource:'architect-reported 754 ft'},
@@ -1034,6 +1035,68 @@ function georgianTerrace(m,f){
  m.cylinder(cx,72.76,cz,cr+.18,cr+.18,.42,stone,m.near?28:14);
  m.cylinder(cx,73.18,cz,2.4,cr+.1,3.6,white,m.near?24:12);
  m.cylinder(cx,76.78,cz,.2,2.4,1.55,white,m.near?24:12);m.cylinder(cx,78.33,cz,.045,.18,.57,white,8);
+}
+// The 1925 Carlton facade has a limestone two-storey base, eight relatively
+// plain brick floors and a limestone-enriched upper pair. The old photos
+// establish architecture; current branding and exact ornament are unverified.
+function hotelIndigo(m,f){
+ const brick=0x866357,stone=0xc4bdb0,trim=0xd5d0bf,glass=0x536e79,roof=0x81807b;
+ const core=campusClipX(f.ring,-9.12,11.57);
+ m.prism(campusClipX(f.ring,-9.12,16.5),0,4.2,stone);
+ m.prism(core,4.2,3.15,stone);m.prism(core,7.35,32.95,brick);
+ m.prism(core,40.3,.24,roof);
+ // Measured main roof and the higher central exterior roof volume.
+ m.prism(campusClipZ(campusClipX(core,.7,9.8),-11.1,6.5),40.54,4.86,brick);
+ m.prism(campusClipZ(campusClipX(core,.7,9.8),-11.1,6.5),45.4,.27,roof);
+ const panel=(a,b,n,t0,t1,y0,y1,o,col)=>{
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const p=(t,y)=>[a[0]+(b[0]-a[0])*t/len+n[0]*o,y,a[1]+(b[1]-a[1])*t/len+n[1]*o];
+  const A=p(t0,y0),B=p(t1,y0),C=p(t1,y1),D=p(t0,y1);m.faces([A,B,C,A,C,D],col);
+ };
+ edges(core,(a,b,len,n)=>{
+  if(len<3)return;
+  const front=n[0]<-.8,side=Math.abs(n[1])>.85;
+  for(const [y,h] of [[7.05,.30],[7.40,.25],[32.95,.22],[39.7,.34],[40.05,.16]])panel(a,b,n,0,len,y,y+h,.09,trim);
+  // Narrow masonry courses across the actual public stone base.
+  if(m.near)for(let y=.85;y<6.9;y+=.65)panel(a,b,n,0,len,y,y+.035,.045,0x9f998e);
+  const bays=Math.max(1,Math.round(len/(front?3.8:3.7))),pitch=len/bays;
+  for(let i=0;i<bays;i++){
+   const t=(i+.5)*pitch,ww=Math.min(front?1.42:1.24,pitch*.48);
+   if(m.near&&front&&Math.abs((a[1]+(b[1]-a[1])*t/len))<6.0)panel(a,b,n,t-ww*.7,t+ww*.7,33.1,39.4,.035,stone);
+   for(let j=0;j<10;j+=m.near?1:2){
+    const y=8.10+j*3.13;
+    panel(a,b,n,t-ww*.5-.075,t+ww*.5+.075,y-.07,y+1.91,.065,trim);
+    panel(a,b,n,t-ww*.5,t+ww*.5,y,y+1.84,.08,glass);
+    if(m.near){panel(a,b,n,t-.035,t+.035,y,y+1.84,.105,trim);
+     panel(a,b,n,t-ww*.5,t+ww*.5,y+.88,y+.92,.105,trim);}
+   }
+   if(front||side){
+    const x=a[0]+(b[0]-a[0])*t/len+n[0]*.08,z=a[1]+(b[1]-a[1])*t/len+n[1]*.08,rot=Math.atan2(n[0],n[1]);
+    if(front)hillWindow(m,x,z,.55,Math.min(1.9,pitch*.56),3.35,rot,true,trim);
+    if(front||i===0||i===bays-1)panel(a,b,n,t-ww*.5,t+ww*.5,4.8,6.4,.10,glass);
+   }
+  }
+  if(side&&len>12)for(let i=0;i<3;i++){
+   const t=(i+.5)*len/3,x=a[0]+(b[0]-a[0])*t/len+n[0]*.07,z=a[1]+(b[1]-a[1])*t/len+n[1]*.07;
+   hillWindow(m,x,z,.55,1.65,3.35,Math.atan2(n[0],n[1]),true,trim);
+  }
+  if(m.near&&front){
+   for(let y=1;y<7;y+=.7)for(const t of [.17,len-.17])panel(a,b,n,Math.max(0,t-.22),Math.min(len,t+.22),y,y+.5,.12,trim);
+   if(len>10)for(let i=0;i<Math.floor(len/.65);i++){const t=(i+.5)*.65;panel(a,b,n,t,t+.18,39.10,39.58,.12,stone);}
+  }
+ });
+ // Original blue entrance canopy silhouette is separate from the upper
+ // exterior; no false twelve-story extrusion on the entry projection.
+ const canopy=campusClipX(f.ring,-16.5,-9.12);m.prism(canopy,0,.20,stone);
+ m.prism(canopy,3.54,.18,0x2e4c85);
+ // Curved fabric profile atop the open canopy, with no opaque room beneath.
+ const cZ=1.07,r=1.53,segments=m.near?12:6;
+ for(let i=0;i<segments;i++){
+  const v=k=>[cZ+r*Math.cos(k*Math.PI/segments),3.72+.77*Math.sin(k*Math.PI/segments)];
+  const a=v(i),b=v(i+1);m.faces([[-16.45,a[1],a[0]],[-9.11,a[1],a[0]],[-9.11,b[1],b[0]],[-16.45,a[1],a[0]],[-9.11,b[1],b[0]],[-16.45,b[1],b[0]]],0x345d9d);
+  m.faces([[-16.45,3.72,cZ],[-16.45,a[1],a[0]],[-16.45,b[1],b[0]]],0x345d9d);
+ }
+ for(const z of [-.35,2.49])m.box(-16.12,.2,z,.11,3.34,.11,0x585c60);
 }
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
@@ -2075,7 +2138,7 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,westin,marriott,hyatt,capitol};
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

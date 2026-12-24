@@ -422,3 +422,17 @@ test('Georgian Terrace separates the historic curved body and high glazed 1991 a
   const brick=materials.get(0xa79a81);assert(brick.some(y=>Math.abs(y-37.31)<.03)&&brick.some(y=>Math.abs(y-68.20)<.03),'lower historic and higher modern roof masses');
  }
 });
+
+test('Hotel Indigo has a stone base, brick upper facade and open Peachtree canopy',()=>{
+ const b=buildings.get('208355682'),profile=ATLANTA_LANDMARKS[b.id];assert.equal(profile.height,45.67);
+ for(const detail of ['near','far']){
+  const model=createAtlantaLandmark(b,()=>0,{detail});
+  const box=measure(model).box;assert(Math.abs(box.max.y-45.67)<.02);
+  const stone=[],blue=[],brick=[];
+  model.traverse(o=>{if(o.isMesh){const p=o.geometry.attributes.position,hex=o.material.color.getHex(),arr=hex===0xc4bdb0?stone:hex===0x345d9d?blue:hex===0x866357?brick:null;if(arr)for(let i=0;i<p.count;i++)arr.push([p.getX(i),p.getY(i),p.getZ(i)]);}});
+  assert(stone.length&&blue.length&&brick.length);
+  assert(!stone.some(([x,y])=>x<-9.3&&y>.25),'open street canopy is not filled with masonry');
+  assert(blue.every(([x,y])=>x<-9&&y>=3.7&&y<4.6),'awning remains above the public entrance');
+  assert(brick.every(([,y])=>y>=7.3),'stone base remains distinct from brick stories');
+ }
+});
