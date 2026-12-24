@@ -5,6 +5,7 @@ import {elevationSampler} from './atlanta-terrain.js';
 import {addScenery} from './atlanta-scenery.js';
 import {createAtlantaSceneBuilder} from './atlanta-world-renderer.js';
 import {optionalLocalCanopy} from './atlanta-canopy-preview.js';
+import {asphaltTextures,groundTexture} from './world-textures.js';
 const places={varsity:[-189.63,-2517.36],tech:[-685.06,-2587.16],techsquare:[-151.75,-3086.32],ey:[-300.81,-3740.27],google:[-34.68,-4010.56],downtown:[150,400],paideia:[4419.11,-2829.04],ponce:[1990,-2649],emory:[5668,-4513],decatur:[8420.32,-3083.92]};
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
 const elev=elevationSampler(terrain,300);
@@ -15,8 +16,13 @@ scene.add(new THREE.HemisphereLight('#eaf2ff','#65755c',2.35));
 const sun=new THREE.DirectionalLight('#fff2df',2.15);sun.position.set(-5000,7500,-2500);scene.add(sun);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,2,9000),orbit=new OrbitControls(camera,renderer.domElement);orbit.maxDistance=1600;orbit.minDistance=12;orbit.maxPolarAngle=Math.PI*.475;
-const materialCache=new Map();
-const mat=c=>{if(!materialCache.has(c))materialCache.set(c,new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide}));return materialCache.get(c)};
+const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=groundTexture('grass');
+grass.repeat.set(1,1);
+const mat=c=>{if(!materialCache.has(c)){let m;
+ if(['#42474a','#797a76','#636664'].includes(c))m=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});
+ else if(c==='#869578')m=new THREE.MeshStandardMaterial({map:grass,color:'#c9d4c0',roughness:1,side:THREE.DoubleSide});
+ else m=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
+ materialCache.set(c,m);}return materialCache.get(c)};
 let group=new THREE.Group(),generation=0,loadedCenter=null;scene.add(group);
 const draw=()=>renderer.render(scene,camera);
 orbit.addEventListener('change',draw);
@@ -34,5 +40,11 @@ async function loadAt(cx,cz,resetCamera=true){
  document.querySelector('#status').textContent=v.count.toLocaleString()+' buildings · '+v.landmarks+' custom landmarks · '+data.roads.length.toLocaleString()+' mapped road ways · '+sceneryStats.trees.toLocaleString()+' trees nearby';
  window.atlantaNeighborhood={place:[cx,cz],count:v.count,landmarks:v.landmarks,pieces,sceneryStats,dataCounts:{roads:data.roads.length,paths:data.paths.length,controls:data.controls.length}};draw();
 }
-const place=document.querySelector('#place');place.addEventListener('change',()=>loadAt(...places[place.value]));orbit.addEventListener('end',()=>{if(loadedCenter&&Math.hypot(orbit.target.x-loadedCenter[0],orbit.target.z-loadedCenter[1])>360)loadAt(orbit.target.x,orbit.target.z,false)});
+function varsityView(view){
+ const views={street:[-190,-2464,-184,-2482],parking:[-144,-2500,-188,-2502],sign:[-251,-2482,-222,-2488]};
+ const [x,z,tx,tz]=views[view]??views.street;
+ camera.position.set(x,(elev(x,z)??0)+3,z);orbit.target.set(tx,(elev(tx,tz)??0)+4.5,tz);orbit.update();draw();
+}
+const viewPick=document.querySelector('#detailView');viewPick.addEventListener('change',()=>{if(place.value==='varsity'&&viewPick.value!=='orbit')varsityView(viewPick.value);else loadAt(...places[place.value]);});
+const place=document.querySelector('#place');place.addEventListener('change',()=>{viewPick.value='orbit';viewPick.disabled=place.value!=='varsity';loadAt(...places[place.value]);});orbit.addEventListener('end',()=>{if(loadedCenter&&Math.hypot(orbit.target.x-loadedCenter[0],orbit.target.z-loadedCenter[1])>360)loadAt(orbit.target.x,orbit.target.z,false)});
 await loadAt(...places[place.value]);

@@ -9,11 +9,14 @@ import {asphaltTextures,groundTexture} from './world-textures.js';
 import {makeSky} from './sky.js';
 import {optionalLocalCanopy} from './atlanta-canopy-preview.js';
 import modelUrl from './assets/packed-model3-surface-lamps-reviewed.glb?url';
+const places={connector:{x:609.2,z:-217.47,way:'316454382',label:'I-75 / I-85 Downtown Connector'},varsity:{x:-189.63,z:-2517.36,way:'38976991',label:'The Varsity · North Avenue'}};
+const requested=new URLSearchParams(location.search).get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
+const picker=document.querySelector('#startPlace');picker.value=place;picker.addEventListener('change',()=>{location.search='?place='+picker.value});
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
 const canopyPreview=await optionalLocalCanopy();
-const [data,scenery,canopy]=await Promise.all([store.around(609.2,-217.47,1050),sceneryStore.around(609.2,-217.47,1050),canopyPreview?.around(609.2,-217.47,760).catch(()=>[])??[]]);
+const [data,scenery,canopy]=await Promise.all([store.around(startPoint.x,startPoint.z,1050),sceneryStore.around(startPoint.x,startPoint.z,1050),canopyPreview?.around(startPoint.x,startPoint.z,850).catch(()=>[])??[]]);
 const styles=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
-const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,buildings:visualBuildings(data.buildings),terrain,way:'316454382',radius:720,carId:'tesla'});
+const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,buildings:visualBuildings(data.buildings),terrain,way:startPoint.way,radius:720,carId:'tesla'});
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a4bed1');scene.fog=new THREE.FogExp2('#a4bed1',.0017);const sky=makeSky();scene.add(sky);
 scene.add(new THREE.HemisphereLight('#edf4ff','#7a8271',2.2));const sun=new THREE.DirectionalLight('#fff3dc',2.2);sun.position.set(-3500,5500,-1400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);
@@ -44,6 +47,6 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previ
  updateHero();renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
-document.querySelector('#status').textContent='I-75 / I-85 Downtown Connector · manual driving';
+document.querySelector('#status').textContent=startPoint.label+' · manual driving';
 window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,datasets:[store.manifest.version,sceneryStore.manifest.version]};
 requestAnimationFrame(frame);
