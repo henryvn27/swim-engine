@@ -24,3 +24,14 @@ Start on the actual simulated Connector with the ordinary controls. Bring the ca
 Baseline 31 mph (IIHS approach speed); extend to 45, 65 and 80 mph where initial conditions allow meaningful simulation tests. Vary following distance, day/night/rain, marked curves, and CPU load. Use repeated seeds and documented actual trigger speed, distances, scenario completion, impacts, minimum gap, minimum time to contact, AEB, sensor tracking and assistance state. Distinguish a failed fixture (target did not actually maneuver) from a failed controller. Retain failed traces; don't claim avoidance where the physical initial conditions made it impossible.
 
 Development-only entry: `tests/vision-ap2-track-browser.mjs`. Set `SWIM_BROWSER` and run the Vite development server. Configure `TRACK_CASE`, `TRACK_MPH`, `TRACK_GAP`, `TRACK_TIME`, `TRACK_WEATHER`, `TRACK_SEED`, `TRACK_OUT`, and optional `TRACK_VIDEO`. The app's QA hooks are stripped from release builds. 
+
+## Capability scoring
+
+Do not treat a safe disengagement as functional success. Score separately:
+- continued Autosteer and cruise authority, actual lane-center accuracy and distance covered;
+- five-second final speed error versus the intended set speed or measured slower target;
+- a physically completed merge, followed by continued stable driving;
+- recovery to the selected speed after a real lead exits, without false emergency braking;
+- correct final position and completion time for varied parking approaches.
+
+Treat a real collision as a safety failure and a legitimate intervention as separate from a capability pass. A failed setup (the test car never reached speed, or the target never actually moved) is not scored as a passing test.
