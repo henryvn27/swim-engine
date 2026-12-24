@@ -9,6 +9,28 @@ export function measuredLanePose(target){
  const center=y=>ground((at(target.inner,y)+at(target.outer,y))/2,y);let a=null;for(let row=far;row<=near-5&&!a;row+=1)a=center(row);const b=center(near);if(!a||!b||a.z-b.z<1)return null;
  const heading=(a.x-b.x)/(a.z-b.z),offset=b.x-heading*b.z;return Number.isFinite(offset)&&Number.isFinite(heading)&&Math.abs(heading)<.5?{offset,heading,near:b,far:a}:null;
 }
+// At the end of a real crossing, the normal lane detector can already see
+// the target lane as the ego lane while the adjacent-marking tracker rejects
+// its fit. Reassociate only two fresh, actually sampled lines matching the
+// near-centered prior. This neither invents paint nor declares completion:
+// the lane-change pilot still requires radar/sonar consent and centered dwell.
+export function reassociateCenteredTarget({prior,evidence,priorTime,sourceTime,now,direction,reason}={}){
+ if(reason!=='Target boundaries crossed or separated implausibly'||!['left','right'].includes(direction)||prior?.partial||evidence?.status!=='visible'||![priorTime,sourceTime,now,evidence.sourceTime].every(Number.isFinite)||sourceTime<priorTime||sourceTime-priorTime>.15||now<sourceTime||now-sourceTime>.25||Math.abs(evidence.sourceTime-sourceTime)>.001)return null;
+ const oldPose=measuredLanePose(prior),lane=evidence.lane;
+ if(!oldPose||Math.abs(oldPose.offset)>=.35||Math.abs(oldPose.heading)>=.07||!lane?.valid||!(lane.confidence>=.30)||Math.abs(lane.crossTrackNormalized)>.25||Math.abs(lane.headingNormalized)>.12)return null;
+ const right=direction==='right',oldLeft=right?prior.inner:prior.outer,oldRight=right?prior.outer:prior.inner;
+ const fit=(far,near,samples,old)=>{
+  if(![far,near,old?.far,old?.near].every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y))||near.y<=far.y||old.near.y<=old.far.y||!Array.isArray(samples))return null;
+  const supported=samples.filter(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&p.y>=old.far.y&&p.y<=old.near.y).sort((a,b)=>a.y-b.y);
+  if(supported.length<6||supported.at(-1).y-supported[0].y<12)return null;
+  for(const p of supported){const span=at(oldRight,p.y)-at(oldLeft,p.y);if(span<12||Math.abs(p.x-at(old,p.y))>Math.min(6,Math.max(2.5,span*.08)))return null;}
+  const y0=supported[0].y,y1=supported.at(-1).y,line={far,near};
+  return {far:{x:at(line,y0),y:y0},near:{x:at(line,y1),y:y1},samples:supported.map(({x,y})=>({x,y}))};
+ };
+ const left=fit(lane.farLeft,lane.left,lane.leftSamples,oldLeft),r=fit(lane.farRight,lane.right,lane.rightSamples,oldRight);
+ if(!left||!r)return null;const target={available:true,confidence:Math.min(prior.confidence,lane.confidence),inner:right?left:r,outer:right?r:left,reassociated:true};
+ const pose=measuredLanePose(target);return pose&&Math.abs(pose.offset)<.35&&Math.abs(pose.heading)<.07?target:null;
+}
 export function createLaneChangePilot(){
  let active=false,direction=null,started=null,centeredSince=null,lastAt=null,lastSteer=0,gapSince=null,status='Idle',lastFailure=null,lastMeasuredPose=null,lastMeasuredAt=-Infinity;
  function cancel(reason='Take over steering'){active=false;direction=null;started=null;centeredSince=null;lastAt=null;lastSteer=0;gapSince=null;status=reason;}
