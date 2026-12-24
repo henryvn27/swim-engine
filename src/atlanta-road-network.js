@@ -33,8 +33,8 @@ export function buildGradeProfiles(roads,{maxRampGrade=.06}={}){
 }
 // Sample metre-based pieces from OSM nodes, retaining original way and actual
 // links. One shared surface representation is used for renderer and colliders.
-export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5}={}){
- const {offsets,coords}=buildGradeProfiles(roads);
+export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null}={}){
+ const {offsets,coords}=profiles??buildGradeProfiles(roads);
  const pieces=[],tiles=new Map();
  const insert=(piece)=>{
   const idx=pieces.push(piece)-1, v=piece.vertices, xs=[],zs=[];
@@ -45,9 +45,9 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5}={}){
  };
  for(const r of roads){
   if(r.points.length<2)continue;
-  const {width}=laneSpec(r.tags),left=offsetPolyline(r.points,-width/2),right=offsetPolyline(r.points,width/2);
+  const spec=laneSpec(r.tags), {width}=spec,left=offsetPolyline(r.points,-width/2),right=offsetPolyline(r.points,width/2);
   if(left.length!==r.points.length||right.length!==r.points.length)continue;
-  let isTunnel=grade(r.tags).layer<0;
+  let isTunnel=grade(r.tags).layer<0,station=0;
   for(let i=1;i<r.points.length;i++){
    const a=r.points[i-1],b=r.points[i],len=dist(a,b);if(len<.01)continue;
    let ha=elevation(...a),hb=elevation(...b);if(ha==null||hb==null)continue;
@@ -58,8 +58,9 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5}={}){
     const xy=(v,w,u)=>[v[0]+(w[0]-v[0])*u,v[1]+(w[1]-v[1])*u];
     const point=(v,w,u)=>{const p=xy(v,w,u);return [p[0],ha+(hb-ha)*u+.06,p[1]]};
     const l0=point(left[i-1],left[i],f),r0=point(right[i-1],right[i],f),l1=point(left[i-1],left[i],t),r1=point(right[i-1],right[i],t);
-    insert({way:r.osmWay,roadId:r.id,tunnel:isTunnel,vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre:xy(a,b,(f+t)/2),width});
+    insert({way:r.osmWay,roadId:r.id,tunnel:isTunnel,highway:r.tags.highway,spec,station:station+len*f,length:len*(t-f),vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre:xy(a,b,(f+t)/2),width});
    }
+   station+=len;
   }
  }
  function nearby(x,z,radius=128){
