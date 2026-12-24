@@ -42,6 +42,25 @@ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('inspect')==='1
    sim.traffic.push(car);return id;
  };
 
+ // Closed-track targets for repeatable browser-only assurance runs.
+ // These are physical traffic bodies; actor IDs/poses are evaluation-only.
+ const spawnTrackTargets=(specs)=>{
+   if(!visionMode||!loaded||paused||sim.visionTrafficMode!=='empty'||sim.route.id!=='connector'||sim.traffic.length||!Array.isArray(specs)||specs.length<1||specs.length>3)throw Error('Use empty local track');
+   if(specs.some(a=>!Number.isInteger(a.lane)||a.lane<0||a.lane>4||!Number.isFinite(a.gap)||a.gap<20||a.gap>230||!Number.isFinite(a.mph)||a.mph<0||a.mph>100||!['suv','van'].includes(a.type)))throw Error('Invalid track target');
+   return specs.map((a,i)=>{
+     const id=++sim.seq,actor=qaVehicle(id,sim.z+a.gap,a.lane,qaSeeded(sim.seed+311+i));
+     Object.assign(actor,{type:a.type,width:2.04,length:a.type==='van'?4.9:4.8,speed:a.mph/2.237,desired:a.mph/2.237,cooldown:120,decisionTimer:120,emergency:a.mph===0?120:0,change:null});
+     sim.traffic.push(actor);return id;
+   });
+ };
+ const trackTargetAction=({id,action,lane})=>{
+   if(!visionMode||!loaded||paused||sim.visionTrafficMode!=='empty'||sim.route.id!=='connector')throw Error('Use empty local track');
+   const c=sim.traffic.find(a=>a.id===id);if(!c)throw Error('Missing track target');
+   if(action==='brake'){c.emergency=15;c.desired=0;}
+   else if(action==='merge'&&Number.isInteger(lane)&&lane>=0&&lane<=4&&Math.abs(lane-c.lane)===1&&!c.change){c.change={from:c.lane,to:lane,t:-.35,duration:1.9,startX:c.x,qaTrackTarget:true};}
+   else throw Error('Invalid track action');
+ };
+ 
  // Test-only scene construction. Perception never receives this fixture or sim snapshot.
  const sensorScenario=({time,weather,station,gap})=>{
    if(!world.sensorLab?.single||!document.body.classList.contains('ready')||!paused)throw Error('Pause and enable the single-shot camera lab');
@@ -85,7 +104,7 @@ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('inspect')==='1
    previous=current=sim.snapshot();
    world.sensorLab.setActive(false);world.sensorLab.setActive(true);
  };
- window.__swimQA={sensorScenario,sideCameraTrainingFrame,visionPose,spawnRearApproach,visionEvidence:()=>vision?.evidence,visionCameraPause:()=>world.sensorLab.setActive(false),visionSetEnvironment:({time,weather})=>{if(!['day','sunset','night'].includes(time)||!['dry','rain','snow'].includes(weather))throw Error('invalid local QA environment');profile.timeOfDay=time;profile.weather=weather;world.setEnvironment(time,weather);sim.car.wet=weather==='rain';world.needsRender=true;},visionEnvironment:()=>({time:profile.timeOfDay,weather:profile.weather,wet:sim.car.wet,rendererTime:world.dayNight,rendererWeather:world.weather}),visionCommand:()=>({...lastVisionCommand}),safetyReport:()=>visionSafetyResult,summonReport:()=>visionSummonReport,summonCameraObservation:()=>visionSummonCameraObservation,summonCameraFrame:()=>world.sensorLab?.summonFrame,autoparkReport:()=>visionAutoparkReport,parkingCameraEvidence:()=>world.sensorLab?.parkingEvidence(visionTime),frontTrackObservations:()=>world.sensorLab?.leadObservations,sideCameraEvidence:(direction)=>world.sensorLab?.sideEvidence(direction,visionTime),visionCameraBundle:()=>world.sensorLab?.latest(),visionDebugFrame:()=>({frame:world.sensorLab?.latest()?.frames?.find(f=>f.id==='front-main'),prior:visionLaneTrackPrior,target:visionLaneTarget,time:visionLaneTime}),radarReport:()=>visionRadarReport,ultrasonicReport:()=>visionUltrasonicReport,visionEvent:()=>sim.visionEvent,laneChangeClearance:(direction)=>{const f=world.sensorLab?.latest(),target=visionLaneChange?.detectAdjacentLanes(f?.frames?.find(v=>v.id==='front-main'))?.[direction];return {target,front:targetRadarStatus(target,f?.time),side:sideProximity(direction)};},laneChange:()=>({active:visionLaneChange?.pilot.active,status:visionLaneChange?.pilot.status,signal:visionLaneChange?.queue.direction,target:visionLaneTarget,notice:visionLaneNotice,failure:visionLaneChange?.pilot.failure}),cameraHashes:()=>{
+ window.__swimQA={sensorScenario,sideCameraTrainingFrame,visionPose,spawnRearApproach,spawnTrackTargets,trackTargetAction,visionEvidence:()=>vision?.evidence,visionCameraPause:()=>world.sensorLab.setActive(false),visionSetEnvironment:({time,weather})=>{if(!['day','sunset','night'].includes(time)||!['dry','rain','snow'].includes(weather))throw Error('invalid local QA environment');profile.timeOfDay=time;profile.weather=weather;world.setEnvironment(time,weather);sim.car.wet=weather==='rain';world.needsRender=true;},visionEnvironment:()=>({time:profile.timeOfDay,weather:profile.weather,wet:sim.car.wet,rendererTime:world.dayNight,rendererWeather:world.weather}),visionCommand:()=>({...lastVisionCommand}),safetyReport:()=>visionSafetyResult,summonReport:()=>visionSummonReport,summonCameraObservation:()=>visionSummonCameraObservation,summonCameraFrame:()=>world.sensorLab?.summonFrame,autoparkReport:()=>visionAutoparkReport,parkingCameraEvidence:()=>world.sensorLab?.parkingEvidence(visionTime),frontTrackObservations:()=>world.sensorLab?.leadObservations,sideCameraEvidence:(direction)=>world.sensorLab?.sideEvidence(direction,visionTime),visionCameraBundle:()=>world.sensorLab?.latest(),visionDebugFrame:()=>({frame:world.sensorLab?.latest()?.frames?.find(f=>f.id==='front-main'),prior:visionLaneTrackPrior,target:visionLaneTarget,time:visionLaneTime}),radarReport:()=>visionRadarReport,ultrasonicReport:()=>visionUltrasonicReport,visionEvent:()=>sim.visionEvent,laneChangeClearance:(direction)=>{const f=world.sensorLab?.latest(),target=visionLaneChange?.detectAdjacentLanes(f?.frames?.find(v=>v.id==='front-main'))?.[direction];return {target,front:targetRadarStatus(target,f?.time),side:sideProximity(direction)};},laneChange:()=>({active:visionLaneChange?.pilot.active,status:visionLaneChange?.pilot.status,signal:visionLaneChange?.queue.direction,target:visionLaneTarget,notice:visionLaneNotice,failure:visionLaneChange?.pilot.failure}),cameraHashes:()=>{
   const atlas=world.sensorLab?.atlas;if(!atlas)throw Error('No GPU camera atlas');
   const px=new Uint8Array(atlas.width*atlas.height*4);
   return atlas.tiles.map(t=>{world.renderer.readRenderTargetPixels(atlas.target,t.x,t.y,atlas.width,atlas.height,px);let h=0;for(let i=0;i<px.length;i+=79)h=(Math.imul(h,31)+px[i])|0;return h;});

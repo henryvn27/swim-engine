@@ -175,8 +175,9 @@ export function stepTraffic(cars,dt,player=null,road=null){
   c.playerThreat=playerThreat;
   if(c.change){
    const candidate=safeGap(c,surroundings,c.change.to);
-   if(c.change.t<0&&!candidate.safe){c.change=null;c.cooldown=1.6;c.signalTail=0;}
-   else if(!c.change.returning&&c.change.t>=0&&c.change.t<c.change.duration*.5&&!candidate.safe){c.change={from:c.lane,to:c.lane,t:0,duration:1.45,startX:c.x,returning:true};c.cooldown=2.3;c.signalTail=0;}
+   const controlledTestTarget=import.meta.env?.DEV===true&&c.change.qaTrackTarget===true;
+   if(!controlledTestTarget&&c.change.t<0&&!candidate.safe){c.change=null;c.cooldown=1.6;c.signalTail=0;}
+   else if(!controlledTestTarget&&!c.change.returning&&c.change.t>=0&&c.change.t<c.change.duration*.5&&!candidate.safe){c.change={from:c.lane,to:c.lane,t:0,duration:1.45,startX:c.x,returning:true};c.cooldown=2.3;c.signalTail=0;}
    // Once laterally committed, use actual path overlap only. A second
    // siren/signaling plan in the destination is not an invisible blocker.
    else if(c.change.t>=0&&!c.change.returning){
