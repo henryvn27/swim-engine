@@ -1,5 +1,6 @@
+import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
 import {regradeHillServicePieces} from './atlanta-hill-service.js';
-import {createAdaptiveGround,adaptiveGroundMesh} from './atlanta-site-ground.js';
+import {createAdaptiveGround,adaptiveGroundMesh,siteGridIntersects} from './atlanta-site-ground.js';
 import {prepareGroundIndex,meshHeightNear} from './atlanta-physical-region.js';
 import {mergeSurfaceTriangles} from './atlanta-road-network.js';
 import {HILL_APPROACH_POINTS} from './atlanta-hill-scale.js';
@@ -35,7 +36,7 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
  latestPieces=pieces;
- if(!prebuilt&&siteGrid&&cx+1000>siteGrid.x0&&cx-1000<siteGrid.x0+(siteGrid.width-1)*siteGrid.spacing&&cz+1000>siteGrid.z0&&cz-1000<siteGrid.z0+(siteGrid.height-1)*siteGrid.spacing){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
+ if(!prebuilt&&[siteGrid,STADIUM_FIELD_GROUND].some(g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000))){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,siteGrids:[STADIUM_FIELD_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
 let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  const bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);yield;

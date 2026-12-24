@@ -50,10 +50,15 @@ function triangleSample(at,x0,z0,spacing,x,z){
  const a=at(x1,z1),b=at(x1+spacing,z1),c=at(x1,z1+spacing),d=at(x1+spacing,z1+spacing);
  return u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
 }
-export function createAdaptiveGround({baseGroundAt,cx,cz,radius,spacing=10,siteGrid=null,roadSurfaceAt=null}){
+export const siteGridIntersects=(g,x0,z0,x1,z1)=>!!g&&x1>g.x0&&x0<g.x0+(g.width-1)*g.spacing&&z1>g.z0&&z0<g.z0+(g.height-1)*g.spacing;
+export function createAdaptiveGround({baseGroundAt,cx,cz,radius,spacing=10,siteGrid=null,siteGrids=[],roadSurfaceAt=null}){
  const x0=cx-radius,z0=cz-radius,coarse=(x,z)=>triangleSample(baseGroundAt,x0,z0,spacing,x,z);
- const fineSpacing=spacing/Math.max(1,Math.round(spacing/2)),refined=(x,z)=>!!siteGrid&&x+spacing>siteGrid.x0&&x<siteGrid.x0+(siteGrid.width-1)*siteGrid.spacing&&z+spacing>siteGrid.z0&&z<siteGrid.z0+(siteGrid.height-1)*siteGrid.spacing;
- const site=siteGrid?createSiteGround({grid:siteGrid,baseGroundAt:coarse,roadSurfaceAt}):coarse;
+ const grids=[siteGrid,...siteGrids].filter(g=>siteGridIntersects(g,x0,z0,cx+radius,cz+radius));
+ const fineSpacing=spacing/Math.max(1,Math.round(spacing/2)),refined=(x,z)=>grids.some(g=>siteGridIntersects(g,x,z,x+spacing,z+spacing));
+ const samplers=grids.map(grid=>({grid,at:createSiteGround({grid,baseGroundAt:coarse,roadSurfaceAt})}));
+ // Geographically separate measured patches share the very same coarse
+ // terrain. Overlap, if any, deterministically prefers the original patch.
+ const site=samplers.length===1?samplers[0].at:(x,z)=>samplers.find(({grid:g})=>x>=g.x0&&x<=g.x0+(g.width-1)*g.spacing&&z>=g.z0&&z<=g.z0+(g.height-1)*g.spacing)?.at(x,z)??coarse(x,z);
  // Sample each fine grid node once; a road crossing may query indexed triangles.
  const cache=new Map(),fine=(x,z)=>{const key=Math.round(x*10000)+','+Math.round(z*10000);if(cache.has(key))return cache.get(key);const y=site(x,z);cache.set(key,y);return y;};
  const groundAt=(x,z)=>{const x1=x0+Math.floor((x-x0)/spacing)*spacing,z1=z0+Math.floor((z-z0)/spacing)*spacing;return refined(x1,z1)?triangleSample(fine,x1,z1,fineSpacing,x,z):coarse(x,z);};

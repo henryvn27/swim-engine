@@ -1,7 +1,8 @@
+import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
 import {regradeHillServicePieces} from './atlanta-hill-service.js';
 import {regradeHillPromenadePieces} from './atlanta-hill-promenade.js';
 import {ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
-import {createAdaptiveGround,adaptiveGroundMesh} from './atlanta-site-ground.js';
+import {createAdaptiveGround,adaptiveGroundMesh,siteGridIntersects} from './atlanta-site-ground.js';
 import {meshHeightNear} from './atlanta-physical-region.js';
 import {prepareGroundIndex,splitColliderMesh} from './atlanta-physical-region.js';
 import {buildRoadSurfaces,buildGradeProfiles,mergeSurfaceTriangles} from './atlanta-road-network.js';
@@ -30,8 +31,8 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
 const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
- const site=terrain.hillGrid,within=site&&cx+radius>site.x0&&cx-radius<site.x0+(site.width-1)*site.spacing&&cz+radius>site.z0&&cz-radius<site.z0+(site.height-1)*site.spacing;
- const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
+ const site=terrain.hillGrid,within=[site,STADIUM_FIELD_GROUND].some(g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius));
+ const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,siteGrids:[STADIUM_FIELD_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
  let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
  if(adaptive)land=createPavementTerrainClipper(sidewalks)(land);
