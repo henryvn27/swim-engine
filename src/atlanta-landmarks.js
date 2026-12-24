@@ -706,6 +706,8 @@ function lyman(m,f){
  const r=f.ring,z=17.48; m.prism(r,0,1.35,0x9b8874);m.prism(r,1.35,8.8,hillBrick);band(m,r,1.3,hillStone,.25);
  band(m,r,9.88,hillWhite,.44);band(m,r,10.2,0xb9b5a9,.36);
  hillHip(m,0,10.1,22.0,14.0,10.32,2.2,0x666865);hillHip(m,.15,-7.0,13.5,20.4,10.32,2.12,0x666865);
+ // County overhead shows four pale transverse rooftop equipment units on the rear stem.
+ if(m.near) for(let j=0;j<4;j++)m.box(.9,11.8,-12.2+j*2.7,4.3,.32,1.23,0xd7d7cb);
  hillMasonry(m,r,1.45,9.55,{front:(a,b,n)=>n[1]>.97&&a[1]>16&&b[1]>16,levels:2,step:2.8,arched:true});
  // Five-bay Greek Revival facade documented in preservation photographs.
  for(let i=-2;i<=2;i++){let x=i*4.05;for(let j=0;j<2;j++){if(i===0&&j===0)continue;
