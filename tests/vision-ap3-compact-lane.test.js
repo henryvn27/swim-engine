@@ -42,3 +42,33 @@ test('native narrow observations recover real dash support lost during rectifica
  const blank={...args,bundle:{...d.bundle,frames:d.bundle.frames.map(f=>f.id==='front-narrow'?{...f,rgba:new Uint8Array(f.rgba.length)}:f)}};assert(!createAP3TargetTracker()(blank).compactOverlap);
  assert.equal(observeCrossingExterior({...d.radar,returns:[...d.radar.returns,{bearingDeg:.25,rangeM:15,rangeRateMps:-d.controller.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)},target,radarArgs).status,'unresolved');
 });
+test('independent raw main and narrow white paint correct a low-confidence diverging inner fit without fabricated samples',()=>{
+ const d=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-parallel-paint.json.gz',import.meta.url))));
+ const args={bundle:d.bundle,prior:d.prior,primary:d.target,lastFullTime:d.controller.time-d.controller.lastPoseAge,now:d.controller.time};
+ const target=createAP3TargetTracker()(args);assert(target.compactOverlap&&target.sensorId==='front-narrow'&&target.mainSamples);
+ assert(target.mainSamples.inner.length>=12&&target.sourceSamples.inner.length>=7);
+ const metric=compactGroundLane(target);assert(metric.width.near>3.7&&metric.width.far<3.9);
+ const r={direction:'right',speed:d.controller.speed,now:d.controller.time,sourceTime:d.sourceTime,widthObservation:d.widthObservation};
+ assert.equal(observeCrossingExterior(d.radar,target,r).status,'caution');
+ for(const id of ['front-main','front-narrow']){
+  const blank={...args,bundle:{...d.bundle,frames:d.bundle.frames.map(f=>f.id===id?{...f,rgba:new Uint8Array(f.rgba.length)}:f)}};
+  assert(!createAP3TargetTracker()(blank).compactOverlap);
+ }
+ assert.equal(observeCrossingExterior({...d.radar,returns:[...d.radar.returns,{bearingDeg:.25,rangeM:12,rangeRateMps:-d.controller.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)},target,r).status,'unresolved');
+});
+test('actual overlapping main and narrow depth samples recover both dashed boundaries and roadside radar association',()=>{
+ const d=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-dash-extended.json.gz',import.meta.url))));
+ const args={bundle:d.bundle,primary:d.target,prior:d.prior,lastFullTime:d.controller.time-d.controller.lastPoseAge,now:d.controller.time};
+ const target=createAP3TargetTracker()(args),pose=measuredLanePose(target);
+ assert(target.available&&!target.partial&&target.sensorId==='front-narrow'&&target.mainSamples);
+ assert(pose&&Math.abs(pose.offset-1.10)<.15&&Math.abs(pose.heading+.12)<.03);
+ assert(target.outer.samples.length>=30&&target.inner.samples.length>=25);
+ const r={direction:'right',speed:d.controller.speed,now:d.controller.time,sourceTime:d.sourceTime,widthObservation:d.widthObservation};
+ assert.equal(observeCrossingExterior(d.radar,target,r).status,'caution');
+ for(const id of ['front-main','front-narrow']){
+  const blank={...args,bundle:{...d.bundle,frames:d.bundle.frames.map(f=>f.id===id?{...f,rgba:new Uint8Array(f.rgba.length)}:f)}};
+  assert(!createAP3TargetTracker()(blank).mainSamples,'missing independent evidence must not be promoted');
+ }
+ const hazard={...d.radar,returns:[...d.radar.returns,{bearingDeg:-6,rangeM:12,rangeRateMps:-d.controller.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)};
+ assert.equal(observeCrossingExterior(hazard,target,r).status,'unresolved');
+});

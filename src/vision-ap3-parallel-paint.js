@@ -1,0 +1,60 @@
+// AP3-only synchronized RGB association. A drifting inner fit can attach
+// itself to a glint in a dashed gap. Search for actually observed white
+// paint within a plausible metric lane-width band relative to independently
+// visible outer paint. Require evidence from both physical cameras; output
+// only observed pixel samples, never a fabricated missing marking.
+import {AP2_MAIN,AP2_NARROW,pixelGround,groundPixel} from './vision-ap2-fusion.js';
+import {pixelsByRow} from './vision-ap1-adjacent-lanes.js';
+import {compactGroundLane} from './vision-ap3-compact-lane.js';
+import {measuredLaneWidth,measuredLanePose} from './vision-ap1-lane-change.js';
+const at=(l,y)=>l.far.x+(l.near.x-l.far.x)*(y-l.far.y)/(l.near.y-l.far.y);
+const fit=q=>{const y=q.reduce((a,p)=>a+p.y,0)/q.length,x=q.reduce((a,p)=>a+p.x,0)/q.length,den=q.reduce((a,p)=>a+(p.y-y)**2,0);if(!den)return null;const m=q.reduce((a,p)=>a+(p.y-y)*(p.x-x),0)/den,c=x-m*y;return {far:{x:m*q[0].y+c,y:q[0].y},near:{x:m*q.at(-1).y+c,y:q.at(-1).y},samples:q};};
+const median=xs=>[...xs].sort((a,b)=>a-b)[Math.floor(xs.length/2)];
+export function recoverParallelPaint(bundle,primary,prior){
+ if(!primary?.available||primary.partial&&primary.partial!=='inner'||!primary.outer?.samples||!prior?.inner||!prior?.outer)return null;
+ const main=bundle.frames?.find(f=>f.id==='front-main'),narrow=bundle.frames?.find(f=>f.id==='front-narrow');
+ if(!main||!narrow||[main,narrow].some(f=>f.width!==320||f.height!==180||f.rgba?.length!==320*180*4))return null;
+ const outer=primary.outer,n=pixelGround(outer.near,AP2_MAIN),f=pixelGround(outer.far,AP2_MAIN);
+ if(!n||!f||n.z>10||f.z-n.z<15)return null;
+ const slope=(f.x-n.x)/(f.z-n.z),line=z=>n.x+slope*(z-n.z),sign=Math.sign(at(prior.outer,110)-at(prior.inner,110));
+ if(!sign||Math.abs(slope)>.25||outer.samples.length<15||outer.samples.some(p=>{const g=pixelGround(p,AP2_MAIN);return !g||Math.abs(g.x-line(g.z))>.15;}))return null;
+ const hits=(raw,optics,maxDepth=f.z)=>pixelsByRow(raw,true,true).rows.flatMap(r=>r.hits).filter(p=>p.color==='white').map(p=>({p,g:pixelGround(p,optics)})).filter(v=>v.g&&v.g.z>=n.z-3&&v.g.z<=maxDepth).map(v=>({...v,w:sign*(line(v.g.z)-v.g.x)}));
+ const a=hits(main,AP2_MAIN),b=hits(narrow,AP2_NARROW),near=a.filter(v=>v.w>=3.35&&v.w<=4.2),far=b.filter(v=>v.g.z>=n.z&&v.w>=3.35&&v.w<=4.2),narrowOuter=b.filter(v=>v.g.z>=n.z&&Math.abs(v.w)<.15);
+ if(near.length<12||far.length<7||narrowOuter.length<12||Math.max(...narrowOuter.map(v=>v.g.z))-Math.min(...narrowOuter.map(v=>v.g.z))<8)return null;
+ // Association uses measured widths, not an assumed lane-center position.
+ // Refuse inconsistent or competing clusters across the two native cameras.
+ const am=median(near.map(v=>v.w)),bm=median(far.map(v=>v.w));
+ if(Math.abs(am-bm)>.18||near.some(v=>Math.abs(v.w-am)>.20)||far.some(v=>Math.abs(v.w-bm)>.20))return null;
+ const combined=[...near.map(v=>v.p),...far.map(v=>groundPixel(v.g,AP2_MAIN))].filter(p=>p&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180).sort((a,b)=>a.y-b.y);
+ if(combined.length<19||combined.at(-1).y-combined[0].y<18)return null;
+ const inner=fit(combined);if(!inner)return null;
+ const confidence=Math.min(.90,1-Math.max(...near.map(v=>Math.abs(v.w-am)),...far.map(v=>Math.abs(v.w-bm)),Math.abs(am-bm))/.5);
+ const target={available:true,confidence,inner,outer,compactOverlap:true,sensorId:'front-narrow',sourceSamples:{inner:far.map(v=>v.p),outer:narrowOuter.map(v=>v.p)},mainSamples:{inner:near.map(v=>v.p),outer:outer.samples}};
+ if(compactGroundLane(target))return target;
+ // During a longer observed dash, use both cameras' real farther samples
+ // rather than a prior extrapolation. This is separate from short compact
+ // overlap: both marked edges must have near/mid-depth support and their
+ // additional observed points must independently agree on the road.
+ if(primary.partial!=='inner'||primary.observedOuterConfidence<.60)return null;
+ const cap=Math.min(45,f.z+20),ea=hits(main,AP2_MAIN,cap),eb=hits(narrow,AP2_NARROW,cap);
+ const innerHits=vs=>vs.filter(v=>v.w>=3.35&&v.w<=4.2);
+ const outerHits=vs=>vs.filter(v=>v.g.z>=n.z&&Math.abs(v.w)<.15);
+ const ai=innerHits(ea),bi=innerHits(eb),ao=outerHits(ea),bo=outerHits(eb);
+ const depth=v=>Math.max(...v.map(p=>p.g.z));
+ if(ai.length<14||bi.length<14||ao.length<18||bo.length<18||
+    [ai,bi,ao,bo].some(v=>depth(v)<f.z+8)||
+    ai.some(v=>Math.abs(v.w-am)>.32)||bi.some(v=>Math.abs(v.w-bm)>.32))return null;
+ const combine=(a,b)=>[...a.map(v=>v.p),...b.map(v=>groundPixel(v.g,AP2_MAIN))].filter(p=>p&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180).sort((a,b)=>a.y-b.y);
+ const i=fit(combine(ai,bi)),o=fit(combine(ao,bo));
+ if(!i||!o)return null;
+ const consistent=m=>{
+  const a=pixelGround(m.near,AP2_MAIN),b=pixelGround(m.far,AP2_MAIN);
+  if(!a||!b||b.z-a.z<12)return false;
+  const slope=(b.x-a.x)/(b.z-a.z);
+  return Math.abs(slope)<=.25&&m.samples.every(p=>{const g=pixelGround(p,AP2_MAIN);return g&&Math.abs(g.x-a.x-slope*(g.z-a.z))<=.20;});
+ };
+ if(!consistent(i)||!consistent(o))return null;
+ const result={available:true,confidence,inner:i,outer:o,sensorId:'front-narrow',sourceSamples:{inner:bi.map(v=>v.p),outer:bo.map(v=>v.p)},mainSamples:{inner:ai.map(v=>v.p),outer:ao.map(v=>v.p)}};
+ const width=measuredLaneWidth(result),pose=measuredLanePose(result),old=measuredLanePose(prior);
+ return width&&Math.min(width.near,width.far)>=3.45&&Math.max(width.near,width.far)<=4.2&&Math.abs(width.near-width.far)<=.25&&pose&&old&&Math.abs(pose.offset-old.offset)<=.5&&Math.abs(pose.heading-old.heading)<=.10?result:null;
+}

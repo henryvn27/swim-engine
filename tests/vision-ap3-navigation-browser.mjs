@@ -31,7 +31,7 @@ try{
   await p.waitForTimeout(100);
  }
  await p.screenshot({path:out+'/final.png'});const last=trace.at(-1);fs.writeFileSync(out+'/trace.json',JSON.stringify({trace,errors},null,2));
- if(!complete){const failure=await p.evaluate(()=>{const q=window.__swimQA,f=q.ap1Failure,b=q.visionCameraBundle();return {laneChange:f?{...f,frame:f.frame?{...f.frame,rgba:Array.from(f.frame.rgba??[])}:null,bundle:f.bundle?{time:f.bundle.time,frames:f.bundle.frames.map(f=>({...f,rgba:Array.from(f.rgba??[])}))}:null}:null,radar:q.radarReport(),evidence:q.visionEvidence(),ego:q.egoSensor(),command:q.visionCommand(),bundle:b?{time:b.time,frames:b.frames.map(f=>({...f,rgba:Array.from(f.rgba??[])}))}:null};});fs.writeFileSync(out+'/failure.json',JSON.stringify(failure));}
+ if(!complete){const failure=await p.evaluate(()=>{const q=window.__swimQA,f=q.ap1Failure,b=q.visionCameraBundle();return {laneChange:f?{...f,frame:f.frame?{...f.frame,rgba:Array.from(f.frame.rgba??[])}:null,bundle:f.bundle?{time:f.bundle.time,frames:f.bundle.frames.map(f=>({...f,rgba:Array.from(f.rgba??[])}))}:null}:null,radar:q.radarReport(),ultrasonic:q.ultrasonicReport(),evidence:q.visionEvidence(),ego:q.egoSensor(),command:q.visionCommand(),bundle:b?{time:b.time,frames:b.frames.map(f=>({...f,rgba:Array.from(f.rgba??[])}))}:null};});fs.writeFileSync(out+'/failure.json',JSON.stringify(failure));}
  console.log(JSON.stringify({last,errors,sawSignal,sawActive,complete,confirmed,completedMerges,full}));
  await p.close();assert.deepEqual(errors,[]);assert(sawSignal&&sawActive&&complete&&(!full||completedMerges>=Number(process.env.SWIM_EXPECT_MERGES||2))&&last.impacts===0&&last.as==='true'&&last.cc==='true','confirmed route must actually merge and drive the interchange');
 }finally{await b.close();}

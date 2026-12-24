@@ -80,7 +80,13 @@ export function createLaneChangePilot({allowSlowCrossing=false,minimumEntryMph=3
   // speed, but both observed target lines still bracket the vehicle.
   const observedCautiousCentering=allowSlowCrossing&&!!pose&&!target.partial&&speed*MPH>=15&&Math.abs(pose.offset)<1.15&&Math.abs(pose.heading)<.18&&side==='no-return'&&front==='caution'&&['Distant unconfirmed return','Distant closing echo'].includes(frontReason)&&Number.isFinite(frontEvidence?.time)&&frontEvidence.time<=time&&time-frontEvidence.time<=.25&&Number.isFinite(sourceTime)&&sourceTime<=time&&time-sourceTime<=.25;
   const ap3ExteriorCentering=entry===22&&!!pose&&(!target.partial||target.corroboratingId)&&speed*MPH>=15&&Math.abs(pose.offset)<3&&Math.abs(pose.heading)<(target.partial?.12:.18)&&side==='no-return'&&front==='caution'&&frontReason==='Observed target exterior · restrained crossing'&&Number.isFinite(frontEvidence?.time)&&frontEvidence.time<=time&&time-frontEvidence.time<=.25&&Number.isFinite(sourceTime)&&sourceTime<=time&&time-sourceTime<=.25;
-  const speedEligible=speed*MPH>=25||centerAtLowSpeed||observedSlowCrossing||observedCautiousCentering||ap3ExteriorCentering;
+  // Existing AP3 active-crossing lower admission floor is 22 mph.
+  // A corroborated short missing shared dash must not suddenly revoke a
+  // clear, near-centered crossing because commanded braking dips
+  // fractionally below 25. Require real fresh independent outside support,
+  // recent full pose, and a fresh explicit clear radar/side observation.
+  const ap3SlowCorroborated=entry===22&&!!pose&&target.partial==='inner'&&['front-wide','front-narrow'].includes(target.corroboratingId)&&target.observedOuterConfidence>=.60&&time-lastMeasuredAt<=.25&&speed*MPH>=22&&Math.abs(pose.offset)<1.5&&Math.abs(pose.heading)<.12&&side==='no-return'&&front==='clear'&&Number.isFinite(frontEvidence?.time)&&frontEvidence.time<=time&&time-frontEvidence.time<=.25&&Number.isFinite(sourceTime)&&sourceTime<=time&&time-sourceTime<=.25;
+  const speedEligible=ap3SlowCorroborated||speed*MPH>=25||centerAtLowSpeed||observedSlowCrossing||observedCautiousCentering||ap3ExteriorCentering;
   const fresh=Number.isFinite(time)&&Number.isFinite(sourceTime)&&time-sourceTime<=.25&&speedEligible&&speed*MPH<=90&&side==='no-return'&&front!=='occupied';
   const freshGap=fresh&&target?.available===false&&(target.reason?.includes('Target marking lacks fresh support')||target.reason==='Target line supports do not overlap');
   // The AP3 simulator already admits a fully observed maneuver at 22 mph.

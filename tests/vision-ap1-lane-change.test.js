@@ -144,3 +144,16 @@ test('AP3 only: independently classified exterior radar supports a fully observe
  }
  const ap2=createLaneChangePilot({allowSlowCrossing:true});assert(ap2.request(good));assert(ap2.update(sample).takeover);
 });
+test('AP3 may finish an already authorized near-centered partial crossing below 25 only with fresh independently corroborated paint and clear radar',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-slow-clear-partial.json',import.meta.url)));
+ const sample={...d,time:1.2,sourceTime:1.16,frontEvidence:{...d.frontEvidence,time:1.16}};
+ const pilot=()=>createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});
+ const p=pilot();assert(p.request(good));assert(p.update(sample).active);
+ for(const patch of [{target:{...d.target,corroboratingId:null}},{side:'occupied'},{front:'occupied'},{sourceTime:.8},{speed:8},{frontEvidence:{...sample.frontEvidence,time:.8}}]){
+  const q=pilot();assert(q.request(good));assert(q.update({...sample,...patch}).takeover);
+ }
+ const q=pilot();assert(q.request(good));assert(q.update({...sample,time:1.3,sourceTime:1.27,frontEvidence:{...sample.frontEvidence,time:1.28}}).takeover,'last full pose is too old');
+ const ap2=createLaneChangePilot({allowSlowCrossing:true});assert(ap2.request(good));assert(ap2.update(sample).takeover);
+ assert(!pilot().request({...good,target:d.target}));
+});

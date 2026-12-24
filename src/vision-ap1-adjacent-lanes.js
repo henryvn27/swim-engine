@@ -10,7 +10,7 @@ const bothUnavailable=reason=>({left:unavailable(reason),right:unavailable(reaso
 const at=(a,b,y)=>a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);
 const validPoint=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
 
-function pixelsByRow({rgba,width,height},dense=false,suppressRainStreaks=false){
+export function pixelsByRow({rgba,width,height},dense=false,suppressRainStreaks=false){
  const step=dense?Math.max(1,Math.round(height/180)):Math.max(2,Math.round(height/90)),shoulder=Math.max(4,Math.round(width*.018));
  const minY=Math.round(height*.39),maxY=Math.round(height*.97),rows=[];
  const lum=(x,y)=>{const i=(y*width+x)*4;return .2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2];};

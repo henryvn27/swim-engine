@@ -2,6 +2,7 @@
 // target boundary using synchronized independent forward camera pixels.
 // The prior is only a track association gate; it never supplies paint.
 import {AP2_MAIN,AP2_WIDE,AP2_NARROW,createWideRectifier,pixelGround,groundPixel} from './vision-ap2-fusion.js';
+import {recoverParallelPaint} from './vision-ap3-parallel-paint.js';
 import {compactGroundLane} from './vision-ap3-compact-lane.js';
 import {trackTargetLane} from './vision-ap1-adjacent-lanes.js';
 import {measuredLanePose,measuredLaneWidth} from './vision-ap1-lane-change.js';
@@ -37,10 +38,18 @@ export function createAP3TargetTracker(){
  const cameras=[['front-wide',AP2_WIDE],['front-narrow',AP2_NARROW]].map(([id,optics])=>({id,optics,rectify:createWideRectifier(AP2_MAIN,optics)}));
  return ({bundle,primary,prior,lastFullTime,now})=>{
   const invalidPose=!!primary?.available&&!measuredLanePose(primary);
-  if(primary?.available&&!primary.partial&&!invalidPose)return primary;
+  if(primary?.available&&!primary.partial&&!invalidPose){
+   const w=measuredLaneWidth(primary),suspect=w&&(Math.min(w.near,w.far)<3.30||Math.abs(w.near-w.far)>.38);
+   if(suspect&&bundle&&Number.isFinite(bundle.time)&&Number.isFinite(now)&&now>=bundle.time&&now-bundle.time<=.25&&Number.isFinite(lastFullTime)&&bundle.time>=lastFullTime&&bundle.time-lastFullTime<=.75){
+    const old=measuredLanePose(prior),recovered=recoverParallelPaint(bundle,primary,prior),pose=measuredLanePose(recovered);
+    if(old&&pose&&Math.abs(pose.offset-old.offset)<=.5&&Math.abs(pose.heading-old.heading)<=.10)return recovered;
+   }
+   return primary;
+  }
   if(!bundle||!Number.isFinite(now)||!Number.isFinite(bundle.time)||now-bundle.time<0||now-bundle.time>.25||!Number.isFinite(lastFullTime)||bundle.time-lastFullTime<0||bundle.time-lastFullTime>.75)return primary;
   const old=measuredLanePose(prior);if(!old)return primary;
   if(invalidPose&&!primary.partial&&compactGroundLane(primary))return {...primary,compactOverlap:true};
+  if(primary?.partial==='inner'){const recovered=recoverParallelPaint(bundle,primary,prior),pose=measuredLanePose(recovered);if(pose&&Math.abs(pose.offset-old.offset)<=.5&&Math.abs(pose.heading-old.heading)<=.10)return recovered;}
   const alternatives=[];
   for(const {id,optics,rectify} of bundle.time-lastFullTime<=.5?cameras:[]){
    const raw=bundle.frames?.find(f=>f.id===id),frame=rectify(raw);if(!frame)continue;
