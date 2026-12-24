@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+// First real-time lighting upgrade, shared by both Atlanta views. The
+// geometry, colliders and sensor/traffic state are deliberately untouched.
+export function atlantaRenderedLighting(requested){return requested==='rendered';}
+export function configureAtlantaRenderer(renderer,sun,hemi,{enabled=false,drive=false,mobile=false}={}){
+ if(!enabled)return;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1.14;
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ hemi.color.set(0xe7f0ff);hemi.groundColor.set(0x79866d);hemi.intensity=1.30;
+ sun.color.set(0xffedcc);sun.intensity=2.85;sun.castShadow=true;
+ const size=mobile?1024:drive?2048:4096,extent=drive?90:470;
+ sun.shadow.mapSize.set(size,size);
+ Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:1,far:drive?360:1800});
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=drive?.12:.35;sun.shadow.bias=-.0003;sun.shadow.radius=2;
+ // Neighborhood geometry and sun are static within a district; orbit cameras
+ // don't trigger re-rendering the world's shadow maps.
+ renderer.shadowMap.autoUpdate=drive;
+ renderer.shadowMap.needsUpdate=true;
+}
+export function aimAtlantaSun(sun,x,y,z,{drive=false}={}){
+ sun.target.position.set(x,y,z);
+ sun.position.set(x-(drive?96:440),y+(drive?145:640),z-(drive?65:310));sun.target.updateMatrixWorld();
+}
+// Receivers are existing geometry. Only known opaque buildings, trees
+// and structure meshes cast; never the road paint or the LED ad face.
+export function atlantaApplyStaticShadows(group,{enabled=false}={}){
+ if(!enabled)return;
+ group.traverse(o=>{
+  if(!o.isMesh)return;
+  o.receiveShadow=true;
+  if(o.userData.atlantaBuilding||o.userData.atlantaStructure||o.name.startsWith('tree-trunks-')||o.name.startsWith('tree-branches-')||o.name.startsWith('tree-crowns-'))o.castShadow=!o.userData.billboardSurface;
+  // Model batches may be descendants of a named landmark; this includes
+  // building wall meshes but excludes transparent and emissive artwork.
+  for(let p=o.parent;p&&p!==group;p=p.parent)if(p.userData.landmark){if(!o.userData.billboardSurface&&o.material?.transparent!==true)o.castShadow=true;break;}
+  if(o.castShadow&&!o.name.startsWith('tree-')&&o.material&&!Array.isArray(o.material))o.material.shadowSide=THREE.BackSide;
+ });
+}

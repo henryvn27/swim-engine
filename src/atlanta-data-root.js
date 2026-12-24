@@ -10,5 +10,5 @@ export function atlantaDataPaths(root){
  const url=new URL(root);
  if(!url.pathname.endsWith('/')||url.search||url.hash||!['http:','https:'].includes(url.protocol))throw Error('Invalid Atlanta data root');
  const path=relative=>new URL(relative,url).href;
- return Object.freeze({world:path('atlanta-world-v2'),scenery:path('atlanta-scenery-v1'),terrain:path('atlanta-data/terrain.json'),hill:path('atlanta-data/hill-lidar-ground-v1.json'),relations:path('atlanta-world-v2/relations.json.gz'),canopy:path('atlanta-canopy-preview-2023'),campus:path('atlanta-campus-trees-local')});
+ return Object.freeze({world:path('atlanta-world-v2'),places:path('atlanta-places-v2'),scenery:path('atlanta-scenery-v1'),terrain:path('atlanta-data/terrain.json'),hill:path('atlanta-data/hill-lidar-ground-v1.json'),relations:path('atlanta-world-v2/relations.json.gz'),canopy:path('atlanta-canopy-preview-2023'),campus:path('atlanta-campus-trees-local')});
 }

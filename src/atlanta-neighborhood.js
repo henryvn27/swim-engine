@@ -1,3 +1,5 @@
+import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows} from './atlanta-render-quality.js';
+import {prepareAtlantaBillboardAds} from './atlanta-billboard-ads.js';
 import {makeAtlantaCinematicLight} from './atlanta-cinematic-light.js';
 import {atlantaTurfTexture,shadeTurf,turfColors} from './atlanta-ground-material.js';
 import * as THREE from 'three';
@@ -11,6 +13,7 @@ import {optionalCampusTrees} from './atlanta-campus-trees.js';
 import {siteAdjustedElevation} from './atlanta-site-grades.js';
 import {asphaltTextures,groundTexture} from './world-textures.js';
 const places={varsity:[-189.63,-2517.36],tech:[-685.06,-2587.16],techsquare:[-151.75,-3086.32],ey:[-300.81,-3740.27],google:[-34.68,-4010.56],downtown:[150,400],paideia:[4419.11,-2829.04],ponce:[1990,-2649],emory:[5668,-4513],decatur:[8420.32,-3083.92]};
+await prepareAtlantaBillboardAds();
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
 const rawElev=elevationSampler(terrain,300),elev=siteAdjustedElevation(rawElev);
 const siteGrid=await fetch('/atlanta-data/hill-lidar-ground-v1.json').then(r=>r.ok?r.json():null).catch(()=>null);
@@ -20,15 +23,16 @@ if(canopyPreview)document.querySelector('.foot').insertAdjacentHTML('beforeend',
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a9bed0');
 scene.fog=new THREE.FogExp2('#a9bed0',.00065);
 const hemi=new THREE.HemisphereLight('#eaf2ff','#65755c',2.35);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#fff2df',2.15);sun.position.set(-5000,7500,-2500);scene.add(sun);
+const sun=new THREE.DirectionalLight('#fff2df',2.15);sun.position.set(-5000,7500,-2500);scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
+const rendered=atlantaRenderedLighting(new URLSearchParams(location.search).get("graphics"));configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,mobile:matchMedia("(pointer:coarse)").matches});
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,2,9000),orbit=new OrbitControls(camera,renderer.domElement);orbit.maxDistance=1600;orbit.minDistance=12;orbit.maxPolarAngle=Math.PI*.475;
 const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=atlantaTurfTexture(renderer.capabilities.getMaxAnisotropy());
 grass.repeat.set(1,1);
 const mat=c=>{if(!materialCache.has(c)){let m;
  if(['#42474a','#797a76','#636664','#737570'].includes(c))m=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});
  else if(turfColors.has(c))m=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});
- else m=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
+ else m=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
  materialCache.set(c,m);}return materialCache.get(c)};
 let group=new THREE.Group(),generation=0,loadedCenter=null;scene.add(group);
 const draw=()=>renderer.render(scene,camera);
@@ -42,7 +46,9 @@ async function loadAt(cx,cz,resetCamera=true){
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
  const style=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(style.has(b.id))b.tags={...b.tags,...style.get(b.id)};
  const next=new THREE.Group();const pieces=surfaceAndPaint(data,next,cx,cz);next.add(land(cx,cz));const actual=landSurface(),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),pavement:pavementMeshes(),landGrid:{radius:1000,spacing:12,offset:-.75,...(actual?{groundAt:actual.groundAt,refined:actual.refined,fineSpacing:actual.fineSpacing}:{})}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
+ atlantaApplyStaticShadows(next,{enabled:rendered});
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
+ if(rendered){aimAtlantaSun(sun,cx,elev(cx,cz)??0,cz);renderer.shadowMap.needsUpdate=true;}
  if(resetCamera){const y=elev(cx,cz)??0;orbit.target.set(cx,y+18,cz);const special=place.value==='varsity'?[-100,80,110]:place.value==='google'?[100,130,180]:[190,185,250];camera.position.set(cx+special[0],y+special[1],cz+special[2]);orbit.update();}
  document.querySelector('#status').textContent=v.count.toLocaleString()+' buildings · '+v.landmarks+' custom landmarks · '+data.roads.length.toLocaleString()+' mapped road ways · '+sceneryStats.trees.toLocaleString()+' trees nearby';
  window.atlantaNeighborhood={place:[cx,cz],count:v.count,landmarks:v.landmarks,pieces,sceneryStats,dataCounts:{roads:data.roads.length,paths:data.paths.length,controls:data.controls.length}};draw();

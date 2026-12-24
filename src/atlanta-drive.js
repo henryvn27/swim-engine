@@ -1,3 +1,6 @@
+import {mountAtlantaNavigation} from './atlanta-nav-ui.js';
+import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows} from './atlanta-render-quality.js';
+import {prepareAtlantaBillboardAds} from './atlanta-billboard-ads.js';
 import {atlantaDataRoot,atlantaDataPaths} from './atlanta-data-root.js';
 import {previewExitURL} from './atlanta-preview-entry.js';
 import {mountTouchControls} from './touch-controls.js';
@@ -31,6 +34,7 @@ const picker=document.querySelector('#startPlace');picker.value=place;picker.add
 if(import.meta.env.DEV)document.querySelector("#neighborhoodLink").hidden=false;
 const exit=previewExitURL(location.href,{dev:import.meta.env.DEV}),back=document.querySelector('#previewExit');if(exit){back.hidden=false;back.href=exit.href;}
 const dataRoot=atlantaDataRoot(location.href,import.meta.env.BASE_URL),paths=atlantaDataPaths(dataRoot);
+await prepareAtlantaBillboardAds();
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open(paths.world),AtlantaTileStore.open(paths.scenery),fetch(paths.terrain).then(r=>r.json())]);
 terrain.hillGrid=await fetch(paths.hill).then(r=>r.ok?r.json():null).catch(()=>null);
 const [canopyPreview,campusTreePreview]=await Promise.all([optionalLocalCanopy(paths.canopy),optionalCampusTrees(paths.campus)]);
@@ -38,12 +42,13 @@ const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(startPoi
 const styles=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
 const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,controls:data.controls,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,way:startPoint.way,spawn:startPoint.spawn,radius:720,carId:'tesla'});
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a4bed1');scene.fog=new THREE.FogExp2('#a4bed1',.0017);const sky=makeSky();scene.add(sky);
-scene.add(new THREE.HemisphereLight('#edf4ff','#7a8271',2.2));const sun=new THREE.DirectionalLight('#fff3dc',2.2);sun.position.set(-3500,5500,-1400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
+const hemi=new THREE.HemisphereLight('#edf4ff','#7a8271',2.2);scene.add(hemi);const sun=new THREE.DirectionalLight('#fff3dc',2.2);sun.position.set(-3500,5500,-1400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);
+const rendered=atlantaRenderedLighting(search.get("graphics"));configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,drive:true,mobile:matchMedia("(pointer:coarse)").matches});
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.32,1800);
 const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=atlantaTurfTexture(renderer.capabilities.getMaxAnisotropy());grass.repeat.set(1,1);
 const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','#737570'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
- else if(turfColors.has(c)){material=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});}else material=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
+ else if(turfColors.has(c)){material=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});}else material=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
 async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged=false){
  const group=new THREE.Group(),landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(region.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(region.land.indices,1));const uv=new Float32Array(region.land.vertices.length/3*2);for(let i=0;i<region.land.vertices.length;i+=3){uv[i/3*2]=region.land.vertices[i]/5;uv[i/3*2+1]=region.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(shadeTurf(landGeo),mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
  const localGround=region.siteGround?(x,z)=>meshHeightNear([region.land],x,z,region.terrainAt(x,z)??0,9)??((region.terrainAt(x,z)??0)-.85):null;
@@ -51,6 +56,7 @@ async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged
  const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt,{externalGroundAt:localGround});
  const args=[world,group,region.cx,region.cz],sceneryArgs=[scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces,pavement:region.sidewalks,parkingMesh:region.lots,landGrid:{radius:region.radius,spacing:10,offset:-.85,...(localGround?{groundAt:localGround,refined,fineSpacing:2}:{})}}];
  if(staged){const road=await surfaceAndPaintAsync(...args,region.pieces,region.sidewalks),built=await buildingsAsync(...args),trees=await addSceneryAsync(...sceneryArgs);group.userData.viewWork={road,built,trees};if(!ambientRequested)signals(...args);}else{surfaceAndPaint(...args,region.pieces,region.sidewalks);buildings(...args);if(!ambientRequested)signals(...args);addScenery(...sceneryArgs);}
+ atlantaApplyStaticShadows(group,{enabled:rendered});
  return group;
 }
 let group=await buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
@@ -87,17 +93,18 @@ if(ambientRequested)try{
 addEventListener('pagehide',()=>{ambientSignals?.dispose();ambient?.dispose();},{once:true});
 const visibleAmbient=p=>{const w=(p.width??1.85)/2,l=(p.length??4.695)/2,h=p.height??1.445,sy=Math.sin(p.yaw),cy=Math.cos(p.yaw);for(const a of [-w,0,w])for(const b of [-l,0,l])for(const y of [0,h]){const v=new THREE.Vector3(p.x+cy*a+sy*b,p.y+y,p.z-sy*a+cy*b).project(camera);if(v.z>=-1&&v.z<=1&&Math.abs(v.x)<1.18&&Math.abs(v.y)<1.18)return true;}return false;};
 const touch=mountTouchControls(document.querySelector('#touch'),{schedule:()=>{},canDrive:()=>!document.hidden,allowTiltUi:false});
-const down=new Set();addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>{down.clear();touch.clear();});document.addEventListener('visibilitychange',()=>{if(document.hidden){down.clear();touch.clear();}});
+let navigation=null;const down=new Set();addEventListener('keydown',e=>{if(navigation?.isOpen())return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>{down.clear();touch.clear();});document.addEventListener('visibilitychange',()=>{if(document.hidden){down.clear();touch.clear();}});
 let previous=performance.now(),acc=0;
+navigation=mountAtlantaNavigation({store,paths,getFix:()=>{const p=runtime.pose();return {point:[Math.round(p.x/5)*5,Math.round(p.z/5)*5],heading:Math.round(p.yaw*180/Math.PI/5)*5,accuracyMetres:5};},onPause:()=>{down.clear();touch.clear();acc=0;},onResume:()=>{down.clear();touch.clear();acc=0;previous=performance.now();}});
 function updateHero(){
  const p=runtime.pose();hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
  const portrait=camera.aspect<.85,back=portrait?12.5:9,height=portrait?5.2:4.2,ahead=portrait?8:13;
- const desired=new THREE.Vector3(p.x+backX*back,p.y+height,p.z+backZ*back);camera.position.lerp(desired,.16);camera.lookAt(p.x-backX*ahead,p.y+1.15,p.z-backZ*ahead);sky.position.copy(camera.position);sun.target.position.set(p.x,p.y,p.z);sun.position.set(p.x-22,p.y+40,p.z-15);document.querySelector('#speed').textContent=String(Math.round(p.speed*2.23694));
+ const desired=new THREE.Vector3(p.x+backX*back,p.y+height,p.z+backZ*back);camera.position.lerp(desired,.16);camera.lookAt(p.x-backX*ahead,p.y+1.15,p.z-backZ*ahead);sky.position.copy(camera.position);if(rendered)aimAtlantaSun(sun,p.x,p.y,p.z,{drive:true});else{sun.target.position.set(p.x,p.y,p.z);sun.position.set(p.x-22,p.y+40,p.z-15);}document.querySelector('#speed').textContent=String(Math.round(p.speed*2.23694));
  return p;
 }
 const start=runtime.pose();camera.position.set(start.x+Math.sin(start.yaw)*9,start.y+4,start.z+Math.cos(start.yaw)*9);
 const key=(...v)=>v.some(k=>down.has(k));
-function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;acc+=dt;
+function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;if(navigation.isOpen()){acc=0;requestAnimationFrame(frame);return;}acc+=dt;
  while(acc>=1/60){const p=runtime.pose(),atEdge=Math.hypot(p.x-runtime.cx,p.z-runtime.cz)>runtime.radius-80;
   const pedals=touch.pedals(),brake=atEdge||key('s','ArrowDown')||pedals.brake?1:0,throttle=!brake&&(key('w','ArrowUp')||pedals.throttle)?1:0,keys=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0),steer=keys||touch.steer(1/60,false);
   const input={throttle,brake,steer,preventReverse:atEdge};if(ambient)ambient.step(input,1/60,visibleAmbient);else runtime.step(input,1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
