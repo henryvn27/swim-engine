@@ -1,0 +1,78 @@
+// AP3 navigation test environment: actual split road surface geometry.
+// This belongs to the simulated WORLD (renderer/physics/virtual sensors),
+// not the driver or route-intent policy. Lane markings remain visible paint.
+export const NAV_LANE=3.7;
+export const NAV_EAST_WIDEN=Object.freeze({start:705,end:825});
+export const NAV_JUNCTIONS=Object.freeze({
+ interchange:Object.freeze({start:500,end:700,separationM:15}),
+ exit:Object.freeze({start:1320,end:1510,separationM:15})
+});
+const unit=x=>Math.max(0,Math.min(1,x));
+const smooth=x=>{const u=unit(x);return u*u*u*(10+u*(-15+6*u));};
+const diverge=(z,j)=>j.separationM*smooth((z-j.start)/(j.end-j.start));
+const T= NAV_LANE;
+const mainLeft=-2.5*T,mainRight=2.5*T,splitMain=1.5*T;
+export function navRoadGeometry(z){
+ if(!Number.isFinite(z))throw Error('Invalid station');
+ const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit;
+ const roads=[],markings=[],barriers=[];
+ const add=(id,left,right,extra={})=>roads.push({id,left,right,...extra});
+ const mark=(id,x,kind='dashed')=>markings.push({id,x,kind});
+ const rail=(name,x)=>barriers.push({name,x});
+ const mainEdge=z<a.start?mainRight:splitMain;
+ add('main',mainLeft,mainEdge);
+ rail('main-left',mainLeft-.85);
+ mark('main-left',mainLeft,'yellow');
+ for(let i=1;i<5;i++){
+  const x=mainLeft+i*T;
+  if(x<mainEdge-1e-6)mark('main-divider-'+i,x);
+ }
+ mark('main-right',mainEdge,z>=a.start&&z<a.end?'solid':'white');
+ if(z<a.start){rail('main-right',mainRight+.85);return {roads,markings,barriers};}
+ // One existing paint-defined lane peels right; smoothly gains a lane only
+ // as the connecting road becomes its own freeway. No world teleport.
+ const eastLeft=splitMain+diverge(z,a);
+ const eastFullWidth=T*(1+smooth((z-NAV_EAST_WIDEN.start)/(NAV_EAST_WIDEN.end-NAV_EAST_WIDEN.start)));
+ const eastEdge=z<b.start?eastLeft+eastFullWidth:eastLeft+T;
+ add('east',eastLeft,eastEdge);
+ mark('east-left',eastLeft,'solid');
+ if(eastFullWidth>=T*1.10&&z<b.start)mark('east-divider',eastLeft+T);
+ mark('east-right',eastEdge,'solid');
+ if(eastLeft-mainEdge>=2.6){
+  rail('main-right',mainEdge+.65);rail('east-left',eastLeft-.65);
+ }
+ if(z<b.start){rail('east-right',eastEdge+.85);return {roads,markings,barriers};}
+ // East freeway's right lane is now its own actual exit pavement ribbon.
+ const exitLeft=eastEdge+diverge(z,b),exitEdge=exitLeft+T;
+ add('exit',exitLeft,exitEdge,{controlledAccess:z<b.end});
+ mark('exit-left',exitLeft,'solid');mark('exit-right',exitEdge,'white');
+ if(exitLeft-eastEdge>=2.6){rail('east-right',eastEdge+.65);rail('exit-left',exitLeft-.65);}
+ rail('exit-right',exitEdge+.85);
+ return {roads,markings,barriers};
+}
+// Abstract navigation topology may be consumed by the route planner. It
+// never contains world coordinates, markings, lane IDs, or control paths.
+export function navMapSegments(){
+ const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit;
+ return [
+  {id:'connector-approach',lengthM:a.start,controlledAccess:true,next:[{to:'connector-through',kind:'continue'},{to:'east-ramp',kind:'interchange',side:'right'}]},
+  {id:'connector-through',lengthM:1800-a.start,controlledAccess:true,next:[]},
+  {id:'east-ramp',lengthM:a.end-a.start,controlledAccess:true,next:[{to:'east-freeway',kind:'continue'}]},
+  {id:'east-freeway',lengthM:b.start-a.end,controlledAccess:true,next:[{to:'east-through',kind:'continue'},{to:'downtown-exit',kind:'exit',side:'right'}]},
+  {id:'east-through',lengthM:1800-b.start,controlledAccess:true,next:[]},
+  {id:'downtown-exit',lengthM:b.end-b.start,controlledAccess:true,next:[{to:'downtown',kind:'continue'}]},
+  {id:'downtown',lengthM:250,controlledAccess:false,next:[]}
+ ];
+}
+
+// The exact barrier segments are shared by renderer and Rapier, never by
+// steering control. A gore barrier starts only after physical separation.
+export function navRailSegments(from,to){
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return [];
+ const segments=[];
+ for(let a=from;a<to;a+=3){
+  const b=Math.min(to,a+3),start=navRoadGeometry(a+1e-5).barriers,end=navRoadGeometry(b-1e-5).barriers;
+  for(const f of start){const r=end.find(v=>v.name===f.name);if(r)segments.push({name:f.name,from:a,to:b,x0:f.x,x1:r.x});}
+ }
+ return segments;
+}

@@ -1,3 +1,4 @@
+import {navRoadGeometry,navRailSegments,NAV_JUNCTIONS} from './vision-ap3-road.js';
 import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARALLEL_BAY_WIDTH} from './vision-ap2-parking-route.js';
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
@@ -153,23 +154,23 @@ function batchChunk(group){
  for(let m of [...group.children]){group.remove(m);if(m.isMesh&&m.geometry!==sharedBuildingGeo&&m.geometry!==lampGeometry)m.geometry.dispose()}
  for(const {mat,gs} of byMat.values()){let g=mergeGeometries(gs,false);if(g)group.add(mesh(g,mat));else for(let one of gs)group.add(mesh(one,mat));if(g)for(let one of gs)one.dispose()}
 }
-function roadRibbon(a,b,l,r,material,y){
+function roadRibbon(a,b,l,r,material,y,roadCenter=center){
  const range=(edge,z)=>typeof edge==='function'?edge(z):edge;
  if(material===roadmat){
   const p=[],uv=[],color=[],tunnel=[],ix=[],nz=Math.ceil((b-a)/2);
   const nx=Math.ceil(Math.max(...[a,(a+b)*.5,b].map(z=>range(r,z)-range(l,z)))/.46);
   for(let j=0;j<=nz;j++){
-   const z=a+(b-a)*j/nz,c=center(z),left=range(l,z),right=range(r,z);
+   const z=a+(b-a)*j/nz,c=roadCenter(z),left=range(l,z),right=range(r,z);
    for(let i=0;i<=nx;i++){
     const x=left+(right-left)*i/nx,shade=pavementShade(x,z,LANE);
-    p.push(c+x,y,-z);uv.push(x*.44,z*.44);color.push(shade,shade,shade);tunnel.push(x>=-OUTER-.10&&x<=OUTER+1.5?1:0);
+    p.push(c+x,y,-z);uv.push(x*.44,z*.44);color.push(shade,shade,shade);tunnel.push(roadCenter===center&&x>=-OUTER-.10&&x<=OUTER+1.5?1:0);
     if(i<nx&&j<nz){const k=j*(nx+1)+i,d=k+nx+1;ix.push(k,k+1,d,k+1,d+1,d);}
    }
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setAttribute('swimTunnelLane',new T.Float32BufferAttribute(tunnel,1));g.setIndex(ix);g.computeVertexNormals();return mesh(g,material);
  }
  let p=[],ix=[],uv=[];const n=Math.max(1,Math.ceil((b-a)/3));
- for(let i=0;i<=n;i++){let z=a+(b-a)*i/n,c=center(z);p.push(c+range(l,z),Array.isArray(y)?y[0]:y,-z,c+range(r,z),Array.isArray(y)?y[1]:y,-z);uv.push(0,z*.12,1,z*.12);if(i<n){let k=i*2;ix.push(k,k+1,k+2,k+1,k+3,k+2)}}
+ for(let i=0;i<=n;i++){let z=a+(b-a)*i/n,c=roadCenter(z);p.push(c+range(l,z),Array.isArray(y)?y[0]:y,-z,c+range(r,z),Array.isArray(y)?y[1]:y,-z);uv.push(0,z*.12,1,z*.12);if(i<n){let k=i*2;ix.push(k,k+1,k+2,k+1,k+3,k+2)}}
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return mesh(g,material);
 }
 // A facade tile represents eight bays by eight floors, not a whole
@@ -688,7 +689,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
  get assetsReady(){return this.readyVehicleCount===this.expectedFleetCount+1;}
  resize(){this.needsRender=true;let w=this.renderer.domElement.clientWidth,h=this.renderer.domElement.clientHeight;this.renderer.setSize(w,h,false);const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);this.camera.aspect=w/(layout?.viewportHeight??h);this.camera.updateProjectionMatrix()}
  setRoute(route){
-  const key=route==='parking'?'parking':route==='rural'?'rural':'connector';
+  const key=route==='parking'?'parking':route==='rural'?'rural':route==='navigation'?'navigation':'connector';
   if((this.route||'connector')===key)return;
   this.route=key;
   for(const group of this.chunks.values()){this.scene.remove(group);group.traverse(o=>{if(o.isMesh&&!([sharedBuildingGeo,lampGeometry].includes(o.geometry)))o.geometry.dispose()});}
@@ -705,6 +706,42 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
  }
  chunk(n){
+  if(this.route==='navigation'){
+   const a=n*CHUNK,b=a+CHUNK,g=new T.Group(),flat=()=>0;
+   g.add(roadRibbon(a,b,-140,140,turf,-.09,flat));
+   // Use the same world geometry for visible paint and physical rail data.
+   // Separate bands at a fork avoid stretching one surface across the gore.
+   const cuts=[a,b,...Object.values(NAV_JUNCTIONS).flatMap(j=>[j.start,j.end]).filter(z=>z>a&&z<b)].sort((x,y)=>x-y);
+   for(let i=0;i<cuts.length-1;i++){
+    const lo=cuts[i],hi=cuts[i+1],mid=(lo+hi)*.5;
+    for(const r of navRoadGeometry(mid).roads){
+     const bound=(key,off)=>z=>(navRoadGeometry(Math.max(lo+1e-5,Math.min(hi-1e-5,z))).roads.find(q=>q.id===r.id)?.[key]??r[key])+off;
+     g.add(roadRibbon(lo,hi,bound('left',-.68),bound('right',.68),roadmat,0,flat));
+    }
+   }
+   for(let lo=a;lo<b;lo+=3){
+    const hi=Math.min(lo+3,b),mids=navRoadGeometry((lo+hi)*.5).markings;
+    for(const m of mids){
+     if(m.kind==='dashed'&&Math.floor(lo/3)%4>=2)continue;
+     const match=z=>navRoadGeometry(z).markings.find(q=>q.id===m.id)?.x;
+     const x0=match(lo+.0001),x1=match(hi-.0001);
+     if(!Number.isFinite(x0)||!Number.isFinite(x1)||Math.abs(x1-x0)>1.15)continue;
+     const pos=z=>x0+(x1-x0)*(z-lo)/(hi-lo);
+     g.add(roadRibbon(lo,hi,z=>pos(z)-.055,z=>pos(z)+.055,m.kind==='yellow'?edge:stripe,.016,flat));
+    }
+   }
+   for(const s of navRailSegments(a,b)){
+    const pos=z=>s.x0+(s.x1-s.x0)*(z-s.from)/(s.to-s.from);
+    g.add(roadRibbon(s.from,s.to,z=>pos(z)-.11,z=>pos(z)+.11,railmat,.74,flat));
+    g.add(roadRibbon(s.from,s.to,z=>pos(z)-.11,z=>pos(z)+.11,railmat,[.10,.74],flat));
+   }
+   for(const side of [-1,1]){
+    const x=side<0?-22:66;
+    for(let z=a+6;z<b;z+=15){g.add(mesh(new T.CylinderGeometry(.18,.28,3.0,7),railmat,x,1.5,-z));g.add(mesh(new T.IcosahedronGeometry(1.9,1),shrubDark,x,3.8,-z));}
+    const facade=mesh(box(13,8,CHUNK-7),this.buildMats[side<0?0:2],side<0?-39:82,4,-(a+b)/2);g.add(facade);
+   }
+   batchChunk(g);this.scene.add(g);this.chunks.set(n,g);return;
+  }
   if(this.route==='parking'){
    const a=n*CHUNK,b=a+CHUNK,g=new T.Group(),mid=(a+b)*.5;
    const terrain=mesh(new T.PlaneGeometry(190,CHUNK),turf,0,-.04,-mid);terrain.rotation.x=-Math.PI/2;g.add(terrain);
@@ -875,7 +912,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const rural=this.route==='rural';
   this.needsRender=false;let idx=Math.floor(s.z/CHUNK);for(let n=idx-((this.rearView||this.sensorLab?.active)?4:2);n<=idx+8;n++)if(!this.chunks.has(n))this.chunk(n);
   for(let [n,g] of this.chunks)if(n<idx-((this.rearView||this.sensorLab?.active)?5:3)||n>idx+9){this.scene.remove(g);g.traverse(o=>{if(o.isMesh&&!([sharedBuildingGeo,lampGeometry].includes(o.geometry)))o.geometry.dispose()});this.chunks.delete(n);}
-  const parking=this.route==='parking';const routeCenter=parking?()=>0:rural?RURAL_ROUTE.center:center,routeHeading=parking?()=>0:rural?RURAL_ROUTE.heading:heading;
+  const parking=this.route==='parking',navigation=this.route==='navigation';const routeCenter=parking||navigation?()=>0:rural?RURAL_ROUTE.center:center,routeHeading=parking||navigation?()=>0:rural?RURAL_ROUTE.heading:heading;
 
   const roadside=this.roadsideIncidents&&!rural&&s.mode==='endless'&&(s.state==='running'||s.state==='crashed')?fireIncidentAt(s.seed,s.z):null;
   if(roadside!==null&&!this.fireIncident){this.fireIncident=createFireIncident();this.scene.add(this.fireIncident.group);}
@@ -887,7 +924,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const airSupport=this.airSupport?.update(s.pursuit,s.time??0,s.z,routeCenter,routeHeading,covered)||false;
   const ds=this.renderer.domElement.dataset;if(ds.airSupport!==String(airSupport))ds.airSupport=String(airSupport);
 
-  const interior=rural||parking?0:tunnelBlend(s.z),light=this.outsideLighting,base=Math.floor((s.z-12)/CHUNK)*CHUNK+12;
+  const interior=rural||parking||navigation?0:tunnelBlend(s.z),light=this.outsideLighting,base=Math.floor((s.z-12)/CHUNK)*CHUNK+12;
   const values=light?tunnelAmbient(light,interior):null;
   if(values){this.hemisphere.intensity=values.hemisphere;this.sun.intensity=values.sun;this.fill.intensity=values.fill;}
   for(let i=0;i<this.streetLights.length;i++){
@@ -896,7 +933,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    if(values)this.streetLights[i].intensity=rural||underCover?0:values.street;
   }
   this.renderer.domElement.dataset.tunnelLight='fixed';
-  const daylightTunnel=!rural&&!parking&&this.dayNight==='day'&&this.weather==='dry';
+  const daylightTunnel=!rural&&!parking&&!navigation&&this.dayNight==='day'&&this.weather==='dry';
   const tunnelBeam=daylightTunnel?tunnelHeadlights(s.z):0;
   if(daylightTunnel){
    this.headlightMat.opacity=tunnelBeam*.56;
@@ -912,7 +949,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
   if(this.rainMesh)this.rainMesh.material.opacity=(this.dayNight==='day'?.72:.55)*(1-interior);
   if(this.snowMesh)this.snowMesh.material.opacity=.82*(1-interior);
-  this.renderer.domElement.dataset.roadSection=connectorSection(s.z);
+  this.renderer.domElement.dataset.roadSection=navigation?'navigation':connectorSection(s.z);
   this.sky.material.uniforms.uTime.value=s.time||0;
   this.player.position.set(px,.025+(s.rideHeight||0),pz);if(s.q){this.player.quaternion.set(s.q.x,s.q.y,s.q.z,s.q.w);
    if(Number.isFinite(s.bodyY)&&Number.isFinite(s.baseHeight)){const origin=new T.Vector3(0,s.baseHeight,0).applyQuaternion(this.player.quaternion);this.player.position.set(px-origin.x,s.bodyY-origin.y+.025,pz-origin.z);}

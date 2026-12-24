@@ -1,0 +1,42 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {NAV_JUNCTIONS,NAV_EAST_WIDEN,navRoadGeometry,NAV_LANE,navMapSegments} from '../src/vision-ap3-road.js';
+const width=r=>r.right-r.left;
+test('navigation course has a real continuous lane and two physically separating branch ribbons',()=>{
+ const before=navRoadGeometry(NAV_JUNCTIONS.interchange.start-1);
+ assert.equal(before.roads.length,1);assert.equal(width(before.roads[0]),5*NAV_LANE);
+ const split=navRoadGeometry(NAV_JUNCTIONS.interchange.start);
+ assert.equal(split.roads.length,2);assert.equal(split.roads[0].right,split.roads[1].left);
+ const after=navRoadGeometry(NAV_JUNCTIONS.interchange.end+1);
+ assert(after.roads[1].left-after.roads[0].right>8);assert(Math.abs(width(after.roads[1])-NAV_LANE)<1e-8);assert(Math.abs(width(navRoadGeometry(NAV_EAST_WIDEN.end+1).roads[1])-NAV_LANE*2)<1e-8);
+ assert(after.barriers.some(b=>b.name==='main-right'));assert(after.barriers.some(b=>b.name==='east-left'));
+});
+test('the eastbound exit is an additional physical lane branch, not a teleport or a route-only label',()=>{
+ const j=NAV_JUNCTIONS.exit, before=navRoadGeometry(j.start-1);
+ assert.equal(before.roads.length,2);
+ const split=navRoadGeometry(j.start);assert.equal(split.roads.length,3);assert.equal(split.roads[1].right,split.roads[2].left);
+ const after=navRoadGeometry(j.end+1);assert(after.roads[2].left-after.roads[1].right>8);assert(Math.abs(width(after.roads[2])-NAV_LANE)<1e-8);
+ assert(after.barriers.some(b=>b.name==='exit-left'));
+});
+test('road edges and marking x coordinates remain continuous along each actual branch',()=>{
+ for(const j of Object.values(NAV_JUNCTIONS)){
+  for(let z=j.start;z<j.end;z++){
+   const a=navRoadGeometry(z),b=navRoadGeometry(z+1);
+   for(const x of a.roads){const y=b.roads.find(o=>o.id===x.id);if(y){assert(Math.abs(x.left-y.left)<.4);assert(Math.abs(x.right-y.right)<.4);}}
+   for(const m of a.markings){assert(a.roads.some(r=>m.x>=r.left-1e-7&&m.x<=r.right+1e-7));}
+  }
+ }
+});
+test('navigation map topology names actual branches and does not include steering poses',()=>{
+ const s=navMapSegments();
+ assert(s.some(x=>x.id==='connector-approach'&&x.next.some(e=>e.kind==='interchange'&&e.to==='east-ramp')));
+ assert(s.some(x=>x.id==='east-freeway'&&x.next.some(e=>e.kind==='exit'&&e.to==='downtown-exit')));
+ assert(s.every(x=>!('x' in x)&&!('lane' in x)&&!('polyline' in x)));
+});
+test('world barrier segments follow separate lane edges and leave the gore opening clear',async()=>{
+ const {navRailSegments}=await import('../src/vision-ap3-road.js');
+ const rails=navRailSegments(480,1700);assert(rails.length>100);
+ for(const r of rails){assert(r.to-r.from<=3);assert(Number.isFinite(r.x0)&&Number.isFinite(r.x1));}
+ assert(!rails.some(r=>r.name==='east-left'&&r.from<NAV_JUNCTIONS.interchange.start+30));
+ assert(rails.some(r=>r.name==='east-left'&&r.from>NAV_JUNCTIONS.interchange.end));
+ assert(rails.some(r=>r.name==='exit-left'&&r.from>NAV_JUNCTIONS.exit.end));
+});
