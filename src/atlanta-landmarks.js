@@ -1140,7 +1140,7 @@ function bobbyDoddBowl(m,f){
     const lerp=(a,b)=>a.map((v,j)=>v+(b[j]-v)*t),inn=lerp(inner[i],inner[i+1]),out=lerp(outer[i],outer[i+1]);
     const a=v(inn,out,.23),b=v(inn,out,.90),c=v(inn,out,.60);a[1]-=.32;b[1]-=.32;c[1]-=.32;
     m.beam(a,b,.50,concrete);
-    for(const p of [c,b]){const g=(p[0]>28&&p[2]<-75?291.75:p[0]>35?282.25:279.27)-base; if(p[1]>g+.24)m.box(p[0],g,p[2],.65,p[1]-g,.65,concrete);}
+    for(const p of [c,b]){const g=(p[0]>28&&p[2]<-75?291.75:p[0]>35&&p[2]<=75?282.25:279.27)-base-.40; if(p[1]>g+.24)m.box(p[0],g,p[2],.65,p[1]-g,.65,concrete);}
    }
   }
  }
@@ -1167,7 +1167,17 @@ function bobbyDoddBowl(m,f){
  m.beam([-69.89,289.22-base+.34,-47.24],[-65.0,289.37-base+.34,-42.7],.22,edge);
  // Western north terrace and its real change in elevation. Do not extend
  // beyond the visible paved zone or invent the shadowed structures.
- surface([-63.19,-61.54,287.81],[-57.54,-58.36,285.24],[-53.35,-56.23,285.23],[-58.1,-54.3,285.32]);
+ // The close aerial and class2 samples reveal two distinct small levels,
+ // not one steep triangular slope: western upper apron 287.55–288.20m,
+ // eastern lower terrace 285.23–285.24m separated by a shadowed edge.
+ surface([-65.69,-61.61,288.05],[-61.72,-60.49,287.82],[-61.77,-58.99,288.04],[-64.33,-57.07,288.17]);
+ surface([-61.72,-60.49,287.82],[-60.24,-59.94,287.58],[-60.30,-57.94,287.55],[-61.77,-58.99,288.04]);
+ surface([-58.76,-59.15,285.24],[-56.79,-58.33,285.23],[-55.12,-55.53,285.23],[-58.62,-55.64,285.24]);
+ // Exposed fascia on the upper paved lip, only observed outline; exact
+ // hidden connection between levels remains unresolved.
+ m.beam([-60.24,287.58-base,-59.94],[-60.30,287.55-base,-57.94],.16,edge);
+ const lipA=[-60.24,287.58-base,-59.94],lipB=[-60.30,287.55-base,-57.94],toeA=[-60.24,285.24-base,-59.94],toeB=[-60.30,285.24-base,-57.94];
+ m.faces([lipA,toeA,toeB,lipA,toeB,lipB],pave);
  surface([-48.98,-52.09,279.42],[-44.86,-47.71,279.4],[-39.0,-44.0,279.30],[-41.1,-42.5,279.35],0x9c988d);
  // Southwestern opening has the documented trees and a narrow paved lip.
  surface([-39.45,91.28,279.75],[-33.09,87.73,279.21],[-29.42,90.34,279.22],[-30.14,97.57,279.54],0xa5a196);
