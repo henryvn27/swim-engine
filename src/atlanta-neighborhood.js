@@ -1,3 +1,4 @@
+import {makeAtlantaCinematicLight} from './atlanta-cinematic-light.js';
 import {atlantaTurfTexture,shadeTurf,turfColors} from './atlanta-ground-material.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -18,7 +19,7 @@ if(campusTreePreview)document.querySelector('.foot').insertAdjacentHTML('beforee
 if(canopyPreview)document.querySelector('.foot').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a9bed0');
 scene.fog=new THREE.FogExp2('#a9bed0',.00065);
-scene.add(new THREE.HemisphereLight('#eaf2ff','#65755c',2.35));
+const hemi=new THREE.HemisphereLight('#eaf2ff','#65755c',2.35);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#fff2df',2.15);sun.position.set(-5000,7500,-2500);scene.add(sun);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,2,9000),orbit=new OrbitControls(camera,renderer.domElement);orbit.maxDistance=1600;orbit.minDistance=12;orbit.maxPolarAngle=Math.PI*.475;
@@ -55,3 +56,13 @@ const viewPick=document.querySelector('#detailView');viewPick.addEventListener('
 const place=document.querySelector('#place');place.addEventListener('change',()=>{viewPick.value='orbit';viewPick.disabled=place.value!=='varsity';loadAt(...places[place.value]);});orbit.addEventListener('end',()=>{if(loadedCenter&&Math.hypot(orbit.target.x-loadedCenter[0],orbit.target.z-loadedCenter[1])>360)loadAt(orbit.target.x,orbit.target.z,false)});
 await loadAt(...places[place.value]);
 if(new URLSearchParams(location.search).has("qa")&&["localhost","127.0.0.1"].includes(location.hostname)){window.atlantaCameraQA=(x,z,above,tx,tz,targetAbove)=>{camera.position.set(x,(elev(x,z)??0)+above,z);orbit.target.set(tx,(elev(tx,tz)??0)+targetAbove,tz);orbit.update();draw();};}
+
+// Local filmmaking only. Normal neighborhood and driving lighting remain unchanged.
+if(new URLSearchParams(location.search).get('cinematic')==='1'&&['localhost','127.0.0.1'].includes(location.hostname)){
+ const film=makeAtlantaCinematicLight(scene,hemi,sun);
+ window.atlantaFilmQA={
+  light(mode){film.set(mode,group);},
+  frame(x,y,z,tx,ty,tz,fov=48,format='png'){camera.fov=fov;camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(tx,ty,tz);film.position(camera);draw();return format==='jpeg'?renderer.domElement.toDataURL('image/jpeg',.97):renderer.domElement.toDataURL('image/png');},
+  elevation(x,z){return elev(x,z)??0;}
+ };
+}
