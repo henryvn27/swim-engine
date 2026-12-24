@@ -1,0 +1,17 @@
+import {AtlantaTileStore} from './atlanta-tile-store.js';
+import {CanopyPreview} from './atlanta-canopy-preview.js';
+import {loadAtlantaDistrict} from './atlanta-district.js';
+let setup;
+const transferSet=object=>{const found=new Set(),seen=new Set();const walk=v=>{if(!v||typeof v!=='object'||seen.has(v))return;seen.add(v);if(ArrayBuffer.isView(v)){found.add(v.buffer);return}for(const child of Object.values(v))walk(child)};walk(object);return [...found];};
+self.onmessage=async({data:m})=>{
+ if(m.kind==='init'){
+  setup=Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),m.canopy?CanopyPreview.open('/atlanta-canopy-preview-2023').catch(()=>null):null]).then(([worldStore,sceneryStore,canopyStore])=>({worldStore,sceneryStore,canopyStore,terrain:m.terrain}));
+  return;
+ }
+ if(m.kind!=='load'||!setup)return;
+ try{
+  const region=await loadAtlantaDistrict({...await setup,cx:m.cx,cz:m.cz,radius:m.radius});
+  const {profiles,terrainAt,rawTerrainAt,...serial}=region;
+  self.postMessage({kind:'ready',id:m.id,region:serial},transferSet(serial));
+ }catch(err){self.postMessage({kind:'error',id:m.id,message:String(err)});}
+};
