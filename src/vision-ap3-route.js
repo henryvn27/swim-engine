@@ -13,18 +13,19 @@ export function createRouteGraph(segments){
    return Object.freeze({to:e.to,kind:e.kind,...(e.kind==='continue'?{}:{side:e.side})});
   });
   if(new Set(next.map(e=>e.to)).size!==next.length)throw Error('Duplicate map connection');
-  byId.set(s.id,Object.freeze({id:s.id,lengthM:s.lengthM,controlledAccess:s.controlledAccess,next:Object.freeze(next)}));
+  byId.set(s.id,Object.freeze({id:s.id,lengthM:s.lengthM,controlledAccess:s.controlledAccess,...(typeof s.arrivalFor==='string'&&!s.controlledAccess?{arrivalFor:s.arrivalFor}:{}),next:Object.freeze(next)}));
  }
- for(const s of byId.values())for(const e of s.next)if(!byId.has(e.to))throw Error('Unresolved map connection');
+ for(const s of byId.values()){for(const e of s.next)if(!byId.has(e.to))throw Error('Unresolved map connection');if(s.arrivalFor&&(!byId.has(s.arrivalFor)||byId.get(s.arrivalFor).controlledAccess))throw Error('Unresolved destination');}
  return Object.freeze({segment:id=>byId.get(id),ids:Object.freeze([...byId.keys()].sort())});
 }
+const arrives=(graph,id,destination)=>id===destination||graph.segment(id)?.arrivalFor===destination;
 export function routeFrom(graph,from,destination){
  if(!graph?.segment(from)||!graph.segment(destination))return null;
  const open=new Map([[from,0]]),previous=new Map(),seen=new Set();
  while(open.size){
   const [id,cost]=[...open.entries()].sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0]))[0];
   open.delete(id);seen.add(id);
-  if(id===destination){
+  if(arrives(graph,id,destination)){
    const route=[id];while(previous.has(route[0]))route.unshift(previous.get(route[0]));return route;
   }
   for(const edge of graph.segment(id).next){
@@ -41,8 +42,8 @@ export function observeNavigation(graph,reading,planned,destination,now){
  const unavailable=()=>({status:'unavailable'});
  const seg=graph?.segment(reading?.segmentId);
  if(!seg||!graph.segment(destination)||!Number.isFinite(now)||!Number.isFinite(reading?.time)||reading.time>now||now-reading.time>1||!Number.isFinite(reading.confidence)||reading.confidence<.6||reading.confidence>1||!Number.isFinite(reading.progressM)||reading.progressM<0||reading.progressM>seg.lengthM)return unavailable();
- if(!seg.controlledAccess)return {status:'off-highway'};
- let route=Array.isArray(planned)&&planned.at(-1)===destination&&planned.includes(seg.id)?planned.slice(planned.indexOf(seg.id)):null;
+ if(!seg.controlledAccess)return {status:'off-highway',arrived:arrives(graph,seg.id,destination)};
+ let route=Array.isArray(planned)&&arrives(graph,planned.at(-1),destination)&&planned.includes(seg.id)?planned.slice(planned.indexOf(seg.id)):null;
  if(route&&!route.every((id,i)=>graph.segment(id)&&(i===route.length-1||graph.segment(id).next.some(e=>e.to===route[i+1]))))route=null;
  const rerouted=!route;route??=routeFrom(graph,seg.id,destination);
  if(!route)return unavailable();

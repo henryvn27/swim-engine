@@ -41,3 +41,15 @@ test('reject malformed map edges and validate immutable graph input',()=>{
  assert.throws(()=>createRouteGraph([{id:'x',lengthM:5,controlledAccess:true,next:[]},{id:'x',lengthM:6,controlledAccess:true,next:[]}]));
  assert.throws(()=>createRouteGraph([{id:'x',lengthM:0,controlledAccess:true,next:[]}]));
 });
+
+test('real road graph reroutes to a second physical approach only after missing the primary interchange',async()=>{
+ const {navMapSegments}=await import('../src/vision-ap3-road.js'),g=createRouteGraph(navMapSegments());
+ const primary=routeFrom(g,'connector-approach','downtown');
+ assert(primary.includes('east-ramp'),'primary route should use the original east interchange');
+ const reroute=observeNavigation(g,{segmentId:'connector-through',progressM:80,confidence:.85,time:1},primary,'downtown',1);
+ assert.equal(reroute.status,'rerouted');assert.equal(reroute.maneuver.to,'west-ramp');
+ assert.deepEqual(reroute.route,['connector-through','west-ramp','west-approach','downtown-west']);
+ const arrived=observeNavigation(g,{segmentId:'downtown-west',progressM:20,confidence:.85,time:2},reroute.route,'downtown',2);
+ assert.equal(arrived.status,'off-highway');assert.equal(arrived.arrived,true);
+ assert.equal(observeNavigation(g,{segmentId:'downtown-west',progressM:20,confidence:.85,time:2},null,'connector-north',2).arrived,false);
+});

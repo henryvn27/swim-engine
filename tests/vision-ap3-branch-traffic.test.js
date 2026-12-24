@@ -3,7 +3,7 @@ import {branchLaneCenter,projectBranchCar,spawnBranchTraffic,stepBranchTraffic} 
 import {navRoadGeometry,NAV_JUNCTIONS,NAV_EAST_WIDEN} from '../src/vision-ap3-road.js';
 import {vehicle,seeded} from '../src/traffic.js';
 test('ambient lane follows both physically drawn branches without jumps',()=>{
- for(const lane of [4,5])for(let z=lane===4?0:NAV_EAST_WIDEN.end;z<1700;z++){
+ for(const lane of [3,4,5])for(let z=lane!==5?0:NAV_EAST_WIDEN.end;z<1700;z++){
   const x=branchLaneCenter(lane,z),next=branchLaneCenter(lane,z+1);
   assert(Number.isFinite(x));assert(Math.abs(next-x)<.25);assert(navRoadGeometry(z).roads.some(r=>x>r.left&&x<r.right));
  }

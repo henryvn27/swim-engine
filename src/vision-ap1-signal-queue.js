@@ -33,5 +33,5 @@ export function canResumeCurrentLane(failure,evidence,now,direction,{allowPreCro
  // admitted, before any meaningful crossing. Only a freshly confirmed
  // original lane and a recent measured target one lane away can requeue it.
  // Loss while crossing or absent current lane evidence still hands off.
- return failure.elapsed<=.75&&failure.targetReason?.includes('Target marking lacks fresh support')&&Number.isFinite(failure.lastPoseAge)&&failure.lastPoseAge<=.45&&failure.lastPoseAge>=0&&Number.isFinite(failure.lastPose?.offset)&&sign*failure.lastPose.offset>=2.9&&Math.abs(failure.lastPose.heading)<.10&&Math.abs(lane.crossTrackNormalized)<.27;
+ return failure.elapsed<=.75&&(failure.targetReason?.includes('Target marking lacks fresh support')||allowPreCrossCaution&&failure.targetReason==='Outer: Competing target marking tracks are ambiguous')&&Number.isFinite(failure.lastPoseAge)&&failure.lastPoseAge<=.45&&failure.lastPoseAge>=0&&Number.isFinite(failure.lastPose?.offset)&&sign*failure.lastPose.offset>=2.9&&Math.abs(failure.lastPose.heading)<.10&&Math.abs(lane.crossTrackNormalized)<.27;
 }

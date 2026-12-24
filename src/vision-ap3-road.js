@@ -5,16 +5,18 @@ export const NAV_LANE=3.7;
 export const NAV_EAST_WIDEN=Object.freeze({start:705,end:825});
 export const NAV_JUNCTIONS=Object.freeze({
  interchange:Object.freeze({start:500,end:700,separationM:15}),
- exit:Object.freeze({start:1320,end:1510,separationM:15})
+ exit:Object.freeze({start:1320,end:1510,separationM:15}),
+ alternate:Object.freeze({start:1020,end:1250,separationM:8.5})
 });
 const unit=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{const u=unit(x);return u*u*u*(10+u*(-15+6*u));};
 const diverge=(z,j)=>j.separationM*smooth((z-j.start)/(j.end-j.start));
+const shoulderBetween=gap=>Math.min(2.75,Math.max(.65,gap*.5-.35));
 const T= NAV_LANE;
 const mainLeft=-2.5*T,mainRight=2.5*T,splitMain=1.5*T;
 export function navRoadGeometry(z){
  if(!Number.isFinite(z))throw Error('Invalid station');
- const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit;
+ const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit,c=NAV_JUNCTIONS.alternate;
  const roads=[],markings=[],barriers=[];
  const add=(id,left,right,extra={})=>roads.push({id,left,right,...extra});
  const mark=(id,x,kind='dashed')=>markings.push({id,x,kind});
@@ -22,16 +24,30 @@ export function navRoadGeometry(z){
  // A real freeway has usable paved shoulders. The outside barrier must
  // not be on the edge stripe, and branch interiors keep a narrow gore.
  const outsideShoulder=2.75;
- const mainEdge=z<a.start?mainRight:splitMain;
- add('main',mainLeft,mainEdge);
+ const mainEdge=z<a.start?mainRight:z<c.start?splitMain:.5*T;
+ const mainGap=z<a.start?Infinity:z<c.start?diverge(z,a):diverge(z,c);
+ const mainShoulder=shoulderBetween(mainGap);
+ add('main',mainLeft,mainEdge,{rightShoulder:mainShoulder-.1});
  rail('main-left',mainLeft-.85);
  mark('main-left',mainLeft,'yellow');
  for(let i=1;i<5;i++){
   const x=mainLeft+i*T;
   if(x<mainEdge-1e-6)mark('main-divider-'+i,x);
  }
- mark('main-right',mainEdge,z>=a.start&&z<a.end?'solid':'white');
+ mark('main-right',mainEdge,z>=a.start&&z<a.end||z>=c.start&&z<c.end?'solid':'white');
  if(z<a.start){rail('main-right',mainRight+outsideShoulder);return {roads,markings,barriers};}
+ // A later, physically separate local-road approach serves the same downtown
+ // district. It peels out of the remaining connector's right travel lane.
+ // The road is an actual alternative, not a teleport after a missed exit.
+ let alternativeRight=mainEdge;
+ if(z>=c.start){
+  const left=mainEdge+diverge(z,c);alternativeRight=left+T;
+  const rightShoulder=shoulderBetween(splitMain+diverge(z,a)-alternativeRight);
+  add('west-exit',left,alternativeRight,{controlledAccess:z<1600,rightShoulder:rightShoulder-.1});
+  mark('west-exit-left',left,'solid');mark('west-exit-right',alternativeRight,'white');
+  if(left-mainEdge>=2.6){rail('main-right',mainEdge+mainShoulder);rail('west-exit-left',left-.65);}
+  rail('west-exit-right',alternativeRight+rightShoulder);
+ }
  // One existing paint-defined lane peels right; smoothly gains a lane only
  // as the connecting road becomes its own freeway. No world teleport.
  const eastLeft=splitMain+diverge(z,a);
@@ -45,8 +61,8 @@ export function navRoadGeometry(z){
   mark('east-divider',eastLeft+T,eastFullWidth<1.5*T?'solid':'dashed');
   if(eastFullWidth>=1.22*T)mark('east-right',eastEdge,'solid');
  }else mark('east-right',eastEdge,'solid');
- if(eastLeft-mainEdge>=2.6){
-  rail('main-right',mainEdge+.65);rail('east-left',eastLeft-.65);
+ if(eastLeft-alternativeRight>=2.6){
+  if(z<c.start)rail('main-right',mainEdge+mainShoulder);rail('east-left',eastLeft-.65);
  }
  if(z<b.start){rail('east-right',eastEdge+outsideShoulder);return {roads,markings,barriers};}
  // East freeway's right lane is now its own actual exit pavement ribbon.
@@ -60,10 +76,14 @@ export function navRoadGeometry(z){
 // Abstract navigation topology may be consumed by the route planner. It
 // never contains world coordinates, markings, lane IDs, or control paths.
 export function navMapSegments(){
- const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit;
+ const a=NAV_JUNCTIONS.interchange,b=NAV_JUNCTIONS.exit,c=NAV_JUNCTIONS.alternate;
  return [
   {id:'connector-approach',lengthM:a.start,controlledAccess:true,next:[{to:'connector-through',kind:'continue'},{to:'east-ramp',kind:'interchange',side:'right'}]},
-  {id:'connector-through',lengthM:1800-a.start,controlledAccess:true,next:[]},
+  {id:'connector-through',lengthM:c.start-a.start,controlledAccess:true,next:[{to:'connector-north',kind:'continue'},{to:'west-ramp',kind:'exit',side:'right'}]},
+  {id:'connector-north',lengthM:1800-c.start,controlledAccess:true,next:[]},
+  {id:'west-ramp',lengthM:c.end-c.start,controlledAccess:true,next:[{to:'west-approach',kind:'continue'}]},
+  {id:'west-approach',lengthM:1600-c.end,controlledAccess:true,next:[{to:'downtown-west',kind:'continue'}]},
+  {id:'downtown-west',lengthM:200,controlledAccess:false,arrivalFor:'downtown',next:[]},
   {id:'east-ramp',lengthM:a.end-a.start,controlledAccess:true,next:[{to:'east-freeway',kind:'continue'}]},
   {id:'east-freeway',lengthM:b.start-a.end,controlledAccess:true,next:[{to:'east-through',kind:'continue'},{to:'downtown-exit',kind:'exit',side:'right'}]},
   {id:'east-through',lengthM:1800-b.start,controlledAccess:true,next:[]},

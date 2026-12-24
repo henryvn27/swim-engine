@@ -3,6 +3,10 @@
 import {LANE,stepTraffic,vehicle} from './traffic.js';
 import {NAV_EAST_WIDEN,NAV_JUNCTIONS,navRoadGeometry} from './vision-ap3-road.js';
 export function branchLaneCenter(lane,z){
+ if(lane===3){
+  if(z<NAV_JUNCTIONS.alternate.start)return LANE;
+  const r=navRoadGeometry(z).roads.find(v=>v.id==='west-exit');return (r.left+r.right)/2;
+ }
  if(lane===4){
   const r=navRoadGeometry(z).roads.find(v=>v.id=== (z<NAV_JUNCTIONS.interchange.start?'main':'east'));
   return z<NAV_JUNCTIONS.interchange.start?r.right-LANE/2:r.left+LANE/2;
@@ -20,7 +24,7 @@ export function projectBranchCar(car){
  car.x=center;car.latVel=(ahead-center)*2*car.speed;return car;
 }
 export function spawnBranchTraffic(cars,z,rng,seq){
- for(const lane of [4,5]){
+ for(const lane of [3,4,5]){
   const start=lane===5?NAV_EAST_WIDEN.end+18:-Infinity;
   let far=Math.max(z+340,start,...cars.filter(c=>c.lane===lane).map(c=>c.z));
   while(far<z+450){far+=70+rng()*45;cars.push(projectBranchCar(vehicle(++seq,far,lane,rng)));}
@@ -31,7 +35,7 @@ export function spawnBranchTraffic(cars,z,rng,seq){
 // normalized before simulation so curved-road lateral displacement does
 // not make successive cars appear to be on different roads.
 export function stepBranchTraffic(cars,dt,player){
- for(const lane of [4,5]){
+ for(const lane of [3,4,5]){
   const group=cars.filter(c=>c.lane===lane);
   if(!group.length)continue;
   const center=player&&branchLaneCenter(lane,player.z);

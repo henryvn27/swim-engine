@@ -59,3 +59,11 @@ test('AP3 early distant caution requeues a still-centered genuine target without
  assert(!run({...d.failure,frontEvidence:{...d.failure.frontEvidence,time:d.now-1}}));
  assert(!run(d.failure,{...d.evidence,lane:{...d.evidence.lane,crossTrackNormalized:.5}}));
 });
+test('AP3 may wait on an ambiguous outer target immediately after admission, but never cross it blindly',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-reroute-ambiguous-target.json',import.meta.url)));
+ assert(canResumeCurrentLane(d.failure,d.evidence,d.now,d.direction,{allowPreCrossCaution:true}));
+ assert(!canResumeCurrentLane(d.failure,d.evidence,d.now,d.direction));
+ for(const p of [{elapsed:1.1},{side:'occupied'},{lastPose:{offset:1.5,heading:0}},{lastPoseAge:.7}])assert(!canResumeCurrentLane({...d.failure,...p},d.evidence,d.now,d.direction,{allowPreCrossCaution:true}));
+ assert(!canResumeCurrentLane(d.failure,{...d.evidence,lane:{...d.evidence.lane,crossTrackNormalized:.5}},d.now,d.direction,{allowPreCrossCaution:true}));
+});

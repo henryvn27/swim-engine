@@ -12,9 +12,9 @@ test('navigation course has a real continuous lane and two physically separating
 });
 test('the eastbound exit is an additional physical lane branch, not a teleport or a route-only label',()=>{
  const j=NAV_JUNCTIONS.exit, before=navRoadGeometry(j.start-1);
- assert.equal(before.roads.length,2);
- const split=navRoadGeometry(j.start);assert.equal(split.roads.length,3);assert.equal(split.roads[1].right,split.roads[2].left);
- const after=navRoadGeometry(j.end+1);assert(after.roads[2].left-after.roads[1].right>8);assert(Math.abs(width(after.roads[2])-NAV_LANE)<1e-8);
+ assert.equal(before.roads.length,3);
+ const split=navRoadGeometry(j.start);assert.equal(split.roads.length,4);assert.equal(split.roads.find(r=>r.id==='east').right,split.roads.find(r=>r.id==='exit').left);
+ const after=navRoadGeometry(j.end+1),exit=after.roads.find(r=>r.id==='exit');assert(exit.left-after.roads.find(r=>r.id==='east').right>8);assert(Math.abs(width(exit)-NAV_LANE)<1e-8);
  assert(after.barriers.some(b=>b.name==='exit-left'));
 });
 test('road edges and marking x coordinates remain continuous along each actual branch',()=>{
@@ -52,5 +52,23 @@ test('outside freeway shoulder keeps the barrier separate from the right travel 
  for(const z of [100,540,810,1200,1400,1600]){
   const g=navRoadGeometry(z),outer=g.roads.at(-1),barrier=g.barriers.find(b=>b.name===outer.id+'-right');
   assert(barrier&&barrier.x-outer.right>=2.7);
+ }
+});
+
+test('missed east interchange has a physically continuous alternate lane and no teleport',()=>{
+ const j=NAV_JUNCTIONS.alternate;
+ const before=navRoadGeometry(j.start-1).roads.find(r=>r.id==='main');
+ const split=navRoadGeometry(j.start),west=split.roads.find(r=>r.id==='west-exit'),main=split.roads.find(r=>r.id==='main');
+ assert.equal(west.right,before.right);assert.equal(west.left,main.right);
+ const after=navRoadGeometry(j.end+1),route=after.roads.find(r=>r.id==='west-exit');
+ assert(route.left-after.roads.find(r=>r.id==='main').right>7);
+ assert(after.roads.find(r=>r.id==='east').left-route.right>5);
+ assert.equal(navRoadGeometry(1601).roads.find(r=>r.id==='west-exit').controlledAccess,false);
+});
+
+test('separated connector lanes have a paved usable shoulder and rail edges outside it',()=>{
+ for(const z of [750,900,1200,1300]){
+  const g=navRoadGeometry(z),main=g.roads.find(r=>r.id==='main'),rail=g.barriers.find(r=>r.name==='main-right');
+  assert(main.rightShoulder>2.4);assert(rail.x-main.right>2.5);
  }
 });

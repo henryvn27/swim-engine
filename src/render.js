@@ -715,7 +715,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    for(let i=0;i<cuts.length-1;i++){
     const lo=cuts[i],hi=cuts[i+1],mid=(lo+hi)*.5;
     for(const r of navRoadGeometry(mid).roads){
-     const bound=(key,off)=>z=>(navRoadGeometry(Math.max(lo+1e-5,Math.min(hi-1e-5,z))).roads.find(q=>q.id===r.id)?.[key]??r[key])+off;
+     const bound=(key,off)=>z=>{const section=navRoadGeometry(Math.max(lo+1e-5,Math.min(hi-1e-5,z))).roads.find(q=>q.id===r.id)??r;return section[key]+(key==='right'&&Number.isFinite(section.rightShoulder)?section.rightShoulder:off);};
      g.add(roadRibbon(lo,hi,bound('left',-.68),bound('right',r.id===navRoadGeometry(mid).roads.at(-1).id?2.6:.68),roadmat,0,flat));
     }
    }

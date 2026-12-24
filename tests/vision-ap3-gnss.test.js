@@ -21,3 +21,10 @@ test('sample cadence and reset prevent future or stale fixes',()=>{
  assert.equal(s.sample({x:0,z:-30},.1),null);s.reset();
  assert(s.sample({x:0,z:-30},.1));
 });
+
+test('missed interchange matches the later real west ramp and separate downtown approach',()=>{
+ assert.equal(mapMatchNavigationFix({eastM:0,northM:1010,time:1}).segmentId,'connector-through');
+ assert.equal(mapMatchNavigationFix({eastM:10,northM:1200,time:1}).segmentId,'west-ramp');
+ assert.equal(mapMatchNavigationFix({eastM:10,northM:1650,time:1}).segmentId,'downtown-west');
+ assert.equal(mapMatchNavigationFix({eastM:0,northM:1650,time:1}).segmentId,'connector-north');
+});

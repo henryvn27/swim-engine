@@ -283,7 +283,7 @@ function applyNavigationResult(result){
  const valid=['available','rerouted'].includes(n.status);
  button.disabled=!(result.enabled||valid&&ready);button.setAttribute('aria-pressed',String(result.enabled));button.textContent=result.enabled?'Navigating':'Navigate';
  const put=(selector,value)=>{const el=$(selector);if(el.textContent!==value)el.textContent=value;};
- put('#vision-nav-maneuver',n.status==='off-highway'?'Route complete':!valid?'Map position unavailable':m?.kind==='interchange'?'Take the east interchange':m?.kind==='exit'?'Take downtown exit':'Continue on highway');
+ put('#vision-nav-maneuver',n.status==='off-highway'?(n.arrived?'Route complete':'Navigation ended'):!valid?'Map position unavailable':m?.kind==='interchange'?'Take the east interchange':m?.kind==='exit'?(m.to==='west-ramp'?'Take downtown west exit':'Take downtown exit'):'Continue on highway');
  put('#vision-nav-distance',m?m.distanceM+' m':valid?n.remainingM+' m':'');
  put('#vision-nav-status',n.status==='off-highway'?'Navigation ended · monitor Autosteer':!valid?'Waiting for a valid route':!ready?'Start Autopilot to navigate':!result.enabled?'Driver confirmation required':n.status==='rerouted'?'Route recalculated':visionLaneChange?.pilot.active?'Changing lanes':visionLaneChange?.queue.direction?'Waiting for a sensor-confirmed gap':'Following route');
  $('#vision-nav-suggestion').hidden=!suggestion;$('#vision-nav-accept').dataset.suggestion=suggestion?.id||'';
