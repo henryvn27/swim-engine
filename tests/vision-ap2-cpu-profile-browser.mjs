@@ -8,7 +8,8 @@ try{
  const cdp=await p.context().newCDPSession(p);
  await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic='+(process.env.SWIM_TRAFFIC||'normal')+'&markings=dashed&laneChange=1&inspect=1&seed='+(process.env.SWIM_SEED||'43')+(process.env.SWIM_FLAGS||''));
  await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
- await p.locator('#vision-cruise-speed').fill('45');await p.locator('#vision-cruise-speed').press('Tab');await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled);await p.locator('#vision-start-ap').click();await p.waitForFunction(()=>Number(document.querySelector('.vision-cluster-speed strong').textContent)>30,{},{timeout:40000});
+ if(process.env.SWIM_WEATHER||process.env.SWIM_TIME)await p.evaluate(({weather,time})=>window.__swimQA.visionSetEnvironment({weather,time}),{weather:process.env.SWIM_WEATHER||'dry',time:process.env.SWIM_TIME||'day'});
+ await p.locator('#vision-cruise-speed').fill(process.env.SWIM_MPH||'45');await p.locator('#vision-cruise-speed').press('Tab');await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled);await p.locator('#vision-start-ap').click();await p.waitForFunction(()=>Number(document.querySelector('.vision-cluster-speed strong').textContent)>30,{},{timeout:40000});
  if(process.env.SWIM_CPU_THROTTLE)await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.SWIM_CPU_THROTTLE)});
  await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:1000});await cdp.send('Profiler.start');
  const report=await p.evaluate(async()=>{

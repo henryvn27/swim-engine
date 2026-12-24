@@ -23,7 +23,9 @@ export function createAP2Safety(){
   if(!confirmed&&!freshClear&&braking&&speed>2.5&&now-lastConfirmedRisk<=.35)emergency=true;
   braking=emergency;
   const lane=evidence?.lane,offset=lane?.offsetNormalized,t=evidence?.sourceTime;
-  if(evidence?.status==='visible'&&!lane?.partial&&lane?.confidence>=.35&&fresh(t)&&Number.isFinite(offset)){
+  // Match the minimum visible-lane evidence floor. An advisory still needs two
+  // successive same-side widening full measurements; partial or stale paint cannot initiate it.
+  if(evidence?.status==='visible'&&!lane?.partial&&lane?.confidence>=.30&&fresh(t)&&Number.isFinite(offset)){
    if(!activeSteering&&!laneChangeRequested&&speed>8&&prior&&t>prior.time&&t-prior.time<.25&&Math.sign(offset)===Math.sign(prior.offset)){
     const delta=Math.abs(offset)-Math.abs(prior.offset),rate=delta/(t-prior.time);
     const nearingBoundary=Math.abs(offset)>.65&&delta>.025;

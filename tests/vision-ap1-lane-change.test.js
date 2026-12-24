@@ -80,3 +80,16 @@ test('AP2 retains an already authorized crossing when actual traffic slows it be
  }
  const ap1=createLaneChangePilot();assert(ap1.request(good));assert(ap1.update(sample).takeover);
 });
+
+test('AP2 actual slow cautious final crossing continues only with fresh fully measured lane and bounded distant radar caution', async()=>{
+ const {readFileSync}=await import('node:fs');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap2-slow-cautious-crossing-71.json',import.meta.url)));
+ const sample={target:d.target,side:d.side,front:d.front,frontReason:d.frontReason,frontEvidence:{...d.frontEvidence,time:1.1},speed:d.speed,time:1.2,sourceTime:1.16};
+ assert(measuredLanePose(d.target).offset<-.75);
+ const p=createLaneChangePilot({allowSlowCrossing:true});assert(!p.request({...good,front:'caution'}));assert(p.request(good));
+ const r=p.update(sample);assert(r.active&&r.caution,'continue the actual observed final centering with a braking command');
+ for(const patch of [{front:'unresolved',frontReason:'in-lane return uncertain'},{front:'occupied'},{side:'occupied'},{side:'unknown'},{target:{...d.target,partial:'inner'}},{target:makeTarget(2)},{frontReason:'no synchronized lane evidence'},{frontEvidence:{...sample.frontEvidence,time:.8}},{sourceTime:.8},{speed:4}]){
+  const q=createLaneChangePilot({allowSlowCrossing:true});assert(q.request(good));assert(q.update({...sample,...patch}).takeover);
+ }
+ const legacy=createLaneChangePilot();assert(legacy.request(good));assert(legacy.update(sample).takeover);
+});

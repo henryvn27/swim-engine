@@ -27,12 +27,28 @@ export function leadCruiseLimit(association,speed,now,setMph=55,followingDistanc
 // A short observation dropout must not open the throttle. A fresh, measured
 // clear road must persist before discarding a previously tracked lead. This
 // guard only consumes the association packet, speed and elapsed sensor time.
-export function createLeadCruiseGuard({clearConfirm=.4,transient=.25}={}){
+export function createLeadCruiseGuard({clearConfirm=.4,transient=.25,distantCaution=false}={}){
  let lastTracked=-Infinity,lastOptions=null,clearSince=null;
  function reset(){lastTracked=-Infinity;lastOptions=null;clearSince=null;}
  function restrained(speed,setMph){return lastOptions?.hold?{targetLimitMph:0,hold:true}:lastOptions?.urgentBrake?{targetLimitMph:0,urgentBrake:true}:{targetLimitMph:Math.min(setMph,Math.max(0,speed*MPH),lastOptions?.targetLimitMph??setMph),preventAcceleration:true};}
  function update(association,speed,now,setMph=55,followingDistance=3){
   const raw=leadCruiseLimit(association,speed,now,setMph,followingDistance);
+  if(distantCaution&&association?.status==='caution'&&Number.isFinite(association.time)&&now-association.time<=.25&&association.time<=now+.02&&Number.isFinite(speed)){
+   clearSince=null;
+   if(lastOptions?.hold||lastOptions?.urgentBrake)return restrained(speed,setMph);
+   if(association.lead){
+    const measured=leadCruiseLimit({...association,status:'tracked'},speed,now,setMph,followingDistance);
+    if(measured.hold||measured.urgentBrake)return measured;
+    if(!measured.waitingForLead){
+     // The fresh radar return is a moving speed cap, not confirmation that
+     // the target occupies the lane. No acceleration beyond its measured pace.
+     const leadPace=Math.max(0,speed+association.lead.rangeRateMps)*MPH;
+     lastTracked=association.time;lastOptions={...measured,targetLimitMph:Math.min(setMph,leadPace,measured.targetLimitMph??setMph)};
+     return {...lastOptions,cautionFollow:true};
+    }
+   }
+   return {targetLimitMph:Math.min(setMph,speed*MPH,lastOptions?.targetLimitMph??setMph),cautionHold:true};
+  }
   if(association?.status==='tracked'&&!raw.waitingForLead){lastTracked=association.time;lastOptions=raw;clearSince=null;return raw;}
   if(association?.status==='clear'&&!raw.waitingForLead){
    if(!lastOptions)return raw;

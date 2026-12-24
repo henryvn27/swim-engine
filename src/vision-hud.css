@@ -195,6 +195,7 @@ body:not(.vision-cameras-visible) #vision-primary-overlay,body:not(.vision-camer
 .vision-radar-ego{fill:#ebe9e7}
 .radar-return{fill:#bcb9b3;opacity:.28}
 .radar-lead{fill:#65aaff;stroke:#d6e8ff;stroke-width:.35}
+.radar-uncertain{fill:#c9ae70;stroke:#e8d8a8;stroke-width:.35}
 #vision-radar figcaption{display:flex;justify-content:space-between;gap:4px;padding:4px 5px;color:#eeeae0;font-size:12px;font-weight:650;white-space:nowrap;background:#161515}
 #vision-radar-status{font-size:.85em;color:#d4d8df;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 #vision-radar-status[data-tracking=tracked]{color:#94c2ff}

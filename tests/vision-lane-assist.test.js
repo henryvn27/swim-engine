@@ -93,3 +93,13 @@ test('AP2 mid-speed lookahead responds to measured upcoming curvature before lat
  assert(Math.abs(legacy-.06442997198998096)<1e-9);
  assert(candidate>legacy+.035&&candidate<.35,'measured forward curvature must influence AP2 steering at medium speed');
 });
+
+test('optional AP2 steering corrects measured yaw-rate error only within fresh camera path authority',async()=>{
+ const {visionSteeringRequest}=await import('../src/vision-lane-assist.js');
+ const lane={valid:true,confidence:.65,farLeft:{x:154,y:83},farRight:{x:200,y:83},crossTrackNormalized:-.10,headingNormalized:.124};
+ const speed=17,base=visionSteeringRequest(lane,speed,{ap2Lookahead:true});
+ const under=visionSteeringRequest(lane,speed,{ap2Lookahead:true,yawRate:0});
+ const over=visionSteeringRequest(lane,speed,{ap2Lookahead:true,yawRate:.25});
+ assert(under>base);assert(over<base);assert(under-base<=.18);assert(base-over<=.18);
+ assert.equal(visionSteeringRequest(lane,speed,{ap2Lookahead:true,yawRate:NaN}),base);
+});

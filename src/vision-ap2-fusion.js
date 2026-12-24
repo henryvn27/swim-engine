@@ -2,6 +2,7 @@
 // optics, not calibrated or reverse-engineered Tesla camera parameters.
 // Project only onto the assumed local road plane, never onto scene objects.
 import {detectLanePair,detectObservedBoundary} from './camera-lane-perception.js';
+import {recoverContrastLane} from './vision-ap2-contrast.js';
 const rad=Math.PI/180;
 const optics=c=>({f:c.width*.5/Math.tan(c.hfov*.5*rad),p:c.pitch*rad,cx:c.width*.5,cy:c.rows*.5});
 export const AP2_MAIN=Object.freeze({x:0,height:1.45,forward:.36,pitch:5,hfov:60,width:320,rows:180});
@@ -168,7 +169,7 @@ function nativeNarrowRecovery(primary,frame,prior,main,wide){
  if(prior?.valid&&prior.confidence>=.40&&Math.abs(crossTrackNormalized-prior.crossTrackNormalized)>.20)return null;
  return {valid:true,sensorIds:['front-narrow'],fusionStatus:'Native narrow observed corridor',confidence:native.confidence,crossTrackNormalized,headingNormalized,offsetNormalized:(center-160)/(w/2),centerX:center,left,right,farLeft,farRight,leftSamples:[],rightSamples:[],narrowSamples:{left:native.leftSamples,right:native.rightSamples}};
 }
-export function createAP2Detector({onInvalid,useNarrow=false,usePartial=false}={}){
+export function createAP2Detector({onInvalid,useNarrow=false,usePartial=false,useContrast=false}={}){
  const rectify=createWideRectifier(),rectifyNarrow=useNarrow?createWideRectifier(AP2_MAIN,AP2_NARROW):null;let lastFull=null;
  return (bundle,prior)=>{
   const mainFrame=bundle.frames?.find(f=>f.id==='front-main'),wideFrame=rectify(bundle.frames?.find(f=>f.id==='front-wide'))??{};
@@ -185,7 +186,17 @@ export function createAP2Detector({onInvalid,useNarrow=false,usePartial=false}={
     result.narrowSamples={left:raw(n.leftSamples),right:raw(n.rightSamples)};
    }
   }
-  if(result.valid&&Number.isFinite(bundle.time))lastFull={time:bundle.time,lane:result};
+  const plausibleFull=r=>r?.valid&&!r.partial&&width(r)>=236&&width(r)<=314&&farWidth(r)>=32&&farWidth(r)<=65;
+  // In wet glare a spurious narrow fit can be coherent enough to report
+  // valid yet poison the subsequent one-boundary recovery. Keep the last
+  // full *measured* plausible corridor as a search hint only; all recovered
+  // outputs still need actual fresh paint.
+  const suspicious=useContrast&&result.valid&&!result.partial&&!plausibleFull(result)&&result.confidence<.46;
+  if(useContrast&&(!result.valid||suspicious)&&lastFull&&Number.isFinite(bundle.time)&&bundle.time-lastFull.time>=0&&bundle.time-lastFull.time<=.45){
+   const narrow=bundle.frames?.find(f=>f.id==='front-narrow');
+   result=recoverContrastLane(mainFrame,rectifyNarrow?.(narrow),lastFull.lane)??(suspicious?{valid:false,reason:'Inconsistent lane geometry'}:result);
+  }
+  if(result.valid&&Number.isFinite(bundle.time)&&(!useContrast||plausibleFull(result)))lastFull={time:bundle.time,lane:result};
   if(usePartial&&!result.valid&&lastFull&&['Both lane boundaries not visible','Low confidence','Main camera lane unavailable'].includes(result.reason)){
    const hint=lastFull.lane,m=detectObservedBoundary(mainFrame,hint.mainMeasurement??hint),w=detectObservedBoundary(wideFrame,hint.wideMeasurement??hint);
    result=inferObservedCorridor(m,w,hint,bundle.time-lastFull.time,bundle.egoSpeed)??result;

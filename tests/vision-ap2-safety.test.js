@@ -43,3 +43,16 @@ test('game AEB holds an existing intervention through a short observation gap bu
  assert(s.update({association:tracked(2,15,-12),speed:20,now:2,control}).emergency);
  assert(!s.update({association:{status:'clear',time:2.1},speed:15,now:2.1,control}).emergency,'fresh clear path ends intervention');
 });
+
+test('real dashed-marking departure trace warns on successive fresh full detections despite moderate confidence',()=>{
+ const samples=[[2.5166,-.242203663,.423900813],[2.5832,-.404749229,.317588894],[2.6499,-.585590661,.342572355]];
+ const sample=([sourceTime,offsetNormalized,confidence],extra={})=>({status:'visible',sourceTime,lane:{offsetNormalized,confidence,...extra}});
+ const run=(values,opts={})=>{const s=createAP2Safety();return values.map(v=>s.update({evidence:sample(v,opts.lane),speed:13.4,now:v[0],control,...opts.input}).departure);};
+ assert(run(samples).some(Boolean),'the actual widening full boundary evidence should warn before any marking is lost');
+ assert.deepEqual(run(samples,{lane:{partial:true}}),[false,false,false]);
+ assert.deepEqual(run(samples,{input:{laneChangeRequested:true}}),[false,false,false]);
+ assert.deepEqual(run(samples,{input:{activeSteering:true}}),[false,false,false]);
+ assert.deepEqual(run(samples.map(([t,o])=>[t,o,.29])),[false,false,false]);
+ assert.deepEqual(run(samples.map(([t,o,c])=>[t,-.24,c])),[false,false,false]);
+ assert.deepEqual(run(samples.map(([t,o,c],i)=>[t,i%2?Math.abs(o):o,c])),[false,false,false]);
+});
