@@ -2,7 +2,7 @@ import {GroupSwim,GROUP_START_SPEED} from './group-swim.js';
 import {hornStyle} from './horn-style.js';
 import {seedMartaBus,extendMartaBus} from './marta-traffic.js';
 import {WallRelief} from './wall-relief.js';
-import {workZoneAhead,workZoneCones,coneContacts} from './work-zone.js';
+import {roadClosureAhead,fireClosureAhead,fireVehicles,workZoneCones,coneContacts} from './work-zone.js';
 import {rampWidth} from './connector.js';
 import {AmbientEvents} from './ambient-events.js';
 import {PatrolDirector} from './patrol.js';
@@ -22,7 +22,7 @@ export class RigidSimulation{
  setMode(mode){this.mode=['pursuit','cruise','patrol','group'].includes(mode)?mode:'endless';this.reset(this.seed)}
  setRoute(id){const route=id==='parking'?PARKING_ROUTE:id==='rural'?RURAL_ROUTE:CONNECTOR_ROUTE;if(this.route!==route){this.route=route;this.reset(this.seed);}return this.route.id;}
  reset(seed=this.seed){const {center,heading,laneWidth,pavedWidth,rampWidth}=this.route;if(this.car)this.car.dispose();this.seed=seed;this.random=seeded(seed);this.traffic=this.route.id==='parking'?parkingActors(seed,this.visionParkingSetup):this.visionCourse&&this.visionTrafficMode!=='normal'?(this.visionLeadCourse?[{...vehicle(1,this.visionTrafficMode==='side'?0:32,this.visionLeadLane??2,this.random),speed:this.visionTrafficMode==='side'?0:this.visionLeadSpeed??24.5872,desired:this.visionLeadSpeed??24.5872,cooldown:999,decisionTimer:999}]:[]):this.route.initialTraffic(this.random,{roadCars:this.mode!=='pursuit',hideRetiredTraffic:this.hideRetiredTraffic});this.visionEvent=null;this.martaLastLocation=this.martaActive()?(seedMartaBus(this.traffic,seed)?.z??-480):-Infinity;this.seq=Math.max(0,...this.traffic.map(c=>c.id));const start=this.route.id==='parking'?parkingStart(this.visionParkingSetup):{x:center(0),z:0};this.car=new RigidCar({...start,yaw:-heading(0),carId:this.spec.id,specOverride:this.spec});this.car.pursuitImpacts=this.mode==='pursuit';this.baseHeight=this.car.pose().y;this.roadWidth=laneWidth;this.topSpeed=this.spec.topSpeed??88;this.state='ready';this.playerEmergency=false;this.time=0;this.z=-start.z;this.x=start.x-center(this.z);this.speed=0;this.yaw=0;this.bank=new ScoreBank();this.maxProgress=0;this.scoreEvent=null;this.eventSeq=0;this.hornEvent=null;this.hornSeq=0;this.lastHornTime=-100;this.score=0;this.passes=0;this.combo=1;this.comboTime=0;this.msgTime=0;this.message='';this.impacts=0;this.impactEvent=null;this.wallRelief=new WallRelief();this.prevContacts=new Set();this.lastCrashTime=-100;this.touchedTraffic=new Set();this.vehicle={speed:0};this.p=this.car.pose();this.car.syncTraffic(this.physicalTraffic(),center,heading);this.car.syncRails(0,center,heading,pavedWidth,rampWidth);
-  this.activeWorkZone=null;
+  this.activeWorkZone=null;this.activeFireId=null;this.fireSpawnState={through:0};
   this.group=this.mode==='group'?new GroupSwim(seed,this.route):null;
   if(this.group){
    this.speed=GROUP_START_SPEED;
@@ -40,7 +40,7 @@ export class RigidSimulation{
   const civilians=this.group?this.traffic.filter(c=>!c.crew):this.traffic;
   const before=civilians.length,previousId=this.seq;
   const light=this.lightTraffic&&this.route===CONNECTOR_ROUTE&&(this.mode==='endless'||this.mode==='group');
-  this.seq=this.route.extendTraffic(civilians,this.z,this.random,this.seq,{roadCars:!this.pursuit,gapScale:light?CONNECTOR_CASUAL_GAP:1,hideRetiredTraffic:this.hideRetiredTraffic,workZone:this.activeWorkZone});
+  this.seq=this.route.extendTraffic(civilians,this.z,this.random,this.seq,{roadCars:!this.pursuit,gapScale:light?CONNECTOR_CASUAL_GAP:1,hideRetiredTraffic:this.hideRetiredTraffic,workZone:this.activeWorkZone,fireSpawnState:this.fireSpawnState,fireSeed:this.workZones&&this.mode==='endless'&&this.route===CONNECTOR_ROUTE?this.seed:null});
   if(this.martaActive()&&this.seq>previousId){const bus=extendMartaBus(civilians,this.z,previousId,this.martaLastLocation);if(bus)this.martaLastLocation=bus.z;}
   if(this.group)for(let i=before;i<civilians.length;i++)this.traffic.push(civilians[i]);
  }
@@ -153,7 +153,10 @@ export class RigidSimulation{
  step(input={},dt=DT){const {center,heading,pavedWidth,rampWidth,minLane,maxLane,shoulder:roadShoulder}=this.route;if(this.pursuit?.result||this.patrol?.result){this.state='crashed';return}if(this.pursuit?.phase==='intro')input=this.route.id==='rural'?{throttle:.38,steer:Math.max(-.45,Math.min(.45,-this.x*.115-this.yaw*1.20+(heading(this.z+13)-heading(this.z))*.65))}:{throttle:.55,steer:0};if(this.state==='ready'){if(!(input.throttle||input.brake||input.steer))return;this.state='running';if(this.speed>0){this.car.setSpeed(this.speed);if(this.group)this.p=this.car.pose()}}
   const fromX=this.x;
   if(this.workZones&&this.mode==='endless'&&this.route===CONNECTOR_ROUTE){
-   const layout=workZoneAhead(this.seed,this.z);
+   const layout=roadClosureAhead(this.seed,this.z);
+   const incident=fireClosureAhead(this.seed,this.z);
+   if(incident.stop-this.z<=610&&this.activeFireId!==incident.id){this.traffic=this.traffic.filter(c=>!c.incidentStatic);this.traffic.push(...fireVehicles(incident));this.activeFireId=incident.id;}
+   else if(this.activeFireId&&incident.id!==this.activeFireId){this.traffic=this.traffic.filter(c=>!c.incidentStatic);this.activeFireId=null;}
    if(this.activeWorkZone?.id!==layout.id)this.activeWorkZone={...layout,cones:workZoneCones(layout),fallen:new Set()};
   }
   const workZone=this.activeWorkZone;
@@ -186,7 +189,7 @@ export class RigidSimulation{
   }
   // Feed actual world pose back to car following. Lane targets are intentions,
   // not rendered poses, including during collision recovery.
-  for(const c of this.traffic){const actual=this.car.trafficPose(c.id);if(!actual)continue;const prev=oldTraffic.get(c.id);c.z=actual.z;c.x=actual.x-center(c.z);c.speed=Math.max(0,actual.vz);c.physicalYaw=actual.yaw;c.relativeYaw=actual.yaw+heading(c.z);c.physicalSteering=actual.steering;c.latVel=actual.vx;const rollingSpeed=-Math.sin(actual.yaw)*actual.vx+Math.cos(actual.yaw)*actual.vz;c.wheelDistance=(prev?.wheelDistance||0)+rollingSpeed*dt;if(actual.damage>.65&&!c.ambientRole&&!actual.disabled&&!actual.recovering&&Math.abs(actual.vz)<8&&Math.abs(c.relativeYaw)<.45&&!Number.isFinite(c.pullOver)){
+  for(const c of this.traffic){if(c.incidentStatic)continue;const actual=this.car.trafficPose(c.id);if(!actual)continue;const prev=oldTraffic.get(c.id);c.z=actual.z;c.x=actual.x-center(c.z);c.speed=Math.max(0,actual.vz);c.physicalYaw=actual.yaw;c.relativeYaw=actual.yaw+heading(c.z);c.physicalSteering=actual.steering;c.latVel=actual.vx;const rollingSpeed=-Math.sin(actual.yaw)*actual.vx+Math.cos(actual.yaw)*actual.vz;c.wheelDistance=(prev?.wheelDistance||0)+rollingSpeed*dt;if(actual.damage>.65&&!c.ambientRole&&!actual.disabled&&!actual.recovering&&Math.abs(actual.vz)<8&&Math.abs(c.relativeYaw)<.45&&!Number.isFinite(c.pullOver)){
     const side=c.lane===minLane?-1:c.lane===maxLane?1:0,shoulder=side*(this.roadWidth/2+roadShoulder/2);
     const clear=side&&c.width<roadShoulder-.1&&!this.traffic.some(o=>o.id!==c.id&&Math.abs(o.z-c.z)<15&&Math.abs(o.x-shoulder)<2.5);
     if(clear){c.pullOver=shoulder;c.hazards=true;c.change=null;}
@@ -202,7 +205,7 @@ export class RigidSimulation{
   }
 
   this.msgTime=Math.max(0,this.msgTime-dt);
-  const contacts=new Set([...this.car.contacts(),...(this.car.frameHits||[])]);for(let id of contacts){let npc=this.traffic.find(c=>c.id===id);if(npc){npc.emergency=Math.max(npc.emergency||0,1.4);npc.braking=true;}if(!this.prevContacts.has(id)){if(npc&&this.ambient&&!this.car.trafficPose(npc.id)?.disabled)this.ambient.maybeAngry(npc,this.car.frameSeverity?.get(npc.id)||0,this.p.scrape||0);this.impacts++;const loss=this.car.frameSeverity?.get(id);const strength=Number.isFinite(loss)?Math.max(0,Math.min(1,loss/7)):Math.min(.35,this.p.impactSeverity||0);const kind=id==='barrier'?'rail':'body';if(this.impactEvent?.time!==this.time||strength>this.impactEvent.strength)this.impactEvent={id:this.impacts,strength,kind,time:this.time};this.pursuit?.noteImpact(strength);this.combo=1;this.comboTime=0;this.message=id==='barrier'?'BARRIER':'CONTACT';this.msgTime=.8;if(npc){npc.speed=Math.max(0,npc.speed-Math.min(4,Math.abs(this.speed-npc.speed)*.13));if(this.time-this.lastHornTime>3.1&&(npc.hornCooldown||0)<=0&&this.random()<.28){this.hornEvent={id:++this.hornSeq,style:hornStyle('impact',{impactSeverity:strength}),pan:Math.max(-1,Math.min(1,(npc.x-this.x)/8)),distance:Math.hypot(npc.x-this.x,npc.z-this.z)};npc.hornCooldown=8;this.lastHornTime=this.time;}}}}this.prevContacts=contacts;if(contacts.size>0){this.lastCrashTime=this.time;for(const id of contacts)if(id!=='barrier')this.touchedTraffic.add(id);}
+  const contacts=new Set([...this.car.contacts(),...(this.car.frameHits||[])]);for(let id of contacts){let npc=this.traffic.find(c=>c.id===id);if(npc){npc.emergency=Math.max(npc.emergency||0,1.4);npc.braking=true;}if(!this.prevContacts.has(id)){if(npc&&!npc.incidentStatic&&this.ambient&&!this.car.trafficPose(npc.id)?.disabled)this.ambient.maybeAngry(npc,this.car.frameSeverity?.get(npc.id)||0,this.p.scrape||0);this.impacts++;const loss=this.car.frameSeverity?.get(id);const strength=Number.isFinite(loss)?Math.max(0,Math.min(1,loss/7)):Math.min(.35,this.p.impactSeverity||0);const kind=id==='barrier'?'rail':'body';if(this.impactEvent?.time!==this.time||strength>this.impactEvent.strength)this.impactEvent={id:this.impacts,strength,kind,time:this.time};this.pursuit?.noteImpact(strength);this.combo=1;this.comboTime=0;this.message=id==='barrier'?'BARRIER':'CONTACT';this.msgTime=.8;if(npc){npc.speed=Math.max(0,npc.speed-Math.min(4,Math.abs(this.speed-npc.speed)*.13));if(this.time-this.lastHornTime>3.1&&(npc.hornCooldown||0)<=0&&this.random()<.28){this.hornEvent={id:++this.hornSeq,style:hornStyle('impact',{impactSeverity:strength}),pan:Math.max(-1,Math.min(1,(npc.x-this.x)/8)),distance:Math.hypot(npc.x-this.x,npc.z-this.z)};npc.hornCooldown=8;this.lastHornTime=this.time;}}}}this.prevContacts=contacts;if(contacts.size>0){this.lastCrashTime=this.time;for(const id of contacts)if(id!=='barrier')this.touchedTraffic.add(id);}
   const previousPending=Math.floor(this.bank.pending),distance=Math.max(0,this.z-this.maxProgress);this.maxProgress=Math.max(this.maxProgress,this.z);
   const eligible=!this.p.reverse&&Math.abs(this.x)<this.roadWidth/2-.85&&this.speed>4.5;
   if(this.patrol){this.patrol.step(this.traffic,{x:this.x,z:this.z,speed:this.speed,emergency:this.playerEmergency},dt,contacts.size>0);if(this.patrol.result)this.state='crashed';return;}

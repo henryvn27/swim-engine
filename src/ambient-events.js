@@ -33,7 +33,7 @@ export class AmbientEvents{
  step(cars,player,dt,ambulance=false){
   this.time+=dt;this.pendingHorn=null;this.maybeStart(cars,player,ambulance);
   let emerg=[];
-  for(let c of cars.filter(c=>c.ambientRole)){
+  for(let c of cars.filter(c=>c.ambientRole&&!c.incidentStatic)){
    const role=c.ambientRole,rel=c.z-player.z,far=Math.abs(rel)>140;
    if(role==='angry'){
     if(this.time>=c.angerUntil||far||c.hazards){c.ambientRole=null;c.cooldown=3;continue}

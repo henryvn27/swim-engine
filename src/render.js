@@ -2,7 +2,7 @@ import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARA
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
 import {MARTA_BUS} from './marta-traffic.js';
-import {createFireIncident,fireIncidentAt} from './fire-incident.js';
+import {createFireIncident} from './fire-incident.js';
 import {WorkZoneView} from './work-zone-view.js';
 import {outfitPatrol,PATROL_VARIANTS,patrolVisual} from './patrol-fleet-art.js';
 import {createAirSupport} from './pursuit-helicopter.js';
@@ -877,10 +877,10 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   for(let [n,g] of this.chunks)if(n<idx-((this.rearView||this.sensorLab?.active)?5:3)||n>idx+9){this.scene.remove(g);g.traverse(o=>{if(o.isMesh&&!([sharedBuildingGeo,lampGeometry].includes(o.geometry)))o.geometry.dispose()});this.chunks.delete(n);}
   const parking=this.route==='parking';const routeCenter=parking?()=>0:rural?RURAL_ROUTE.center:center,routeHeading=parking?()=>0:rural?RURAL_ROUTE.heading:heading;
 
-  const roadside=this.roadsideIncidents&&!rural&&s.mode==='endless'&&(s.state==='running'||s.state==='crashed')?fireIncidentAt(s.seed,s.z):null;
-  if(roadside!==null&&!this.fireIncident){this.fireIncident=createFireIncident();this.scene.add(this.fireIncident.group);}
-  this.fireIncident?.update(roadside,s.time||0,routeCenter,routeHeading,OUTER,this.reducedMotion.matches);
-  if(this.fireIncident)this.renderer.domElement.dataset.roadsideFire=String(roadside!==null);
+  const roadside=this.roadsideIncidents&&!rural&&s.mode==='endless'&&(s.state==='running'||s.state==='crashed')?s.traffic.filter(c=>c.incidentStatic&&Math.abs(c.z-s.z)<=this.visibleDistance+60):[];
+  if(roadside.length===2&&!this.fireIncident){this.fireIncident=createFireIncident();this.scene.add(this.fireIncident.group);}
+  this.fireIncident?.update(roadside,s.time||0,routeCenter,routeHeading,this.reducedMotion.matches);
+  if(this.fireIncident)this.renderer.domElement.dataset.roadsideFire=String(this.fireIncident.group.visible);
   let px=routeCenter(s.z)+s.x,pz=-s.z;
   if(!this.airSupport&&s.pursuit?.heat>=4){this.airSupport=createAirSupport();this.scene.add(this.airSupport.group);}
   const covered=rural||tunnelBlend(s.z)>.10||tunnelBlend(s.z+61)>.10||this.rearView;
@@ -958,6 +958,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   this.patrolSeed=s.seed;this.patrolTime=s.time;this.patrolMode=s.mode;
   const patrolSeen=new Set(s.traffic.filter(v=>v.type==='police').map(v=>v.id));
   for(const v of [...s.traffic,...oncoming]){
+   if(v.incidentStatic)continue;
    if(v.z<s.z-((this.rearView||this.sensorLab?.active)?145:26)||v.z>s.z+this.visibleDistance)continue;
    if(!this.rearView&&!this.sensorLab?.active&&!this.qaTarget&&this.cameraStarted&&v.z-s.z>10&&v.z-s.z<210){this.frustumSphere.center.set(routeCenter(v.z)+v.x,1,-v.z);this.frustumSphere.radius=v.length*.65+3;if(!this.visibleFrustum.intersectsSphere(this.frustumSphere))continue;}
    let angle=Number.isFinite(v.physicalYaw)?v.physicalYaw:-routeHeading(v.z)-Math.atan2(v.latVel||0,Math.max(v.speed,1));
