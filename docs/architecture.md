@@ -31,4 +31,4 @@ SWIM and SWIM FSD are two entry points in one repository. This is intentional: v
 
 The regular game can run without the experimental FSD controllers, and FSD need not use SWIM scoring or progression. The apps produce separate output directories and are deployed independently. In normal SWIM gameplay, product changes should not require a parallel patch in FSD's copy of the engine—there is no second copy.
 
-When changing shared modules, check both application entry points. Keep FSD sensor observations distinct from the world's ground truth, and keep debug/test hooks out of production. See the [developer guide](development.md) for actual verification commands.
+When changing shared modules, check both application entry points. Keep FSD sensor observations distinct from the world's ground truth, and keep debug/test hooks out of production. Follow the [sensor-only controller contract](sensor-boundary.md) for every version. See the [developer guide](development.md) for actual verification commands.

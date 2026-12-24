@@ -1,3 +1,4 @@
+import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARALLEL_BAY_WIDTH} from './vision-ap2-parking-route.js';
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
 import {MARTA_BUS} from './marta-traffic.js';
@@ -24,6 +25,7 @@ import armadaUrl from './assets/packed-carla-armada-reviewed.glb?url';import low
 import priusUrl from './assets/packed-carla-prius-reviewed.glb?url';import lowPrius from './assets/low-carla-prius-reviewed.glb?url';import impalaUrl from './assets/packed-carla-impala-reviewed.glb?url';import lowImpala from './assets/low-carla-impala-reviewed.glb?url';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {DisplayMaterialCache} from './display-material-cache.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {makeExhaustEffects} from './exhaust-effects.js';
@@ -491,8 +493,10 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    for(const model of trafficModels){
     const type=model[0];if(!this.bootTrafficTypes.has(type))continue;
     const t=tiers(model);
-    const useMobile=compact&&this.rareFleetTypes.has(type)&&type!==heroSpec.fleetType&&t.mobile;
-    const preferred=useMobile?t.mobile:t.near, backup=useMobile?t.near:compact&&t.mobile?t.mobile:t.low;
+    const fastVisionBoot=this.visionFleet&&compact&&type!==heroSpec.fleetType;
+    const useMobile=compact&&(this.rareFleetTypes.has(type)||fastVisionBoot)&&type!==heroSpec.fleetType&&t.mobile;
+    const useLow=fastVisionBoot&&!useMobile&&!!model[6];
+    const preferred=useMobile?t.mobile:useLow?t.low:t.near,backup=useMobile||useLow?t.near:compact&&t.mobile?t.mobile:t.low;
     void (async()=>{
      if(!await preferred()&&type!==heroSpec.fleetType)await backup();
      this.bootTrafficDone.add(type);
@@ -648,12 +652,43 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    this.renderGarage(angle());return true;
   }catch{return false;}
  }
+ // Visual-only, measured parking plan. Project the sensor-local
+ // confirmed space relative to the displayed car pose; never feed display
+ // coordinates back to parking perception or control.
+ showParkingPlan(report,yaw=0,kind='perpendicular'){
+  const svg=document.querySelector('#vision-parking-plan-overlay');if(!svg)return;
+  const plan=report?.plan,pose=report?.pose,active=['positioning','stopping','reverse turn','counterturn','perp align','settling','complete'].includes(report?.state);
+  if(!active||!plan?.camera||!pose||this.sensorLab?.primaryView||this.sensorLab?.externalPrimaryTile){svg.setAttribute('hidden','');return;}
+  const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);
+  if(!layout||![plan.centerX,plan.camera.left,plan.camera.right,pose.x,pose.z,pose.heading,yaw].every(Number.isFinite)){svg.setAttribute('hidden','');return;}
+  const theta=yaw-pose.heading,cos=Math.cos(theta),sin=Math.sin(theta),position=this.player.position;
+  this.parkingPlanPoint??=new T.Vector3();this.camera.updateMatrixWorld();
+  const project=(x,z)=>{const dx=x-pose.x,dz=z-pose.z,v=this.parkingPlanPoint.set(position.x+dx*cos+dz*sin,.045,position.z+dx*sin-dz*cos).project(this.camera);return v.z>-1&&v.z<1?[(v.x+1)*layout.width/2,(1-v.y)*layout.viewportHeight/2]:null;};
+  // The two z-coordinates are camera-supported paint observations. Short
+  // strokes around the measured lateral centre are indicators, not depth
+  // measurements. P is placed on the fused estimated bay centre.
+  const x=plan.centerX,z=(plan.camera.left+plan.camera.right)/2;
+  // Lateral depth is a display footprint estimate from ego vehicle dimensions,
+  // not a claimed sensor-measured boundary. Longitudinal edges use actual
+  // confirmed paint coordinates.
+  const halfX=(kind==='parallel'?this.heroSpec.width+.7:this.heroSpec.length+.85)/2;
+  const points=[project(x-halfX,plan.camera.left),project(x+halfX,plan.camera.left),project(x-halfX,plan.camera.right),project(x+halfX,plan.camera.right),project(x,z)];
+  if(points.some(p=>!p)){svg.setAttribute('hidden','');return;}const [a,b,c,d,center]=points;
+  svg.setAttribute('viewBox','0 0 '+layout.width+' '+layout.height);
+  svg.style.clipPath='inset(0 0 '+Math.max(0,layout.height-Math.min(layout.viewportHeight,layout.strip.top-layout.full.top))+'px 0)';
+  const path='M'+a.join(' ')+'L'+b.join(' ')+' M'+c.join(' ')+'L'+d.join(' ');
+  svg.querySelector('.parking-space-area').setAttribute('d','M'+a.join(' ')+'L'+b.join(' ')+'L'+d.join(' ')+'L'+c.join(' ')+'Z');
+  svg.dataset.parked=String(report.state==='complete');
+  svg.querySelector('path.parking-space-outline').setAttribute('d',path);svg.querySelector('path.parking-space-highlight').setAttribute('d',path);
+  svg.querySelector('.parking-space-marker').setAttribute('transform','translate('+center.join(' ')+')');
+  svg.removeAttribute('hidden');
+ }
  get readyTrafficCount(){return this.bootTrafficDone.size;}
  get readyVehicleCount(){return Number(!!this.player.userData.heroReady)+this.readyTrafficCount;}
  get assetsReady(){return this.readyVehicleCount===this.expectedFleetCount+1;}
  resize(){this.needsRender=true;let w=this.renderer.domElement.clientWidth,h=this.renderer.domElement.clientHeight;this.renderer.setSize(w,h,false);const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);this.camera.aspect=w/(layout?.viewportHeight??h);this.camera.updateProjectionMatrix()}
  setRoute(route){
-  const key=route==='rural'?'rural':'connector';
+  const key=route==='parking'?'parking':route==='rural'?'rural':'connector';
   if((this.route||'connector')===key)return;
   this.route=key;
   for(const group of this.chunks.values()){this.scene.remove(group);group.traverse(o=>{if(o.isMesh&&!([sharedBuildingGeo,lampGeometry].includes(o.geometry)))o.geometry.dispose()});}
@@ -670,6 +705,25 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
  }
  chunk(n){
+  if(this.route==='parking'){
+   const a=n*CHUNK,b=a+CHUNK,g=new T.Group(),mid=(a+b)*.5;
+   const terrain=mesh(new T.PlaneGeometry(190,CHUNK),turf,0,-.04,-mid);terrain.rotation.x=-Math.PI/2;g.add(terrain);
+   if(a>=96||b<=-96){batchChunk(g);this.scene.add(g);this.chunks.set(n,g);return;}
+   this.parkingSurface??=new T.MeshStandardMaterial({color:0x45484b,map:roadmat.map,normalMap:roadmat.normalMap,normalScale:new T.Vector2(.23,.23),roughness:.94});
+   const pavement=new T.PlaneGeometry(26,CHUNK),uv=pavement.attributes.uv;
+   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*11.44,uv.getY(i)*CHUNK*.44+a*.44);
+   const slab=mesh(pavement,this.parkingSurface,0,0,-mid);slab.rotation.x=-Math.PI/2;g.add(slab);
+   for(const x of [-13,13]){g.add(mesh(box(.24,.14,CHUNK),concrete,x,.07,-mid));g.add(mesh(box(2.0,.07,CHUNK),concrete,x+Math.sign(x)*1.2,.01,-mid));}
+   for(let z=Math.ceil((a-PERPENDICULAR_BAY_WIDTH/2)/PERPENDICULAR_BAY_WIDTH)*PERPENDICULAR_BAY_WIDTH+PERPENDICULAR_BAY_WIDTH/2;z<b;z+=PERPENDICULAR_BAY_WIDTH)g.add(mesh(box(PERPENDICULAR_BAY_DEPTH,.014,.055),stripe,8.1,.014,-z));
+   for(let z=Math.ceil((a-PARALLEL_BAY_LENGTH/2)/PARALLEL_BAY_LENGTH)*PARALLEL_BAY_LENGTH+PARALLEL_BAY_LENGTH/2;z<b;z+=PARALLEL_BAY_LENGTH)g.add(mesh(box(PARALLEL_BAY_WIDTH,.014,.055),stripe,-8.1,.014,-z));
+   for(const x of [-6.6,-9.6,11.0])g.add(mesh(box(.055,.014,CHUNK),stripe,x,.014,-mid));
+   for(let z=a+10;z<b;z+=24){for(const side of [-1,1]){const x=side*12;g.add(mesh(box(.12,5.6,.12),railmat,x,2.8,-z));g.add(mesh(box(.50,.16,.22),lampMaterial,x,5.6,-z));}}
+   // Landscape and low retail facades enclose the practice lot; no floating
+   // scenic highway traffic or sky void beyond its asphalt perimeter.
+   for(let z=a+6;z<b;z+=11){for(const side of [-1,1]){const x=side*17;g.add(mesh(new T.CylinderGeometry(.12,.23,2.8,7),railmat,x,1.4,-z));g.add(mesh(new T.IcosahedronGeometry(1.75,1),shrubDark,x,3.4,-z));}}
+   for(const side of [-1,1]){const block=mesh(box(10,6,CHUNK-3),this.buildMats[side<0?0:2],side*27,3,-mid);g.add(block);g.add(mesh(box(11,.22,CHUNK-2),concrete,side*27,6.15,-mid));}
+   batchChunk(g);this.scene.add(g);this.chunks.set(n,g);return;
+  }
   if(this.route==='rural'){
    const rural=createRuralChunk(n,this.ruralPalette,{compact:this.compact});
    this.scene.add(rural);this.chunks.set(n,rural);return;
@@ -679,7 +733,12 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   g.add(roadRibbon(a,b,-OUTER-.06,rampOffset(OUTER+.06),roadmat,0));
   g.add(roadRibbon(a,b,-OUTER-.05,-ROAD/2+.32,this.slushMat,.009),roadRibbon(a,b,rampOffset(ROAD/2-.32),rampOffset(OUTER+.06),this.slushMat,.009));
   g.add(roadRibbon(a,b,-ROAD/2-.08,-ROAD/2+.08,edge,.011),roadRibbon(a,b,rampOffset(ROAD/2-.08),rampOffset(ROAD/2+.08),stripe,.011));
-  for(let l=1;l<LANES;l++)for(let z=a;z<b;z+=12)g.add(roadRibbon(z,Math.min(z+5.4,b),-ROAD/2+l*LANE-.055,-ROAD/2+l*LANE+.055,stripe,.016));
+  for(let l=1;l<LANES;l++)for(let z=a;z<b;z+=12){
+   // Browser-only perception fixture: paint is absent in the actual scene.
+   // Neither the camera evidence nor steering controller receives its location.
+   const missing=import.meta.env.DEV&&(this.visionMarkingFixture==='gap'&&l===2&&z>=144&&z<156||this.visionMarkingFixture==='end'&&z>=168);
+   if(!missing)g.add(roadRibbon(z,Math.min(z+5.4,b),-ROAD/2+l*LANE-.055,-ROAD/2+l*LANE+.055,stripe,.016));
+  }
   g.add(roadRibbon(a,b,-OUTER-.48,-OUTER-.07,concrete,.05),roadRibbon(a,b,rampOffset(OUTER+.07),rampOffset(OUTER+.48),concrete,.05));
   // Atlanta Connector-inspired divided urban interstate: a separate
   // opposing carriageway, concrete median and a below-grade road corridor.
@@ -805,7 +864,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   this.camera.setViewOffset(w,h,projectedX-targetX,projectedY-targetY,w,h);
   el.dataset.previewCarBox=JSON.stringify([targetX-(right-left)*zoom/2,targetY-(bottom-top)*zoom/2,(right-left)*zoom,(bottom-top)*zoom]);
  }
- frame(s,dt,{sensorOnly=false,sensorTime=null}={}){
+ frame(s,dt,{sensorOnly=false,sensorTime=null,sensorEgoSpeed=null}={}){
   this.setRoute(s.route);
   if(s.workZone&&s.z>=s.workZone.warn-190&&!this.workZoneView)this.workZoneView=new WorkZoneView(this.scene);
   const cones=this.workZoneView?.update(s.workZone,s.z)||0;
@@ -816,7 +875,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const rural=this.route==='rural';
   this.needsRender=false;let idx=Math.floor(s.z/CHUNK);for(let n=idx-((this.rearView||this.sensorLab?.active)?4:2);n<=idx+8;n++)if(!this.chunks.has(n))this.chunk(n);
   for(let [n,g] of this.chunks)if(n<idx-((this.rearView||this.sensorLab?.active)?5:3)||n>idx+9){this.scene.remove(g);g.traverse(o=>{if(o.isMesh&&!([sharedBuildingGeo,lampGeometry].includes(o.geometry)))o.geometry.dispose()});this.chunks.delete(n);}
-  const routeCenter=rural?RURAL_ROUTE.center:center,routeHeading=rural?RURAL_ROUTE.heading:heading;
+  const parking=this.route==='parking';const routeCenter=parking?()=>0:rural?RURAL_ROUTE.center:center,routeHeading=parking?()=>0:rural?RURAL_ROUTE.heading:heading;
 
   const roadside=this.roadsideIncidents&&!rural&&s.mode==='endless'&&(s.state==='running'||s.state==='crashed')?fireIncidentAt(s.seed,s.z):null;
   if(roadside!==null&&!this.fireIncident){this.fireIncident=createFireIncident();this.scene.add(this.fireIncident.group);}
@@ -828,7 +887,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const airSupport=this.airSupport?.update(s.pursuit,s.time??0,s.z,routeCenter,routeHeading,covered)||false;
   const ds=this.renderer.domElement.dataset;if(ds.airSupport!==String(airSupport))ds.airSupport=String(airSupport);
 
-  const interior=rural?0:tunnelBlend(s.z),light=this.outsideLighting,base=Math.floor((s.z-12)/CHUNK)*CHUNK+12;
+  const interior=rural||parking?0:tunnelBlend(s.z),light=this.outsideLighting,base=Math.floor((s.z-12)/CHUNK)*CHUNK+12;
   const values=light?tunnelAmbient(light,interior):null;
   if(values){this.hemisphere.intensity=values.hemisphere;this.sun.intensity=values.sun;this.fill.intensity=values.fill;}
   for(let i=0;i<this.streetLights.length;i++){
@@ -837,7 +896,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    if(values)this.streetLights[i].intensity=rural||underCover?0:values.street;
   }
   this.renderer.domElement.dataset.tunnelLight='fixed';
-  const daylightTunnel=!rural&&this.dayNight==='day'&&this.weather==='dry';
+  const daylightTunnel=!rural&&!parking&&this.dayNight==='day'&&this.weather==='dry';
   const tunnelBeam=daylightTunnel?tunnelHeadlights(s.z):0;
   if(daylightTunnel){
    this.headlightMat.opacity=tunnelBeam*.56;
@@ -875,7 +934,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const oncoming=[];const interval=34,shift=(s.time||0)*20,origin=Math.floor((s.z+shift)/interval);
   const colors=[0xc8c8c3,0x65696e,0x22242a,0x8e2128,0x304f6e],models=['sedan','suv','prius','impala','lincoln','armada','van'];
   if(rural)oncoming.push(...RURAL_ROUTE.scenicTraffic(s.z,s.time||0,(this.rearView||this.sensorLab?.active)?145:12,this.visibleDistance));
-  else for(let j=origin-(this.rearView?5:2);j<=origin+7;j++){for(let lane=0;lane<(this.compact?1:2);lane++){const q=rng((j*97+lane*1367+81927)>>>0),z=j*interval-shift+q()*11+lane*15;if(z<s.z-((this.rearView||this.sensorLab?.active)?145:12)||z>s.z+this.visibleDistance)continue;let type=models[Math.floor(q()*models.length)];oncoming.push({id:-100000-j*2-lane,type,x:OPP_L+2.8+(lane*2)*LANE,z,speed:20,physicalYaw:Math.PI-routeHeading(z),length:type==='armada'?4.6:type==='van'?4.9:4.5,width:1.95,color:colors[Math.floor(q()*colors.length)],wheelDistance:shift,braking:false,turnSignal:0,scenic:true});}}
+  else if(!parking)for(let j=origin-(this.rearView?5:2);j<=origin+7;j++){for(let lane=0;lane<(this.compact?1:2);lane++){const q=rng((j*97+lane*1367+81927)>>>0),z=j*interval-shift+q()*11+lane*15;if(z<s.z-((this.rearView||this.sensorLab?.active)?145:12)||z>s.z+this.visibleDistance)continue;let type=models[Math.floor(q()*models.length)];oncoming.push({id:-100000-j*2-lane,type,x:OPP_L+2.8+(lane*2)*LANE,z,speed:20,physicalYaw:Math.PI-routeHeading(z),length:type==='armada'?4.6:type==='van'?4.9:4.5,width:1.95,color:colors[Math.floor(q()*colors.length)],wheelDistance:shift,braking:false,turnSignal:0,scenic:true});}}
   let shadowCount=0,wetCount=0,sprayCount=0,policeCount=0,policeLensCount=0,beamCount=0;const wetColor=new T.Color();
   const addWetLampPair=(x,z,angle,width,length,kind,braking)=>{
    if(wetCount>WET_LAMP_CAP-2)return;
@@ -981,15 +1040,15 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
   const h=menuPreview?carHeading:this.cameraHeading,dist=this.camType===1?-Math.max(1.70,this.heroSpec.fleetType?this.heroSpec.length*.38:1.70):this.camType===2?-.20:Math.max(6.7,this.heroSpec.fleetType?this.heroSpec.length*1.13:6.7)+s.speed*.013, height=this.camType===1?Math.max(1.43,this.heroSpec.fleetType?this.heroSpec.height*.94:1.43):this.camType===2?1.18:Math.max(2.82,this.heroSpec.fleetType?this.heroSpec.height+1.12:2.82)+s.speed*.004;
   const visionChase=this.visionFleet&&this.camType===0&&!this.rearView;
-  const chaseDist=visionChase?dist+(this.deviceTouch?2.9:1.6):dist;
-  const chaseHeight=visionChase?height+(this.deviceTouch?.8:.5):height;
+  const chaseDist=parking&&visionChase?(this.deviceTouch?8.6:7.4):visionChase?dist+(this.deviceTouch?2.9:1.6):dist;
+  const chaseHeight=parking&&visionChase?(this.deviceTouch?11.0:8.0):visionChase?height+(this.deviceTouch?.8:.5):height;
   this.camera.position.set(px-Math.sin(h)*chaseDist,chaseHeight+(s.rideHeight||0)*.25,pz+Math.cos(h)*chaseDist);
   if(this.camType===2&&this.cockpit){const eye=new T.Vector3(-.34,1.10,.32).applyQuaternion(this.player.quaternion).add(this.player.position);this.camera.position.copy(eye);}
 
   // Aim at a short look-ahead on the filtered travel direction; horizon stays level.
-  const look=this.camType?20:10;
+  const look=parking&&visionChase?1.2:this.camType?20:10;
   this.cameraAim.set(px+Math.sin(h)*look,this.camType===1?1.07:this.camType===2?1.12:visionChase?.85:1.36,pz-Math.cos(h)*look);
-  const arrive=arrivalBlend(s,{enabled:this.arrivalEnabled!==false,hood:this.camType!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
+  const arrive=arrivalBlend(s,{enabled:!parking&&this.arrivalEnabled!==false,hood:this.camType!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
   if(arrive){
    const side=3.85,back=5.25;
    this.arrivalPosition??=new T.Vector3();this.arrivalAim??=new T.Vector3();
@@ -1013,11 +1072,13 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    this.renderer.domElement.dataset.cameraShot='patrol-intro';
   }
   if(this.rearView){this.camera.position.set(px+Math.sin(h)*2.3,2.20,pz-Math.cos(h)*2.3);this.cameraAim.set(px-Math.sin(h)*30,1.1,pz+Math.cos(h)*30)}this.camera.up.set(0,1,0);this.camera.lookAt(this.cameraAim);this.updateRain(px,pz,s.speed,dt);this.updateSnow(px,pz,s.speed,dt);
-  let fov=this.camType?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=this.camType!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=this.camType===2;for(const m of this.heroGlass||[])m.visible=this.camType!==2;
+  let fov=parking&&visionChase?58:this.camType?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=this.camType!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=this.camType===2;for(const m of this.heroGlass||[])m.visible=this.camType!==2;
   if(this.homeCarStage)this.frameHomeCar(this.homeCarStage);
   this.frameEMA=this.frameEMA*.98+dt*.02;this.qualityClock+=dt;
-  if(this.qualityClock>4){this.qualityClock=0;let r=this.renderer.getPixelRatio(),target=r;
-    if(this.frameEMA>.037)target=Math.max(this.pixelFloor,r-.075);else if(this.frameEMA<.0185)target=Math.min(this.pixelCeiling,r+.075);
+  if(this.qualityClock>(this.visionFleet&&this.quality==='auto'?1.5:4)){this.qualityClock=0;let r=this.renderer.getPixelRatio(),target=r;
+    const adaptiveVision=this.visionFleet&&this.quality==='auto';
+    if(adaptiveVision){if(this.frameEMA>.034){target=Math.max(Math.min(devicePixelRatio,.78),r-.12);this.lodDistance=Math.max(30,this.lodDistance-8);}else if(this.frameEMA<.0185){target=Math.min(this.pixelCeiling,r+.05);this.lodDistance=Math.min(this.compact?48:78,this.lodDistance+4);}}
+    else if(this.frameEMA>.037)target=Math.max(this.pixelFloor,r-.075);else if(this.frameEMA<.0185)target=Math.min(this.pixelCeiling,r+.075);
     if(Math.abs(target-r)>.01){this.renderer.setPixelRatio(target);this.resize();}
     this.renderer.domElement.dataset.fps=String(Math.round(1/Math.max(.001,this.frameEMA)));
     this.renderer.domElement.dataset.brakingNPCs=String(s.traffic.filter(c=>c.braking).length);this.renderer.domElement.dataset.panicNPCs=String(s.traffic.filter(c=>c.panic).length);this.renderer.domElement.dataset.drawCalls=String(this.renderer.info.render.calls);this.renderer.domElement.dataset.triangles=String(this.renderer.info.render.triangles);this.renderer.domElement.dataset.pixelRatio=String(this.renderer.getPixelRatio());
@@ -1063,7 +1124,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   this.sky.position.copy(this.camera.position);this.renderer.domElement.dataset.activePursuitSirens=String(s.pursuit?.sirens?.filter(v=>v.distance<130).length||0);this.renderer.domElement.dataset.emergencyLightSpill=String(this.emergencyGlow.filter(l=>l.intensity>0).length);this.renderer.domElement.dataset.rearView=String(!!this.rearView);this.renderer.domElement.dataset.headlamps=String(beamCount);this.renderer.domElement.dataset.renderedInput=String(s.throttle||0);
   if(!sensorOnly)this.wetReflection.render(this.scene,this.camera,dt,this.quality,this.weather,this.dayNight,[this.rainMesh,this.wetLights,this.sprayMesh,this.trafficBeams,...(this.dailyGhostAccent?[this.dailyGhostAccent]:[])]);
   const captureTime=sensorTime??performance.now()/1000;
-  this.sensorLab?.capture(this.renderer,this.scene,this.player,this.sky,captureTime,s.speed,{sensorOnly,frameEMA:this.frameEMA});
+  this.sensorLab?.capture(this.renderer,this.scene,this.player,this.sky,captureTime,sensorEgoSpeed??s.speed,{sensorOnly,frameEMA:this.frameEMA});
   if(!this.sensorLab?.pilotOnly)this.sensorLab?.showEvidence(captureTime);
   if(!sensorOnly){
    const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);
@@ -1072,6 +1133,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
     this.renderer.setViewport(0,stripH,layout.width,layout.viewportHeight);this.renderer.setScissor(0,stripH,layout.width,layout.viewportHeight);this.renderer.setScissorTest(true);
     if(this.sensorLab.externalPrimaryTile){const color=this.renderer.getClearColor(new T.Color()),alpha=this.renderer.getClearAlpha();this.renderer.setClearColor(0x171617,1);this.renderer.clear(true,true,true);this.renderer.setClearColor(color,alpha);}
     else if(this.sensorLab.primaryView)this.sensorLab.renderPrimary(this.renderer,this.scene,this.player,this.sky,this.camera,layout);
+    else if(!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='uncached')){this.displayMaterials??=new DisplayMaterialCache();this.displayMaterials.swap(this.scene,()=>this.renderer.render(this.scene,this.camera));}
     else this.renderer.render(this.scene,this.camera);
     this.sensorLab.atlas.composite(this.renderer,layout,this.sensorLab.primaryView);
     this.sensorLab.renderChaseTile(this.renderer,this.scene,this.sky,this.camera,layout);

@@ -55,7 +55,7 @@ export class RigidCar {
  }
  syncTraffic(cars,center,heading){
   let ids=new Set();
-  for(let v of cars){ids.add(v.id);let x=center(v.z)+v.x,z=-v.z,angle=-heading(v.z)-Math.atan2(v.latVel||0,Math.max(v.speed,1)),height=v.type===MARTA_BUS.type?MARTA_BUS.height:v.type==='defender'?playerCar('defender').height:v.type==='i3'?1.60:v.type==='ambulance'?2.431:v.type==='police'?1.639:v.type==='truck'?2.47:v.type==='hgv'?3.47:v.type==='prius'?1.525:v.type==='impala'?1.411:v.type==='armada'?1.855:v.type==='lincoln'?1.511:v.type==='suv'||v.type==='van'?1.5:1.3;let item=this.npcs.get(v.id);
+  for(let v of cars){ids.add(v.id);let x=center(v.z)+v.x,z=-v.z,angle=Number.isFinite(v.parkYaw)?v.parkYaw:-heading(v.z)-Math.atan2(v.latVel||0,Math.max(v.speed,1)),height=v.type===MARTA_BUS.type?MARTA_BUS.height:v.type==='defender'?playerCar('defender').height:v.type==='i3'?1.60:v.type==='ambulance'?2.431:v.type==='police'?1.639:v.type==='truck'?2.47:v.type==='hgv'?3.47:v.type==='prius'?1.525:v.type==='impala'?1.411:v.type==='armada'?1.855:v.type==='lincoln'?1.511:v.type==='suv'||v.type==='van'?1.5:1.3;let item=this.npcs.get(v.id);
    if(!item){
     // NPC controllers prescribe acceleration, not position. Every traffic body
     // has finite mass and participates in the same Rapier collision solver.
@@ -136,11 +136,17 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
    let p=this.pose(),v=p.speed;
    // Brake has priority. Reverse engages only after a short stationary hold;
    // forward throttle first arrests backwards motion before shifting to D.
-   if(!input.preventReverse&&b>.1&&t<.03&&this.direction>0&&v<.40){this.reverseHold+=PHYSICS_STEP;if(this.reverseHold>=.22){this.direction=-1;this.reverseHold=0;}}else this.reverseHold=0;
-   if(t>.1&&b<.03&&this.direction<0&&v<.40)this.direction=1;
+   // Optional explicit gear and pedal inputs for the low-speed simulated
+   // parking course. The ordinary SWIM keyboard reverse behavior stays intact.
+   const parkingControl=input.parkingControl===true;
+   if(parkingControl){if(v<.40&&(input.gearRequest===1||input.gearRequest===-1))this.direction=input.gearRequest;this.reverseHold=0;}
+   else{
+    if(!input.preventReverse&&b>.1&&t<.03&&this.direction>0&&v<.40){this.reverseHold+=PHYSICS_STEP;if(this.reverseHold>=.22){this.direction=-1;this.reverseHold=0;}}else this.reverseHold=0;
+    if(t>.1&&b<.03&&this.direction<0&&v<.40)this.direction=1;
+   }
    const reversing=this.direction<0;
-   const brakeDemand=(b>.03&&t>.03)?b:reversing?(t>.03?t:0):b;
-   const driveDemand=reversing?(t>.03?0:b):(b>.03?0:t);
+   const brakeDemand=parkingControl?b:(b>.03&&t>.03)?b:reversing?(t>.03?t:0):b;
+   const driveDemand=parkingControl?(b>.03?0:t):reversing?(t>.03?0:b):(b>.03?0:t);
    this.braking=brakeDemand>.1||h>.1;this.appliedThrottle=driveDemand;
    this.steer=carSteer(this.spec,s,v,this.steer,PHYSICS_STEP,this.wet,h);
    let gear=reversing?1:this.gear;

@@ -14,7 +14,7 @@ export function projectRadarFootprint(returnValue,{width=320,height=180,hfov=60,
 }
 const at=(near,far,y)=>far.x+(near.x-far.x)*(y-far.y)/(near.y-far.y);
 const median=values=>{const a=[...values].sort((x,y)=>x-y),i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2;};
-export function associateForwardLead(radar,evidence,now,{maxAge=.25,maxSkew=.15,margin=.14,maxUncertainRangeM=55}={}){
+export function associateForwardLead(radar,evidence,now,{maxAge=.25,maxSkew=.15,margin=.14,maxUncertainRangeM=55,farExtension=10,minWidth=12,extendedConfidence=.38}={}){
  const unavailable=reason=>({status:'unresolved',reason});
  if(!radar||!Number.isFinite(radar.time)||!Number.isFinite(now)||now-radar.time>maxAge||radar.time>now+.02)return unavailable('stale radar');
  if(evidence?.status!=='visible'||!Number.isFinite(evidence.sourceTime)||now-evidence.sourceTime>maxAge||Math.abs(radar.time-evidence.sourceTime)>maxSkew)return unavailable('no synchronized lane evidence');
@@ -28,14 +28,16 @@ export function associateForwardLead(radar,evidence,now,{maxAge=.25,maxSkew=.15,
   // A small permitted far-reference extension handles a distant return,
   // but a return beyond that range remains unknown, not a clear road.
   const far=Math.max(lane.farLeft.y,lane.farRight.y),near=Math.min(lane.left.y,lane.right.y);
-  if(px.y<far-10||px.y>near+2){
+  const extended=px.y<far-10;
+  const allowedExtension=extended&&!lane.partial&&lane.confidence>=extendedConfidence?farExtension:10;
+  if(px.y<far-allowedExtension||px.y>near+2){
    // A distant echo below the supported projection is not an immediate
    // following target. A near central echo outside the fit is uncertain.
    if(ret.rangeM<maxUncertainRangeM&&Math.abs(ret.bearingDeg)<3)ambiguous=true;
    continue;
   }
   const l=at(lane.left,lane.farLeft,px.y),r=at(lane.right,lane.farRight,px.y),w=r-l;
-  if(!Number.isFinite(w)||w<12){if(Math.abs(ret.bearingDeg)<3&&ret.rangeM<maxUncertainRangeM)ambiguous=true;continue;}
+  if(!Number.isFinite(w)||w<(extended&&allowedExtension>10?minWidth:12)){if(Math.abs(ret.bearingDeg)<3&&ret.rangeM<maxUncertainRangeM)ambiguous=true;continue;}
   if(px.x<l+w*margin||px.x>r-w*margin){if(px.x>=l-w*.10&&px.x<=r+w*.10)ambiguous=true;continue;}
   matches.push({...ret});
  }

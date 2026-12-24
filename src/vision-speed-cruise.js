@@ -32,6 +32,8 @@ export function createSpeedCruise({initialMph=55,minMph=10,maxMph=135}={}){
   integral=cap(integral+error*Math.max(0,Math.min(.1,dt))*.035,-.1,.5);
   const feed=cap(.03+speed*.006,0,.52);
   const request=feed+error*.14+integral;
+  if(options.cautionFollow){integral=cap(integral,-.1,.06);return output(manual,cap(request,0,feed+.065),cap(-request*.48,0,.55),dt);}
+  if(options.cautionHold){integral=Math.min(0,integral);return output(manual,options.preventAcceleration?0:cap(request,0,feed),cap(-request*.48,0,.55),dt);}
   return output(manual,options.preventAcceleration?0:cap(request,0,1),cap(-request*.48,0,.55),dt);
  }
  return {get active(){return active;},get targetMph(){return target;},setTarget,engage,cancel,update};

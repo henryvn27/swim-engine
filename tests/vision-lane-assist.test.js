@@ -63,3 +63,43 @@ test('deliberate lane-crossing handoff does not permit blind steering or stale c
  assert.equal(d.update(bundle(1.3),1.3,manual),manual);
  assert.equal(d.update(bundle(1.3),1.85,manual),manual);assert(!d.active);
 });
+
+test('AP2 brief fresh camera disagreement yields manual steering and never indefinitely hides disagreement',()=>{
+ const lane={valid:true,confidence:.5,crossTrackNormalized:.02,headingNormalized:0,farLeft:{x:130,y:83},farRight:{x:190,y:83}};
+ const make=()=>createVisionAssist({detector:(b)=>b.conflict?{valid:false,reason:'Forward cameras disagree'}:lane,reacquireConflict:true});
+ const d=make(),manual={steer:0,throttle:.2};d.update({time:1},1,manual);d.update({time:1.1},1.1,manual);assert(d.engage());
+ assert.equal(d.update({time:1.15,conflict:true},1.15,manual),manual);assert(d.active);
+ assert.equal(d.update({time:1.2},1.2,manual),manual);assert(d.active);
+ d.update({time:1.25},1.25,manual);assert(d.active);assert.equal(d.evidence.status,'visible');
+ const e=make();e.update({time:1},1,manual);e.update({time:1.1},1.1,manual);assert(e.engage());e.update({time:1.15,conflict:true},1.15,manual);
+ assert.equal(e.update({time:1.55,conflict:true},1.55,manual),manual);assert(!e.active);
+});
+
+test('partial lane evidence may sustain an engaged assist briefly but cannot engage from manual',()=>{
+ const lane={valid:true,confidence:.6,crossTrackNormalized:0,headingNormalized:0,farLeft:{x:130,y:83},farRight:{x:190,y:83}};
+ const d=createVisionAssist({detector:b=>({...lane,partial:b.partial})});
+ d.update({time:1,partial:true},1,{});d.update({time:1.1,partial:true},1.1,{});assert(!d.engage());
+ d.update({time:1.2},1.2,{});d.update({time:1.3},1.3,{});assert(d.engage());
+ d.update({time:1.4,partial:true},1.4,{});assert(d.active);
+});
+
+test('AP2 mid-speed lookahead responds to measured upcoming curvature before lateral departure',async()=>{
+ const {visionSteeringRequest}=await import('../src/vision-lane-assist.js');
+ // Actual Q12 rain-night RGB lane fit on approach to the bend at 38 mph,
+ // before tracking loss. These are measured image endpoints only.
+ const lane={farLeft:{x:154.36068507157464,y:83},farRight:{x:200.79128851692843,y:83},left:{x:33.28536128152692,y:175},right:{x:299.75591000489106,y:175},crossTrackNormalized:-.10048494728604483,headingNormalized:.12442984477552717};
+ const speed=16.97423386884158,legacy=visionSteeringRequest(lane,speed);
+ const candidate=visionSteeringRequest(lane,speed,{ap2Lookahead:true});
+ assert(Math.abs(legacy-.06442997198998096)<1e-9);
+ assert(candidate>legacy+.035&&candidate<.35,'measured forward curvature must influence AP2 steering at medium speed');
+});
+
+test('optional AP2 steering corrects measured yaw-rate error only within fresh camera path authority',async()=>{
+ const {visionSteeringRequest}=await import('../src/vision-lane-assist.js');
+ const lane={valid:true,confidence:.65,farLeft:{x:154,y:83},farRight:{x:200,y:83},crossTrackNormalized:-.10,headingNormalized:.124};
+ const speed=17,base=visionSteeringRequest(lane,speed,{ap2Lookahead:true});
+ const under=visionSteeringRequest(lane,speed,{ap2Lookahead:true,yawRate:0});
+ const over=visionSteeringRequest(lane,speed,{ap2Lookahead:true,yawRate:.25});
+ assert(under>base);assert(over<base);assert(under-base<=.18);assert(base-over<=.18);
+ assert.equal(visionSteeringRequest(lane,speed,{ap2Lookahead:true,yawRate:NaN}),base);
+});

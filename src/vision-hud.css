@@ -195,6 +195,7 @@ body:not(.vision-cameras-visible) #vision-primary-overlay,body:not(.vision-camer
 .vision-radar-ego{fill:#ebe9e7}
 .radar-return{fill:#bcb9b3;opacity:.28}
 .radar-lead{fill:#65aaff;stroke:#d6e8ff;stroke-width:.35}
+.radar-uncertain{fill:#c9ae70;stroke:#e8d8a8;stroke-width:.35}
 #vision-radar figcaption{display:flex;justify-content:space-between;gap:4px;padding:4px 5px;color:#eeeae0;font-size:12px;font-weight:650;white-space:nowrap;background:#161515}
 #vision-radar-status{font-size:.85em;color:#d4d8df;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 #vision-radar-status[data-tracking=tracked]{color:#94c2ff}
@@ -490,4 +491,182 @@ body:not(.vision-mode) #touch .touch-pedals button span{text-transform:uppercase
  .vision-mode #touch .steer button{width:60px}
  .vision-mode #touch .touch-pedals [data-input=brake]{width:65px}
  .vision-mode #touch .touch-pedals [data-input=throttle]{width:60px}
+}
+
+/* Local HW2 camera cards share the AP1 strip dimensions and spacing. */
+#vision-era-hw2[hidden]{display:none!important}
+#vision-era-hw2{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:0 7px;margin-top:4px;min-height:42px;color:#eeeae0;background:#2d2629;border:1px solid #f4eee64f}
+#vision-era-hw2>span{display:flex;flex-direction:column;gap:2px;padding:5px 0}
+#vision-era-hw2[aria-pressed=true],#vision-era-early[aria-pressed=true]{background:#183349;border-color:#4899d6}
+body[data-vision-generation=ap2]{--ap2-tile:min(175px,12vw);--ap2-gap:8px;--ap2-left:max(16px,env(safe-area-inset-left))}
+body[data-vision-generation=ap2] #vision-sensors[data-floating=true]{left:var(--ap2-left);width:calc(2 * var(--ap2-tile) + var(--ap2-gap));padding:0;border:none}
+body[data-vision-generation=ap2] #vision-sensors[data-floating=true] .sensor-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ap2-gap)}
+body[data-vision-generation=ap2] #vision-sensors[data-floating=true] figure{box-sizing:border-box;border:1px solid #ffffff36;border-radius:4px;padding:0;outline:none}
+body[data-vision-generation=ap2] #vision-radar,body[data-vision-generation=ap2] #vision-ultrasonic{width:var(--ap2-tile)}
+body[data-vision-generation=ap2] #vision-radar{left:calc(var(--ap2-left) + 2 * (var(--ap2-tile) + var(--ap2-gap)))}
+body[data-vision-generation=ap2] #vision-ultrasonic{left:calc(var(--ap2-left) + 3 * (var(--ap2-tile) + var(--ap2-gap)))}
+@media(pointer:coarse),(max-width:700px){
+ body[data-vision-generation=ap2]{--ap2-tile:calc((100vw - 48px)/4);--ap2-left:12px}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] figcaption{font-size:9px;padding:0 3px}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] .vision-feed-tag{display:none}
+}
+@media(pointer:coarse) and (max-height:450px){
+ body[data-vision-generation=ap2]{--ap2-tile:min(100px,13vw);--ap2-left:calc(100vw - 4 * (var(--ap2-tile) + var(--ap2-gap)) - 4px)}
+}
+#vision-wide-overlay,#vision-narrow-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#vision-wide-overlay path,#vision-narrow-overlay path{fill:none;stroke:#b9d5ee;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+#vision-wide-overlay[data-state=assisting] path,#vision-narrow-overlay[data-state=assisting] path{stroke:#429cff;stroke-width:1.7;opacity:1}
+#vision-primary-overlay #vision-wide-overlay,#vision-primary-overlay #vision-narrow-overlay{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100%,calc((100dvh - var(--vision-strip-px,0px)) * 16 / 9));height:auto;aspect-ratio:16/9}
+@media(pointer:coarse),(max-width:700px){
+ body[data-vision-generation=ap2] #vision-radar-status,
+ body[data-vision-generation=ap2] #vision-sonar-status{display:none}
+ body[data-vision-generation=ap2] #vision-radar-status[data-tracking=tracked],
+ body[data-vision-generation=ap2] #vision-sonar-status[data-warning=true]{
+  display:block;font-size:0;width:5px;height:5px;flex:0 0 5px;border-radius:50%;background:#e7b45d
+ }
+ body[data-vision-generation=ap2] #vision-radar figcaption,
+ body[data-vision-generation=ap2] #vision-ultrasonic figcaption{font-size:9px;padding:0 3px}
+}
+
+/* HW2: every distinct virtual camera is selectable. Only highlighted forward
+   feeds feed lane perception; previews share the existing GPU atlas. */
+body[data-vision-generation=ap2]{--ap2-gap:6px;--ap2-left:12px;--ap2-tile:min(120px,calc((100vw - 78px)/10))}
+body[data-vision-generation=ap2] #vision-sensors[data-floating=true]{width:calc(8 * var(--ap2-tile) + 7 * var(--ap2-gap))}
+body[data-vision-generation=ap2] #vision-sensors[data-floating=true] .sensor-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
+body[data-vision-generation=ap2] #vision-radar{left:calc(var(--ap2-left) + 8 * (var(--ap2-tile) + var(--ap2-gap)))}
+body[data-vision-generation=ap2] #vision-ultrasonic{left:calc(var(--ap2-left) + 9 * (var(--ap2-tile) + var(--ap2-gap)))}
+body[data-vision-generation=ap2] #vision-sensors[data-floating=true] figcaption,
+body[data-vision-generation=ap2] #vision-radar figcaption,
+body[data-vision-generation=ap2] #vision-ultrasonic figcaption{height:34px;min-height:34px;display:grid;align-content:center;gap:2px;padding:3px 4px;font-size:10px;line-height:1.05}
+body[data-vision-generation=ap2] #vision-sensors[data-floating=true] .vision-feed-tag,
+body[data-vision-generation=ap2] #vision-radar-status,
+body[data-vision-generation=ap2] #vision-sonar-status{display:block;width:auto;height:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px;background:none}
+body[data-vision-generation=ap2] #vision-drive-inputs{bottom:calc(14px + var(--ap2-tile)*.5625 + 46px)}
+@media(max-width:700px) and (min-height:451px){
+ body[data-vision-generation=ap2]{--ap2-tile:calc((100vw - 48px)/5)}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true]{width:calc(5 * var(--ap2-tile) + 4 * var(--ap2-gap))}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] .sensor-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body[data-vision-generation=ap2] #vision-radar{left:calc(var(--ap2-left) + 3 * (var(--ap2-tile) + var(--ap2-gap)))}
+ body[data-vision-generation=ap2] #vision-ultrasonic{left:calc(var(--ap2-left) + 4 * (var(--ap2-tile) + var(--ap2-gap)))}
+ body[data-vision-generation=ap2] #vision-drive-inputs{bottom:calc(112px + 2 * (var(--ap2-tile)*.5625 + 36px) + 14px)}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] figcaption,
+ body[data-vision-generation=ap2] #vision-radar figcaption,
+ body[data-vision-generation=ap2] #vision-ultrasonic figcaption{font-size:9px}
+}
+@media(max-height:450px){
+ body[data-vision-generation=ap2] #vision-drive-inputs{bottom:auto;top:60px}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] figcaption,
+ body[data-vision-generation=ap2] #vision-radar figcaption,
+ body[data-vision-generation=ap2] #vision-ultrasonic figcaption{font-size:9px}
+}
+
+#vision-parking-shelf[hidden],#vision-scenario-menu [data-scenario=parking][hidden],body.pause-open #vision-parking-shelf{display:none!important}
+#vision-parking-shelf{position:fixed;z-index:7;top:max(60px,calc(env(safe-area-inset-top) + 49px));left:max(16px,env(safe-area-inset-left));width:min(282px,calc(100vw - 32px));color:#e8edf3}
+.parking-sheet{background:#101418f2;border:1px solid #ffffff25;border-radius:4px;padding:11px;display:grid;gap:9px}
+.parking-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#b8c1cc}
+.parking-sheet h2{font-size:18px;margin:4px 0 0}.parking-sheet p,.parking-sheet small{font-size:11px;line-height:1.3;margin:0;color:#b8c1cc}
+.parking-speed{font-size:12px;color:#b8c1cc}.parking-speed strong{font-size:36px;color:#f6f7f7;font-weight:550}
+.parking-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.parking-sheet button{border:1px solid #ffffff32;border-radius:4px;background:#181d22;color:#e8edf3;min-height:38px;font-size:12px;font-weight:600;font-family:inherit;padding:6px 8px;touch-action:none}
+.parking-sheet button[aria-pressed=true]{background:#12324d;border-color:#469fee;color:#91caff}
+#vision-parking-status{font-size:13px;color:#e8edf3;min-height:20px;font-weight:650}
+
+@media(max-width:700px) and (orientation:portrait){#vision-parking-shelf{width:calc(100vw - 24px);left:12px;top:60px}}
+
+.parking-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.parking-modes button{font-size:10px;padding:5px 3px;min-height:30px}.parking-sheet button[hidden],.parking-buttons[hidden]{display:none!important}
+
+.vision-side-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.vision-side-overlay rect{fill:none;stroke:#f1b75d;stroke-width:.65;vector-effect:non-scaling-stroke;visibility:hidden}#vision-primary-overlay .vision-side-overlay{width:100%;height:100%}
+.vision-side-overlay rect[visibility="visible"]{visibility:visible;stroke-width:1.4}.vision-side-overlay rect[visibility="hidden"]{visibility:hidden}
+@media(max-height:450px){
+ #vision-parking-shelf{top:48px;width:min(243px,31vw)}
+ .parking-sheet{padding:8px;gap:5px}
+ .parking-sheet h2{font-size:15px;margin:0}
+ .parking-sheet p:not(#vision-parking-status),.parking-sheet small{display:none}
+ .parking-speed strong{font-size:25px}
+ .parking-sheet button{min-height:28px;font-size:10px;padding:4px}
+ #vision-parking-status{font-size:11px;min-height:14px}
+}
+
+.vision-parking-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.vision-parking-overlay path{fill:none;stroke:#4aabff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.vision-camera-lead rect{fill:#368de811;stroke:#7ec5ff;stroke-width:1.35;stroke-linejoin:round;vector-effect:non-scaling-stroke}.vision-camera-lead-label{font-size:4.5px;font-weight:600;fill:#d8ebff;paint-order:stroke;stroke:#111820;stroke-width:.8;stroke-linejoin:round}#vision-sensors .vision-camera-lead-label{display:none}#vision-primary-overlay .vision-camera-lead-label{display:block}.vision-camera-lead[visibility=hidden]{visibility:hidden}
+
+.vision-summon-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.vision-summon-overlay rect{visibility:hidden;fill:#f1b75d14;stroke:#f1b75d;stroke-width:1.5;vector-effect:non-scaling-stroke}.vision-summon-overlay rect[visibility=visible]{visibility:visible}
+
+/* Keep HW2’s sensor tiles out of the short landscape control panel.
+   All ten tiles remain selectable, without hiding the car or touch pedals. */
+@media(orientation:landscape) and (max-height:450px){
+ body[data-vision-generation=ap2]{--ap2-gap:4px;--ap2-left:calc(max(12px,env(safe-area-inset-left)) + 208px);--ap2-tile:calc((100vw - var(--ap2-left) - max(12px,env(safe-area-inset-right)) - 9 * var(--ap2-gap))/10)}
+ body[data-vision-generation=ap2][data-vision-parking=true]{--ap2-left:calc(max(16px,env(safe-area-inset-left)) + min(243px,31vw) + 8px)}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] figcaption,
+ body[data-vision-generation=ap2] #vision-radar figcaption,
+ body[data-vision-generation=ap2] #vision-ultrasonic figcaption{height:28px;min-height:28px;padding:2px 2px;font-size:8px;gap:1px;overflow:hidden}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] .vision-feed-tag,
+ body[data-vision-generation=ap2] #vision-radar-status,
+ body[data-vision-generation=ap2] #vision-sonar-status{font-size:8px}
+}
+@media(orientation:landscape) and (max-height:450px) and (max-width:739px){
+ body[data-vision-generation=ap2]{--ap2-tile:calc((100vw - var(--ap2-left) - max(12px,env(safe-area-inset-right)) - 4 * var(--ap2-gap))/5)}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true]{width:calc(5 * var(--ap2-tile) + 4 * var(--ap2-gap))}
+ body[data-vision-generation=ap2] #vision-sensors[data-floating=true] .sensor-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body[data-vision-generation=ap2] #vision-radar{left:calc(var(--ap2-left) + 3 * (var(--ap2-tile) + var(--ap2-gap)))}
+ body[data-vision-generation=ap2] #vision-ultrasonic{left:calc(var(--ap2-left) + 4 * (var(--ap2-tile) + var(--ap2-gap)))}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:450px) and (min-width:620px) and (max-width:739px){
+ body[data-vision-generation=ap2] #touch .steer{margin-left:202px}
+}
+
+@media(pointer:coarse) and (orientation:landscape) and (max-height:450px) and (min-width:620px){body[data-vision-parking=true] #touch .steer{margin-left:calc(min(243px,31vw) + 8px)}}
+
+/* Parking marks are actual observed paint, not projected paths. A dark
+   underlay keeps the blue marking readable on white paint or bright asphalt. */
+.vision-parking-overlay .parking-line-outline{stroke:#111820;stroke-width:2.5;stroke-opacity:.70}
+.vision-parking-overlay .parking-line-measured{stroke:#429cff;stroke-width:1.7}
+.parking-detection-label{display:none;font-size:5.5px;font-weight:650;fill:#d6edff;paint-order:stroke;stroke:#111820;stroke-width:1.5;stroke-linejoin:round}
+#vision-primary-overlay .parking-detection-label{display:block}
+#vision-primary-overlay .vision-parking-overlay,#vision-primary-overlay .vision-summon-overlay,#vision-primary-overlay .vision-side-overlay{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100%,calc((100dvh - var(--vision-strip-px,0px)) * 16 / 9));height:auto;aspect-ratio:16/9}
+.vision-summon-overlay rect{stroke-width:2.1;stroke:#ffbe65;fill:#ffbe651b}
+.vision-summon-overlay .parking-detection-label{fill:#ffce8e}
+
+body:not([data-vision-parking=true]) .vision-parking-overlay,body:not([data-vision-parking=true]) .vision-summon-overlay{display:none}
+body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=detected] figcaption .vision-feed-tag{color:#78caff}
+body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle] figcaption .vision-feed-tag{color:#ffbe65}
+
+/* The selected-view badge already states the paint count. */
+#vision-primary-overlay .vision-parking-overlay .parking-detection-label{display:none}
+
+#vision-parking-evidence[hidden]{display:none!important}
+#vision-parking-evidence{font-size:11px;color:#91caff;line-height:1.25}
+@media(max-height:450px){#vision-parking-shelf #vision-parking-evidence:not([hidden]){display:block;font-size:9px}}
+
+#vision-parking-plan-overlay[hidden]{display:none!important}
+#vision-parking-plan-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#vision-parking-plan-overlay path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#vision-parking-plan-overlay .parking-space-outline{stroke:#112538;stroke-width:9;stroke-opacity:.85}
+#vision-parking-plan-overlay .parking-space-highlight{stroke:#58b8ff;stroke-width:5}
+.parking-space-marker rect{fill:#21354a;stroke:#76c8ff;stroke-width:2.5}
+.parking-space-marker text{font:700 22px Arial,sans-serif;fill:#eaf6ff}
+
+#vision-parking-plan-overlay .parking-space-area{fill:#369dff24;stroke:#8dccff;stroke-width:2;stroke-dasharray:5 5}
+#vision-parking-plan-overlay[data-parked=true] .parking-space-area{fill:none;stroke-opacity:.35}
+#vision-parking-plan-overlay[data-parked=true] .parking-space-marker{visibility:hidden}
+#vision-parking-plan-overlay[data-parked=true] .parking-space-highlight{stroke-opacity:.7}
+.parking-space-marker rect{fill:#4e5660;stroke:#8dcbff;stroke-width:2}
+
+/* Camera paint is an image annotation, not an overlay on the actual controls. */
+.vision-mode #touch{z-index:2}
+.vision-feed-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:landscape) and (max-height:450px) and (min-width:740px){
+ body[data-vision-generation=ap2] .vision-feed-title{font-size:0;line-height:0}
+ body[data-vision-generation=ap2] .vision-feed-title::before{content:attr(data-compact);font-size:8px;line-height:1.05}
+ body[data-vision-generation=ap2] #vision-radar-status{font-size:7.5px}
+}
+
+@media(orientation:landscape) and (max-height:450px) and (min-width:740px){
+ body[data-vision-generation=ap2] #vision-radar-status,
+ body[data-vision-generation=ap2] #vision-sonar-status,
+ body[data-vision-generation=ap2] #vision-radar-status[data-tracking=tracked],
+ body[data-vision-generation=ap2] #vision-sonar-status[data-warning=true]{font-size:0;line-height:0;width:auto;height:auto;flex:none;background:none;border-radius:0}
+ body[data-vision-generation=ap2] #vision-radar-status::before,
+ body[data-vision-generation=ap2] #vision-sonar-status::before{content:attr(data-compact);font-size:8px;line-height:1.05}
 }

@@ -42,8 +42,8 @@ test('cut-in fixture starts in neighboring lane and actually enters the ego lane
 });
 
 test('live stop-and-go affects an existing in-lane vehicle without resetting the drive',async()=>{
- await initRigidPhysics();const sim=new RigidSimulation(43,'tesla');try{sim.visionCourse=true;sim.visionTrafficMode='normal';sim.setMode('cruise');sim.step({brake:1});for(let i=0;i<30;i++)sim.step({brake:1});const time=sim.time,seed=sim.seed,ids=sim.traffic.map(c=>c.id);
- assert(sim.requestVisionEvent('stopgo'));assert.equal(sim.time,time);assert.equal(sim.seed,seed);assert.deepEqual(sim.traffic.map(c=>c.id),ids);sim.step({brake:1});const event=sim.visionEvent;assert.equal(event.status,'active');const target=sim.traffic.find(c=>c.id===event.actorId);assert(target&&target.lane===2);assert(target.emergency>0);assert(sim.time>time);
+ await initRigidPhysics();const sim=new RigidSimulation(43,'tesla');try{sim.visionCourse=true;sim.visionTrafficMode='normal';sim.setMode('cruise');sim.step({brake:1});for(let i=0;i<30;i++)sim.step({});const time=sim.time,seed=sim.seed,ids=sim.traffic.map(c=>c.id);
+ assert(sim.requestVisionEvent('stopgo'));assert.equal(sim.time,time);assert.equal(sim.seed,seed);assert.deepEqual(sim.traffic.map(c=>c.id),ids);sim.step({});const event=sim.visionEvent;assert.equal(event.status,'active');const target=sim.traffic.find(c=>c.id===event.actorId);assert(target&&target.lane===2);assert(target.emergency>0);assert(sim.time>time);
  sim.requestVisionEvent('normal');assert.equal(sim.visionEvent,null);assert.equal(sim.seed,seed);
  }finally{sim.car.dispose();}
 });
@@ -52,7 +52,7 @@ test('live cut-in uses a real nearby existing actor and completes only after phy
  await initRigidPhysics();const sim=new RigidSimulation(43,'tesla');
  try{sim.visionCourse=true;sim.visionTrafficMode='cutin';sim.visionLeadCourse=true;sim.visionLeadLane=3;sim.visionLeadSpeed=15;sim.setMode('cruise');sim.visionTrafficMode='empty';
  sim.step({brake:1});const id=sim.traffic[0].id;sim.requestVisionEvent('cutin');let entered=false;
- for(let i=0;i<8*60&&sim.visionEvent.status!=='complete';i++){sim.step({brake:1});const c=sim.traffic.find(x=>x.id===id);if(c&&Math.abs(c.x-sim.x)<.65&&c.z>sim.z+4)entered=true;}
+ for(let i=0;i<8*60&&sim.visionEvent.status!=='complete';i++){sim.step({});const c=sim.traffic.find(x=>x.id===id);if(c&&Math.abs(c.x-sim.x)<.65&&c.z>sim.z+4)entered=true;}
  assert.equal(sim.visionEvent.actorId,id,'uses the existing adjacent car');
  assert.equal(sim.visionEvent.status,'complete');assert(entered,'actual physical lane crossing must precede completion');assert.equal(sim.impacts,0);
  }finally{sim.car.dispose();}
@@ -61,7 +61,7 @@ test('live cut-in uses a real nearby existing actor and completes only after phy
 test('live cut-in creates one physical actor if there is no suitable existing vehicle',async()=>{
  await initRigidPhysics();const sim=new RigidSimulation(43,'tesla');
  try{sim.visionCourse=true;sim.visionTrafficMode='empty';sim.setMode('cruise');sim.step({brake:1});sim.requestVisionEvent('cutin');let initialSide=null,entered=false;
- for(let i=0;i<12*60&&sim.visionEvent.status!=='complete';i++){sim.step({brake:1});const c=sim.traffic.find(x=>x.id===sim.visionEvent.actorId);if(c){initialSide??=Math.abs(c.x-sim.x);if(Math.abs(c.x-sim.x)<.65&&c.z>sim.z+4)entered=true;}}
+ for(let i=0;i<12*60&&sim.visionEvent.status!=='complete';i++){sim.step({});const c=sim.traffic.find(x=>x.id===sim.visionEvent.actorId);if(c){initialSide??=Math.abs(c.x-sim.x);if(Math.abs(c.x-sim.x)<.65&&c.z>sim.z+4)entered=true;}}
  assert(initialSide>=2.8,'actor begins visibly in adjacent lane');assert(entered,'actor actually crosses into ego lane');
  assert.equal(sim.visionEvent.status,'complete');assert.equal(sim.traffic.length,1);assert.equal(sim.impacts,0);
  }finally{sim.car.dispose();}
@@ -72,5 +72,21 @@ test('missing or passed cut-in actor never reports a successful scenario',async(
  try{sim.visionCourse=true;sim.visionTrafficMode='cutin';sim.visionLeadCourse=true;sim.visionLeadLane=3;sim.visionLeadSpeed=15;sim.setMode('cruise');sim.visionTrafficMode='empty';sim.step({brake:1});
  sim.requestVisionEvent('cutin');sim.step({brake:1});assert.equal(sim.visionEvent.status,'active');sim.traffic=[];sim.tickVisionEvent(1/60);
  assert.notEqual(sim.visionEvent.status,'complete','disappearing actor is not a real cut-in');
+ }finally{sim.car.dispose();}
+});
+
+test('live stop and go creates a real lead when traffic is empty and proves it stopped then resumed',async()=>{
+ await initRigidPhysics();const sim=new RigidSimulation(43,'tesla');
+ try{sim.visionCourse=true;sim.visionTrafficMode='empty';sim.setMode('cruise');sim.step({brake:1});sim.requestVisionEvent('stopgo');let stopped=false,resumed=false;
+ for(let i=0;i<16*60&&sim.visionEvent.status!=='complete';i++){sim.step({});const c=sim.traffic.find(v=>v.id===sim.visionEvent.actorId);if(c&&Math.abs(c.x-sim.x)<.65&&c.z>sim.z+5){if(c.speed<.35)stopped=true;if(stopped&&c.speed>3)resumed=true;}}
+ assert(stopped,'physical lead stopped in ego lane');assert(resumed,'physical lead accelerated from that stop');assert.equal(sim.visionEvent.status,'complete');assert.equal(sim.impacts,0);
+ }finally{sim.car.dispose();}
+});
+
+test('side proximity creates a real adjacent actor when empty and completes only after measured alongside dwell',async()=>{
+ await initRigidPhysics();const sim=new RigidSimulation(43,'tesla');
+ try{sim.visionCourse=true;sim.visionTrafficMode='empty';sim.setMode('cruise');sim.step({brake:1});sim.requestVisionEvent('side');let alongside=false;
+ for(let i=0;i<12*60&&sim.visionEvent.status!=='complete';i++){sim.step({});const c=sim.traffic.find(v=>v.id===sim.visionEvent.actorId);if(c&&Math.abs(c.z-sim.z)<4&&Math.abs(Math.abs(c.x-sim.x)-3.7)<.6)alongside=true;}
+ assert(alongside,'a physical adjacent actor reached the side of the vehicle');assert.equal(sim.visionEvent.status,'complete');assert.equal(sim.impacts,0);
  }finally{sim.car.dispose();}
 });
