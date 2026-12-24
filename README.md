@@ -1,38 +1,49 @@
-# SWIM
+# SWIM Engine
 
-A browser driving game and a separate experimental driving-assistance simulator built on the same engine.
+**Two driving experiences, one open-source simulator.**
 
-- [SWIM](https://henryvanness.com/games/swim): arcade highway driving, Daily Swim, garage, pursuit and group driving.
-- [SWIM FSD](https://henryvanness.com/games/swim-fsd): a game-only, camera/radar/ultrasonic simulation inspired by historical driver-assistance systems. It is not Tesla software, is not connected to real vehicles and should never be used to control a real vehicle.
+SWIM is a browser-based highway driving game. SWIM FSD is an interactive experiment in how driver-assistance systems perceive and control a car. Both run in the same 3D world with the same vehicles, traffic, and physics engine.
 
-## Develop locally
+[Play SWIM](https://henryvanness.com/games/swim) · [Try SWIM FSD](https://henryvanness.com/games/swim-fsd)
 
-Use Node.js 22.12 or later in the Node 22 series (the version used by CI), or Node.js 24 LTS.
+## SWIM
 
-```sh
-npm ci
-npm run dev       # SWIM: http://127.0.0.1:5173/
-# In a separate terminal, or after stopping the first dev server:
-npm run dev:fsd   # open the printed FSD URL
-# Run the checks from another terminal:
-npm test
-npm run build:swim
-npm run build:fsd
-```
+![SWIM: a red sports car driving through highway traffic at night](src/assets/swim-load.webp)
 
-Both apps import the shared engine from `src/`. Their entry points are `src/main.js` and `src/main-fsd.js`. Physics, rendering, traffic, camera-independent road geometry, vehicle assets, and touch handling live in the shared source. Keep the product-specific scoring/game modes and FSD sensor/controller logic separate. Both applications build with their own entry HTML and canonical base URL. The build outputs are `dist/` and `dist-fsd/`; they do not have to be deployed simultaneously.
+SWIM is about finding your way through traffic. The challenge is to build speed, read the gaps between cars, and keep a clean driving streak. Switch between the Atlanta-inspired Connector and the quieter Pine County highway, change the weather and time of day, and improve your car in the garage.
 
-## Contributions and license
+| Mode | What you do |
+| --- | --- |
+| Endless | Keep driving and build your best score through traffic. |
+| Daily Swim | Take on the day's 90-second challenge, race your ghost, and compare scores. |
+| Group Swim | Keep up with a simulated crew of other drivers. |
+| Pursuit | Evade the police. |
+| Police Patrol | Take the other side of the chase. |
 
-Run the combined automated tests plus the real browser smoke for both apps when changing shared code:
+[Play SWIM →](https://henryvanness.com/games/swim) · [Explore how the game works](docs/swim.md)
 
-```sh
-npx playwright-core install chromium
-npm run test:browser
-```
+## SWIM FSD
 
-The smoke starts and stops its own local server; it verifies SWIM driving, pause and return to the menu, and FSD sensor displays, Autopilot engagement and movement on desktop and phone-sized viewports. It uses actual keyboard and touch input, never production credentials or debug hooks. If Chromium is already installed elsewhere, set `SWIM_BROWSER` to the absolute executable path instead of downloading it. CI currently runs the unit tests and both production builds; the browser smoke is a separate local check.
+![SWIM FSD showing the Autopilot controls, forward camera, radar and ultrasonic sensor views](public/swim-vision-og.jpg)
 
-The older `tests/browser-smoke.mjs` has a historical Nightline offline leg and is not the first-clone smoke command. FSD experimental lane changes can disengage if sensor confidence is lost; scenario and sensor work is a simulator feature, not a real-world safety claim.
+SWIM FSD lets you experiment with the technology behind historical driver assistance in a simulated environment. Instead of giving the controller the game’s exact lane and vehicle positions, it uses simulated sensor observations to decide how to steer, accelerate and brake.
 
-Original SWIM code is MIT licensed; third-party assets, fonts, recordings, and dependencies retain their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Optional recordings without verified public redistribution rights are not included in the open-source snapshot. The application can build without those recordings. No production leaderboard credentials or user data are required for local development.
+The first playable prototype recreates concepts from the 2015 Autopilot 7.0 era: lane assistance from one forward camera, radar-based adaptive cruise, nearby-object sensing, and experimental driver-requested lane changes. You can change the set speed and following distance, take control yourself, and trigger different traffic situations during a drive. The sensor views show what the simulated system is reading as it runs.
+
+The long-term goal is to explore subsequent generations of driver-assistance technology in the same environment. Later versions are not yet playable. The current prototype can lose tracking or disengage, particularly during difficult lane changes.
+
+[Try SWIM FSD →](https://henryvanness.com/games/swim-fsd) · [Explore sensors, controls and versions](docs/fsd.md)
+
+*SWIM FSD is an independent educational simulator, not Tesla software or a production vehicle controller. It is not affiliated with Tesla and must not be used to control a real vehicle.*
+
+## One engine
+
+The shared engine powers both applications, so improvements to vehicles, road geometry, lighting, traffic and physical simulation can reach both without maintaining two copies. SWIM owns its game modes and progression; FSD owns its perception, assistance and sensor displays. They build and deploy independently.
+
+Built with [Three.js](https://threejs.org/) for 3D rendering and [Rapier](https://rapier.rs/) for rigid-body physics, with keyboard and touch input in the browser.
+
+[Read the engine architecture](docs/architecture.md) · [Developer guide](docs/development.md) · [Documentation index](docs/README.md)
+
+## Open source
+
+Original SWIM code is available under the [MIT License](LICENSE). Third-party models, recordings, fonts and dependencies keep their original licenses; see [Third-party notices](THIRD_PARTY_NOTICES.md) and the [asset manifest](PUBLIC_ASSET_MANIFEST.json). Contributions that improve the game or simulator are welcome. Start with the developer guide for tests and build instructions.
