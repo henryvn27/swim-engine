@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 // First real-time lighting upgrade, shared by both Atlanta views. The
 // geometry, colliders and sensor/traffic state are deliberately untouched.
-export function atlantaRenderedLighting(requested){return requested==='rendered';}
+export function atlantaRenderedLighting(requested){return requested==='rendered'||requested==='materials';}
 export function configureAtlantaRenderer(renderer,sun,hemi,{enabled=false,drive=false,mobile=false}={}){
  if(!enabled)return;
  renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -36,5 +36,27 @@ export function atlantaApplyStaticShadows(group,{enabled=false}={}){
   // building wall meshes but excludes transparent and emissive artwork.
   for(let p=o.parent;p&&p!==group;p=p.parent)if(p.userData.landmark){if(!o.userData.billboardSurface&&o.material?.transparent!==true)o.castShadow=true;break;}
   if(o.castShadow&&!o.name.startsWith('tree-')&&o.material&&!Array.isArray(o.material))o.material.shadowSide=THREE.BackSide;
+ });
+}
+
+// Low-resolution analytic sky radiance for physically based reflections.
+// Generated once per renderer; no external environment assets or per-frame
+// cubemap renders. Contrast intentionally remains dominated by sunlight.
+export function atlantaEnvironment(renderer,scene){
+ const width=256,height=128,data=new Float32Array(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const v=(y+.5)/height,u=(x+.5)/width,theta=v*Math.PI,phi=(u-.5)*Math.PI*2;
+  const up=-Math.cos(theta),e=Math.max(0,up),az=Math.cos(phi+1.1),glow=Math.pow(Math.max(0,az*Math.sqrt(Math.max(0,1-up*up))+up*.45),12);
+  const i=(y*width+x)*4;data[i]=up<0?.20:.67-.32*e+.4*glow;data[i+1]=up<0?.23:.76-.25*e+.28*glow;data[i+2]=up<0?.20:.86-.08*e+.14*glow;data[i+3]=1;
+ }
+ const t=new THREE.DataTexture(data,width,height,THREE.RGBAFormat,THREE.FloatType);t.mapping=THREE.EquirectangularReflectionMapping;t.needsUpdate=true;
+ const pmrem=new THREE.PMREMGenerator(renderer),result=pmrem.fromEquirectangular(t);t.dispose();pmrem.dispose();
+ scene.environment=result.texture;scene.environmentIntensity=.22;return result;
+}
+export function upgradeAtlantaLandmarkMaterials(group){
+ group.traverse(o=>{if(!o.isMesh||!o.material?.isMeshLambertMaterial||o.userData.billboardSurface)return;
+  let landmark=false;for(let p=o.parent;p&&p!==group;p=p.parent)if(p.userData.landmark){landmark=true;break;}if(!landmark)return;
+  const material=o.material;const m=new THREE.MeshStandardMaterial({color:material.color,roughness:.82,metalness:0,emissive:material.emissive,emissiveIntensity:material.emissiveIntensity,side:material.side,transparent:material.transparent,opacity:material.opacity});
+  o.material=m;material.dispose();
  });
 }

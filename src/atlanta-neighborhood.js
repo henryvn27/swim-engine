@@ -1,4 +1,6 @@
-import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows} from './atlanta-render-quality.js';
+import {makeSky} from './sky.js';
+import {createFacadeMaterialCache} from './atlanta-facade-material.js';
+import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows,atlantaEnvironment,upgradeAtlantaLandmarkMaterials} from './atlanta-render-quality.js';
 import {prepareAtlantaBillboardAds} from './atlanta-billboard-ads.js';
 import {makeAtlantaCinematicLight} from './atlanta-cinematic-light.js';
 import {atlantaTurfTexture,shadeTurf,turfColors} from './atlanta-ground-material.js';
@@ -25,7 +27,8 @@ scene.fog=new THREE.FogExp2('#a9bed0',.00065);
 const hemi=new THREE.HemisphereLight('#eaf2ff','#65755c',2.35);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#fff2df',2.15);sun.position.set(-5000,7500,-2500);scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
-const rendered=atlantaRenderedLighting(new URLSearchParams(location.search).get("graphics"));configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,mobile:matchMedia("(pointer:coarse)").matches});
+const graphics=new URLSearchParams(location.search).get("graphics"),facadeMaterial=graphics==="materials"?createFacadeMaterialCache():null;const rendered=atlantaRenderedLighting(graphics);configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,mobile:matchMedia("(pointer:coarse)").matches});
+const enhancedSky=facadeMaterial?makeSky():null;if(enhancedSky){scene.add(enhancedSky);atlantaEnvironment(renderer,scene);}
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,2,9000),orbit=new OrbitControls(camera,renderer.domElement);orbit.maxDistance=1600;orbit.minDistance=12;orbit.maxPolarAngle=Math.PI*.475;
 const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=atlantaTurfTexture(renderer.capabilities.getMaxAnisotropy());
 grass.repeat.set(1,1);
@@ -35,17 +38,18 @@ const mat=c=>{if(!materialCache.has(c)){let m;
  else m=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
  materialCache.set(c,m);}return materialCache.get(c)};
 let group=new THREE.Group(),generation=0,loadedCenter=null;scene.add(group);
-const draw=()=>renderer.render(scene,camera);
+const draw=()=>{if(enhancedSky)enhancedSky.position.copy(camera.position);renderer.render(scene,camera)};
 orbit.addEventListener('change',draw);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);draw()}
 addEventListener('resize',resize);resize();
-function dispose(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...materialCache.values()].includes(o.material))o.material.dispose()})}
-const {land,surfaceAndPaint,buildings,signals,roadPieces,pavementMeshes,landSurface}=createAtlantaSceneBuilder(elev,mat,rawElev,{siteGrid});
+function dispose(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&!o.material.userData?.atlantaSharedFacade&&![...materialCache.values()].includes(o.material))o.material.dispose()})}
+const {land,surfaceAndPaint,buildings,signals,roadPieces,pavementMeshes,landSurface}=createAtlantaSceneBuilder(elev,mat,rawElev,{siteGrid,facadeMaterial});
 async function loadAt(cx,cz,resetCamera=true){
  const id=++generation;document.querySelector('#status').textContent='Loading nearby 512 m tiles…';
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
  const style=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(style.has(b.id))b.tags={...b.tags,...style.get(b.id)};
  const next=new THREE.Group();const pieces=surfaceAndPaint(data,next,cx,cz);next.add(land(cx,cz));const actual=landSurface(),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),pavement:pavementMeshes(),landGrid:{radius:1000,spacing:12,offset:-.75,...(actual?{groundAt:actual.groundAt,refined:actual.refined,fineSpacing:actual.fineSpacing}:{})}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
+ if(facadeMaterial)upgradeAtlantaLandmarkMaterials(next);
  atlantaApplyStaticShadows(next,{enabled:rendered});
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
  if(rendered){aimAtlantaSun(sun,cx,elev(cx,cz)??0,cz);renderer.shadowMap.needsUpdate=true;}
