@@ -1,3 +1,5 @@
+import {drapeLandcover} from './atlanta-landcover-drape.js';
+import {sampleDistrictGround} from './atlanta-pavement.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,7 +15,7 @@ const inside=(p,x,z)=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRi
 function centroid(r){return r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0])}
 const rand=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
 function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
-function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null}={}){
+function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null}={}){
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
  const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev);
@@ -48,10 +50,10 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   if(dist>250&&rand(n+6)>.23)continue;
   addEstimated({x:c.x,z:c.z,height:6+c.fraction*7+rand(n)*3,mapped:false,canopy:true});
  }
- function polygon(p,c,dy){const g=new THREE.ShapeGeometry(shape(p));g.rotateX(-Math.PI/2);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,(elev(a.getX(i),a.getZ(i))??0)+dy);a.needsUpdate=true;g.computeVertexNormals();if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g)}
+ function polygon(p,c,dy,cover=false){if(cover&&landGrid){const g=drapeLandcover(p,{cx,cz,...landGrid,groundAt:sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset),offset:dy});if(g.attributes.position.count){if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g);}else g.dispose();return;}const g=new THREE.ShapeGeometry(shape(p));g.rotateX(-Math.PI/2);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,(elev(a.getX(i),a.getZ(i))??0)+dy);a.needsUpdate=true;g.computeVertexNormals();if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g)}
  const landColors={grass:'#779463',meadow:'#799664',recreation_ground:'#789b62',park:'#75955d',forest:'#52774a',wood:'#507747',scrub:'#6d8455',residential:'#9ba18a',commercial:'#9a9a8c',retail:'#9b978a',industrial:'#8f9188',cemetery:'#82916b',pitch:'#537e43'};
  for(const f of data.landcover??[]){if(++step%15===0)yield;const t=f.tags,kind=t.natural??t.leisure??t.landuse,c=landColors[kind];if(!c)continue;
-  for(const p of f.polygons??[]){if(!p.outer.some(([x,z])=>nearby(x,z)))continue;polygon(p,c,-.52);
+  for(const p of f.polygons??[]){if(!p.outer.some(([x,z])=>nearby(x,z)))continue;polygon(p,c,landGrid?(['grass','meadow','pitch','wood','forest','scrub'].includes(kind)?.06:['park','recreation_ground','cemetery'].includes(kind)?.045:.025):-.52,true);
    // Forest tree placement is a deterministic illustrative fill of mapped
    // wooded land, not claimed as individual surveyed trees.
    if(['forest','wood'].includes(kind)&&trees.length<2400){const xs=p.outer.map(v=>v[0]),zs=p.outer.map(v=>v[1]);let minX=Math.max(cx-radius,Math.min(...xs)),maxX=Math.min(cx+radius,Math.max(...xs)),minZ=Math.max(cz-radius,Math.min(...zs)),maxZ=Math.min(cz+radius,Math.max(...zs));for(let x=Math.floor(minX/11)*11;x<maxX;x+=11)for(let z=Math.floor(minZ/11)*11;z<maxZ&&trees.length<2400;z+=11){const n=x*31+z*17,u=x+(rand(n)-.5)*7,v=z+(rand(n+1)-.5)*7;if(nearby(u,v)&&inside(p,u,v))addEstimated({x:u,z:v,height:5+rand(n+2)*7,mapped:false})}}

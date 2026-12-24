@@ -24,7 +24,7 @@ const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.get
 grass.repeat.set(1,1);
 const mat=c=>{if(!materialCache.has(c)){let m;
  if(['#42474a','#797a76','#636664','#737570'].includes(c))m=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});
- else if(c==='#869578')m=new THREE.MeshStandardMaterial({map:grass,color:'#c9d4c0',roughness:1,side:THREE.DoubleSide});
+ else if(['#869578','#779463','#799664','#789b62','#75955d','#52774a','#507747','#6d8455','#82916b','#537e43'].includes(c))m=new THREE.MeshStandardMaterial({map:grass,color:c==='#869578'?'#c9d4c0':c,roughness:1,side:THREE.DoubleSide});
  else m=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
  materialCache.set(c,m);}return materialCache.get(c)};
 let group=new THREE.Group(),generation=0,loadedCenter=null;scene.add(group);
@@ -38,7 +38,7 @@ async function loadAt(cx,cz,resetCamera=true){
  const id=++generation;document.querySelector('#status').textContent='Loading nearby 512 m tiles…';
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
  const style=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(style.has(b.id))b.tags={...b.tags,...style.get(b.id)};
- const next=new THREE.Group();next.add(land(cx,cz));const pieces=surfaceAndPaint(data,next,cx,cz),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces()}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
+ const next=new THREE.Group();next.add(land(cx,cz));const pieces=surfaceAndPaint(data,next,cx,cz),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),landGrid:{radius:1000,spacing:12,offset:-.75}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
  if(resetCamera){const y=elev(cx,cz)??0;orbit.target.set(cx,y+18,cz);const special=place.value==='varsity'?[-100,80,110]:place.value==='google'?[100,130,180]:[190,185,250];camera.position.set(cx+special[0],y+special[1],cz+special[2]);orbit.update();}
  document.querySelector('#status').textContent=v.count.toLocaleString()+' buildings · '+v.landmarks+' custom landmarks · '+data.roads.length.toLocaleString()+' mapped road ways · '+sceneryStats.trees.toLocaleString()+' trees nearby';
