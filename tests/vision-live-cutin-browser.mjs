@@ -6,7 +6,7 @@ try{
  const seed=process.env.SWIM_SEED||'43', traffic=process.env.SWIM_TRAFFIC||'normal';
  const p=await browser.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_VIDEO_DIR?{recordVideo:{dir:process.env.SWIM_VIDEO_DIR,size:{width:1280,height:720}}}:{})});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?seed='+seed+'&traffic='+traffic+'&inspect=1');
+ await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&markings=dashed&laneChange=1&seed='+seed+'&traffic='+traffic+'&inspect=1');
  await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
  await p.locator('#vision-cruise-speed').fill('45');await p.locator('#vision-cruise-speed').press('Tab');
  await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled,{},{timeout:30000});

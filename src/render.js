@@ -653,7 +653,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
  get assetsReady(){return this.readyVehicleCount===this.expectedFleetCount+1;}
  resize(){this.needsRender=true;let w=this.renderer.domElement.clientWidth,h=this.renderer.domElement.clientHeight;this.renderer.setSize(w,h,false);const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);this.camera.aspect=w/(layout?.viewportHeight??h);this.camera.updateProjectionMatrix()}
  setRoute(route){
-  const key=route==='rural'?'rural':'connector';
+  const key=route==='parking'?'parking':route==='rural'?'rural':'connector';
   if((this.route||'connector')===key)return;
   this.route=key;
   for(const group of this.chunks.values()){this.scene.remove(group);group.traverse(o=>{if(o.isMesh&&!([sharedBuildingGeo,lampGeometry].includes(o.geometry)))o.geometry.dispose()});}
@@ -670,6 +670,25 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
  }
  chunk(n){
+  if(this.route==='parking'){
+   const a=n*CHUNK,b=a+CHUNK,g=new T.Group(),mid=(a+b)*.5;
+   const terrain=mesh(new T.PlaneGeometry(190,CHUNK),turf,0,-.04,-mid);terrain.rotation.x=-Math.PI/2;g.add(terrain);
+   if(a>=96||b<=-96){batchChunk(g);this.scene.add(g);this.chunks.set(n,g);return;}
+   this.parkingSurface??=new T.MeshStandardMaterial({color:0x45484b,map:roadmat.map,normalMap:roadmat.normalMap,normalScale:new T.Vector2(.23,.23),roughness:.94});
+   const pavement=new T.PlaneGeometry(26,CHUNK),uv=pavement.attributes.uv;
+   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*11.44,uv.getY(i)*CHUNK*.44+a*.44);
+   const slab=mesh(pavement,this.parkingSurface,0,0,-mid);slab.rotation.x=-Math.PI/2;g.add(slab);
+   for(const x of [-13,13]){g.add(mesh(box(.24,.14,CHUNK),concrete,x,.07,-mid));g.add(mesh(box(2.0,.07,CHUNK),concrete,x+Math.sign(x)*1.2,.01,-mid));}
+   for(let z=a;z<b;z+=5)g.add(mesh(box(5.7,.014,.055),stripe,8.1,.014,-z));
+   for(let z=a;z<b;z+=7)g.add(mesh(box(2.9,.014,.055),stripe,-8.1,.014,-z));
+   for(const x of [-6.6,-9.6,5.2,11.0])g.add(mesh(box(.055,.014,CHUNK),stripe,x,.014,-mid));
+   for(let z=a+10;z<b;z+=24){for(const side of [-1,1]){const x=side*12;g.add(mesh(box(.12,5.6,.12),railmat,x,2.8,-z));g.add(mesh(box(.50,.16,.22),lampMaterial,x,5.6,-z));}}
+   // Landscape and low retail facades enclose the practice lot; no floating
+   // scenic highway traffic or sky void beyond its asphalt perimeter.
+   for(let z=a+6;z<b;z+=11){for(const side of [-1,1]){const x=side*17;g.add(mesh(new T.CylinderGeometry(.12,.23,2.8,7),railmat,x,1.4,-z));g.add(mesh(new T.IcosahedronGeometry(1.75,1),shrubDark,x,3.4,-z));}}
+   for(const side of [-1,1]){const block=mesh(box(10,6,CHUNK-3),this.buildMats[side<0?0:2],side*27,3,-mid);g.add(block);g.add(mesh(box(11,.22,CHUNK-2),concrete,side*27,6.15,-mid));}
+   batchChunk(g);this.scene.add(g);this.chunks.set(n,g);return;
+  }
   if(this.route==='rural'){
    const rural=createRuralChunk(n,this.ruralPalette,{compact:this.compact});
    this.scene.add(rural);this.chunks.set(n,rural);return;
@@ -679,7 +698,12 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   g.add(roadRibbon(a,b,-OUTER-.06,rampOffset(OUTER+.06),roadmat,0));
   g.add(roadRibbon(a,b,-OUTER-.05,-ROAD/2+.32,this.slushMat,.009),roadRibbon(a,b,rampOffset(ROAD/2-.32),rampOffset(OUTER+.06),this.slushMat,.009));
   g.add(roadRibbon(a,b,-ROAD/2-.08,-ROAD/2+.08,edge,.011),roadRibbon(a,b,rampOffset(ROAD/2-.08),rampOffset(ROAD/2+.08),stripe,.011));
-  for(let l=1;l<LANES;l++)for(let z=a;z<b;z+=12)g.add(roadRibbon(z,Math.min(z+5.4,b),-ROAD/2+l*LANE-.055,-ROAD/2+l*LANE+.055,stripe,.016));
+  for(let l=1;l<LANES;l++)for(let z=a;z<b;z+=12){
+   // Browser-only perception fixture: paint is absent in the actual scene.
+   // Neither the camera evidence nor steering controller receives its location.
+   const missing=import.meta.env.DEV&&(this.visionMarkingFixture==='gap'&&l===2&&z>=144&&z<156||this.visionMarkingFixture==='end'&&z>=168);
+   if(!missing)g.add(roadRibbon(z,Math.min(z+5.4,b),-ROAD/2+l*LANE-.055,-ROAD/2+l*LANE+.055,stripe,.016));
+  }
   g.add(roadRibbon(a,b,-OUTER-.48,-OUTER-.07,concrete,.05),roadRibbon(a,b,rampOffset(OUTER+.07),rampOffset(OUTER+.48),concrete,.05));
   // Atlanta Connector-inspired divided urban interstate: a separate
   // opposing carriageway, concrete median and a below-grade road corridor.
@@ -816,7 +840,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const rural=this.route==='rural';
   this.needsRender=false;let idx=Math.floor(s.z/CHUNK);for(let n=idx-((this.rearView||this.sensorLab?.active)?4:2);n<=idx+8;n++)if(!this.chunks.has(n))this.chunk(n);
   for(let [n,g] of this.chunks)if(n<idx-((this.rearView||this.sensorLab?.active)?5:3)||n>idx+9){this.scene.remove(g);g.traverse(o=>{if(o.isMesh&&!([sharedBuildingGeo,lampGeometry].includes(o.geometry)))o.geometry.dispose()});this.chunks.delete(n);}
-  const routeCenter=rural?RURAL_ROUTE.center:center,routeHeading=rural?RURAL_ROUTE.heading:heading;
+  const parking=this.route==='parking';const routeCenter=parking?()=>0:rural?RURAL_ROUTE.center:center,routeHeading=parking?()=>0:rural?RURAL_ROUTE.heading:heading;
 
   const roadside=this.roadsideIncidents&&!rural&&s.mode==='endless'&&(s.state==='running'||s.state==='crashed')?fireIncidentAt(s.seed,s.z):null;
   if(roadside!==null&&!this.fireIncident){this.fireIncident=createFireIncident();this.scene.add(this.fireIncident.group);}
@@ -828,7 +852,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const airSupport=this.airSupport?.update(s.pursuit,s.time??0,s.z,routeCenter,routeHeading,covered)||false;
   const ds=this.renderer.domElement.dataset;if(ds.airSupport!==String(airSupport))ds.airSupport=String(airSupport);
 
-  const interior=rural?0:tunnelBlend(s.z),light=this.outsideLighting,base=Math.floor((s.z-12)/CHUNK)*CHUNK+12;
+  const interior=rural||parking?0:tunnelBlend(s.z),light=this.outsideLighting,base=Math.floor((s.z-12)/CHUNK)*CHUNK+12;
   const values=light?tunnelAmbient(light,interior):null;
   if(values){this.hemisphere.intensity=values.hemisphere;this.sun.intensity=values.sun;this.fill.intensity=values.fill;}
   for(let i=0;i<this.streetLights.length;i++){
@@ -837,7 +861,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    if(values)this.streetLights[i].intensity=rural||underCover?0:values.street;
   }
   this.renderer.domElement.dataset.tunnelLight='fixed';
-  const daylightTunnel=!rural&&this.dayNight==='day'&&this.weather==='dry';
+  const daylightTunnel=!rural&&!parking&&this.dayNight==='day'&&this.weather==='dry';
   const tunnelBeam=daylightTunnel?tunnelHeadlights(s.z):0;
   if(daylightTunnel){
    this.headlightMat.opacity=tunnelBeam*.56;
@@ -875,7 +899,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const oncoming=[];const interval=34,shift=(s.time||0)*20,origin=Math.floor((s.z+shift)/interval);
   const colors=[0xc8c8c3,0x65696e,0x22242a,0x8e2128,0x304f6e],models=['sedan','suv','prius','impala','lincoln','armada','van'];
   if(rural)oncoming.push(...RURAL_ROUTE.scenicTraffic(s.z,s.time||0,(this.rearView||this.sensorLab?.active)?145:12,this.visibleDistance));
-  else for(let j=origin-(this.rearView?5:2);j<=origin+7;j++){for(let lane=0;lane<(this.compact?1:2);lane++){const q=rng((j*97+lane*1367+81927)>>>0),z=j*interval-shift+q()*11+lane*15;if(z<s.z-((this.rearView||this.sensorLab?.active)?145:12)||z>s.z+this.visibleDistance)continue;let type=models[Math.floor(q()*models.length)];oncoming.push({id:-100000-j*2-lane,type,x:OPP_L+2.8+(lane*2)*LANE,z,speed:20,physicalYaw:Math.PI-routeHeading(z),length:type==='armada'?4.6:type==='van'?4.9:4.5,width:1.95,color:colors[Math.floor(q()*colors.length)],wheelDistance:shift,braking:false,turnSignal:0,scenic:true});}}
+  else if(!parking)for(let j=origin-(this.rearView?5:2);j<=origin+7;j++){for(let lane=0;lane<(this.compact?1:2);lane++){const q=rng((j*97+lane*1367+81927)>>>0),z=j*interval-shift+q()*11+lane*15;if(z<s.z-((this.rearView||this.sensorLab?.active)?145:12)||z>s.z+this.visibleDistance)continue;let type=models[Math.floor(q()*models.length)];oncoming.push({id:-100000-j*2-lane,type,x:OPP_L+2.8+(lane*2)*LANE,z,speed:20,physicalYaw:Math.PI-routeHeading(z),length:type==='armada'?4.6:type==='van'?4.9:4.5,width:1.95,color:colors[Math.floor(q()*colors.length)],wheelDistance:shift,braking:false,turnSignal:0,scenic:true});}}
   let shadowCount=0,wetCount=0,sprayCount=0,policeCount=0,policeLensCount=0,beamCount=0;const wetColor=new T.Color();
   const addWetLampPair=(x,z,angle,width,length,kind,braking)=>{
    if(wetCount>WET_LAMP_CAP-2)return;

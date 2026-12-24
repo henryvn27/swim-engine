@@ -1,0 +1,34 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {createAP2Safety} from '../src/vision-ap2-safety.js';
+const control={throttle:.8,brake:0,steer:.1};
+const tracked=(time,rangeM,rangeRateMps)=>({status:'tracked',time,lead:{rangeM,rangeRateMps,returnCount:3}});
+const evidence=(time,offset)=>({status:'visible',sourceTime:time,lane:{confidence:.8,offsetNormalized:offset}});
+test('simulated emergency braking independently overrides throttle only for a confirmed imminent in-path target',()=>{
+ const s=createAP2Safety();
+ for(const a of [undefined,{status:'clear',time:1},tracked(.5,8,-15),tracked(1,80,-3),tracked(1,10,1)]){const r=s.update({association:a,speed:20,now:1,control});assert.equal(r.control,control);assert(!r.emergency);}
+ const r=s.update({association:tracked(1,12,-16),speed:20,now:1,control});
+ assert(r.emergency);assert.equal(r.control.throttle,0);assert.equal(r.control.brake,1);assert.equal(r.control.steer,control.steer);
+});
+test('lane departure warning requires fresh widening offset, and does not steer or warn on an intentional lane change',()=>{
+ const s=createAP2Safety();
+ let r=s.update({evidence:evidence(1,.45),speed:20,now:1,control});assert(!r.departure);
+ r=s.update({evidence:evidence(1.1,.74),speed:20,now:1.1,control});assert(r.departure);assert.equal(r.control,control);
+ r=s.update({evidence:evidence(1.2,.8),speed:20,now:1.2,control,laneChangeRequested:true});assert(!r.departure);
+ r=s.update({evidence:evidence(1.2,.8),speed:20,now:1.8,control});assert(!r.departure);
+});
+
+test('an emergency intervention does not chatter across adjacent fresh risk measurements',()=>{
+ const s=createAP2Safety();
+ assert(s.update({association:tracked(1,15,-12),speed:20,now:1,control}).emergency);
+ assert(s.update({association:tracked(1.1,14,-6),speed:15,now:1.1,control}).emergency,'continue braking while range is short and still closing');
+ assert(s.update({association:{status:'unresolved'},speed:15,now:1.2,control}).emergency,'brief missing observation does not abruptly reapply gas');
+ assert(!s.update({association:tracked(1.3,13,-.3),speed:9,now:1.3,control}).emergency,'release once fresh relative speed is matched');
+ assert(!s.update({association:{status:'unresolved'},speed:9,now:1.7,control}).emergency);
+});
+
+test('rapidly widening measured offset warns before the marking exits the image',()=>{
+ const s=createAP2Safety();s.update({evidence:evidence(1,-.31),speed:14,now:1,control});
+ const r=s.update({evidence:evidence(1.08,-.44),speed:14,now:1.08,control});assert(r.departure);assert.equal(r.control,control);
+ assert(s.update({evidence:{status:'unavailable'},speed:14,now:1.15,control}).departure);
+ assert(!s.update({evidence:{status:'unavailable'},speed:14,now:1.5,control}).departure);
+});

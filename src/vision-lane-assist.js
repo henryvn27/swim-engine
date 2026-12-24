@@ -20,23 +20,23 @@ export function visionSteeringRequest(lane,speed){
 
 // Steering-only closed-course lane assist. Camera RGB and timestamps are
 // the only perception input; the driver's pedals remain independent.
-export function createVisionAssist({maxAge=.52}={}){
- const gate=createLaneEvidenceGate({maxAge});
- let status='Manual',active=false,evidence=null,reacquireSince=null,handoff=false;
+export function createVisionAssist({maxAge=.52,detector,onCancel,reacquireConflict=false}={}){
+ const gate=createLaneEvidenceGate({maxAge,detector,...(reacquireConflict?{retainPriorReasons:['Forward cameras disagree','Both lane boundaries not visible','Low confidence','Lane markings have low confidence'],retainPriorSeconds:.22}:{})});
+ let status='Manual',active=false,evidence=null,reacquireSince=null,handoff=false,diagnosticBundle=null;
  function engage(){
-  if(evidence?.status!=='visible'||Math.abs(evidence.lane.crossTrackNormalized)>.50)return false;
+  if(evidence?.status!=='visible'||evidence.lane.partial||Math.abs(evidence.lane.crossTrackNormalized)>.50)return false;
   active=true;reacquireSince=null;handoff=false;status='Lane Assist active';return true;
  }
- function cancel(reason='Manual control'){active=false;reacquireSince=null;handoff=false;status=reason;}
+ function cancel(reason='Manual control'){if(active&&onCancel)onCancel({reason,evidence,bundle:diagnosticBundle,reacquireSince,handoff});active=false;reacquireSince=null;handoff=false;status=reason;}
  function finishLaneChange(now){if(!active||!Number.isFinite(now))return;gate.reset();evidence=null;handoff=true;reacquireSince=now;status='Reacquiring lanes';}
- function observe(bundle,now){evidence=gate.inspect(bundle,now);return evidence;}
+ function observe(bundle,now){if(onCancel)diagnosticBundle=bundle;evidence=gate.inspect(bundle,now);return evidence;}
  function update(bundle,now,manual={}){
   observe(bundle,now);
   if(Math.abs(manual.handbrake||0)>.015){
    if(active)cancel('Driver took control');return manual;
   }
   const freshHandoff=handoff&&evidence.status!=='visible'&&Number.isFinite(bundle?.time)&&now-bundle.time>=0&&now-bundle.time<=.25;
-  const freshGap=evidence.status==='unavailable'&&['Both lane boundaries not visible','Low confidence'].includes(evidence.reason)&&Number.isFinite(bundle?.time)&&now-bundle.time<=.25;
+  const freshGap=evidence.status==='unavailable'&&(['Both lane boundaries not visible','Low confidence','Lane markings have low confidence'].includes(evidence.reason)||(reacquireConflict&&evidence.reason==='Forward cameras disagree'))&&Number.isFinite(bundle?.time)&&now-bundle.time<=.25;
   if(active&&(evidence.status==='acquiring'||freshGap||freshHandoff)){
    reacquireSince??=now;
    if(now-reacquireSince>.35)cancel('Assist unavailable · manual');

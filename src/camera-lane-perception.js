@@ -35,7 +35,17 @@ export function detectLanePair(frame={},prior=null){
  const medianMiddle=detectLaneWindow(frame,'middle',true);
  return medianMiddle.valid?medianMiddle:first;
 }
-function detectLaneWindow({rgba,width,height}={},distant=false,allowYellow=false,prior=null,segmented=false){
+// Optional partial observation for the HW2 simulation only. This reports
+// one actual visible paint boundary, never a guessed second lane line.
+export function detectObservedBoundary(frame,prior){
+ if(!prior?.left||!prior?.right||!prior?.farLeft||!prior?.farRight)return null;
+ for(const band of [false,true,'middle']){
+  const observed=detectLaneWindow(frame,band,true,prior,false,true);
+  if(observed?.side)return observed;
+ }
+ return null;
+}
+function detectLaneWindow({rgba,width,height}={},distant=false,allowYellow=false,prior=null,segmented=false,partial=false){
  if(!rgba||width<80||height<60||rgba.length!==width*height*4)return {valid:false,reason:'Invalid image'};
  const cx=width/2,ref=[Math.round(height*.46),Math.round(height*.97)],range=distant==='middle'?[Math.round(height*.43),Math.round(height*.66)]:distant?[Math.round(height*.40),Math.round(height*.73)]:ref,left=[],right=[],paint=[];
  const shoulder=Math.max(4,Math.round(width*.018)),step=segmented?Math.max(1,Math.round(height/180)):Math.max(2,Math.round(height/90));
@@ -123,7 +133,14 @@ function detectLaneWindow({rgba,width,height}={},distant=false,allowYellow=false
    }
    return fit([...byRow.values()]);
   };
-  const result=pair(tracked(prior.farLeft,prior.left),tracked(prior.farRight,prior.right),true);
+  const l=tracked(prior.farLeft,prior.left),r=tracked(prior.farRight,prior.right);
+  if(partial){
+   if(!!l===!!r)return null;
+   const side=l?'left':'right',m=l||r,far={x:m.m*ref[0]+m.c,y:ref[0]},near={x:m.m*ref[1]+m.c,y:ref[1]},oldFar=side==='left'?prior.farLeft:prior.farRight,oldNear=prior[side];
+   if((side==='left'?m.m>=-.1:m.m<=.1)||m.support<.32||m.rmse>width*.014||Math.abs(far.x-oldFar.x)>width*.045||Math.abs(near.x-oldNear.x)>width*.07)return null;
+   return {side,far,near,samples:m.samples,confidence:m.support*(1-Math.min(.5,m.rmse/(width*.03)))};
+  }
+  const result=pair(l,r,true);
   if(segmented&&result.valid&&['farLeft','farRight','left','right'].some(key=>Math.abs(result[key].x-prior[key].x)>width*.028))return {valid:false,reason:'Dashed marking moved beyond fresh tracking corridor'};
   return result;
  }

@@ -63,3 +63,22 @@ test('deliberate lane-crossing handoff does not permit blind steering or stale c
  assert.equal(d.update(bundle(1.3),1.3,manual),manual);
  assert.equal(d.update(bundle(1.3),1.85,manual),manual);assert(!d.active);
 });
+
+test('AP2 brief fresh camera disagreement yields manual steering and never indefinitely hides disagreement',()=>{
+ const lane={valid:true,confidence:.5,crossTrackNormalized:.02,headingNormalized:0,farLeft:{x:130,y:83},farRight:{x:190,y:83}};
+ const make=()=>createVisionAssist({detector:(b)=>b.conflict?{valid:false,reason:'Forward cameras disagree'}:lane,reacquireConflict:true});
+ const d=make(),manual={steer:0,throttle:.2};d.update({time:1},1,manual);d.update({time:1.1},1.1,manual);assert(d.engage());
+ assert.equal(d.update({time:1.15,conflict:true},1.15,manual),manual);assert(d.active);
+ assert.equal(d.update({time:1.2},1.2,manual),manual);assert(d.active);
+ d.update({time:1.25},1.25,manual);assert(d.active);assert.equal(d.evidence.status,'visible');
+ const e=make();e.update({time:1},1,manual);e.update({time:1.1},1.1,manual);assert(e.engage());e.update({time:1.15,conflict:true},1.15,manual);
+ assert.equal(e.update({time:1.55,conflict:true},1.55,manual),manual);assert(!e.active);
+});
+
+test('partial lane evidence may sustain an engaged assist briefly but cannot engage from manual',()=>{
+ const lane={valid:true,confidence:.6,crossTrackNormalized:0,headingNormalized:0,farLeft:{x:130,y:83},farRight:{x:190,y:83}};
+ const d=createVisionAssist({detector:b=>({...lane,partial:b.partial})});
+ d.update({time:1,partial:true},1,{});d.update({time:1.1,partial:true},1.1,{});assert(!d.engage());
+ d.update({time:1.2},1.2,{});d.update({time:1.3},1.3,{});assert(d.engage());
+ d.update({time:1.4,partial:true},1.4,{});assert(d.active);
+});

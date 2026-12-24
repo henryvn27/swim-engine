@@ -1,0 +1,61 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createLaneEvidenceGate} from '../src/camera-lane-gate.js';
+const data=fs.readFileSync(new URL('./fixtures/tesla-camera/front-main-stationary.rgba',import.meta.url));
+const f=(time,rgba=data)=>({time,frames:[{id:'front-main',width:320,height:180,rgba}]});
+const blank=Buffer.alloc(data.length);
+test('requires two distinct fresh RGB samples; repeated polling is not new evidence',()=>{
+ const gate=createLaneEvidenceGate();
+ assert.equal(gate.inspect(f(1),1.02).status,'acquiring');
+ assert.equal(gate.inspect(f(1),1.04).status,'acquiring');
+ assert.equal(gate.inspect(f(1.2),1.21).status,'visible');
+ assert.equal(gate.inspect(f(1.2),2.1).status,'unavailable');
+ assert.equal(gate.inspect(f(2.1),2.12).status,'acquiring');
+});
+test('losing a lane immediately invalidates evidence; recovery requires two new samples',()=>{
+ const gate=createLaneEvidenceGate();
+ gate.inspect(f(1),1);
+ assert.equal(gate.inspect(f(1.2),1.2).status,'visible');
+ assert.equal(gate.inspect(f(1.3,blank),1.3).status,'unavailable');
+ assert.equal(gate.inspect(f(1.4),1.4).status,'acquiring');
+ assert.equal(gate.inspect(f(1.5),1.5).status,'visible');
+});
+test('future, out-of-order, and missing front-camera frames are unavailable',()=>{
+ const gate=createLaneEvidenceGate();
+ gate.inspect(f(1),1);
+ assert.equal(gate.inspect(f(2),1.5).status,'unavailable');
+ assert.equal(gate.inspect(f(.9),1.1).status,'unavailable');
+ assert.equal(gate.inspect({time:1.2,frames:[]},1.2).status,'unavailable');
+});
+test('captured night-curve evidence clears on a low-support traffic frame',()=>{
+ const night=fs.readFileSync(new URL('./fixtures/tesla-camera/night-curve-front-main.rgba',import.meta.url));
+ const blocked=fs.readFileSync(new URL('./fixtures/tesla-camera/day-curve-blocked-front-main.rgba',import.meta.url));
+ const gate=createLaneEvidenceGate();
+ assert.equal(gate.inspect(f(1,night),1.02).status,'acquiring');
+ assert.equal(gate.inspect(f(1.2,night),1.22).status,'visible');
+ assert.equal(gate.inspect(f(1.4,blocked),1.42).status,'unavailable');
+});
+
+test('optional detector consumes whole synchronized camera bundle without changing freshness gate',()=>{
+ let calls=0;
+ const gate=createLaneEvidenceGate({detector:(bundle)=>{calls++;assert.deepEqual(bundle.frames.map(x=>x.id),['front-main','front-wide']);return {valid:true,confidence:.9,crossTrackNormalized:0,sensorIds:['front-main','front-wide']}}});
+ const bundle=time=>({time,frames:[{id:'front-main'},{id:'front-wide'}]});
+ assert.equal(gate.inspect(bundle(1),1).status,'acquiring');
+ assert.deepEqual(gate.inspect(bundle(1.1),1.1).lane.sensorIds,['front-main','front-wide']);
+ assert.equal(gate.inspect(bundle(1.1),1.1).status,'visible');assert.equal(calls,2);
+ assert.equal(gate.inspect(bundle(1.1),2.2).status,'unavailable');
+});
+
+test('AP2 prior is retained briefly only as an observed search hint through disagreement',()=>{
+ const lane={valid:true,confidence:.51,crossTrackNormalized:.02,sensorIds:['front-main','front-wide']};
+ const priors=[];
+ const gate=createLaneEvidenceGate({retainPriorReasons:['Forward cameras disagree'],retainPriorSeconds:.22,detector:(b,prior)=>{priors.push(prior);return b.conflict?{valid:false,reason:'Forward cameras disagree'}:lane}});
+ gate.inspect({time:1},1);
+ assert.equal(gate.inspect({time:1.1},1.1).status,'visible');
+ assert.equal(gate.inspect({time:1.15,conflict:true},1.15).status,'unavailable');
+ assert.equal(gate.inspect({time:1.2},1.2).status,'acquiring');assert.equal(priors.at(-1),lane);
+ assert.equal(gate.inspect({time:1.25},1.25).status,'visible');assert.equal(priors.at(-1),lane);
+ gate.inspect({time:1.3,conflict:true},1.3);
+ assert.equal(gate.inspect({time:1.6},1.6).status,'acquiring');assert.equal(priors.at(-1),null);
+});

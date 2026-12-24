@@ -21,8 +21,8 @@ export function localOrientation(config){
 }
 export function verticalFov(horizontal,aspect){return T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(horizontal)/2)/aspect));}
 export class TeslaCameraLab{
- constructor(panel,{sensorIds=null}={}){
-  this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.laneGate=createLaneEvidenceGate();
+ constructor(panel,{sensorIds=null,perceptionIds=['front-main']}={}){
+  this.perceptionIds=new Set(perceptionIds);this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.laneGate=createLaneEvidenceGate();
   this.rig=CAMERA_RIG.filter(config=>!sensorIds||sensorIds.includes(config.id)).map(config=>{
    const canvas=document.createElement('canvas');canvas.width=CAMERA_WIDTH;canvas.height=CAMERA_HEIGHT;canvas.dataset.sensor=config.id;
    const figure=document.createElement('figure'),label=document.createElement('figcaption');figure.dataset.camera=config.id;
@@ -31,9 +31,11 @@ export class TeslaCameraLab{
     const image=document.createElement('div');image.className='vision-feed-image';image.append(canvas);
     figure.setAttribute('role','button');figure.tabIndex=0;figure.setAttribute('aria-label','View '+short[config.id]);
     const select=()=>this.selectView(this.primaryView?.config.id===config.id?null:config.id);figure.addEventListener('click',select);figure.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select();}});
-    label.textContent=short[config.id];const tag=document.createElement('span');tag.className='vision-feed-tag';tag.textContent=config.id==='front-main'?'Steering':'Raw';label.append(tag);
+    label.textContent=short[config.id];const tag=document.createElement('span');tag.className='vision-feed-tag';tag.textContent=config.id==='front-main'?'Steering':this.perceptionIds.has(config.id)?'Lane check':'Preview';label.append(tag);
     if(config.id==='front-main'){
      image.insertAdjacentHTML('beforeend','<svg id="vision-camera-overlay" viewBox="0 0 320 180" aria-hidden="true" data-state="searching"><path id="vision-overlay-left"/><path id="vision-overlay-right"/></svg>');
+    }else if(['front-wide','front-narrow'].includes(config.id)&&this.perceptionIds.has(config.id)){
+     const name=config.id==='front-wide'?'wide':'narrow';image.insertAdjacentHTML('beforeend','<svg id="vision-'+name+'-overlay" viewBox="0 0 320 180" aria-hidden="true" data-state="searching"><path/><path/></svg>');
     }
     figure.append(image,label);
    }else{label.textContent=config.label;figure.append(canvas,label);}
@@ -49,7 +51,7 @@ export class TeslaCameraLab{
   if(id&&!next)return;
   if(this.primaryView){
    const old=this.primaryView;old.figure.dataset.camera=old.config.id;
-   old.label.firstChild.nodeValue=old.originalLabel;old.label.lastChild.textContent=old.config.id==='front-main'?'Steering':'Raw';
+   old.label.firstChild.nodeValue=old.originalLabel;old.label.lastChild.textContent=old.config.id==='front-main'?'Steering':this.perceptionIds.has(old.config.id)?'Lane check':'Preview';
    old.figure.setAttribute('aria-label','View '+old.originalLabel);
   }
   this.primaryView=next;this.atlas.detailReady=false;
@@ -60,8 +62,11 @@ export class TeslaCameraLab{
    next.figure.setAttribute('aria-label','Return to chase view');
    badge.textContent=next.originalLabel;badge.hidden=false;
   }else badge.hidden=true;
-  const front=this.rig.find(v=>v.config.id==='front-main');
-  (next===front?holder:front.canvas.parentElement).append(overlay);holder.hidden=next!==front;
+  const front=this.rig.find(v=>v.config.id==='front-main'),wide=this.rig.find(v=>v.config.id==='front-wide'),wideOverlay=document.querySelector('#vision-wide-overlay'),narrow=this.rig.find(v=>v.config.id==='front-narrow'),narrowOverlay=document.querySelector('#vision-narrow-overlay');
+  (next===front?holder:front.canvas.parentElement).append(overlay);
+  if(wide&&wideOverlay)(next===wide?holder:wide.canvas.parentElement).append(wideOverlay);
+  if(narrow&&narrowOverlay)(next===narrow?holder:narrow.canvas.parentElement).append(narrowOverlay);
+  holder.hidden=next!==front&&!(next===wide&&wideOverlay)&&!(next===narrow&&narrowOverlay);
   this.panel.dataset.primaryView=next?.config.id||'chase';this.updateOverlayClip();this.onViewChange?.();
  }
  updateOverlayClip(){
@@ -84,7 +89,7 @@ export class TeslaCameraLab{
   if(!v)return;
   // The perception camera is shown from the exact source atlas frame; other
   // cameras use the same optical rig at display resolution.
-  if(v.config.id==='front-main'){
+  if(this.perceptionIds.has(v.config.id)){
    this.atlas.renderPrimary(renderer,layout,v);
   }else{
    this.placeCamera(v,player,sky);
@@ -110,10 +115,10 @@ export class TeslaCameraLab{
  capture(renderer,scene,player,sky,time,egoSpeed,{sensorOnly=false,frameEMA=1/60}={}){
   if(!this.active||!player.userData.heroReady)return;
   const primary=time>=this.nextCapture;
-  const preview=this.rig.length>1&&!sensorOnly&&this.pilotOnly&&this.previewAll&&time>=this.nextPreview&&(this.atlas||!primary);
+  const preview=this.rig.some(camera=>!this.perceptionIds.has(camera.config.id))&&!sensorOnly&&this.pilotOnly&&this.previewAll&&time>=this.nextPreview&&(this.atlas||!primary);
   if(!primary&&!preview)return;
-  const secondary=this.rig.filter(camera=>camera.config.id!=='front-main');
-  const selected=primary?(this.pilotOnly?this.rig.filter(camera=>camera.config.id==='front-main'):[...this.rig]):[];
+  const secondary=this.rig.filter(camera=>!this.perceptionIds.has(camera.config.id));
+  const selected=primary?(this.pilotOnly?this.rig.filter(camera=>this.perceptionIds.has(camera.config.id)):[...this.rig]):[];
   if(preview){
    const budget=this.atlas?(frameEMA<.019?4:frameEMA<.024?3:frameEMA<.033?2:1):1;
    for(let n=0;n<budget;n++)selected.push(secondary[this.previewIndex++%secondary.length]);
@@ -135,13 +140,13 @@ export class TeslaCameraLab{
     if(!tile){renderer.setRenderTarget(this.target);renderer.setScissorTest(false);}
     renderer.clear();renderer.render(scene,camera);
     canvas.dataset.capture=String(++this.captureCount);
-    if(!this.atlas||config.id==='front-main'){
+    if(!this.atlas||this.perceptionIds.has(config.id)){
      renderer.readRenderTargetPixels(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
      const pixels=new Uint8ClampedArray(rgba.length),stride=CAMERA_WIDTH*4;
      for(let y=0;y<CAMERA_HEIGHT;y++)pixels.set(rgba.subarray((CAMERA_HEIGHT-y-1)*stride,(CAMERA_HEIGHT-y)*stride),y*stride);
      context.putImageData(new ImageData(pixels,CAMERA_WIDTH,CAMERA_HEIGHT),0,0);
      frames.push({id:config.id,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels});
-     if(this.atlas&&this.primaryView===view&&config.id==='front-main'&&!sensorOnly)this.atlas.captureDetail(renderer,scene,camera);
+     if(this.atlas&&this.primaryView===view&&this.perceptionIds.has(config.id)&&!sensorOnly)this.atlas.captureDetail(renderer,scene,camera);
     }
    }
    // Sensor boundary for later perception: RGB pixels, capture time and ego speed only.
@@ -160,6 +165,22 @@ export class TeslaCameraLab{
   const lane=evidence?.status==='visible'&&evidence.sourceTime===this.frames?.time?evidence.lane:null;
   overlay.dataset.state=lane?(active?'assisting':'detected'):'searching';
   const left=overlay.querySelector('#vision-overlay-left'),right=overlay.querySelector('#vision-overlay-right');
+  const wideOverlay=document.querySelector('#vision-wide-overlay');
+  if(wideOverlay){
+   const valid=!laneChange&&lane?.wideSamples;
+   wideOverlay.dataset.state=valid?(active?'assisting':'detected'):'searching';
+   const [wl,wr]=wideOverlay.querySelectorAll('path');
+   wl.setAttribute('d',valid?evidencePath(valid.left):'');wr.setAttribute('d',valid?evidencePath(valid.right):'');
+   const view=this.rig.find(v=>v.config.id==='front-wide'),mainView=this.rig.find(v=>v.config.id==='front-main');
+   if(view&&this.primaryView!==view)view.label.lastChild.textContent=valid?(lane.sensorIds?.length===1?'Steering':'Fused'):'Lane check';
+   if(mainView&&this.primaryView!==mainView)mainView.label.lastChild.textContent=lane?.sensorIds?.includes('front-main')||laneChange?'Steering':'Lane check';
+  }
+  const narrowOverlay=document.querySelector('#vision-narrow-overlay');
+  if(narrowOverlay){
+   const valid=!laneChange&&lane?.narrowSamples;const [nl,nr]=narrowOverlay.querySelectorAll('path');
+   narrowOverlay.dataset.state=valid?(active?'assisting':'detected'):'searching';nl.setAttribute('d',valid?evidencePath(valid.left):'');nr.setAttribute('d',valid?evidencePath(valid.right):'');
+   const narrowView=this.rig.find(v=>v.config.id==='front-narrow');if(narrowView&&this.primaryView!==narrowView)narrowView.label.lastChild.textContent=valid?(lane.sensorIds.length===1?'Steering':'Fused'):'Lane check';
+  }
   if(laneChange){const target=laneChange.time===this.frames?.time&&laneChange.target?.available?laneChange.target:null;overlay.dataset.state=target?'assisting':'searching';overlay.dataset.crossing=laneChange.direction;const inner=target?evidencePath(target.inner.samples):'',outer=target?evidencePath(target.outer.samples):'';left.setAttribute('d',laneChange.direction==='right'?inner:outer);right.setAttribute('d',laneChange.direction==='right'?outer:inner);return;}
   delete overlay.dataset.crossing;
   left.setAttribute('d',lane?evidencePath(lane.leftSamples):'');
