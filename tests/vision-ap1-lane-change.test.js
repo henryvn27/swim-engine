@@ -114,5 +114,7 @@ test('AP3 low-speed ramp admission reserves 30 mph for moving or unresolved traf
  const {ap3EntrySpeedMph}=await import('../src/vision-ap1-lane-change.js');
  assert.equal(ap3EntrySpeedMph({status:'clear'}),22);
  assert.equal(ap3EntrySpeedMph({status:'caution',reason:'Distant broad stationary surface · restrained speed'}),22);
+ assert.equal(ap3EntrySpeedMph({status:'caution',reason:'Observed curved corridor · remote stationary surface',speedLimitMph:25}),22);
+ for(const speedLimitMph of [NaN,10,30])assert.equal(ap3EntrySpeedMph({status:'caution',reason:'Observed curved corridor · remote stationary surface',speedLimitMph}),30);
  for(const a of [null,{status:'tracked',lead:{rangeM:52}},{status:'unresolved'},{status:'caution',reason:'Awaiting fresh moving return'},{status:'caution',reason:'Distant broad stationary surface · restrained speed',lead:{rangeM:60}}])assert.equal(ap3EntrySpeedMph(a),30);
 });

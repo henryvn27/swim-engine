@@ -24,7 +24,7 @@ export function measuredLaneWidth(target){
 // In moving traffic, avoid starting a crossing during the transition out of
 // a following-speed response; preserve the normal 30 mph entry floor.
 export function ap3EntrySpeedMph(association){
- return association?.status==='clear'||association?.status==='caution'&&association.reason==='Distant broad stationary surface · restrained speed'&&!association.lead?22:30;
+ return association?.status==='clear'||association?.status==='caution'&&!association.lead&&(association.reason==='Distant broad stationary surface · restrained speed'||association.reason==='Observed curved corridor · remote stationary surface'&&Number.isFinite(association.speedLimitMph)&&association.speedLimitMph>=22&&association.speedLimitMph<=25)?22:30;
 }
 export function ap3TargetWidthReady(target){
  const w=measuredLaneWidth(target);return !!w&&w.near>=3.45&&w.far>=3.45&&w.near<=4.5&&w.far<=4.5&&Math.abs(w.far-w.near)<=.38;
