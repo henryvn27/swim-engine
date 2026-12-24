@@ -55,7 +55,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
- '208355446':{name:'Fox Theatre',height:27,model:'fox',heightSource:'estimated main mass and minarets'},
+ '208355446':{name:'Fox Theatre',height:35.80,model:'fox',heightSource:'2018–19 USGS roof p95 337.79m, high exterior minaret return 347.25m, ground DEM311.45m; 2024 Fulton aerial and official exterior views'},
  '42904130':{name:'The Westin Peachtree Plaza',height:230,model:'westin',heightSource:'architect-reported 754 ft'},
  '39448231':{name:'Atlanta Marriott Marquis',height:168.86,model:'marriott',heightSource:'architect-reported 554 ft converted to metres'},
  '40808010':{name:'Hyatt Regency Atlanta',height:95,model:'hyatt',heightSource:'architect-reported 312 ft'},
@@ -861,16 +861,62 @@ function crum(m,f){const {ring,w,d}=f,brick=0x925a48,stone=0xc5b49e;
  m.prism(ring,0,10.3,brick);masonryWindows(m,ring,.8,8.5,3);band(m,ring,2.8,stone,.3);band(m,ring,9.6,stone,.34);m.roof(0,0,w*.85,d*.88,10.3,3.2,0x67443c);
  const x=-w*.47;for(let i=-1;i<=1;i++){const z=i*d*.22;m.box(x,0,z,.6,4.8,1,stone);m.box(x-.28,.3,z,.2,3.7,.8,0x36484a);}m.box(x-.1,4.75,0,.55,.46,d*.75,stone);
 }
-function fox(m,f){const {ring,w,d}=f,sand=0xc0a578,stone=0xe0c59d;
- m.prism(ring,0,14,sand);masonryWindows(m,ring,1,11,3,0x4c4e4d);for(const y of [2,9,13.7])band(m,ring,y,stone,.3);
- m.box(w*.20,13,0,w*.42,9,d*.70,0x957b5f);
- const x=-w*.38,z=d*.28;for(const dz of [-d*.31,d*.31]){m.cylinder(x,13,dz,1.8,2.4,10,sand,12);m.cylinder(x,23,dz,.3,2,4,0x756452,12);}
- m.cylinder(x,14,0,4.5,4.5,2,sand,16);m.cylinder(x,16,0,.3,4.5,4,0x7a966e,16);
- // Public exterior's distinctive vertical theatre marquee, plain original
- // stroke lettering rather than a photographed sign or traced logo.
- m.box(-w*.49,6,z,.42,10,2.0,0xa3252f);
- for(let i=0;i<3;i++)letters(m,'FOX'[i],-w*.49-.27,13.1-i*2.7,z,2.2,'z',0xf4df9e,0x6e3812);
- m.box(-w*.49,3.1,z,2.5,.52,8,0xa62b32);m.box(-w*.49,3.63,z,2.55,.35,8.1,0xd1b278);
+function fox(m,f){
+ const r=f.ring,sand=0xbc9c72,cream=0xd6bc90,dark=0x8b7359,glass=0x354344,roof=0x77746c;
+ // Exact mapped outline, lower Peachtree retail frontage and distinct tall
+ // west auditorium mass from 2024 overhead and classified public roof returns.
+ m.prism(r,0,8.9,sand);m.prism(r,8.9,.16,roof);
+ const west=campusClipX(r,-60,-13),mid=campusClipX(r,-13,20),east=campusClipX(r,20,46);
+ const ribbon=(ring,y)=>edges(ring,(a,b,len,n)=>{const v=(p,h)=>[p[0]+n[0]*.035,h,p[1]+n[1]*.035];m.faces([v(a,y),v(b,y),v(b,y+.15),v(a,y),v(b,y+.15),v(a,y+.15)],cream);});
+ const westMain=campusClipZ(west,-29,28),midMain=campusClipZ(mid,-32,14);
+ m.prism(westMain,9.06,17.0,sand);m.prism(westMain,26.06,.24,roof);
+ m.prism(midMain,9.06,13.05,sand);m.prism(midMain,22.11,.2,0xb9b5a8);
+ m.prism(east,9.06,9.35,sand);m.prism(east,18.41,.18,0xaeab9c);
+ for(const [ring,h] of [[r,8.9],[westMain,26.06],[midMain,22.11],[east,18.41]]){
+  for(let y=ring===r?1.1:10.1;y<h-.35;y+=m.near?1.15:2.3)ribbon(ring,y);
+  band(m,ring,h-.20,dark,.28);
+ }
+ // South/Ponce face: broad striped masonry, original arched ornaments;
+ // tall central onion dome over the pronounced south architectural mass.
+ const south=campusClipZ(campusClipX(r,-13,21),14,31.7);
+ m.prism(south,9.06,10.2,sand);
+ for(let h=10.1;h<19.1;h+=m.near?1.15:2.3)ribbon(south,h);
+ const domeX=9.4,domeZ=24.8,base=19.26;
+ m.cylinder(domeX,base,domeZ,4.9,5.0,1.0,cream,m.near?20:12);
+ // Segmented curved profile instead of a conical cap; original patinated copper.
+ const parts=[[4.9,4.8,1.1],[4.8,4.2,1.15],[4.2,3.3,1.15],[3.3,2.1,1.0],[2.1,.65,.8],[.65,.22,.75]];
+ let dy=base+1;for(const [bottom,top,h] of parts){m.cylinder(domeX,dy,domeZ,top,bottom,h,0x7a8e81,m.near?24:12);dy+=h;}
+ m.cylinder(domeX,dy,domeZ,.09,.27,.65,0xb59d64,8);
+ // Exterior minarets: one high on the southwest, two shorter ones lining
+ // the Peachtree marquee. The rear apex is from the public roof survey.
+ const minaret=(x,z,top,radius)=>{
+  m.cylinder(x,8.9,z,radius*.9,radius,top-13.1,sand,m.near?12:8);
+  for(let h=10.1;h<top-4.1;h+=m.near?1.25:2.5)m.cylinder(x,h,z,radius*.96,radius*.96,.14,cream,m.near?12:8);
+  m.cylinder(x,top-4.2,z,radius*1.03,radius*.84,.65,cream,12);
+  m.cylinder(x,top-3.55,z,radius*.67,radius*.74,2.45,sand,12);
+  m.cylinder(x,top-1.1,z,.10,radius*.67,1.1,cream,12);
+ };
+ minaret(-52.3,26.5,35.8,1.8);
+ minaret(50.8,-9.5,20.6,1.45);minaret(50.8,2.7,20.6,1.45);
+ // Public street-facing storefront rhythm; ornamental arches on south.
+ edges(r,(a,b,len,n)=>{
+  if(len<5||!(n[1]>.7||n[0]>.75))return;
+  const count=Math.max(1,Math.floor(len/(m.near?5.0:9.0))),rot=Math.atan2(n[0],n[1]);
+  for(let i=0;i<count;i++){const t=(i+.5)/count,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+   if(n[0]>.75&&(x<40||Math.abs(z+4)<7))continue;
+   const central=n[1]>.7&&Math.abs(x-9.4)<4;
+   hillWindow(m,x+n[0]*.04,z+n[1]*.04,.6,central?3.8:Math.min(2.35,len/count*.68),central?7.3:4.8,rot,n[1]>.7,cream);
+  }
+ });
+ // The actual sign projects from the EAST, perpendicular to Peachtree,
+ // with separate outward lettering for both traffic directions.
+ const sx=54.05,sz=-5.9,red=0xa92831,trim=0xbfae73,light=0xf6e8af;
+ m.box(sx,5.6,sz,4.4,.52,10.7,red);m.box(sx,6.12,sz,4.45,.62,10.65,trim);
+ m.box(sx,6.2,sz,4.3,.54,10.45,glass);
+ m.box(sx,8.1,sz,3.6,12.0,.54,red);
+ m.box(sx,8.1,sz,3.9,.32,.68,trim);m.box(sx,19.8,sz,3.9,.32,.68,trim);
+ for(const dx of [-1.87,1.87])m.box(sx+dx,8.42,sz,.18,11.4,.67,trim);
+ for(const direction of [-1,1])for(const [i,ch] of [...'FOX'].entries())varsityLetters(m,ch,{x:sx,y:17.05-i*3.15,z:sz+direction*.31,h:2.30,span:1.44,axis:'x',direction},light);
 }
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;

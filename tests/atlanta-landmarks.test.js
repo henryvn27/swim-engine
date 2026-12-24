@@ -394,3 +394,18 @@ test('North Avenue public exterior roof masses preserve measured different heigh
   assert.ok(hit(east,0,30)>45&&hit(east,0,-30)>45);
  }
 });
+
+test('Fox Theatre street marquee is on the east Peachtree edge, not the rear service facade',()=>{
+ const b=buildings.get('208355446'),profile=ATLANTA_LANDMARKS[b.id];
+ assert.equal(profile.height,35.8,'high exterior roof survey return');
+ for(const detail of ['near','far']){
+  const model=createAtlantaLandmark(b,()=>0,{detail}),byColor=(hex)=>{const out=[];model.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===hex){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)out.push([p.getX(i),p.getY(i),p.getZ(i)]);}});return out;};
+  const red=byColor(0xa92831),letter=byColor(0xf6e8af),copper=byColor(0x7a8e81);
+  assert(red.length&&letter.length&&copper.length);
+  assert(red.every(p=>p[0]>50),'main sign and entrance project east');
+  assert(letter.every(p=>p[0]>53&&p[0]<55.2),'both sign faces are at Peachtree');
+  assert(letter.some(p=>p[2]<-6.2)&&letter.some(p=>p[2]>-5.6),'north and south sign face letter relief');
+  assert(copper.every(p=>p[1]>19&&p[2]>19),'copper onion dome sits at south Ponce frontage');
+  const box=measure(model).box;assert(Math.abs(box.max.y-35.8)<.02);
+ }
+});
