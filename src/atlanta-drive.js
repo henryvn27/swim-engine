@@ -1,3 +1,6 @@
+import {AtlantaAmbientFleetView,buildAmbientModelFactory} from './atlanta-ambient-fleet-view.js';
+import {createDistrictAmbientSession} from './atlanta-ambient-session.js';
+import ambientModelUrl from './assets/low-model3-surface-lamps-reviewed.glb?url';
 import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
 import {siteGridIntersects} from './atlanta-site-ground.js';
 import {meshHeightNear} from './atlanta-physical-region.js';
@@ -6,7 +9,7 @@ import {ATLANTA_MODEL3} from './atlanta-vehicle-scale.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {AtlantaTileStore,visualBuildings} from './atlanta-tile-store.js';
+import {AtlantaTileStore,visualBuildings,decodeGeoTile} from './atlanta-tile-store.js';
 import {createAtlantaPilot} from './atlanta-world-runtime.js';
 import {createAtlantaSceneBuilder} from './atlanta-world-renderer.js';
 import {addScenery,addSceneryAsync} from './atlanta-scenery.js';
@@ -17,8 +20,8 @@ import {optionalCampusTrees} from './atlanta-campus-trees.js';
 import {DistrictLoader} from './atlanta-district-loader.js';
 import modelUrl from './assets/packed-model3-surface-lamps-reviewed.glb?url';
 const places={tech:{x:-680,z:-2454.91,way:'303454543',spawn:{x:-680,z:-2454.91,yaw:Math.atan2(-82.53,1.48)},label:'Georgia Tech · North Avenue'},connector:{x:609.2,z:-217.47,way:'316454382',label:'I-75 / I-85 Downtown Connector'},varsity:{x:-189.63,z:-2517.36,way:'38976991',label:'The Varsity · North Avenue'},varsityParking:{x:-163.1,z:-2465.1,way:'562662277',spawn:{x:-163.1,z:-2465.1,yaw:0},label:'The Varsity · mapped parking entrance'}};
-const search=new URLSearchParams(location.search),streaming=search.get('stream')==='1',requested=search.get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
-const picker=document.querySelector('#startPlace');picker.value=place;picker.addEventListener('change',()=>{location.search='?place='+picker.value+(streaming?'&stream=1':'')});
+const search=new URLSearchParams(location.search),streaming=search.get('stream')==='1',ambientRequested=search.get('traffic')==='1'&&!streaming,requested=search.get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
+const picker=document.querySelector('#startPlace');picker.value=place;picker.addEventListener('change',()=>{location.search='?place='+picker.value+(streaming?'&stream=1':'')+(ambientRequested?'&traffic=1':'')});
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
 terrain.hillGrid=await fetch('/atlanta-data/hill-lidar-ground-v1.json').then(r=>r.ok?r.json():null).catch(()=>null);
 const [canopyPreview,campusTreePreview]=await Promise.all([optionalLocalCanopy(),optionalCampusTrees()]);
@@ -43,7 +46,7 @@ async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged
 }
 let group=await buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
 function disposeGroup(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...cache.values()].includes(o.material))o.material.dispose()});}
-const modeStatus=startPoint.label+(streaming?' · streaming pilot':' · manual driving');
+const modeStatus=startPoint.label+(streaming?' · streaming pilot':ambientRequested?' · casual ambient pilot':' · manual driving');
 let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0,lastPrepMs=0,lastViewWork=null,lastColliderSliceMs=0;
 if(streaming)try{loader=new DistrictLoader(terrain,{canopy:!!canopyPreview,campus:!!campusTreePreview});}catch(e){loadError=String(e);}
 function maybeStream(p,now){
@@ -62,6 +65,14 @@ function maybeStream(p,now){
 addEventListener('pagehide',()=>loader?.dispose(),{once:true});
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
 let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(ATLANTA_MODEL3.mirrorWidth/size.x,ATLANTA_MODEL3.height/size.y,ATLANTA_MODEL3.length/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
+let ambient=null,ambientError=null;
+if(ambientRequested)try{
+ const [asset,relations]=await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ambientModelUrl),fetch('/atlanta-world-v2/relations.json.gz').then(r=>{if(!r.ok)throw Error('Atlanta restrictions unavailable');return r.arrayBuffer()}).then(decodeGeoTile)]);
+ const factory=buildAmbientModelFactory(asset.scene),view=new AtlantaAmbientFleetView(scene,factory);
+ try{ambient=createDistrictAmbientSession({district:runtime,roads:data.roads,relations,car:runtime.car,view,wheels:factory.wheels,seed:102,count:8});}catch(e){view.dispose();throw e;}
+}catch(e){ambientError=String(e);console.warn('Optional ambient preview unavailable',e);}
+addEventListener('pagehide',()=>ambient?.dispose(),{once:true});
+const visibleAmbient=p=>{const v=new THREE.Vector3(p.x,p.y+.75,p.z).project(camera);return v.z>=-1&&v.z<=1&&Math.abs(v.x)<1.18&&Math.abs(v.y)<1.18;};
 const down=new Set();addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>down.clear());
 let previous=performance.now(),acc=0;
 function updateHero(){
@@ -74,13 +85,13 @@ const key=(...v)=>v.some(k=>down.has(k));
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;acc+=dt;
  while(acc>=1/60){const p=runtime.pose(),atEdge=Math.hypot(p.x-runtime.cx,p.z-runtime.cz)>runtime.radius-80;
   const throttle=!atEdge&&key('w','ArrowUp')?1:0,brake=atEdge||key('s','ArrowDown')?1:0,steer=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0);
-  runtime.step({throttle,brake,steer,preventReverse:atEdge},1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
+  const input={throttle,brake,steer,preventReverse:atEdge};if(ambient)ambient.step(input,1/60,visibleAmbient);else runtime.step(input,1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
  }
  const p=updateHero();maybeStream(p,now);renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');
 if(canopyPreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
-document.querySelector('#status').textContent=modeStatus;
-window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,lastPrepMs,lastViewWork,lastColliderSliceMs,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version]};
+document.querySelector('#status').textContent=ambientError?'Ambient preview unavailable · manual driving':modeStatus;
+window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,lastPrepMs,lastViewWork,lastColliderSliceMs,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version],ambientStats:()=>ambient?.stats()??{enabled:false,error:ambientError}};
 requestAnimationFrame(frame);

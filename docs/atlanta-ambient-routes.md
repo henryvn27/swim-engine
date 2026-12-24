@@ -100,3 +100,42 @@ finite-mass autonomous tire/vehicle simulations; do not claim the latter.
 These APIs remain opt-in/unwired to the regular game or FSD. No invisible
 NPC colliders are enabled without a renderer consumer. No ranked/Daily
 changes, no ground-truth control inputs, no browser verification yet.
+
+## Visible opt-in casual district preview
+
+Local static-district route: `atlanta-drive.html?place=tech&traffic=1` (or
+`place=varsity` / `place=connector`). Streaming and normal driving remain
+unchanged; the traffic preview is deliberately disabled in streaming mode.
+This is not a ranked/Daily feature and not an FSD controller input.
+
+A bounded route search chooses up to twelve verified paths with at most
+44 graph attempts. The real Georgia Tech district accepted nine valid axle
+paths (seed 102), and spawned eight visible reviewed Tesla Model 3 meshes
+using the existing shared tire rig. Same geometry is reused for all actors;
+paint varies, wheels spin from traveled distance, front pivots follow route
+curvature, and existing rear lens materials brighten when braking. This is
+a limited one-model pilot, not a final varied Atlanta vehicle fleet.
+
+The factory extracts four actual wheel pivots from the checked-in reviewed
+low-tier asset. Path prevalidation samples both axle footprints, and during
+movement all four tire positions independently sample the physical road
+mesh on the expected elevation. Fitted pitch/roll and small individual
+vertical residuals match the road. These are verified geometric contact
+samples, **not** measured dynamic tire forces or true suspension simulation;
+kinematic convex bodies participate in Rapier. Visible mesh and collider
+counts must match.
+
+Actual Georgia Tech CPU test: eight actors, all four road support samples
+throughout a 3-second 120Hz simulation, up to 8.1m of motion, no hero impact
+or overlapping actor envelopes. Two source-lane actors start about 87m
+ahead of the hero and ~5m / 13m laterally, instead of every car being hidden
+on far streets. No spawn within the reserved player clearance envelope.
+Actors reaching the end brake and remain visible at their final supported
+position; removal is permitted only >140m away and outside the camera view.
+No invisible resets/recycles. A support error freezes the last valid
+visible/collider poses rather than sending cars through the ground.
+
+Still required: real browser footage/visual QA, full dynamic tire forces,
+varied vehicle fleet, signal/stop-sign timing and intersection priority,
+long-duration route turnover and streaming district handoff. No citywide
+traffic completion claim.
