@@ -170,7 +170,7 @@ if(visionMode){
   };
   $('#vision-nav-destination').onchange=e=>selectDestination(e.target.value);
   visionNav.map=createNavigationMap(graph,{mini:$('#vision-nav-minimap'),dialog:$('#vision-nav-map-dialog'),
-   onOpen:()=>clearInput(),onApply:({startId,destination})=>{
+   onOpen:()=>{clearInput();acc=0;return !!vision.active&&!!cruise.active;},onApply:({startId,destination})=>{
     if(visionParking||sim.route.id!=='navigation')return;
     if(startId){
      visionNav.startId=startId;visionNav.session.setDestination(destination);$('#vision-nav-destination').value=destination;
@@ -320,7 +320,7 @@ function applyNavigationResult(result){
  if(!visionNav)return;
  if(result.cancelQueue&&!visionLaneChange?.pilot.active)visionLaneChange?.queue.cancel();
  const n=result.navigation,button=$('#vision-nav-enable'),m=n.maneuver,suggestion=result.suggestion,ready=!!vision.active&&!!cruise.active;
- visionNav.map?.update({fix:visionNav.fix,route:n.route,destination:result.destination});
+ visionNav.map?.update({fix:visionNav.fix,route:n.route,destination:result.destination,assistActive:ready});
  const valid=['available','rerouted'].includes(n.status);
  button.disabled=!(result.enabled||valid&&ready);button.setAttribute('aria-pressed',String(result.enabled));button.textContent=result.enabled?'Navigating':'Navigate';
  const put=(selector,value)=>{const el=$(selector);if(el.textContent!==value)el.textContent=value;};
@@ -691,7 +691,7 @@ function tick(now){
  if(!world.assetsReady){schedule();return;}
  world.frame(sim.snapshot(),1/60,{sensorTime:visionMode?visionTime:undefined,sensorEgoSpeed:visionEgo?.speed,sensorOnly:visionMode&&document.hidden});document.body.classList.add('ready');$('#loading').hidden=true;loaded=true;
  }
- let dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;if(visionMode&&!paused)visionTime+=dt;
+ let dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;if(visionNav?.map?.holdDrive){dt=0;acc=0;}if(visionMode&&!paused)visionTime+=dt;
  if(ap3&&!paused&&!visionParking)refreshVisionUltrasonic();
  if(!paused){acc+=dt;while(acc>=DT){const pad=visionMode&&(document.hidden||!document.hasFocus())?null:navigator.getGamepads?.()[0],axis=pad?.axes?.[0]||0,analog=Math.abs(axis)>.10?axis:0;
 const throttle=Math.max(+down('w','arrowup','throttle'),pad?.buttons?.[7]?.value||0);

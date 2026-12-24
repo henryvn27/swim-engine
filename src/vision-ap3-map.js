@@ -73,7 +73,7 @@ export function createNavigationMap(graph,{mini,dialog,onApply,onOpen}){
  const m=drawBase(mini),large=drawBase(dialog.querySelector('svg'));
  const startSelect=dialog.querySelector('#vision-nav-map-start'),endSelect=dialog.querySelector('#vision-nav-map-end'),status=dialog.querySelector('#vision-nav-map-summary'),apply=dialog.querySelector('#vision-nav-map-apply');
  let fix=null,route=null,destination='downtown',startId='',draftDestination=destination,mode='end';
- let lastMiniKey='',lastLargeKey='';
+ let lastMiniKey='',lastLargeKey='',lastPinsKey='',driving=false;
  const field=(id)=>dialog.querySelector(id);
  function updateMini(){
   const pt=mapPoint(graph,fix),key=String(pt)+':'+String(route)+':'+destination;
@@ -84,7 +84,14 @@ export function createNavigationMap(graph,{mini,dialog,onApply,onOpen}){
  function updateLarge(){
   const d=mapDraft(graph,fix,startId,draftDestination),pt=mapPoint(graph,fix);
   const key=[mode,startId,draftDestination,String(d.route),String(pt)].join('|');if(key===lastLargeKey)return;lastLargeKey=key;
-  showRoute(graph,large,d.route,d.start??fix);showLocation(large,pt);large.pins.replaceChildren();
+  showRoute(graph,large,d.route,d.start??fix);showLocation(large,pt);
+  // GPS progress changes only the marker and route. Keep keyboard focus
+  // on the actual selectable SVG element while the car moves.
+  const pinsKey=[mode,startId,draftDestination].join('|');
+  if(pinsKey!==lastPinsKey){
+   lastPinsKey=pinsKey;
+   const focused=large.pins.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null;
+   large.pins.replaceChildren();
   if(mode==='start'){
    for(const v of NAV_MAP_STARTS)pin(large,mapPoint(graph,v),'Start: '+v.label,'start',startId===v.id,()=>{startId=v.id;startSelect.value=v.id;chooseMode('end');});
    const v=NAV_MAP_DESTINATIONS.find(v=>v.id===draftDestination);if(v)pin(large,mapPoint(graph,v),v.label,'end',true);
@@ -92,15 +99,17 @@ export function createNavigationMap(graph,{mini,dialog,onApply,onOpen}){
    for(const v of NAV_MAP_DESTINATIONS)pin(large,mapPoint(graph,v),'Destination: '+v.label,'end',draftDestination===v.id,()=>{draftDestination=v.id;endSelect.value=v.id;updateLarge();});
    if(d.start)pin(large,mapPoint(graph,d.start),d.start.label,'start',true,null,'Start');
   }
+   if(focused){const replacement=[...large.pins.querySelectorAll('[role=button]')].find(n=>n.getAttribute('aria-label')===focused);(replacement??(mode==='start'?startSelect:endSelect)).focus({preventScroll:true});}
+  }
   status.textContent=d.valid?(d.route?'Route available': 'Route calculated when map signal returns'):'No forward route between these points';
   apply.disabled=!d.valid;apply.textContent=startId?'Start new drive':'Set destination';
  }
- function open(){if(dialog.open)return;onOpen?.();startId='';draftDestination=destination;startSelect.value='';endSelect.value=destination;dialog.showModal();chooseMode('end');}
+ function open(){if(dialog.open)return;driving=onOpen?.()===true;field('#vision-nav-map-drive-status').textContent=driving?'Autopilot active · close to drive':'Drive paused while map is open';startId='';draftDestination=destination;startSelect.value='';endSelect.value=destination;dialog.showModal();chooseMode('end');}
  function close(){if(dialog.open)dialog.close();}
  startSelect.onchange=()=>{startId=startSelect.value;chooseMode('end');};endSelect.onchange=()=>{draftDestination=endSelect.value;updateLarge();};
  field('#vision-nav-map-mode-start').onclick=()=>chooseMode('start');field('#vision-nav-map-mode-end').onclick=()=>chooseMode('end');
  field('#vision-nav-map-close').onclick=close;
  apply.onclick=()=>{const d=mapDraft(graph,fix,startId,draftDestination);if(!d.valid)return;close();onApply({startId:startId||null,destination:draftDestination});};
- dialog.addEventListener('keydown',e=>e.stopPropagation());dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
- return {open,close,update(state){fix=state.fix??null;route=state.route??null;destination=state.destination??destination;updateMini();if(dialog.open)updateLarge();}};
+ dialog.addEventListener('keydown',e=>{if(['w','a','s','d'].includes(e.key.toLowerCase())&&!e.target.closest('select,input,textarea')){close();return;}e.stopPropagation();});dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+ return {open,close,get holdDrive(){return dialog.open&&!driving;},update(state){fix=state.fix??null;route=state.route??null;destination=state.destination??destination;updateMini();if(dialog.open&&driving&&!state.assistActive)close();if(dialog.open)updateLarge();}};
 }
