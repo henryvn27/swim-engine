@@ -9,7 +9,8 @@ import {treeExclusions,treeSpacing} from './atlanta-tree-placement.js';
 import {buildingClearanceIndex,fitTreeCrown} from './atlanta-tree-clearance.js';
 import {addTreeMeshes,treeKind} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
-import {parkingPolygonGeometry,isSurfaceParking} from './atlanta-parking-surface.js';
+import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking} from './atlanta-parking-surface.js';
+import {pcmParkingPaint} from './atlanta-pcm-parking-paint.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {varsityGroundPaint,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 export function pointInRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
@@ -69,6 +70,10 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  if(parkingMesh?.vertices?.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(parkingMesh.vertices,3));g.setIndex(new THREE.BufferAttribute(parkingMesh.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(parkingMesh.uv,2));g.setAttribute("normal",new THREE.BufferAttribute(parkingMesh.normals,3));const mesh=new THREE.Mesh(g,mat("#737570"));mesh.receiveShadow=true;group.add(mesh);yield;}
  else if(!parkingMesh)for(const f of pavedLots)if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:genericGrade,...pcmParkingSurfaceOptions(f.id)}));}
 
+ if(Math.hypot(cx-1960,cz+2570)<radius&&pavedLots.some(f=>f.id==='w334574756')){
+  const paintMesh=parkingMesh??parkingGroundMesh(pavedLots.filter(f=>f.id==='w334574756'),elev,cx,cz,radius,{lotGrade:()=>genericGrade});
+  const paint=pcmParkingPaint(paintMesh,elev);if(paint.vertices.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(paint.vertices,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#edede1')));}yield;
+ }
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g){if(turfColors.has(c))shadeTurf(g);group.add(new THREE.Mesh(g,mat(c)));}geos.forEach(x=>x.dispose());yield;}
  const treeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);addTreeMeshes(trees,group,treeGround,mat,cx,cz);

@@ -37,3 +37,11 @@ test('source lot pavement is supported by actual mesh on both normal terrain lat
   for(const [x,z] of [[1990,-2530],[1957,-2530]])assert.ok(!Number.isFinite(meshHeightNear([mesh],x,z,e(x,z),5)),JSON.stringify({x,z}));
  }
 });
+
+test('aerial-traced PCM stall rows lie on the same physical parking triangles',async()=>{
+ const {pcmParkingPaint}=await import('../src/atlanta-pcm-parking-paint.js');
+ const lot=parking.filter(f=>f.id==='w334574756'),mesh=prepareGroundIndex(parkingGroundMesh(lot,e,1990,-2649,760,{lotGrade:()=>grade}));
+ const paint=pcmParkingPaint(mesh,e);assert.ok(paint.lines>=80,JSON.stringify({lines:paint.lines,skipped:paint.skipped}));
+ for(let i=0;i<paint.vertices.length;i+=3){const [x,y,z]=paint.vertices.slice(i,i+3),base=meshHeightNear([mesh],x,z,y,1.8);assert.ok(Number.isFinite(base)&&Math.abs(y-base-.032)<1e-5);}
+ console.log('reference parking divider lines',paint.lines,'excluded',paint.skipped);
+});
