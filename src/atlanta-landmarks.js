@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
- '38977297':{name:'The Varsity',height:11,model:'varsity',heightSource:'estimated building and sign'},
+ '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
+ '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
+ '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
  '42706709':{name:'Georgia Tech • Tech Tower',height:31,model:'tech',heightSource:'estimated from historic 4-story building/7-story tower'},
  '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM'},
  '39449840':{name:'Bank of America Plaza',height:311.8,model:'bank',heightSource:'OSM'},
@@ -56,15 +58,75 @@ function masonryWindows(m,r,y,h,levels,color=0x283c44,spacing=3.1,sills=true){co
 // Plain custom stroke lettering, not a downloaded font or logo image.
 const glyph={T:[[0,1,1,1],[.5,1,.5,0]],E:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5],[0,0,1,0]],C:[[1,1,0,1],[0,1,0,0],[0,0,1,0]],H:[[0,0,0,1],[1,0,1,1],[0,.5,1,.5]],V:[[0,1,.5,0],[.5,0,1,1]],Y:[[0,1,.5,.5],[1,1,.5,.5],[.5,.5,.5,0]],F:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5]],O:[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]],X:[[0,0,1,1],[0,1,1,0]]};
 function letters(m,word,x,y,z,h,axis,color,emissive=0){const w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const point=(u,v)=>axis==='x'?[x+start+i*step+u*w,y+v*h,z]:[x,y+v*h,z+start+i*step+u*w];m.beam(point(a,b),point(c,d),h*.12,color,emissive);}}
-function varsity(m,f){const {ring,w,d}=f;const white=0xeae9de,red=0xbc292d,roof=0xd4d9d1;
- m.prism(ring,0,4.15,white);m.prism(ring,4.15,.55,white);band(m,ring,4.62,red,.28);band(m,ring,3.72,0xf8f5e9,.18);
- // White rounded entrance corner and the red horizontal streamlined fascia.
- const a=Math.min(w*.48,13),b=Math.min(d*.35,15);let local=smoothRect(a,b,Math.min(3.6,a*.28));local=local.map(([x,z])=>[x+w*.23,z+d*.27]);m.prism(local,0,4.75,white);band(m,local,4.23,red,.34);
- masonryWindows(m,ring,.6,3.1,1,0x456069);
- if(m.near){m.prism(ring,4.71,.11,roof);band(m,ring,1.2,0xc7c7bd,.14);}
- // Approximate location of the landmark V pylon within the mapped site.
- const vx=-w*.39,vz=d*.34;m.beam([vx,0,vz],[vx,6.1,vz],.48,0x5d6568);letters(m,'V',vx,6,vz,4.8,'z',red,0x5d0707);
- letters(m,'V',w*.24,2.7,d*.41,1.75,'x',red);
+// Drive-in exterior reference angles: SAH Archipedia 001/002/003/006,
+// 2020 Urbanize apron photograph, official 45-foot chrome-and-red sign.
+// Dimensions except the freestanding pylon height are visual estimates.
+Object.assign(glyph,{A:[[0,0,.5,1],[.5,1,1,0],[.25,.45,.75,.45]],R:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[0,.55,1,0]],S:[[1,1,0,1],[0,1,0,.5],[0,.5,1,.5],[1,.5,1,0],[1,0,0,0]],I:[[0,1,1,1],[.5,1,.5,0],[0,0,1,0]]});
+function varsity(m,f){
+ const {w,d}=f,raw=f.ring,cream=0xd7c592,maroon=0x7c292d,red=0xc92c36,chrome=0xc7cbc8,glass=0x354b4b,white=0xe6ddc7;
+ // Soften the documented southwest Streamline Moderne corner without
+ // extending the OSM outline. The actual roof boundary remains anchored.
+ const ring=[];for(let i=0;i<raw.length;i++){const p=raw[i];if(p[0]<-10&&p[0]>-11&&p[1]>d*.49){const r=1.7;for(let j=0;j<=8;j++){const a=Math.PI-j*Math.PI/16;ring.push([p[0]+r+r*Math.cos(a),p[1]-r+r*Math.sin(a)]);}}else ring.push(p);}
+ // Broad flat red parapet above cream ceramic-tile/stucco wall; no rooftop
+ // V sign. The 45-ft pylon is a separate site object on the drive-in side.
+ m.prism(ring,0,4.1,cream);m.prism(ring,4.1,1.05,maroon);m.prism(ring,5.15,.1,0xe2e2d8);
+ band(m,ring,.28,maroon,.24);band(m,ring,4.11,red,.19);
+ // Alternating shallow accordion panels on the side elevations.
+ edges(ring,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;if(len<10||Math.abs(dz)<.8)return;
+ for(let t=.9;t<len-.5;t+=m.near?2.1:4.2){const x=a[0]+dx*t+n[0]*.055,z=a[1]+dz*t+n[1]*.055,angle=-Math.atan2(dz,dx);
+ m.box(x,0.55,z,.085,3.27,.14,0xbfad7f,angle);if(m.near){m.faces([[x-dx*.7,.55,z-dz*.7],[x+dx*.7,.55,z+dz*.7],[x+n[0]*.04,1.12,z+n[1]*.04]],maroon);m.faces([[x-dx*.7,3.85,z-dz*.7],[x+dx*.7,3.85,z+dz*.7],[x+n[0]*.04,3.34,z+n[1]*.04]],maroon);}
+ }});
+ // North Avenue entry wall is on the south side of the building. Glass-block
+ // rounded entrance surround, recessed door panels, porthole, chrome marquee.
+ const z=d/2-.6,x=-w*.06;const rounded=smoothRect(7.7,1.55,.70).map(([u,v])=>[u+x,v+z]);
+ m.prism(rounded,.3,3.7,0xa5b6b1);band(m,rounded,3.85,chrome,.21);
+ m.box(x,.05,z+.91,2.65,3.15,.10,glass);for(let i=-1;i<=1;i++)m.box(x+i*1.25,.1,z+1.02,.10,3.05,.10,chrome);for(let i of [-.48,.48])m.box(x+i,1.35,z+1.04,.12,.09,.08,chrome);
+ if(m.near){for(let i=0;i<8;i++){if(i>=2&&i<=5)continue;const xx=x+(i-3.5)*.87;m.box(xx,.38,z+.80,.78,2.93,.085,0x91a2a0);for(let j=0;j<8;j++)m.box(xx,.45+j*.36,z+.87,.78,.045,.04,white);for(let k=-1;k<=1;k++)m.box(xx+k*.25,.38,z+.87,.035,2.93,.04,white);}}
+ const canopy=smoothRect(9.2,1.85,.65).map(([u,v])=>[u+x,v+z+.22]);m.prism(canopy,3.44,.26,chrome);band(m,canopy,3.53,red,.17);
+ for(const x0 of [w*.15,w*.32,w*.43]){m.box(x0,.35,d/2+.08,3.9,2.65,.14,glass);m.box(x0,3.02,d/2+.12,3.9,.13,.17,chrome);m.box(x0,.35,d/2+.18,.07,2.65,.075,chrome);}
+ const portTrim=new THREE.CylinderGeometry(.60,.60,.10,24);portTrim.rotateX(Math.PI/2);portTrim.translate(x-6.1,2.30,d/2+.10);m.add(portTrim,chrome);const port=new THREE.CylinderGeometry(.52,.52,.13,20);port.rotateX(Math.PI/2);port.translate(x-6.1,2.30,d/2+.14);m.add(port,glass);
+ if(m.near){for(let x0=-w*.24;x0<w*.5;x0+=1.4)m.box(x0,3.3,d/2+.025,.035,.75,.06,0xbeb09a);for(let y=3.4;y<4.0;y+=.4)m.box(w*.12,y,d/2+.03,w*.73,.035,.05,0xbeb09a);}
+ // Vertical blade; actual North Avenue sign is narrow, white/silver, outlined red.
+ const blade=(points,depth,col,dx=0,dz=0)=>{const g=new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([u,v])=>new THREE.Vector2(u,v))),{depth,bevelEnabled:false});g.translate(x+dx,0,d/2+.17+dz);m.add(g,col);};
+ blade([[-.78,3.64],[.78,3.64],[.78,9.5],[-.78,8.96]],.24,maroon);
+ blade([[-.65,3.80],[.65,3.80],[.65,9.24],[-.65,8.81]],.04,chrome,0,.25);
+ m.box(x+.93,3.68,d/2+.18,.35,5.21,.38,0xa8b4b1);
+ if(m.near)for(let i=0;i<14;i++)m.box(x+.93,3.76+i*.35,d/2+.39,.31,.025,.035,white);
+ for(let i=0;i<7;i++)letters(m,'VARSITY'[i],x,8.62-i*.68,d/2+.48,.53,'x',red);
+ // Parking-facing horizontal individual red letters over an upper glass transom.
+ const wx=-w*.292;for(let i=0;i<9;i++)m.box(wx-.12,2.72,8+(i-4)*1.22,.2,.85,1.16,glass);
+ letters(m,'VARSITY',wx-.27,2.83,8,.73,'z',red);
+ // Roof flags and mechanical vents remain inside the actual roof plane.
+ if(m.near){for(const [px,pz] of [[-7,29],[9,29],[12,7],[-3,-7]]){m.beam([px,5.17,pz],[px,7.5,pz],.075,chrome);m.faces([[px,7.5,pz],[px,6.7,pz],[px+1.3,7.15,pz]],red);}for(const [px,pz,bw,bd,bh] of [[8,18,2.5,1.9,.55],[8,-3,2.5,1.9,.55],[-6,-30,3,2.6,.8],[12,11,2.6,1.8,.65],[6,30,1.8,1.5,.7],[-3,22,3.1,2.4,.6],[0,-29,2.3,2,.7],[12,3,2,2,.55],[-4,1,2,3.2,.7],[-8,29,1.5,2.5,.8]])m.box(px,5.25,pz,bw,bh,bd,0x969891);}
+}
+function varsityCanopy(m,f){
+ const {w,d}=f,red=0xc93137,chrome=0xc9cecc,cream=0xd8d3c1,shadow=0x777a75;
+ const r=smoothRect(w,d,Math.min(1.28,w*.18));m.prism(r,3.25,.40,cream);m.prism(r,3.65,.26,chrome);band(m,r,3.72,red,.17);band(m,r,3.48,red,.13);
+ m.prism(r,3.91,.10,cream);if(m.near)for(let i=0;i<5;i++){const x=(i-2)*w*.17;m.box(x,4.01,0,.085,.025,d*.94,shadow);}for(let i=0;i<6;i++)m.box(0,4.01,(i-2.5)*d*.15,w*.92,.045,.18,shadow);
+ for(let i=0;i<(m.near?10:5);i++){const z=-d*.42+i*(d*.84)/(m.near?9:4);m.box(0,0,z,.28,3.25,.42,chrome);m.box(0,0,z,.40,.37,.52,red);}
+ if(m.near)for(let i=0;i<12;i++)m.box(0,3.21,-d*.44+i*d*.88/11,5.7,.06,.09,0xf2efdc);
+ // Independent pylon base from the 2024 Fulton County orthophoto, within
+ // approximately 0.5m image picking precision. Sign panel spans east-west.
+ const dx=-227.1-f.x,dz=-2482.5-f.z,c=Math.cos(f.angle),sn=Math.sin(f.angle),x=c*dx+sn*dz,z=-sn*dx+c*dz,signY=13.716;
+ m.cylinder(x,0,z,.26,.34,8.0,chrome,14);m.cylinder(x,0,z,.48,.56,.28,shadow,14);
+ // Two tapered, silver-rimmed red wings and tapered lower triangular panel.
+ // A flat original shape extruded along its viewing normal (east/west).
+ const face=(pts,depth,color,offset=0)=>{const sh=new THREE.Shape(pts.map(([u,v])=>new THREE.Vector2(u,v)));const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false});g.translate(x,0,z-depth/2+offset);m.add(g,color);};
+ const wings=[[[-3.0,signY],[-1.05,signY],[.0,10.35],[-1.85,10.35]],[[3.0,signY],[1.05,signY],[.0,10.35],[1.85,10.35]],[[-1.75,10.36],[1.75,10.36],[.58,7.65],[-.58,7.65]]];
+ for(const poly of wings){face(poly,.28,chrome);const center=poly.reduce((p,q)=>[p[0]+q[0]/poly.length,p[1]+q[1]/poly.length],[0,0]);const inset=poly.map(p=>p.map((v,i)=>center[i]+(v-center[i])*.86));for(const dir of [-1,1])face(inset,.05,red,dir*.17);}
+ const disk=new THREE.CylinderGeometry(.58,.58,.35,24);disk.rotateX(Math.PI/2);disk.translate(x,12.53,z);m.add(disk,red);
+ m.box(x,10.32,z,6.45,.80,.60,chrome);for(const dir of [-1,1])letters(m,'VARSITY',x,10.49,z+dir*.34,.44,'x',red);
+}
+function varsityParking(m,f){
+ const {ring}=f,brick=0x8f5140,concrete=0xbab5a4,shadow=0x646967,red=0x8d3031;
+ // Open-sided garage rather than opaque generic warehouse. Raised floor deck,
+ // slender supports and brick lower walls are modeled on the mapped polygon.
+ for(const y of [.12,3.80])m.prism(ring,y,.43,concrete);
+ edges(ring,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;for(let t=.6;t<len-.4;t+=m.near?5.4:10.8){const x=a[0]+dx*t-n[0]*.42,z=a[1]+dz*t-n[1]*.42;m.box(x,.45,z,.54,3.35,.54,brick);}m.beam([a[0],4.29,a[1]],[b[0],4.29,b[1]],.21,concrete);});
+ if(m.near){band(m,ring,1.05,shadow,.16);
+ // Yellow angled parking bays visible on the public 2024 overhead image.
+ edges(ring,(a,b,len,n)=>{if(len<24)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;for(let t=3;t<len-3;t+=3.25){const x=a[0]+dx*t-n[0]*.6,z=a[1]+dz*t-n[1]*.6;m.beam([x,4.27,z],[x-n[0]*4.3+dx*1.6,4.27,z-n[1]*4.3+dz*1.6],.12,0xb79232);}});
+ }
 }
 function tech(m,f){const {ring,w,d}=f,brick=0x853f35,trim=0xc3ae94,slate=0x414952;
  m.prism(ring,0,1.1,0x888b86);m.prism(ring,1.1,14.1,brick);band(m,ring,1.35,trim,.28);band(m,ring,14.4,trim,.32);masonryWindows(m,ring,1.4,12.6,4);
@@ -204,7 +266,7 @@ function capitol(m,f){
  // Minimal original silhouette of the public statue atop the gold dome.
  m.cylinder(0,67.8,0,.36,.7,2.9,stone,8);m.cylinder(0,70.7,0,.38,.38,.65,stone,8);m.beam([0,70.4,0],[.8,72.15,0],.20,stone);
 }
-const models={varsity,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+const models={varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);return m.finish();};

@@ -21,7 +21,7 @@ test('original mesh near/far silhouettes retain geographic anchoring and bounded
   assert(n.triangles<=12000&&n.meshes<=18,profile.name+' near budget');assert(f.triangles<=5500&&f.meshes<=18,profile.name+' far budget');
   assert(f.triangles<n.triangles,profile.name+' lower detail');assert(Math.abs(n.box.max.y-height-profile.height)<1.5,profile.name+' height');
   assert(Math.abs(n.box.max.y-f.box.max.y)<.5,profile.name+' far roof silhouette');
-  for(const {box} of [n,f]){assert(box.min.x>=Math.min(...xs)-1.2&&box.max.x<=Math.max(...xs)+1.2&&box.min.z>=Math.min(...zs)-1.2&&box.max.z<=Math.max(...zs)+1.2,profile.name+' outside mapped footprint bounds');}
+  const e=profile.siteEnvelope??{west:1.2,east:1.2,north:1.2,south:1.2};for(const {box} of [n,f]){assert(box.min.x>=Math.min(...xs)-e.west&&box.max.x<=Math.max(...xs)+e.east&&box.min.z>=Math.min(...zs)-e.north&&box.max.z<=Math.max(...zs)+e.south,profile.name+' outside mapped footprint bounds');}
   totalNear+=n.triangles;totalFar+=f.triangles;
  }
  console.log({landmarks:Object.keys(ATLANTA_LANDMARKS).length,totalNear,totalFar});
