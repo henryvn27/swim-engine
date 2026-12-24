@@ -60,3 +60,23 @@ test('captured wet43 long dashed inner stripe is fitted from its metric samples,
  assert.equal(observeCrossingExterior(d.radar,broken,args).status,'unresolved');
  assert.equal(observeCrossingExterior(d.radar,d.target,{...args,sourceTime:args.sourceTime-.3}).status,'unresolved');
 });
+
+test('captured dry43 admitted below 25mph remains active on fully observed exterior-only radar transition',()=>{
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-dry43-early-exterior.json',import.meta.url))),c=d.controller,args={direction:'right',speed:c.speed,now:c.time,sourceTime:d.sourceTime,widthObservation:d.widthObservation};
+ const measured=observeCrossingExterior(d.radar,d.target,args);assert.equal(measured.status,'caution');assert.equal(measured.reason,'Observed target exterior · restrained crossing');
+ const request=()=>{const p=createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});assert(p.request({direction:'right',activeSteering:true,speed:c.speed,target:d.target,side:'no-return',front:'clear',time:c.time-.77}));return p;};
+ const u={target:d.target,side:'no-return',front:measured.status,frontReason:measured.reason,frontEvidence:measured,time:c.time,speed:c.speed,sourceTime:d.sourceTime};
+ assert(request().update(u).active);
+ assert(!request().update({...u,speed:21.5/2.23693629}).active);
+ assert(!request().update({...u,target:{...d.target,partial:'inner'}}).active);
+ assert(!request().update({...u,target:{...d.target,confidence:.40}}).active);
+ const narrow={...d.target,inner:{...d.target.inner,near:{...d.target.inner.near,x:d.target.inner.near.x+12},far:{...d.target.inner.far,x:d.target.inner.far.x+12}}};
+ assert(!request().update({...u,target:narrow}).active);
+ assert(!request().update({...u,front:'occupied'}).active);
+ assert(!request().update({...u,side:'occupied'}).active);
+ assert(!request().update({...u,frontReason:'Distant unconfirmed return'}).active);
+ assert(!request().update({...u,sourceTime:u.sourceTime-.4}).active);
+ const hazard=observeCrossingExterior({...d.radar,returns:[...d.radar.returns,{bearingDeg:.25,rangeM:12,rangeRateMps:-c.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)},d.target,args);
+ assert.equal(hazard.status,'unresolved');assert(!request().update({...u,front:hazard.status,frontReason:hazard.reason,frontEvidence:hazard}).active);
+ assert(!createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22}).request({direction:'right',activeSteering:true,speed:c.speed,target:d.target,side:'no-return',front:'caution',time:c.time}));
+});
