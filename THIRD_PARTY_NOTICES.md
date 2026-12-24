@@ -26,3 +26,5 @@ The current SWIM Credits panel already identifies the Turbo pack and five nonmus
 - Siren: [Short Siren, snapssound](https://freesound.org/people/snapssound/sounds/536383/), CC0, adapted for in-game pass-by.
 - Collision and scrape recording candidates do not have a confirmed source license in the project. Exclude these from the public snapshot along with unused, unverified recordings; the shared optional audio asset importer supports absence without requiring changes to either app.
 - Teko typeface: [Teko OFL 1.1](docs/licenses/Teko-OFL-1.1.txt), The Teko Project Authors; the existing font subset is not relicensed under MIT.
+
+- Atlanta ambient route validation fixture `tests/fixtures/atlanta-ambient-public-crop.json`: derived public OpenStreetMap data © OpenStreetMap contributors, Geofabrik Georgia snapshot 2026-12-23, under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); see [attribution](https://www.openstreetmap.org/copyright) and [data provenance](docs/atlanta-ambient-routes.md). This geographic data is not relicensed under MIT.

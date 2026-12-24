@@ -1,0 +1,29 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {buildAmbientGraph,ambientPath,ambientSpeed} from '../src/atlanta-ambient-routes.js';import {publicMotorRoad} from '../src/atlanta-world-geometry.js';import {AtlantaTileStore,decodeGeoTile} from '../src/atlanta-tile-store.js';
+const way=(id,nodes,points,tags={})=>({id,osmWay:id,nodes,points,tags:{highway:'residential',...tags}}),member=(role,ref,type='w')=>({role,ref,type}),rule=(id,type,from,via,to,extra={})=>({id,complete:true,tags:{type:'restriction',restriction:type,...extra},members:[member('from',from),member('via',via,'n'),member('to',to)]});
+const a=way('a',['s','j'],[[0,0],[0,100]],{oneway:'yes',maxspeed:'30 mph'}),b=way('b',['j','e'],[[0,100],[100,100]]),c=way('c',['j','n'],[[0,100],[0,200]],{oneway:'-1'}),d=way('d',['j','w'],[[0,100],[-100,100]],{oneway:'yes'}),cross=way('x',['x','y'],[[-50,50],[50,50]],{bridge:'yes'}),priv=way('p',['j','p'],[[0,100],[0,300]],{motor_vehicle:'private'}),conditional=way('q',['j','q'],[[0,100],[0,400]],{'access:conditional':'no @ (Sa-Su)'});
+const roads=[a,b,c,d,cross,priv,conditional];
+const edge=(g,from,to)=>g.graph.get(from)?.find(e=>e.to===to);
+test('public motor classes access direction and exact OSM nodes, never XY join or wrong-way',()=>{const g=buildAmbientGraph(roads,[]);assert.equal(edge(g,'j','s'),undefined);assert.equal(edge(g,'j','n'),undefined);assert.ok(edge(g,'n','j'));assert.equal(edge(g,'j','p'),undefined);assert.equal(edge(g,'j','q'),undefined);assert.ok(edge(g,'x','y'));assert.equal(g.permits(edge(g,'s','j'),edge(g,'x','y')),false);assert.equal(edge(g,'s','j').speed.source,'osm');assert.equal(edge(g,'b','j'),undefined);assert.ok(Math.abs(edge(g,'s','j').speed.mps-13.4112)<.001);assert.equal(ambientSpeed(edge(g,'j','e')).source,'estimated');const reverse=way('r',['a','b'],[[0,0],[1,0]],{oneway:'yes','oneway:motor_vehicle':'-1'}),rg=buildAmbientGraph([reverse],[]);assert.ok(edge(rg,'b','a'));assert.equal(edge(rg,'a','b'),undefined);assert.equal(publicMotorRoad(way('z',['s','z'],[[0,0],[1,0]],{highway:'busway'})),false);});
+test('complete restrictions respect incoming directed edge; unsupported conditional/via-way and incomplete limits fail closed',()=>{
+ const incoming=g=>edge(g,'s','j'),out=(g,to)=>edge(g,'j',to);
+ let g=buildAmbientGraph(roads,[rule('1','no_right_turn','a','j','b')]);assert.equal(g.permits(incoming(g),out(g,'e')),false);assert.ok(g.permits(incoming(g),out(g,'w')));
+ g=buildAmbientGraph(roads,[rule('2','only_right_turn','a','j','b')]);assert.ok(g.permits(incoming(g),out(g,'e')));assert.equal(g.permits(incoming(g),out(g,'w')),false);
+ g=buildAmbientGraph(roads,[rule('3','no_right_turn','a','j','b',{'restriction:conditional':'no_right_turn @ (Mo-Fr)'})]);assert.equal(g.permits(incoming(g),out(g,'w')),false);
+ g=buildAmbientGraph(roads,[{...rule('4','no_right_turn','a','j','b'),complete:false}]);assert.equal(g.permits(incoming(g),out(g,'e')),false);
+ g=buildAmbientGraph(roads,[{id:'5',complete:true,members:[member('from','a'),member('via','b'),member('to','d')],tags:{type:'restriction',restriction:'no_right_turn'}}]);assert.equal(g.permits(incoming(g),out(g,'e')),false);assert.equal(g.canStart(out(g,'e')),false);
+ assert.equal(ambientPath(g,{start:'a:s:j',minDistance:150,maxDistance:210}),null);
+ const same=way('same',['s','j','e'],[[0,0],[0,100],[100,100]]);
+ g=buildAmbientGraph([same],[rule('6','no_u_turn','same','j','same')]);assert.ok(g.permits(incoming(g),out(g,'e')));assert.equal(g.permits(incoming(g),out(g,'s')),false);
+});
+function confirm(g,path){assert.ok(path&&path.distance>=450&&path.distance<=1000);assert.equal(path.nodes.length,new Set(path.nodes).size);for(let i=1;i<path.edges.length;i++){const a=path.edges[i-1],b=path.edges[i];assert.equal(a.to,b.from);assert.deepEqual(a.end,b.start);assert.ok(g.permits(a,b));}assert.ok(path.edges.every(e=>e.speed.mps>0&&['estimated','osm'].includes(e.speed.source)));}
+test('small public Atlanta OSM crop produces reproducible bounded routes through actual North Avenue and Connector node sequences',async()=>{
+ const d=JSON.parse(await readFile(new URL('./fixtures/atlanta-ambient-public-crop.json',import.meta.url),'utf8')),g=buildAmbientGraph(d.roads,d.relations);
+ assert.ok(g.summary.supported>0);
+ for(const start of d.starts){const o={seed:17,start,minDistance:450,maxDistance:1000},p=ambientPath(g,o);confirm(g,p);assert.deepEqual(p,ambientPath(g,o));}
+ for(const r of d.relations){if(!r.complete||r.tags.restriction!=='no_left_turn')continue;const f=r.members.find(m=>m.role==='from'),v=r.members.find(m=>m.role==='via'&&m.type==='n'),t=r.members.find(m=>m.role==='to');if(!f||!v||!t)continue;for(const inEdge of [...g.graph.values()].flat().filter(e=>e.way===f.ref&&e.to===v.ref))for(const out of g.graph.get(v.ref)??[])if(out.way===t.ref)assert.equal(g.permits(inEdge,out),false,r.id);}
+});
+test('full local tile source verifies actual crop 2359 roads against complete region restriction extract',async t=>{
+ const base=new URL('../public/atlanta-world-v2/',import.meta.url);let rels;try{rels=await decodeGeoTile(await readFile(new URL('relations.json.gz',base)))}catch(e){if(e.code==='ENOENT')return t.skip('optional local ODbL tile bundle not installed');throw e}
+ const s=await AtlantaTileStore.open('',{fetchBytes:p=>readFile(new URL(p,base))}),d=await s.around(-370,-2500,950),g=buildAmbientGraph(d.roads,rels);assert.ok(rels.length>2900&&g.summary.supported>20&&g.summary.quarantined>5);
+ for(const start of ['119882106:3174840311:5850811851','119882106:5850811851:3174840311','119686421:69117133:13305862177','337901411:69118105:69432252']){let p=ambientPath(g,{seed:17,start,minDistance:450,maxDistance:1000});confirm(g,p);console.log(start,p.distance.toFixed(1)+'m',p.nodes.length+' nodes',p.estimatedSpeedEdges+' estimated speed edges');}
+});
