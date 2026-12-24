@@ -1,3 +1,4 @@
+import {shadeTurf} from './atlanta-ground-material.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
 import {resolveBuildingVolumes} from './atlanta-building-volumes.js';
 import * as THREE from 'three';
@@ -20,7 +21,7 @@ function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('p
 function land(cx,cz,r=1000,spacing=12){
  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx-r+i*spacing,z=cz-r+j*spacing;vs.push(x,(elev(x,z)??0)-.75,z);if(i&&j){const a=j*n+i;idx.push(a-n-1,a-1,a-n,a-n,a-1,a)}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));const uv=new Float32Array(vs.length/3*2);for(let i=0;i<vs.length;i+=3){uv[i/3*2]=vs[i]/5;uv[i/3*2+1]=vs[i+2]/5}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return new THREE.Mesh(g,mat('#869578'));
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));const uv=new Float32Array(vs.length/3*2);for(let i=0;i<vs.length;i+=3){uv[i/3*2]=vs[i]/5;uv[i/3*2+1]=vs[i+2]/5}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat('#869578'));
 }
 function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));

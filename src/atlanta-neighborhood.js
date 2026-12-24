@@ -1,3 +1,4 @@
+import {atlantaTurfTexture,shadeTurf,turfColors} from './atlanta-ground-material.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {AtlantaTileStore} from './atlanta-tile-store.js';
@@ -20,11 +21,11 @@ scene.add(new THREE.HemisphereLight('#eaf2ff','#65755c',2.35));
 const sun=new THREE.DirectionalLight('#fff2df',2.15);sun.position.set(-5000,7500,-2500);scene.add(sun);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,2,9000),orbit=new OrbitControls(camera,renderer.domElement);orbit.maxDistance=1600;orbit.minDistance=12;orbit.maxPolarAngle=Math.PI*.475;
-const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=groundTexture('grass');
+const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=atlantaTurfTexture(renderer.capabilities.getMaxAnisotropy());
 grass.repeat.set(1,1);
 const mat=c=>{if(!materialCache.has(c)){let m;
  if(['#42474a','#797a76','#636664','#737570'].includes(c))m=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});
- else if(['#869578','#779463','#799664','#789b62','#75955d','#52774a','#507747','#6d8455','#82916b','#537e43'].includes(c))m=new THREE.MeshStandardMaterial({map:grass,color:c==='#869578'?'#c9d4c0':c,roughness:1,side:THREE.DoubleSide});
+ else if(turfColors.has(c))m=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});
  else m=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
  materialCache.set(c,m);}return materialCache.get(c)};
 let group=new THREE.Group(),generation=0,loadedCenter=null;scene.add(group);

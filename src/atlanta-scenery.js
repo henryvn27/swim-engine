@@ -1,3 +1,4 @@
+import {shadeTurf,turfColors} from './atlanta-ground-material.js';
 import {drapeLandcover} from './atlanta-landcover-drape.js';
 import {sampleDistrictGround} from './atlanta-pavement.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
@@ -52,7 +53,9 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   addEstimated({x:c.x,z:c.z,height:6+c.fraction*7+rand(n)*3,mapped:false,canopy:true});
  }
  function polygon(p,c,dy,cover=false){if(cover&&landGrid){const g=drapeLandcover(p,{cx,cz,...landGrid,groundAt:sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset),offset:dy});if(g.attributes.position.count){if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g);}else g.dispose();return;}const g=new THREE.ShapeGeometry(shape(p));g.rotateX(-Math.PI/2);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,(elev(a.getX(i),a.getZ(i))??0)+dy);a.needsUpdate=true;g.computeVertexNormals();if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g)}
- const landColors={grass:'#779463',meadow:'#799664',recreation_ground:'#789b62',park:'#75955d',forest:'#52774a',wood:'#507747',scrub:'#6d8455',residential:'#9ba18a',commercial:'#9a9a8c',retail:'#9b978a',industrial:'#8f9188',cemetery:'#82916b',pitch:'#537e43'};
+ // Zoning and land-use polygons are not ground materials. Rendering a
+ // residential/commercial zone as a solid color creates fake patchwork.
+ const landColors={grass:'#82946a',meadow:'#80916a',recreation_ground:'#7c9365',park:'#7c9365',forest:'#647e55',wood:'#647e55',scrub:'#6d805b',cemetery:'#849469',pitch:'#64835c'};
  for(const f of data.landcover??[]){if(++step%15===0)yield;const t=f.tags,kind=t.natural??t.leisure??t.landuse,c=landColors[kind];if(!c)continue;
   for(const p of f.polygons??[]){if(!p.outer.some(([x,z])=>nearby(x,z)))continue;polygon(p,c,landGrid?(['grass','meadow','pitch','wood','forest','scrub'].includes(kind)?.06:['park','recreation_ground','cemetery'].includes(kind)?.045:.025):-.52,true);
    // Forest tree placement is a deterministic illustrative fill of mapped
@@ -65,7 +68,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  else if(!parkingMesh)for(const f of data.parking??[])if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:genericGrade}));}
 
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
- for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g)group.add(new THREE.Mesh(g,mat(c)));geos.forEach(x=>x.dispose());yield;}
+ for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g){if(turfColors.has(c))shadeTurf(g);group.add(new THREE.Mesh(g,mat(c)));}geos.forEach(x=>x.dispose());yield;}
  addTreeMeshes(trees,group,elev,mat,cx,cz);
  const lamps=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&f.tags.highway==='street_lamp'&&nearby(...f.point));
  if(lamps.length){const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.1,6,6),mat('#77817d'),lamps.length),heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.65,.15,.26),mat('#deddd1'),lamps.length),o=new THREE.Object3D();for(let i=0;i<lamps.length;i++){const [x,z]=lamps[i].point,y=elev(x,z)??0;o.position.set(x,y+3,z);o.updateMatrix();poles.setMatrixAt(i,o.matrix);o.position.set(x,y+6,z);o.updateMatrix();heads.setMatrixAt(i,o.matrix)}group.add(poles,heads)}
