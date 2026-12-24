@@ -1,0 +1,35 @@
+# Atlanta beta world
+
+One shared geographic world for regular SWIM and SWIM FSD. Atlanta data is
+separate from the MIT game code and the existing Daily/ranked courses. The
+map preview is not yet a playable world or an autopilot release.
+
+## Source
+- Geofabrik Georgia OSM extract dated 2026-12-23; checksum and projected
+  bounds in public/atlanta-data/manifest.json.
+- 19,869 road segments, 77,260 road nodes, 9,923 closed building footprints,
+  8,844 mapped controls, and 842 road/restriction relations.
+- Road graph follows shared OSM nodes and directional tags, not geometric
+  crossing. 6,764 road segments have lane counts; only five have width tags.
+- 1,154 buildings have height or level information. Other building heights
+  and widths, illustrative lane markings, and bridge offsets are estimates.
+- Projected NAD83 UTM zone 16N, +X east, +Z south, one metre per unit.
+- OpenStreetMap data is ODbL, separate from MIT source. See data license.
+
+## Next gates
+1. Verify the real Perimeter ring connectivity, Connector/I-20 interchange,
+   and major ramp topology. Check GDOT exit maps and mapped turn restrictions.
+2. Integrate USGS 3DEP elevation and explicitly approximate bridge ramps.
+3. Shared streamed road and collider meshes, intersections, grade separation,
+   traffic and lane-marking rules; prove manual driving before FSD routing.
+4. Add Atlanta to both world selectors as a beta (casual only, not Daily or
+   ranked). Both forms reference the same versioned data and engine adapter.
+5. Verify driving through junctions, city streets, ramps, parking sites and
+   sensors at acceptable desktop/mobile performance. Keep AP-era navigation
+   restrictions and sensor-only driving intact.
+
+### Verified source integrity
+The imported I-285 mainline alone forms two complete, directed carriageway
+loops (1,190 and 1,181 graph nodes; 444 ways; 201.93 km combined mapped
+centerline length). Each node has one outgoing mainline edge. This verifies
+ring topology, not the drivability of yet-unbuilt ramps and junctions.

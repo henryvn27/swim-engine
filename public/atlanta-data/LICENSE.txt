@@ -1,0 +1,5 @@
+Atlanta geographic database: © OpenStreetMap contributors
+Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Attribution and copyright: https://www.openstreetmap.org/copyright
+Source: Geofabrik Georgia snapshot (2026-12-23): https://download.geofabrik.de/north-america/us/georgia/georgia-261223.osm.pbf
+Extracted and reprojected by the SWIM project. This notice applies to the geographic database, not the MIT-licensed SWIM source code.
