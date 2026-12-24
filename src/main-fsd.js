@@ -346,10 +346,18 @@ function applyVisionControl(pedals,manual){
  if(result.complete){lane.queue.cancel();vision.finishLaneChange(visionTime);visionLaneNotice={text:'Lane change complete',until:visionTime+2};}
  return vision.update(world.sensorLab.latest(),visionTime,pedals,visionEgo);
 }
+// A new parking exercise or a run restart must revoke the previous motion
+// authority, discard its measured pose/plan and require a fresh user request.
+function resetVisionParkingAuthority(){
+ if(!visionSummon)return;
+ visionParkingHold=false;visionParkingManual=false;visionSummonDirection=null;visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;
+ visionSummon.reset();visionAutopark?.cancel();visionAutopark=visionParking&&visionParkingMode!=='summon'?visionAutoparkFactory({side:visionParkingMode==='parallel'?-1:1,kind:visionParkingMode,cameraRequired:true}):null;visionAutoparkReport=null;
+ world.showParkingPlan(null);world.sensorLab.showSummonObservation(null);
+}
 function switchVisionParking(active,mode='summon'){
  if(!visionSummon)return;
  if(visionNav){visionNav.session.reset();visionNav.gnss.reset();visionNav.adjacentTime=-Infinity;$('#vision-navigation').hidden=active;}
- visionParking=active;visionParkingMode=mode;visionParkingHold=false;visionParkingManual=false;visionSummonDirection=null;visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;visionSummon.reset();visionAutopark?.cancel();visionAutopark=active&&mode!=='summon'?visionAutoparkFactory({side:mode==='parallel'?-1:1,kind:mode,cameraRequired:true}):null;visionAutoparkReport=null;
+ visionParking=active;visionParkingMode=mode;resetVisionParkingAuthority();
  vision.cancel('Manual');cruise.cancel();visionRadar?.guard.reset();visionRadar?.ap2Association?.reset();visionSafety?.reset();visionSafetyResult=null;visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();visionLaneNotice=null;
  visionRadarReport=null;visionRadarLast=-Infinity;visionUltrasonicReport=null;visionUltrasonicLast=-Infinity;
  sim.visionTrafficMode=active?'parking':'normal';sim.visionLeadCourse=false;sim.visionParkingSetup=mode;const sameRoute=active&&sim.route.id==='parking';sim.setRoute(active?'parking':ap3?'navigation':'connector');if(sameRoute)sim.reset(sim.seed);sampleVisionEgo();
@@ -482,7 +490,7 @@ function setPauseMenu(open){
  if(open){$('#current-mode').textContent=modeTitle(current.mode);$('#pause-resume').focus({preventScroll:true});}
  else if(wasOpen)$('#pause').blur();
 }
-function begin(reset=false,seedOverride=null){if(reset||sim.state==='crashed'){if(visionNav){visionNav.session.reset();visionNav.gnss.reset();visionNav.adjacentTime=-Infinity;}visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();visionLaneTarget=null;visionLaneTrackPrior=null;visionLaneWidthObservation=null;visionLaneNotice=null;vision?.cancel('Manual');cruise?.cancel();visionRadarReport=null;visionRadarLast=-Infinity;visionRadar?.guard.reset();visionRadar?.ap2Association?.reset();visionSafety?.reset();visionSafetyResult=null;visionUltrasonicReport=null;visionUltrasonicLast=-Infinity;rankedUI?.cancel();wasRanked=false;world.arrivalEnabled=false;world.cameraStarted=false;persistProfile();sim.reset(seedOverride??((initialSeed+ ++run)>>>0));sampleVisionEgo();if(rigid)sim.car.wet=profile.weather==='rain';document.body.dataset.seed=String(sim.seed);previous=current=sim.snapshot();keys.clear();touch.clear()}paused=false;acc=0;last=performance.now();document.body.classList.remove('pursuit-wasted');$('#panel').hidden=true;$('#result-mode').hidden=true;setPauseMenu(false);schedule()}
+function begin(reset=false,seedOverride=null){if(reset||sim.state==='crashed'){if(visionNav){visionNav.session.reset();visionNav.gnss.reset();visionNav.adjacentTime=-Infinity;}visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();visionLaneTarget=null;visionLaneTrackPrior=null;visionLaneWidthObservation=null;visionLaneNotice=null;vision?.cancel('Manual');cruise?.cancel();visionRadarReport=null;visionRadarLast=-Infinity;visionRadar?.guard.reset();visionRadar?.ap2Association?.reset();visionSafety?.reset();visionSafetyResult=null;visionUltrasonicReport=null;visionUltrasonicLast=-Infinity;rankedUI?.cancel();wasRanked=false;world.arrivalEnabled=false;world.cameraStarted=false;persistProfile();sim.reset(seedOverride??((initialSeed+ ++run)>>>0));sampleVisionEgo();if(rigid)sim.car.wet=profile.weather==='rain';document.body.dataset.seed=String(sim.seed);previous=current=sim.snapshot();clearInput();if(visionParking){resetVisionParkingAuthority();world.sensorLab.setParkingMode(true,visionParkingMode==='parallel'?-1:visionParkingMode==='perpendicular'?1:null);lastVisionCommand={throttle:0,brake:0,steer:0,handbrake:0};}}paused=false;acc=0;last=performance.now();document.body.classList.remove('pursuit-wasted');$('#panel').hidden=true;$('#result-mode').hidden=true;setPauseMenu(false);schedule()}
 function pause(){
  if(!loaded||sim.state==='crashed')return;
  if(paused){begin();return;}
