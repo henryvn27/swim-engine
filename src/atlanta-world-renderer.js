@@ -2,7 +2,7 @@ import {createAdaptiveGround,adaptiveGroundMesh} from './atlanta-site-ground.js'
 import {prepareGroundIndex,meshHeightNear} from './atlanta-physical-region.js';
 import {mergeSurfaceTriangles} from './atlanta-road-network.js';
 import {HILL_APPROACH_POINTS} from './atlanta-hill-scale.js';
-import {shadeTurf} from './atlanta-ground-material.js';
+import {shadeTurf,turfColors} from './atlanta-ground-material.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
 import {resolveBuildingVolumes} from './atlanta-building-volumes.js';
 import * as THREE from 'three';
@@ -21,7 +21,7 @@ import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null}={}){
 let latestPieces=[],latestPavement=null,latestGround=null;
-function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,mat(color));mesh.receiveShadow=true;return mesh}
+function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  if(latestGround){const m=adaptiveGroundMesh(latestGround),g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(m.uv,2));g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat("#869578"));}
  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];

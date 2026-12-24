@@ -12,7 +12,7 @@ export function treeExclusions(world={}){
  // occupied surfaces. A crown may overhang a path, but the trunk may not
  // grow through paving. Map features with apparent conflict are withheld
  // until an actual tree pit/opening is identified in reference imagery.
- for(const vertices of [world.pavement?.sidewalk,world.pavement?.walkway,world.pavement?.curb].filter(Boolean)){
+ for(const vertices of [world.pavement?.sidewalk,world.pavement?.walkway,world.pavement?.curb,world.pavement?.brickWalkway,world.pavement?.concreteWalkway,world.pavement?.siteBorder].filter(Boolean)){
   for(let i=0;i+8<vertices.length;i+=9){const a=[vertices[i],vertices[i+2]],b=[vertices[i+3],vertices[i+5]],c=[vertices[i+6],vertices[i+8]],r=[a,b,c,a],margin=.16;
    add([Math.min(a[0],b[0],c[0])-margin,Math.min(a[1],b[1],c[1])-margin,Math.max(a[0],b[0],c[0])+margin,Math.max(a[1],b[1],c[1])+margin],(x,z)=>inRing(x,z,r)||r.slice(1).some((q,i)=>distance2(x,z,r[i],q)<margin*margin));
   }

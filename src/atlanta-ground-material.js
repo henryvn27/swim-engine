@@ -2,7 +2,7 @@ import * as THREE from 'three';
 const hash=(x,z)=>{const n=Math.imul(x|0,0x1f123bb5)^Math.imul(z|0,0x5f356495);const v=Math.imul(n^(n>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967295;};
 const smooth=t=>t*t*(3-2*t);
 function noise(x,z){const a=Math.floor(x),b=Math.floor(z),u=smooth(x-a),v=smooth(z-b),mix=(p,q,t)=>p+(q-p)*t;return mix(mix(hash(a,b),hash(a+1,b),u),mix(hash(a,b+1),hash(a+1,b+1),u),v);}
-export const turfColors=new Set(['#869578','#879877','#82946a','#80916a','#768c5e','#7c9365','#647e55','#6d805b','#849469','#64835c']);
+export const turfColors=new Set(['#869578','#879877','#82946a','#80916a','#768c5e','#7c9365','#647e55','#6d805b','#849469','#64835c','#657747']);
 export function atlantaTurfTexture(anisotropy=4){
  const n=256,data=new Uint8Array(n*n*4);for(let z=0;z<n;z++)for(let x=0;x<n;x++){
   const i=(z*n+x)*4,grain=hash(x,z),blades=(hash(x+913,z+113)-.5)*28;
