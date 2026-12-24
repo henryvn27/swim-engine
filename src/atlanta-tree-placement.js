@@ -8,6 +8,15 @@ export function treeExclusions(world={}){
   const ring=p.outer;if(ring.length<4)continue;const xx=ring.map(a=>a[0]),zz=ring.map(a=>a[1]);
   add([Math.min(...xx),Math.min(...zz),Math.max(...xx),Math.max(...zz)],(x,z)=>inRing(x,z,ring)&&!(p.holes??[]).some(h=>inRing(x,z,h)));
  }
+ // Real footway, sidewalk and curb triangles are authoritative horizontal
+ // occupied surfaces. A crown may overhang a path, but the trunk may not
+ // grow through paving. Map features with apparent conflict are withheld
+ // until an actual tree pit/opening is identified in reference imagery.
+ for(const vertices of [world.pavement?.sidewalk,world.pavement?.walkway,world.pavement?.curb].filter(Boolean)){
+  for(let i=0;i+8<vertices.length;i+=9){const a=[vertices[i],vertices[i+2]],b=[vertices[i+3],vertices[i+5]],c=[vertices[i+6],vertices[i+8]],r=[a,b,c,a],margin=.16;
+   add([Math.min(a[0],b[0],c[0])-margin,Math.min(a[1],b[1],c[1])-margin,Math.max(a[0],b[0],c[0])+margin,Math.max(a[1],b[1],c[1])+margin],(x,z)=>inRing(x,z,r)||r.slice(1).some((q,i)=>distance2(x,z,r[i],q)<margin*margin));
+  }
+ }
  if(world.roadPieces?.length){for(const p of world.roadPieces){if(p.tunnel||p.structure||p.layer!==0)continue;const v=p.vertices;
   for(let i=0;i<v.length;i+=9){const a=[v[i],v[i+2]],b=[v[i+3],v[i+5]],c=[v[i+6],v[i+8]],r=[a,b,c,a],margin=.28;
    add([Math.min(a[0],b[0],c[0])-margin,Math.min(a[1],b[1],c[1])-margin,Math.max(a[0],b[0],c[0])+margin,Math.max(a[1],b[1],c[1])+margin],(x,z)=>inRing(x,z,r)||r.slice(1).some((q,i)=>distance2(x,z,r[i],q)<margin*margin));

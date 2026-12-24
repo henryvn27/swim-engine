@@ -33,12 +33,12 @@ orbit.addEventListener('change',draw);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);draw()}
 addEventListener('resize',resize);resize();
 function dispose(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...materialCache.values()].includes(o.material))o.material.dispose()})}
-const {land,surfaceAndPaint,buildings,signals,roadPieces}=createAtlantaSceneBuilder(elev,mat,rawElev);
+const {land,surfaceAndPaint,buildings,signals,roadPieces,pavementMeshes}=createAtlantaSceneBuilder(elev,mat,rawElev);
 async function loadAt(cx,cz,resetCamera=true){
  const id=++generation;document.querySelector('#status').textContent='Loading nearby 512 m tiles…';
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
  const style=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(style.has(b.id))b.tags={...b.tags,...style.get(b.id)};
- const next=new THREE.Group();next.add(land(cx,cz));const pieces=surfaceAndPaint(data,next,cx,cz),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),landGrid:{radius:1000,spacing:12,offset:-.75}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
+ const next=new THREE.Group();next.add(land(cx,cz));const pieces=surfaceAndPaint(data,next,cx,cz),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),pavement:pavementMeshes(),landGrid:{radius:1000,spacing:12,offset:-.75}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
  if(resetCamera){const y=elev(cx,cz)??0;orbit.target.set(cx,y+18,cz);const special=place.value==='varsity'?[-100,80,110]:place.value==='google'?[100,130,180]:[190,185,250];camera.position.set(cx+special[0],y+special[1],cz+special[2]);orbit.update();}
  document.querySelector('#status').textContent=v.count.toLocaleString()+' buildings · '+v.landmarks+' custom landmarks · '+data.roads.length.toLocaleString()+' mapped road ways · '+sceneryStats.trees.toLocaleString()+' trees nearby';

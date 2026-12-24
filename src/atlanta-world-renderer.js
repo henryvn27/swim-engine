@@ -15,7 +15,7 @@ import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js'
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev){
-let latestPieces=[];
+let latestPieces=[],latestPavement=null;
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
@@ -33,7 +33,7 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=(piece.highw
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
  const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
- add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);
+ latestPavement=sidewalk;add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);
  for(const [c,v] of batches){if(v.length)g.add(triangles(v,c));yield;}
  return pieces.length;
 }
@@ -68,5 +68,5 @@ function signals(data,g,cx,cz){
  for(let i=0;i<list.length;i++){let [x,z]=list[i].point,y=elev(x,z)??0;obj.position.set(x,y+2,z);obj.updateMatrix();poles.setMatrixAt(i,obj.matrix);obj.position.y=y+4;obj.updateMatrix();heads.setMatrixAt(i,obj.matrix)}
  g.add(poles,heads);
 }
-return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces};
+return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces,pavementMeshes:()=>latestPavement};
 }

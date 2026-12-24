@@ -15,18 +15,19 @@ const inside=(p,x,z)=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRi
 function centroid(r){return r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0])}
 const rand=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
 function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
-function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null}={}){
+function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null,pavement=null}={}){
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
  const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev);
- const blocked=treeExclusions({...world,roadPieces}),blockedEstimated=treeExclusions({...world,parking:data.parking,roadPieces});
+ const blocked=treeExclusions({...world,roadPieces}),pavingBlocked=treeExclusions({pavement}),blockedEstimated=treeExclusions({parking:data.parking});
  // Source-supported custom landmark overhangs must also be kept clear.
  const envelopes=(world.buildings??[]).flatMap(b=>{const e=ATLANTA_LANDMARKS[String(b.id).replace(/^w/,'')]?.siteEnvelope;if(!e)return [];
   return (b.polygons??[]).map(p=>{const xs=p.outer.map(q=>q[0]),zs=p.outer.map(q=>q[1]),a=Math.min(...xs)-(e.west??0),b=Math.max(...xs)+(e.east??0),c=Math.min(...zs)-(e.north??0),d=Math.max(...zs)+(e.south??0);return {polygons:[{outer:[[a,c],[b,c],[b,d],[a,d],[a,c]]}]};});});
  const clearance=buildingClearanceIndex([...(world.buildings??[]),...envelopes]);yield;let step=0;
  const exactSpacing=treeSpacing([],1.0),inventorySpacing=treeSpacing([],2.4),estimatedSpacing=treeSpacing([],4.8);
- let removedStems=0,trimmedCrowns=0,minCrownClearance=Infinity;
+ let removedStems=0,pavingConflicts=0,trimmedCrowns=0,minCrownClearance=Infinity;
  const addTree=t=>{
+  if(pavingBlocked(t.x,t.z)){removedStems++;pavingConflicts++;return false;}
   if(blocked(t.x,t.z)||exactSpacing.near(t.x,t.z)){removedStems++;return false;}
   const height=t.height??t.h??8,kind=treeKind(t.species),radius=t.radius??height*(kind==='conifer'?.24:kind==='magnolia'?.29:.35);
   const fitted=fitTreeCrown({...t,height,radius:Math.max(.8,Math.min(radius,height*.8))},clearance);
@@ -68,7 +69,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  addTreeMeshes(trees,group,elev,mat,cx,cz);
  const lamps=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&f.tags.highway==='street_lamp'&&nearby(...f.point));
  if(lamps.length){const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.1,6,6),mat('#77817d'),lamps.length),heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.65,.15,.26),mat('#deddd1'),lamps.length),o=new THREE.Object3D();for(let i=0;i<lamps.length;i++){const [x,z]=lamps[i].point,y=elev(x,z)??0;o.position.set(x,y+3,z);o.updateMatrix();poles.setMatrixAt(i,o.matrix);o.position.set(x,y+6,z);o.updateMatrix();heads.setMatrixAt(i,o.matrix)}group.add(poles,heads)}
- return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:lamps.length,areaLayers:batches.size};
+ return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:lamps.length,areaLayers:batches.size};
 }
 export const addScenery=(...args)=>finishViewWork(sceneryWork(...args));
 export const addSceneryAsync=(...args)=>finishViewWorkAsync(sceneryWork(...args));
