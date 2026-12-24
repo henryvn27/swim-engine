@@ -54,3 +54,15 @@ drives 52.44 m (21.78 m/s final) with all four wheels in contact and zero
 other contacts. Junction surfaces, building/rail colliders, traffic,
 streaming lifecycle, close-up renderer and both product world selectors
 remain to be built and verified; this is not a playable beta.
+
+### Local manual-world prototype
+The shared Atlanta runtime can now construct a limited map-defined Connector
+district, sample the actual terrain, and provide the same road triangle mesh
+to the existing vehicle physics. It starts in a real mapped lane instead of
+an arbitrary zero-coordinate road. A second actual Rapier test travels 14.58m
+with four wheel contacts on way 337901413. It still needs free-roam tile
+streaming at world scale, real intersections, obstacles and traffic, and a
+rendered chase view. Road marking geometry comes from the same physical
+triangles; lane boundaries inferred from source counts are illustrative.
+Building type styles and near-facade grids are deterministic and preserve
+known material, colour, roof and levels tags; defaults explicitly estimated.
