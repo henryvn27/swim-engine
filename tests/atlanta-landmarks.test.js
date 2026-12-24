@@ -70,3 +70,12 @@ test('Tech Tower reads TECH, not mirrored HCET, on all four outward-facing sign 
   assert(sample(3,-.33,.3)&&sample(3,.33,.3),'H is the rightmost glyph');
  }
 });
+
+test('Historic Hill audit accounts for every mapped building in the first block',()=>{
+ const ledger=fs.readFileSync(new URL('../docs/atlanta-building-audit.md',import.meta.url),'utf8');
+ const ids=records.filter(b=>{const r=b.ring,pts=r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;
+ const x=pts.reduce((s,p)=>s+p[0],0)/pts.length,z=pts.reduce((s,p)=>s+p[1],0)/pts.length;return Math.hypot(x+684,z+2591)<170;}).map(b=>b.id);
+ assert.equal(ids.length,21);for(const id of ids)assert(ledger.includes('| '+id+' |'),'queued or modeled '+id);
+ for(const id of ['42706705','42706710','42706702','42706703'])assert(ATLANTA_LANDMARKS[id]);
+ assert.equal(ATLANTA_LANDMARKS['269885907'],undefined,'unnamed structure must not be falsely identified');
+});

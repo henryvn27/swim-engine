@@ -12,6 +12,10 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
+ '42706705':{name:'W.C. & Sarah Bradley Building',height:4.95,model:'bradley',heightSource:'estimated from historic preservation exterior and current county aerial'},
+ '42706710':{name:'Carnegie Building',height:10.91,model:'carnegie',heightSource:'estimated two storeys and monumental limestone portico'},
+ '42706702':{name:'Aaron S. French Building',height:11.96,model:'french',heightSource:'estimated historic three-storey textile mill and current flat roof'},
+ '42706703':{name:'Lyman Hall Building',height:12.54,model:'lyman',heightSource:'estimated two-storey historic exterior and T-shaped roof'},
  '42706709':{name:'Georgia Tech • Tech Tower',height:32.2,model:'tech',heightSource:'estimated from historic 4-story building/7-story tower and exterior photos; 1.219m letters vendor-confirmed'},
  '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM and CTBUH confirmed architectural height'},
  '39449840':{name:'Bank of America Plaza',height:311.8,model:'bank',heightSource:'OSM'},
@@ -634,7 +638,83 @@ function capitol(m,f){
  // Minimal original silhouette of the public statue atop the gold dome.
  m.cylinder(0,67.8,0,.36,.7,2.9,stone,8);m.cylinder(0,70.7,0,.38,.38,.65,stone,8);m.beam([0,70.4,0],[.8,72.15,0],.20,stone);
 }
-const models={decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Georgia Tech historic Hill cluster. Exterior-only original meshes, individual
+// public footprint and photographed facades; see atlanta-building-audit.md.
+const hillBrick=0x945c48,hillStone=0xc8bba7,hillGlass=0x506364,hillWhite=0xe5dbc4;
+function hillWindow(m,x,z,y,w,h,angle=0,arched=false,trim=hillStone){
+ const put=(u,v,depth)=>[x+Math.cos(angle)*u+Math.sin(angle)*depth,y+v,z-Math.sin(angle)*u+Math.cos(angle)*depth];
+ const panel=(pts,col,depth)=>{const shape=new THREE.Shape(pts.map(([u,v])=>new THREE.Vector2(u,v)));const g=new THREE.ShapeGeometry(shape);g.rotateY(angle);g.translate(...put(0,0,depth));m.add(g,col);};
+ const outline=(width,height)=>{const half=width/2;if(!arched)return [[-half,0],[half,0],[half,height],[-half,height]];const r=half,base=height-r;return [[-half,0],[half,0],[half,base],...Array.from({length:9},(_,i)=>[Math.cos(i*Math.PI/8)*r,base+Math.sin(i*Math.PI/8)*r])];};
+ panel(outline(w+.22,h+.18),trim,.015);panel(outline(w,h),hillGlass,.035);
+ if(m.near){m.beam(put(0,.07,.055),put(0,h-.06,.055),.055,hillWhite);m.beam(put(-w*.48,h*.49,.055),put(w*.48,h*.49,.055),.055,hillWhite);}
+ m.beam(put(-w*.57,-.04,.08),put(w*.57,-.04,.08),.15,trim);
+}
+function hillMasonry(m,ring,base,top,{front=()=>false,levels=2,step=3.1,arched=false}={}){
+ edges(ring,(a,b,len,n)=>{if(len<3||front(a,b,n))return;
+ const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=Math.atan2(-dz,dx);
+ // Orient each exterior plane outward, not into the building.
+ const normal=[Math.sin(angle),Math.cos(angle)],rot=normal[0]*n[0]+normal[1]*n[1]<0?angle+Math.PI:angle;
+ const count=Math.max(1,Math.round(len/(m.near?step:step*1.65))),floor=(top-base)/levels;
+ for(let i=0;i<count;i++){const k=(i+.5)/count,x=a[0]+(b[0]-a[0])*k+n[0]*.065,z=a[1]+(b[1]-a[1])*k+n[1]*.065;
+ for(let j=0;j<levels;j++)hillWindow(m,x,z,base+floor*(j+.16),Math.min(1.42,len/count*.56),floor*.62,rot,arched&&j===levels-1);}
+ });
+}
+function hillHip(m,x,z,w,d,y,h,col){
+ const p=rectangle(w,d,x,z).map(([a,b])=>[a,y,b]);const dx=Math.max(0,(w-d)*.5),dz=Math.max(0,(d-w)*.5),a=[x-dx,y+h,z-dz],b=[x+dx,y+h,z+dz];
+ if(w>=d)m.faces([p[0],p[1],b,p[0],b,a,p[1],p[2],b,p[2],p[3],a,p[2],a,b,p[3],p[0],a],col);
+ else m.faces([p[0],p[1],a,p[1],p[2],b,p[1],b,a,p[2],p[3],b,p[3],p[0],a,p[3],a,b],col);
+}
+function bradley(m,f){
+ const r=f.ring,brick=0x9c5846,roof=0xa8aaa1,metal=0xe0e0d9;
+ m.prism(r,0,4.4,brick);m.prism(r,4.4,.23,roof);band(m,r,4.45,0xd1cabe,.20);
+ // Low, modernist rear addition and glazed entrance on public east approach.
+ const x=15.02,z=-.6; m.box(x+.04,1.24,z,.12,2.5,7.7,0x516565);
+ for(let i=0;i<=(m.near?8:4);i++)m.box(x+.12,1.24,z-3.85+i*7.7/(m.near?8:4),.12,2.5,.06,metal);
+ m.box(x+.48,3.75,z,1.12,.23,8.9,metal);
+ m.box(x+.30,1.05,z,.85,.16,8.5,0xbcb8ad);
+ for(let j=0;j<6;j++)m.box(x+.6,.15*j,z-4.5-j*.53,.9,.15,.6,0xbcb8ad);
+ if(m.near){for(let i=0;i<7;i++)m.beam([x+.94,1.19,z-4+i*1.32],[x+.94,2.05,z-4+i*1.32],.055,metal);m.beam([x+.94,2.05,z-4],[x+.94,2.05,z+4],.085,metal);}
+ for(let i=0;i<4;i++)m.box(-8+i*4.6,4.63,-2,1.3,.32,1.8,0x8b8e85);
+}
+function carnegie(m,f){
+ const r=f.ring,z=11.84; m.prism(r,0,1.5,0xaaa18d);m.prism(r,1.5,8.1,hillBrick);m.prism(r,9.6,.35,hillWhite);
+ band(m,r,1.48,hillStone,.27);band(m,r,8.99,hillStone,.34);band(m,r,9.83,hillWhite,.33);
+ hillMasonry(m,r,1.8,8.8,{front:(a,b,n)=>n[1]>.98&&a[1]>11&&b[1]>11,levels:1,step:3.0});
+ for(let side of [-1,1])for(let i=0;i<3;i++){const x=side*(5.2+i*2.0);hillWindow(m,x,z+.08,3.0,1.27,4.6,0,false,hillWhite);hillWindow(m,x,z+.08,.28,1.0,.95);}
+ // Recessed monumental portal, paired Ionic columns and heavy entablature.
+ m.box(0,1.52,z+.12,5.6,6.05,.32,0xa88a6c);hillWindow(m,0,z+.33,1.75,2.6,4.1,0,true,hillWhite);
+ for(let x of [-2.85,2.85]){m.box(x,1.47,z+.8,.95,.3,.78,hillStone);m.cylinder(x,1.77,z+.8,.31,.39,6.03,hillWhite,m.near?14:8);m.box(x,7.8,z+.8,1.03,.38,.94,hillWhite);}
+ m.box(0,8.17,z+.69,7.7,.58,1.15,hillWhite);m.box(0,8.75,z+.61,8.0,.33,1.25,hillStone);
+ m.box(0,9.96,z-1,7.9,.47,3.1,hillStone);m.box(0,10.43,z-.4,4.35,.48,1.7,hillWhite);
+ for(let j=0;j<6;j++)m.box(0,.245*j,z+1.1-j*.14,5.9,.245,.55,hillStone);
+ if(m.near)for(let x of [-9.99,9.99])for(let y=2;y<8.9;y+=.5)m.box(x,y,z+.07,.58,.11,.14,0xac8a72);
+}
+function french(m,f){
+ const r=f.ring,z=12.76,brick=0x9a644c,light=0xc7b79b;
+ m.prism(r,0,11.7,brick);m.prism(r,11.7,.26,0xd6d5c9);band(m,r,11.54,light,.30);
+ hillMasonry(m,r,.8,11.15,{front:(a,b,n)=>n[1]>.98&&a[1]>12&&b[1]>12,levels:3,step:3.15,arched:true});
+ // Repetitive three-storey mill bays, central arched fanlight and masonry plaque.
+ for(let x=-21.1;x<=21.5;x+=3.25){if(Math.abs(x)<2)continue;for(let y of [.45,4.3,8.08])hillWindow(m,x,z+.07,y,1.58,2.75,0,y>7,light);}
+ hillWindow(m,0,z+.08,1.45,2.3,3.6,0,true,hillWhite);
+ m.box(0,5.55,z+.09,5.4,.50,.10,0x9a775a);m.box(0,5.56,z+.18,5.15,.43,.09,0xb89d7b);
+ if(m.near){for(let x=-21;x<22;x+=1.8)m.box(x,11.15,z+.07,.18,.37,.42,light);for(let j=0;j<7;j++)m.box(0,j*.2,z+.76-j*.08,3.25,.20,.43,light);}
+}
+function lyman(m,f){
+ const r=f.ring,z=17.15; m.prism(r,0,1.35,0x9b8874);m.prism(r,1.35,8.8,hillBrick);band(m,r,1.3,hillStone,.25);
+ band(m,r,9.88,hillWhite,.44);band(m,r,10.2,0xb9b5a9,.36);
+ hillHip(m,0,10.1,22.0,14.0,10.32,2.2,0x666865);hillHip(m,.15,-7.0,13.5,20.4,10.32,2.12,0x666865);
+ hillMasonry(m,r,1.45,9.55,{front:(a,b,n)=>n[1]>.97&&a[1]>16&&b[1]>16,levels:2,step:2.8,arched:true});
+ // Five-bay Greek Revival facade documented in preservation photographs.
+ for(let i=-2;i<=2;i++){let x=i*4.05;for(let j=0;j<2;j++){if(i===0&&j===0)continue;
+ for(let dx of [-.76,.76])hillWindow(m,x+dx,z+.08,1.9+j*4.05,1.17,2.95,0,j===1);}
+ if(i<2){m.box(x+2.02,1.41,z+.1,.40,7.88,.31,0x7f4637);m.box(x+2.02,9.27,z+.15,.66,.36,.43,hillStone);}}
+ hillWindow(m,0,z+.15,1.4,2.65,3.5,0,true,hillStone);m.box(0,1.48,z+.27,1.7,2.47,.09,hillGlass);
+ const a=[-10.8,10.22,z+.15],b=[10.8,10.22,z+.15],c=[0,12.54,z+.15];m.faces([a,b,c],hillWhite);for(const [u,v] of [[a,b],[a,c],[b,c]])m.beam(u,v,.21,hillStone);
+ const med=new THREE.CircleGeometry(.38,16);med.translate(0,11.0,z+.18);m.add(med,0xb6ad94);
+ if(m.near)for(let x=-10;x<10;x+=.48)m.box(x,9.93,z+.18,.20,.18,.28,hillStone);
+}
+
+const models={bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);return m.finish();};
