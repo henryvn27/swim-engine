@@ -4,7 +4,7 @@
 import {AP2_MAIN,AP2_WIDE,AP2_NARROW,createWideRectifier,pixelGround,groundPixel} from './vision-ap2-fusion.js';
 import {recoverParallelPaint,recoverSparseInnerPaint} from './vision-ap3-parallel-paint.js';
 import {compactGroundLane} from './vision-ap3-compact-lane.js';
-import {trackTargetLane} from './vision-ap1-adjacent-lanes.js';
+import {trackTargetLane,pixelsByRow} from './vision-ap1-adjacent-lanes.js';
 import {measuredLanePose,measuredLaneWidth} from './vision-ap1-lane-change.js';
 // Native narrower/wider optics retain pixels lost in a rectified image.
 // Use them only after matching the native outside stripe to independently
@@ -52,6 +52,32 @@ function recoveredAgrees(recovered,prior){
  const a=fit(prior.outer),b=fit(recovered.outer);if(!a||!b||Math.abs(a.slope-b.slope)>.025)return false;
  const lo=Math.max(a.a.z,b.a.z),hi=Math.min(a.b.z,b.b.z);
  return hi-lo>=8&&[lo,hi].every(z=>Math.abs(a.at(z)-b.at(z))<=.22);
+}
+// A newly ambiguous inner stripe need not invalidate a crisp outside stripe
+// already being tracked through a short, measured crossing gap. Associate
+// actual native narrow pixels with the current and previous observed outside
+// only; the missing inner stays estimated, and is never used as measured
+// width. No new crossing or completed maneuver is authorized by this result.
+function corroborateAmbiguousOutside(bundle,main,prior){
+ if(prior?.partial!=='inner'||main?.partial!=='inner'||!(prior.observedOuterConfidence>=.60)||!(main.observedOuterConfidence>=.60))return null;
+ const before=measuredLanePose(prior),now=measuredLanePose(main);
+ if(!before||!now||Math.abs(now.offset-before.offset)>.5||Math.abs(now.heading-before.heading)>.10)return null;
+ const fit=points=>{
+  if(points.length<15)return null;
+  const z=points.reduce((a,p)=>a+p.z,0)/points.length,x=points.reduce((a,p)=>a+p.x,0)/points.length,den=points.reduce((a,p)=>a+(p.z-z)**2,0);
+  if(!den)return null;
+  const slope=points.reduce((a,p)=>a+(p.z-z)*(p.x-x),0)/den,at=d=>x+slope*(d-z),lo=Math.min(...points.map(p=>p.z)),hi=Math.max(...points.map(p=>p.z));
+  return hi-lo>=8&&Math.abs(slope)<=.25&&points.every(p=>Math.abs(p.x-at(p.z))<=.12)?{lo,hi,slope,at}:null;
+ };
+ const observed=mark=>{const p=mark?.samples?.map(v=>pixelGround(v,AP2_MAIN));return p&&p.every(Boolean)?fit(p):null;};
+ const a=observed(prior.outer),b=observed(main.outer);
+ const agree=(x,y,bound)=>{if(!x||!y||Math.abs(x.slope-y.slope)>.025)return false;const lo=Math.max(x.lo,y.lo),hi=Math.min(x.hi,y.hi);return hi-lo>=8&&[lo,hi].every(z=>Math.abs(x.at(z)-y.at(z))<=bound);};
+ if(!agree(a,b,.22))return null;
+ const narrow=bundle.frames?.find(f=>f.id==='front-narrow');
+ if(narrow?.width!==320||narrow.height!==180||narrow.rgba?.length!==320*180*4)return null;
+ const points=pixelsByRow(narrow,true,true).rows.flatMap(r=>r.hits).filter(p=>p.color==='white').map(p=>({p,g:pixelGround(p,AP2_NARROW)})).filter(v=>v.g&&v.g.z>=b.lo&&v.g.z<=b.hi&&Math.abs(v.g.x-b.at(v.g.z))<=.12);
+ if(!agree(b,fit(points.map(v=>v.g)),.12))return null;
+ return {...main,confidence:Math.min(main.confidence,prior.confidence),corroboratingId:'front-narrow',sourceSamples:{inner:[],outer:points.map(v=>v.p)}};
 }
 export function createAP3TargetTracker(){
  const cameras=[['front-wide',AP2_WIDE],['front-narrow',AP2_NARROW]].map(([id,optics])=>({id,optics,rectify:createWideRectifier(AP2_MAIN,optics)}));
@@ -107,6 +133,7 @@ export function createAP3TargetTracker(){
    // can be a low-confidence estimate despite a very crisp current outside
    // stripe. Compare both cameras' actual outside supports, not their
    // competing inner fits. Never promote whole-lane confidence.
+   if(primary?.reason==='Inner: Competing target marking tracks are ambiguous'&&bundle.time-lastFullTime<=.35){const supported=corroborateAmbiguousOutside(bundle,mainOuter,prior);if(supported)return supported;}
    const w=measuredLaneWidth(prior),lowPrior=mainOuter.confidence<.4&&primary?.reason==='Inner: Competing target marking tracks are ambiguous'&&prior.confidence>=.30&&bundle.time-lastFullTime<=.15&&w&&Math.min(w.near,w.far)>=3.3&&Math.max(w.near,w.far)<=4.1&&Math.abs(w.near-w.far)<=.35&&mainOuter.observedOuterConfidence>=.60;
    if(!mainOuter.partial||!mainPose||mainOuter.confidence<.4&&!lowPrior||Math.abs(mainPose.offset-old.offset)>.5||Math.abs(mainPose.heading-old.heading)>.10)return primary;
    const at=(l,y)=>l.far.x+(l.near.x-l.far.x)*(y-l.far.y)/(l.near.y-l.far.y);
