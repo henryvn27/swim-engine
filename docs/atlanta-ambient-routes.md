@@ -262,3 +262,9 @@ zero actor overlaps, zero support faults and no global fleet error.
 No browser/GPU result is implied by this CPU proof. Actual long-duration
 assembled browser revalidation still required; the finite opt-in district,
 estimated signal timings and kinematic body limitations remain unchanged.
+
+### Visible signal and crossing QA — Dec. 24
+
+Signals in the finite traffic pilot are estimated two-axis cycles attached to real connected OSM controls, not a live GDOT timing plan. A natural NPC on North Avenue (mapped signal node 69250373 and approach crossing 3342859579) stopped on red, with its front bumper 0.65 m before the crossing station, then accelerated on green and passed the full junction release station. Actual browser trace and separate observation-camera images showed the active lamps; no debug input controlled the actor.
+
+The first images exposed roadside signal poles landing inside other approach lanes and unpainted mapped crossings where junction fan construction had abstained. Signal bases now search and verify clearance against the actual physical triangle mesh; the same placement is used for static scenery. Mapped ordinary-strip crosswalks are rendered from actual pavement edges; longitudinal road paint stops before connected at-grade signal intersections, and unrelated grade-separated roads remain untouched. Crosswalk style and pole locations are still illustrative, not surveyed. Existing opposing-axis policy and conflict-reservation tests remain separate from the single witnessed vehicle crossing.

@@ -11,7 +11,9 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {visualBuildings} from './atlanta-tile-store.js';
 import {buildRoadSurfaces} from './atlanta-road-network.js';
-import {roadMarkings} from './atlanta-road-markings.js';
+import {roadMarkings,mappedStripCrossings,signalPaintExclusions} from './atlanta-road-markings.js';
+import {signalPoleSite} from './atlanta-ambient-signal-view.js';
+import {laneSpec} from './atlanta-world-geometry.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
 import {roofProfile,withoutRoofTopCap} from './atlanta-building-roof.js';
 import {createAtlantaLandmark,ATLANTA_LANDMARKS,createAtlantaSupplementalBuildings} from './atlanta-landmarks.js';
@@ -36,9 +38,11 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
  latestPieces=pieces;
+ const signalCuts=signalPaintExclusions(roads,data.controls);
  if(!prebuilt&&[siteGrid,STADIUM_FIELD_GROUND].some(g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000))){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,siteGrids:[STADIUM_FIELD_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
-let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece,signalCuts.get(piece.roadId)))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+ for(const m of mappedStripCrossings(roads,pieces,data.controls))add('#edede1',m.vertices);
  const bridges=buildBridgeGeometry(pieces,elev,data.paths),frontage=varsityFrontage(pieces,elev);yield;
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
@@ -74,11 +78,29 @@ function* buildingWork(data,g,cx,cz){
  return {count:visual.length+supplemental.length,landmarks:landmarks+supplemental.length,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts};
 }
 function signals(data,g,cx,cz){
- const list=data.controls.filter(c=>c.tags.highway==='traffic_signals'&&Math.hypot(c.point[0]-cx,c.point[1]-cz)<560),obj=new THREE.Object3D();
- const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.09,4,6),mat('#60665e'),list.length);
- const heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.32,.85,.25),mat('#242a27'),list.length);
- for(let i=0;i<list.length;i++){let [x,z]=list[i].point,y=elev(x,z)??0;obj.position.set(x,y+2,z);obj.updateMatrix();poles.setMatrixAt(i,obj.matrix);obj.position.y=y+4;obj.updateMatrix();heads.setMatrixAt(i,obj.matrix)}
+ // Static scenery uses the same physically cleared roadside placement as
+ // the timed ambient view. No inactive signal pole in the middle of traffic.
+ if(!latestPieces.length)return;
+ const controls=new Map(data.controls.filter(c=>c.tags.highway==='traffic_signals'&&Math.hypot(c.point[0]-cx,c.point[1]-cz)<560).map(c=>[String(c.id),c]));
+ const index=prepareGroundIndex(mergeSurfaceTriangles(latestPieces)),district={roadGround:index,terrainAt:externalGroundAt??latestGround?.groundAt??elev};
+ const rows=[],directions=new Map(),obj=new THREE.Object3D();
+ for(const road of data.roads){const spec=laneSpec(road.tags);for(let i=0;i<road.nodes.length;i++){
+  const id=String(road.nodes[i]),control=controls.get(id);if(!control)continue;
+  const t=control.tags['traffic_signals:direction']??control.tags.direction;
+  for(const step of [-1,1]){
+   const j=i+step,forward=step===-1;if(j<0||j>=road.nodes.length||spec.oneWay===1&&!forward||spec.oneWay===-1&&forward||t==='forward'&&!forward||t==='backward'&&forward)continue;
+   const p=road.points[i],q=road.points[j],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<.02)continue;
+   const dx=(p[0]-q[0])/d,dz=(p[1]-q[1])/d,used=directions.get(id)??[];
+   if(used.some(r=>r[0]*dx+r[1]*dz>.88))continue;
+   const site=signalPoleSite(district,control.point,dx,dz,spec);if(!site)continue;
+   used.push([dx,dz]);directions.set(id,used);rows.push({...site,yaw:Math.atan2(-dx,-dz)});
+  }
+ }}
+ const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.09,4,6),mat('#60665e'),rows.length);
+ const heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.32,.85,.25),mat('#242a27'),rows.length);
+ for(let i=0;i<rows.length;i++){const {x,y,z,yaw}=rows[i];obj.rotation.y=yaw;obj.position.set(x,y+2,z);obj.updateMatrix();poles.setMatrixAt(i,obj.matrix);obj.position.y=y+4;obj.updateMatrix();heads.setMatrixAt(i,obj.matrix)}
  g.add(poles,heads);
 }
+
 return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces,pavementMeshes:()=>latestPavement,landSurface:()=>latestGround};
 }
