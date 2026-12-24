@@ -112,17 +112,18 @@ export function detectParkingMarkings(frame,config,side){
  const c=Math.cos(rowAngle),s=Math.sin(rowAngle);for(const line of accepted){line.rowAngle=rowAngle;line.rowU=line.x*c+line.z*s;line.rowV=-line.x*s+line.z*c;}
  // Lateral paint support is measured from the same camera pixels used for
  // annotation; it is not the (possibly occluded) bay's authored footprint.
- const lateralPaint=[];
+ const lateralPaint=[],paintSegments=[];
  for(const {line,segments} of supported)for(const [a,b] of segments){
   const p=parkingGroundPoint(a.x+.5,a.y+.5,width,height,config),q=parkingGroundPoint(b.x+.5,b.y+.5,width,height,config);if(!p||!q)continue;
   const lo=Math.min((p.x*c+p.z*s)*side,(q.x*c+q.z*s)*side),hi=Math.max((p.x*c+p.z*s)*side,(q.x*c+q.z*s)*side),pixels=Math.hypot(b.x-a.x,b.y-a.y),[u,v]=line.points,coverage=pixels/Math.max(1,Math.hypot(v.x-u.x,v.y-u.y));
   if(hi-lo>=1&&pixels>=12&&coverage>=.6)lateralPaint.push({near:lo,far:hi,span:hi-lo,pixels,coverage});
+  if(pixels>=12&&Math.hypot(q.x-p.x,q.z-p.z)>=1)paintSegments.push({points:[p,q],pixels});
  }
 
 
  const dominant=supported.some(({line,segments})=>{const [a,b]=line.points,pixelLen=Math.hypot(a.x-b.x,a.y-b.y),long=Math.max(...segments.map(([p,q])=>Math.hypot(p.x-q.x,p.y-q.y)));return long>=45&&long>=pixelLen*.72&&line.span>=2.5;});
  const rowPair=spacing=>supported.some(l=>supported.some(r=>{const d=Math.abs(l.line.rowV-r.line.rowV);return Math.abs(d-spacing)<(spacing===3?.45:1.1);}));
- return{id,time,width,height,rowAngle,rowPaintCount:displayLines.length,rowDominant:dominant,lateralPaint,rowPerpendicular:rowPair(3),rowParallel:rowPair(7),lines:accepted,displayLines};
+ return{id,time,width,height,rowAngle,rowPaintCount:displayLines.length,rowDominant:dominant,lateralPaint,paintSegments,rowPerpendicular:rowPair(3),rowParallel:rowPair(7),lines:accepted,displayLines};
 }
 
 // Visualization-only line support. A projected bright region is a candidate,

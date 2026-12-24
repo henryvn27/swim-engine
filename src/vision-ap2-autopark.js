@@ -1,6 +1,7 @@
 // SWIM-only parking-space perception. Ego motion is integrated in a local
 // frame; the scanner receives geometric ultrasonic echoes, not actor positions
 // or parking-space IDs. This is an arcade simulation, not vehicle software.
+import {createParkingPaintMap} from './vision-ap2-parking-paint-map.js';
 import {parkingSignal} from './vision-ap2-parking-authority.js';
 const RAD=Math.PI/180;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -156,9 +157,9 @@ export function measuredParkingRowAngle(packet,side){
 }
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export function createAutoparkController({side=-1,kind='parallel',cameraRequired=false,district=false}={}){
- const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind});let state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null,refineVotes=[],refineSeen=new Set(),rowRefined=false,correctionStart=null,correctionAttempts=0;
+ const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind}),visualPaintMap=createParkingPaintMap();let paintPlan=null,state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null,refineVotes=[],refineSeen=new Set(),rowRefined=false,correctionStart=null,correctionAttempts=0;
  const refineParallel=kind==='parallel'&&!district&&cameraRequired;
- function start(){scanner.reset();cameraMap.reset();state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;refineVotes=[];refineSeen.clear();rowRefined=false;correctionStart=null;correctionAttempts=0;}
+ function start(){scanner.reset();cameraMap.reset();visualPaintMap.reset();paintPlan=null;state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;refineVotes=[];refineSeen.clear();rowRefined=false;correctionStart=null;correctionAttempts=0;}
  function cancel(){state='cancelled';}
  function update(input={}){
   const {packet,speed,reverse}=input;
@@ -203,7 +204,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
     // Preserve the established straight approach for small calibration errors.
     // Where a row is clearly rotated, start a fresh row-aligned odometry frame.
     if(Math.abs(wrap(input.heading-reference))>.045){
-     scanner.reset(reference);cameraMap.reset();
+     scanner.reset(reference);cameraMap.reset();visualPaintMap.reset();paintPlan=null;
     }
     rowLocked=true;
    }
@@ -227,13 +228,14 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
      // Reacquire at the newly observed orientation, rather than parking in
      // a falsely rotated coordinate map. No old projected paint/echo bins
      // survive the coordinate reset.
-     scanner.reset(reference);cameraMap.reset();rowRefined=true;approachTarget=null;approachChecked=false;approachVotes=[];paintVotes=[];paintSeen.clear();approachStart=null;
+     scanner.reset(reference);cameraMap.reset();visualPaintMap.reset();paintPlan=null;rowRefined=true;approachTarget=null;approachChecked=false;approachVotes=[];paintVotes=[];paintSeen.clear();approachStart=null;
      sensed=scanner.update({...input,dt:0});pose=sensed.pose;
     }
    }
   }
   if(state==='scanning'||state==='confirming')cameraMap.update(input.cameraEvidence,pose,input);
-  const respond=(control=brakeControl())=>({state,control,plan,pose,signal:parkingSignal({state,plan}),advice,echoBins:sensed.echoBins??0,cameraLines:cameraMap.snapshot()});
+  if(['scanning','confirming','positioning','reposition reverse','stopping'].includes(state)&&!paintPlan){visualPaintMap.update(input.cameraEvidence,pose,input);if(plan)paintPlan=visualPaintMap.confirm(plan);}
+  const respond=(control=brakeControl())=>({state,control,plan,paintPlan,pose,signal:parkingSignal({state,plan}),advice,echoBins:sensed.echoBins??0,cameraLines:cameraMap.snapshot()});
   if(['ready','complete','blocked','cancelled','not centered','no space'].includes(state))return respond();
   if(sensed.state==='sensor unavailable'||district&&cameraRequired&&!input.cameraEvidence?.some(f=>Number.isFinite(f.time)&&f.time<=input.now&&input.now-f.time<=.45))return {...respond(),state:'sensor unavailable'};
   if(nearObstacle(packet,reverse,speed)||(!reverse&&(state==='scanning'||state==='confirming')&&parkingSearchTarget({packet,radar:input.radar,kind,now:input.now,heading:pose.heading,rowLocked,approachChecked})<.26)){
@@ -255,7 +257,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
     const error=clearanceNudge-pose.x,wantedHeading=clamp(error*.45,-.26,.26);
     if(Math.abs(error)<.18&&Math.abs(pose.heading)<.065){
      clearanceNudge=null;nudgeUsed=true;nudgeFinishTime=input.now;
-     rowVotes=[];rowSeen.clear();sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;cameraMap.reset();scanner.reset(input.heading);
+     rowVotes=[];rowSeen.clear();sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;cameraMap.reset();visualPaintMap.reset();paintPlan=null;scanner.reset(input.heading);
      return {...respond(drive(speed,reverse,1,0,1.0)),state:'adjusting approach'};
     }
     if(pose.z-nudgeStartZ>8){state='no space';advice='Move farther from parked cars, then try again.';return respond();}
@@ -321,6 +323,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
     if(dx<2||dx>6.4){state='no space';advice=dx<2?'Move farther from the parking row, then try again.':'Move closer to the parking row, then try again.';return respond();}
     const angle=kind==='parallel'?Math.acos(1-dx/(2*r)):Math.PI/2,travel=kind==='parallel'?2*r*Math.sin(angle):6.9;
     plan={...g,angle,launchZ:g.centerZ+travel,launchX:pose.x,direction:g.centerX<pose.x?'left':'right'};
+    paintPlan=visualPaintMap.confirm(plan);
     if(pose.z>plan.launchZ+.40){
      if(pose.z-plan.launchZ>6){state='no space';advice='Drive back alongside the space, then try again.';return respond();}
      state='reposition reverse';

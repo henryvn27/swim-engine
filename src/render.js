@@ -666,20 +666,25 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const theta=yaw-pose.heading,cos=Math.cos(theta),sin=Math.sin(theta),position=this.player.position;
   this.parkingPlanPoint??=new T.Vector3();this.camera.updateMatrixWorld();
   const project=(x,z)=>{const dx=x-pose.x,dz=z-pose.z,v=this.parkingPlanPoint.set(position.x+dx*cos+dz*sin,.045,position.z+dx*sin-dz*cos).project(this.camera);return v.z>-1&&v.z<1?[(v.x+1)*layout.width/2,(1-v.y)*layout.viewportHeight/2]:null;};
-  // The two z-coordinates are camera-supported paint observations. Short
-  // strokes around the measured lateral centre are indicators, not depth
-  // measurements. P is placed on the fused estimated bay centre.
-  const x=plan.centerX,z=(plan.camera.left+plan.camera.right)/2;
-  // Lateral depth is a display footprint estimate from ego vehicle dimensions,
-  // not a claimed sensor-measured boundary. Longitudinal edges use actual
-  // confirmed paint coordinates.
-  const halfX=(kind==='parallel'?this.heroSpec.width+.7:this.heroSpec.length+.85)/2;
-  const points=[project(x-halfX,plan.camera.left),project(x+halfX,plan.camera.left),project(x-halfX,plan.camera.right),project(x+halfX,plan.camera.right),project(x,z)];
-  if(points.some(p=>!p)){svg.setAttribute('hidden','');return;}const [a,b,c,d,center]=points;
+  // Control plan and visual paint have separate provenance. Draw only the
+  // actual calibrated stripe intervals registered from visible RGB support;
+  // the controller's coarse bay width/centre never supplies missing paint.
+  const measured=report.paintPlan,center=project(plan.centerX,(plan.camera.left+plan.camera.right)/2);
+  if(!center){svg.setAttribute('hidden','');return;}
+  const edges=measured?[...measured.left,...measured.right].map(segment=>segment.map(p=>project(p.x,p.z))).filter(segment=>segment.every(Boolean)):[];
+  const path=edges.map(([a,b])=>'M'+a.join(' ')+'L'+b.join(' ')).join(' ');
   svg.setAttribute('viewBox','0 0 '+layout.width+' '+layout.height);
   svg.style.clipPath='inset(0 0 '+Math.max(0,layout.height-Math.min(layout.viewportHeight,layout.strip.top-layout.full.top))+'px 0)';
-  const path='M'+a.join(' ')+'L'+b.join(' ')+' M'+c.join(' ')+'L'+d.join(' ');
-  svg.querySelector('.parking-space-area').setAttribute('d','M'+a.join(' ')+'L'+b.join(' ')+'L'+d.join(' ')+'L'+c.join(' ')+'Z');
+  // Fill only a longitudinal interval supported by both observed stripes.
+  // Gaps remain gaps; do not use estimated vehicle dimensions as paint.
+  const common=[];
+  if(measured)for(const left of measured.left)for(const right of measured.right){
+   const lo=Math.max(left[0].x,right[0].x),hi=Math.min(left[1].x,right[1].x);if(hi-lo<1)continue;
+   const z=(line,x)=>line[0].z+(line[1].z-line[0].z)*(x-line[0].x)/(line[1].x-line[0].x);
+   const q=[project(lo,z(left,lo)),project(hi,z(left,hi)),project(hi,z(right,hi)),project(lo,z(right,lo))];
+   if(q.every(Boolean))common.push('M'+q.map(p=>p.join(' ')).join('L')+'Z');
+  }
+  svg.querySelector('.parking-space-area').setAttribute('d',common.join(' '));
   svg.dataset.parked=String(report.state==='complete');
   svg.querySelector('path.parking-space-outline').setAttribute('d',path);svg.querySelector('path.parking-space-highlight').setAttribute('d',path);
   svg.querySelector('.parking-space-marker').setAttribute('transform','translate('+center.join(' ')+')');
