@@ -37,7 +37,7 @@ export class RigidCar {
  constructor({x=0,z=0,y=0,yaw=0,speed=0,carId='porsche',specOverride=null,groundMeshes=null,obstacleMeshes=null}={}){
   this.spec=specOverride??playerCar(carId);this.ev=this.spec.powertrain==='ev';this.mass=this.spec.mass??CAR.mass;
   this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=PHYSICS_STEP;this.world.integrationParameters.numSolverIterations=8;
-  this.groundHandles=new Set();this.ground=null;
+  this.groundHandles=new Set();this.obstacleMeshHandles=new Set();this.ground=null;
   if(groundMeshes?.length){for(const mesh of groundMeshes)this.addGroundMesh(mesh);}
   else{this.ground=this.world.createCollider(RAPIER.ColliderDesc.cuboid(10000,.10,100000).setTranslation(0,-.1,0).setCollisionGroups(groups(1,2)).setFriction(.85));this.groundHandles.add(this.ground.handle);}
   if(obstacleMeshes?.length){for(const mesh of obstacleMeshes)this.addObstacleMesh(mesh);}
@@ -63,9 +63,10 @@ export class RigidCar {
  }
  addObstacleMesh({vertices,indices}){
   if(!(vertices instanceof Float32Array)||!(indices instanceof Uint32Array)||vertices.length<9||indices.length<3)throw Error('Invalid static obstacle mesh');
-  return this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setCollisionGroups(groups(1,2)).setFriction(.76));
+  const c=this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setCollisionGroups(groups(1,2)).setFriction(.76));this.obstacleMeshHandles.add(c.handle);return c;
  }
  removeGroundMesh(c){if(!this.groundHandles.has(c.handle)||c===this.ground)return false;this.groundHandles.delete(c.handle);this.world.removeCollider(c,true);return true}
+ removeObstacleMesh(c){if(!this.obstacleMeshHandles.has(c.handle))return false;this.obstacleMeshHandles.delete(c.handle);this.world.removeCollider(c,true);return true}
  syncTraffic(cars,center,heading){
   let ids=new Set();
   for(let v of cars){ids.add(v.id);let x=center(v.z)+v.x,z=-v.z,angle=Number.isFinite(v.parkYaw)?v.parkYaw:-heading(v.z)-Math.atan2(v.latVel||0,Math.max(v.speed,1)),height=v.incidentStatic?v.height:v.type===MARTA_BUS.type?MARTA_BUS.height:v.type==='defender'?playerCar('defender').height:v.type==='i3'?1.60:v.type==='ambulance'?2.431:v.type==='police'?1.639:v.type==='truck'?2.47:v.type==='hgv'?3.47:v.type==='prius'?1.525:v.type==='impala'?1.411:v.type==='armada'?1.855:v.type==='lincoln'?1.511:v.type==='suv'||v.type==='van'?1.5:1.3;let item=this.npcs.get(v.id);
