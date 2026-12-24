@@ -4,6 +4,7 @@ import {visualBuildings} from './atlanta-tile-store.js';
 import {buildRoadSurfaces} from './atlanta-road-network.js';
 import {roadMarkings} from './atlanta-road-markings.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
+import {roofProfile} from './atlanta-building-roof.js';
 import {createAtlantaLandmark,ATLANTA_LANDMARKS} from './atlanta-landmarks.js';
 import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {ribbon} from './atlanta-world-geometry.js';
@@ -29,8 +30,13 @@ function buildings(data,g,cx,cz){
  let landmarks=0;
  for(const b of visual){const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),landmark=createAtlantaLandmark(b,elev,{detail:distance<300?'near':'far'});
   if(landmark){g.add(landmark);landmarks++;continue;}
-  const base=elev(...p)??0,geo=new THREE.ExtrudeGeometry(shapeFor(b),{depth:s.height,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base,0);
-  if(!batches.has(s.wallColor))batches.set(s.wallColor,[]);batches.get(s.wallColor).push(geo);
+  const base=elev(...p)??0,roof=roofProfile(b,s),shape=shapeFor(b),geo=new THREE.ExtrudeGeometry(shape,{depth:roof.eave,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base,0);
+  const enqueue=(color,geometry)=>{if(!batches.has(color))batches.set(color,[]);batches.get(color).push(geometry)};
+  const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
+  enqueue(s.wallColor,geo);
+  if(roof.vertices.length){enqueue(s.roofColor,triangleGeo(roof.vertices));if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
+  else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+s.height+.015,0);enqueue(s.roofColor,face)}
+
   for(const w of facadeWindows(b,{distance,limit:450})){if(!windows.has(w.color))windows.set(w.color,[]);if(windows.get(w.color).length<10000)windows.get(w.color).push({...w,y:w.y+base})}
  }
  for(const [c,a] of batches){const geometry=mergeGeometries(a,false);if(geometry)g.add(new THREE.Mesh(geometry,mat(c)));a.forEach(x=>x.dispose())}
