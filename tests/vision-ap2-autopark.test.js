@@ -48,7 +48,7 @@ test('simulated perpendicular Autopark discovers an empty bay and backs into it 
  await initRigidPhysics();const c=new RigidCar({x:2.6,z:14,yaw:0,carId:'tesla'});
  try{
   const ego=createEgoMotionSensor();
-  const cars=[-20,-15,-10,-5,5,10,15,20].map((z,i)=>({id:i+1,type:'sedan',x:8,z,length:4.45,width:1.84,speed:0,parkYaw:Math.PI/2}));
+  const cars=[-18,-15,-12,-9,-6,-3,3,6,9,12,15,18].map((z,i)=>({id:i+1,type:'sedan',x:8,z,length:4.45,width:1.84,speed:0,parkYaw:Math.PI/2}));
   c.syncTraffic(cars,()=>0,()=>0);const ctl=createAutoparkController({side:1,kind:'perpendicular'});ctl.start();let report,contacts=0,trace=[];
   for(let i=0;i<60*90;i++){
    const v=c.pose(),time=i/60,packet=sampleUltrasonic(c.world,c.chassis,{time});

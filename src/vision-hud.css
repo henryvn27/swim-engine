@@ -647,3 +647,9 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
 .parking-space-marker text{font:700 22px Arial,sans-serif;fill:#eaf6ff}
 .vision-parking-overlay .parking-line-outline{stroke-width:6}
 .vision-parking-overlay .parking-line-measured{stroke-width:3.5}
+
+#vision-parking-plan-overlay .parking-space-area{fill:#369dff24;stroke:#8dccff;stroke-width:2;stroke-dasharray:5 5}
+#vision-parking-plan-overlay[data-parked=true] .parking-space-area{fill:none;stroke-opacity:.35}
+#vision-parking-plan-overlay[data-parked=true] .parking-space-marker{visibility:hidden}
+#vision-parking-plan-overlay[data-parked=true] .parking-space-highlight{stroke-opacity:.7}
+.parking-space-marker rect{fill:#4e5660;stroke:#8dcbff;stroke-width:2}

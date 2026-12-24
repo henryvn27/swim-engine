@@ -5,7 +5,7 @@ const RAD=Math.PI/180;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const median=a=>{const v=[...a].sort((x,y)=>x-y);return v[Math.floor(v.length/2)];};
 export function createParkingGapScanner({side=-1,kind='parallel'}={}){
- const selected=side<0?'left':'right',required=kind==='parallel'?7.5:5.0;
+ const selected=side<0?'left':'right',required=kind==='parallel'?7.5:3.5;
  let startHeading=null,lastHeading=0,x=0,z=0,lastPacket=-Infinity,gap=null,bins=new Map();
  function pose(){return{x,z,heading:lastHeading};}
  function update({packet,now,dt,speed,motionHeading,heading}={}){
@@ -83,8 +83,8 @@ export function createParkingCameraMap({side=-1,kind='parallel'}={}){
   const usable=bins.filter(b=>b.n>=3&&(b.views.size>=2||b.maxZ-b.minZ>.65)).sort((a,b)=>a.z-b.z),pairs=[];
   for(let i=0;i<usable.length;i++)for(let j=i+1;j<usable.length;j++){
    const l=usable[i],r=usable[j],width=r.z-l.z,centerZ=(l.z+r.z)/2,err=Math.abs(centerZ-gap.centerZ);
-   if(width<(kind==='parallel'?5.5:3.8)||width>(kind==='parallel'?8.2:6.2)||err>1.15||l.z<gap.rearEdge-.35||r.z>gap.frontEdge+.35)continue;
-   pairs.push({centerZ,width,left:l.z,right:r.z,observations:l.n+r.n,score:l.n+r.n-err*6-Math.abs(width-(kind==='parallel'?7:5))*3});
+   if(width<(kind==='parallel'?5.5:2.65)||width>(kind==='parallel'?8.2:3.55)||err>1.15||l.z<gap.rearEdge-.35||r.z>gap.frontEdge+.35)continue;
+   pairs.push({centerZ,width,left:l.z,right:r.z,observations:l.n+r.n,score:l.n+r.n-err*6-Math.abs(width-(kind==='parallel'?7:3))*3});
   }
   pairs.sort((a,b)=>b.score-a.score);
   return pairs[0]||null;

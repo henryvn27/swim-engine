@@ -1,3 +1,4 @@
+import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARALLEL_BAY_WIDTH} from './vision-ap2-parking-route.js';
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
 import {MARTA_BUS} from './marta-traffic.js';
@@ -654,7 +655,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
  // Visual-only, measured parking plan. Project the sensor-local
  // confirmed space relative to the displayed car pose; never feed display
  // coordinates back to parking perception or control.
- showParkingPlan(report,yaw=0){
+ showParkingPlan(report,yaw=0,kind='perpendicular'){
   const svg=document.querySelector('#vision-parking-plan-overlay');if(!svg)return;
   const plan=report?.plan,pose=report?.pose,active=['positioning','stopping','reverse turn','counterturn','perp align','settling','complete'].includes(report?.state);
   if(!active||!plan?.camera||!pose||this.sensorLab?.primaryView||this.sensorLab?.externalPrimaryTile){svg.setAttribute('hidden','');return;}
@@ -666,11 +667,18 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   // The two z-coordinates are camera-supported paint observations. Short
   // strokes around the measured lateral centre are indicators, not depth
   // measurements. P is placed on the fused estimated bay centre.
-  const x=plan.centerX,z=(plan.camera.left+plan.camera.right)/2,points=[project(x-1,plan.camera.left),project(x+1,plan.camera.left),project(x-1,plan.camera.right),project(x+1,plan.camera.right),project(x,z)];
+  const x=plan.centerX,z=(plan.camera.left+plan.camera.right)/2;
+  // Lateral depth is a display footprint estimate from ego vehicle dimensions,
+  // not a claimed sensor-measured boundary. Longitudinal edges use actual
+  // confirmed paint coordinates.
+  const halfX=(kind==='parallel'?this.heroSpec.width+.7:this.heroSpec.length+.85)/2;
+  const points=[project(x-halfX,plan.camera.left),project(x+halfX,plan.camera.left),project(x-halfX,plan.camera.right),project(x+halfX,plan.camera.right),project(x,z)];
   if(points.some(p=>!p)){svg.setAttribute('hidden','');return;}const [a,b,c,d,center]=points;
   svg.setAttribute('viewBox','0 0 '+layout.width+' '+layout.height);
   svg.style.clipPath='inset(0 0 '+Math.max(0,layout.height-Math.min(layout.viewportHeight,layout.strip.top-layout.full.top))+'px 0)';
   const path='M'+a.join(' ')+'L'+b.join(' ')+' M'+c.join(' ')+'L'+d.join(' ');
+  svg.querySelector('.parking-space-area').setAttribute('d','M'+a.join(' ')+'L'+b.join(' ')+'L'+d.join(' ')+'L'+c.join(' ')+'Z');
+  svg.dataset.parked=String(report.state==='complete');
   svg.querySelector('path.parking-space-outline').setAttribute('d',path);svg.querySelector('path.parking-space-highlight').setAttribute('d',path);
   svg.querySelector('.parking-space-marker').setAttribute('transform','translate('+center.join(' ')+')');
   svg.removeAttribute('hidden');
@@ -706,8 +714,8 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*11.44,uv.getY(i)*CHUNK*.44+a*.44);
    const slab=mesh(pavement,this.parkingSurface,0,0,-mid);slab.rotation.x=-Math.PI/2;g.add(slab);
    for(const x of [-13,13]){g.add(mesh(box(.24,.14,CHUNK),concrete,x,.07,-mid));g.add(mesh(box(2.0,.07,CHUNK),concrete,x+Math.sign(x)*1.2,.01,-mid));}
-   for(let z=Math.ceil((a-2.5)/5)*5+2.5;z<b;z+=5)g.add(mesh(box(5.7,.014,.055),stripe,8.1,.014,-z));
-   for(let z=Math.ceil((a-3.5)/7)*7+3.5;z<b;z+=7)g.add(mesh(box(2.9,.014,.055),stripe,-8.1,.014,-z));
+   for(let z=Math.ceil((a-PERPENDICULAR_BAY_WIDTH/2)/PERPENDICULAR_BAY_WIDTH)*PERPENDICULAR_BAY_WIDTH+PERPENDICULAR_BAY_WIDTH/2;z<b;z+=PERPENDICULAR_BAY_WIDTH)g.add(mesh(box(PERPENDICULAR_BAY_DEPTH,.014,.055),stripe,8.1,.014,-z));
+   for(let z=Math.ceil((a-PARALLEL_BAY_LENGTH/2)/PARALLEL_BAY_LENGTH)*PARALLEL_BAY_LENGTH+PARALLEL_BAY_LENGTH/2;z<b;z+=PARALLEL_BAY_LENGTH)g.add(mesh(box(PARALLEL_BAY_WIDTH,.014,.055),stripe,-8.1,.014,-z));
    for(const x of [-6.6,-9.6,5.2,11.0])g.add(mesh(box(.055,.014,CHUNK),stripe,x,.014,-mid));
    for(let z=a+10;z<b;z+=24){for(const side of [-1,1]){const x=side*12;g.add(mesh(box(.12,5.6,.12),railmat,x,2.8,-z));g.add(mesh(box(.50,.16,.22),lampMaterial,x,5.6,-z));}}
    // Landscape and low retail facades enclose the practice lot; no floating
