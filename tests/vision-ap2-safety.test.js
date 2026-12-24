@@ -32,3 +32,14 @@ test('rapidly widening measured offset warns before the marking exits the image'
  assert(s.update({evidence:{status:'unavailable'},speed:14,now:1.15,control}).departure);
  assert(!s.update({evidence:{status:'unavailable'},speed:14,now:1.5,control}).departure);
 });
+
+test('game AEB holds an existing intervention through a short observation gap but not indefinitely',()=>{
+ const s=createAP2Safety();
+ assert(s.update({association:tracked(1,15,-12),speed:20,now:1,control}).emergency);
+ assert(s.update({association:{status:'unresolved'},speed:15,now:1.30,control}).emergency);
+ assert(!s.update({association:{status:'unresolved'},speed:15,now:1.40,control}).emergency);
+ s.reset();
+ assert(!s.update({association:tracked(1,15,-12),speed:20,now:1.30,control}).emergency,'stale input must never initiate braking');
+ assert(s.update({association:tracked(2,15,-12),speed:20,now:2,control}).emergency);
+ assert(!s.update({association:{status:'clear',time:2.1},speed:15,now:2.1,control}).emergency,'fresh clear path ends intervention');
+});

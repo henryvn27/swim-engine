@@ -16,7 +16,11 @@ export function createAP2Safety(){
     confirmed=true;emergency=closing>3&&(timeToContact<1.8||demand>4.6)||braking&&closing>1.5&&rangeM<Math.max(15,speed*1.25);if(emergency)lastConfirmedRisk=association.time;
    }
   }
-  if(!confirmed&&braking&&speed>2.5&&now-lastConfirmedRisk<=.22)emergency=true;
+  // Maintain a previously confirmed intervention through one short missed
+  // simulated sensor cycle. This cannot initiate braking on stale evidence,
+  // and a fresh clear-path observation terminates the latch immediately.
+  const freshClear=association?.status==='clear'&&fresh(association.time);
+  if(!confirmed&&!freshClear&&braking&&speed>2.5&&now-lastConfirmedRisk<=.35)emergency=true;
   braking=emergency;
   const lane=evidence?.lane,offset=lane?.offsetNormalized,t=evidence?.sourceTime;
   if(evidence?.status==='visible'&&!lane?.partial&&lane?.confidence>=.35&&fresh(t)&&Number.isFinite(offset)){
