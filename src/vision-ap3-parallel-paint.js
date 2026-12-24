@@ -15,10 +15,11 @@ export function recoverParallelPaint(bundle,primary,prior){
  const main=bundle.frames?.find(f=>f.id==='front-main'),narrow=bundle.frames?.find(f=>f.id==='front-narrow');
  if(!main||!narrow||[main,narrow].some(f=>f.width!==320||f.height!==180||f.rgba?.length!==320*180*4))return null;
  const outer=primary.outer,n=pixelGround(outer.near,AP2_MAIN),f=pixelGround(outer.far,AP2_MAIN);
- if(!n||!f||n.z>10||f.z-n.z<15)return null;
+ if(!n||!f||n.z>10||f.z-n.z<10)return null;
  const slope=(f.x-n.x)/(f.z-n.z),line=z=>n.x+slope*(z-n.z),sign=Math.sign(at(prior.outer,110)-at(prior.inner,110));
  if(!sign||Math.abs(slope)>.25||outer.samples.length<15||outer.samples.some(p=>{const g=pixelGround(p,AP2_MAIN);return !g||Math.abs(g.x-line(g.z))>.15;}))return null;
  const hits=(raw,optics,maxDepth=f.z)=>pixelsByRow(raw,true,true).rows.flatMap(r=>r.hits).filter(p=>p.color==='white').map(p=>({p,g:pixelGround(p,optics)})).filter(v=>v.g&&v.g.z>=n.z-3&&v.g.z<=maxDepth).map(v=>({...v,w:sign*(line(v.g.z)-v.g.x)}));
+ if(f.z-n.z<15)return recoverObservedExtension(hits(main,AP2_MAIN,40),hits(narrow,AP2_NARROW,40),n,f,sign);
  const a=hits(main,AP2_MAIN),b=hits(narrow,AP2_NARROW),near=a.filter(v=>v.w>=3.35&&v.w<=4.2),far=b.filter(v=>v.g.z>=n.z&&v.w>=3.35&&v.w<=4.2),narrowOuter=b.filter(v=>v.g.z>=n.z&&Math.abs(v.w)<.15);
  if(near.length<12||far.length<7||narrowOuter.length<12||Math.max(...narrowOuter.map(v=>v.g.z))-Math.min(...narrowOuter.map(v=>v.g.z))<8)return null;
  // Association uses measured widths, not an assumed lane-center position.
@@ -57,4 +58,40 @@ export function recoverParallelPaint(bundle,primary,prior){
  const result={available:true,confidence,inner:i,outer:o,sensorId:'front-narrow',sourceSamples:{inner:bi.map(v=>v.p),outer:bo.map(v=>v.p)},mainSamples:{inner:ai.map(v=>v.p),outer:ao.map(v=>v.p)}};
  const width=measuredLaneWidth(result),pose=measuredLanePose(result),old=measuredLanePose(prior);
  return width&&Math.min(width.near,width.far)>=3.45&&Math.max(width.near,width.far)<=4.2&&Math.abs(width.near-width.far)<=.25&&pose&&old&&Math.abs(pose.offset-old.offset)<=.5&&Math.abs(pose.heading-old.heading)<=.10?result:null;
+}
+
+
+// Current outside paint may be clipped to 10–15m by the tracking window,
+// even though both native cameras actually observe farther paint. Refit
+// both physical stripes over their observed depth only; reject competing
+// bright traces rather than extend a prior or use a guessed inner lane.
+function recoverObservedExtension(main,narrow,near,far,sign){
+ const depth=v=>v.map(p=>p.g.z),min=v=>Math.min(...depth(v)),max=v=>Math.max(...depth(v)),span=v=>max(v)-min(v);
+ const overlap=(a,b)=>Math.min(max(a),max(b))-Math.max(min(a),min(b));
+ const outer=points=>points.filter(p=>Math.abs(p.w)<=.12),inner=points=>points.filter(p=>p.w>=3.35&&p.w<=4.2);
+ const mo=outer(main),no=outer(narrow),mi=inner(main),ni=inner(narrow);
+ if(mo.length<18||no.length<18||mi.length<14||ni.length<14||overlap(mo,no)<8||overlap(mi,ni)<8||
+    max(mo)<far.z+5||max(no)<far.z+5||[mo,no,mi,ni].some(v=>span(v)<10))return null;
+ const line=points=>{
+  const z=points.reduce((s,v)=>s+v.g.z,0)/points.length,x=points.reduce((s,v)=>s+v.g.x,0)/points.length;
+  const den=points.reduce((s,v)=>s+(v.g.z-z)**2,0);if(!den)return null;
+  const slope=points.reduce((s,v)=>s+(v.g.z-z)*(v.g.x-x),0)/den,at=d=>x+slope*(d-z),error=Math.max(...points.map(p=>Math.abs(p.g.x-at(p.g.z))));
+  return Math.abs(slope)<=.25&&error<=.12?{slope,at,error}:null;
+ };
+ const paired=(a,b)=>{
+  const x=line(a),y=line(b);if(!x||!y||Math.abs(x.slope-y.slope)>.025)return null;
+  const lo=Math.max(min(a),min(b)),hi=Math.min(max(a),max(b));
+  if([lo,hi].some(z=>Math.abs(x.at(z)-y.at(z))>.12))return null;
+  const all=[...a,...b],l=line(all);if(!l)return null;
+  const z0=min(all),z1=max(all),marking={near:groundPixel({x:l.at(z0),z:z0},AP2_MAIN),far:groundPixel({x:l.at(z1),z:z1},AP2_MAIN),samples:all.map(p=>groundPixel(p.g,AP2_MAIN)).filter(p=>p&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180).sort((a,b)=>a.y-b.y)};
+  return marking.near&&marking.far&&marking.samples.length>=20?{l,marking,z0,z1}:null;
+ };
+ const o=paired(mo,no),i=paired(mi,ni);if(!o||!i||Math.abs(o.l.slope-i.l.slope)>.025||[near,far].some(p=>Math.abs(p.x-o.l.at(p.z))>.10))return null;
+ const sharedNear=Math.max(o.z0,i.z0),sharedFar=Math.min(o.z1,i.z1);
+ if(sharedFar-sharedNear<10)return null;
+ const w=[sharedNear,sharedFar].map(z=>sign*(o.l.at(z)-i.l.at(z)));
+ if(w.some(v=>v<3.45||v>4.2)||Math.abs(w[0]-w[1])>.25)return null;
+ const target={available:true,confidence:Math.min(.85,1-Math.max(o.l.error,i.l.error)/.5),outer:o.marking,inner:i.marking,sensorId:'front-narrow',nativeExtended:true,mainSamples:{inner:mi.map(p=>p.p),outer:mo.map(p=>p.p)},sourceSamples:{inner:ni.map(p=>p.p),outer:no.map(p=>p.p)}};
+ const width=measuredLaneWidth(target),pose=measuredLanePose(target);
+ return width&&pose&&Math.min(width.near,width.far)>=3.45&&Math.max(width.near,width.far)<=4.2&&Math.abs(width.near-width.far)<=.25?target:null;
 }

@@ -34,22 +34,41 @@ function nativeCrossingPair(raw,optics,id,prior,main){
  const result=compactGroundLane(target),old=measuredLanePose(prior);
  return result&&old&&Math.abs(result.pose.offset-old.offset)<=.5&&Math.abs(result.pose.heading-old.heading)<=.10?target:null;
 }
+// An inferred/short inner stripe cannot supply a reliable heading prior.
+// In that case only, compare the actual prior outside paint with the
+// independently reconstructed outside lane on overlapping measured depth.
+function recoveredAgrees(recovered,prior){
+ const old=measuredLanePose(prior),pose=measuredLanePose(recovered);
+ if(!old||!pose||Math.abs(pose.offset-old.offset)>.5)return false;
+ if(Math.abs(pose.heading-old.heading)<=.10)return true;
+ if(!recovered?.nativeExtended||!prior?.partial&&measuredLaneWidth(prior))return false;
+ const fit=line=>{
+  if(!Array.isArray(line?.samples)||line.samples.length<15)return null;
+  const a=pixelGround(line.near,AP2_MAIN),b=pixelGround(line.far,AP2_MAIN);
+  if(!a||!b||b.z-a.z<8)return null;
+  const slope=(b.x-a.x)/(b.z-a.z),at=z=>a.x+slope*(z-a.z);
+  return {a,b,slope,at};
+ };
+ const a=fit(prior.outer),b=fit(recovered.outer);if(!a||!b||Math.abs(a.slope-b.slope)>.025)return false;
+ const lo=Math.max(a.a.z,b.a.z),hi=Math.min(a.b.z,b.b.z);
+ return hi-lo>=8&&[lo,hi].every(z=>Math.abs(a.at(z)-b.at(z))<=.22);
+}
 export function createAP3TargetTracker(){
  const cameras=[['front-wide',AP2_WIDE],['front-narrow',AP2_NARROW]].map(([id,optics])=>({id,optics,rectify:createWideRectifier(AP2_MAIN,optics)}));
  return ({bundle,primary,prior,lastFullTime,now})=>{
   const invalidPose=!!primary?.available&&!measuredLanePose(primary);
   if(primary?.available&&!primary.partial&&!invalidPose){
-   const w=measuredLaneWidth(primary),suspect=w&&(Math.min(w.near,w.far)<3.30||Math.abs(w.near-w.far)>.38);
+   const w=measuredLaneWidth(primary),n=pixelGround(primary.outer.near,AP2_MAIN),f=pixelGround(primary.outer.far,AP2_MAIN),shortUnmeasured=!w&&n&&f&&f.z-n.z>=10&&f.z-n.z<15,suspect=shortUnmeasured||w&&(Math.min(w.near,w.far)<3.30||Math.abs(w.near-w.far)>.38);
    if(suspect&&bundle&&Number.isFinite(bundle.time)&&Number.isFinite(now)&&now>=bundle.time&&now-bundle.time<=.25&&Number.isFinite(lastFullTime)&&bundle.time>=lastFullTime&&bundle.time-lastFullTime<=.75){
-    const old=measuredLanePose(prior),recovered=recoverParallelPaint(bundle,primary,prior),pose=measuredLanePose(recovered);
-    if(old&&pose&&Math.abs(pose.offset-old.offset)<=.5&&Math.abs(pose.heading-old.heading)<=.10)return recovered;
+    const recovered=recoverParallelPaint(bundle,primary,prior);
+    if(recoveredAgrees(recovered,prior))return recovered;
    }
    return primary;
   }
   if(!bundle||!Number.isFinite(now)||!Number.isFinite(bundle.time)||now-bundle.time<0||now-bundle.time>.25||!Number.isFinite(lastFullTime)||bundle.time-lastFullTime<0||bundle.time-lastFullTime>.75)return primary;
   const old=measuredLanePose(prior);if(!old)return primary;
   if(invalidPose&&!primary.partial&&compactGroundLane(primary))return {...primary,compactOverlap:true};
-  if(primary?.partial==='inner'){const recovered=recoverParallelPaint(bundle,primary,prior),pose=measuredLanePose(recovered);if(pose&&Math.abs(pose.offset-old.offset)<=.5&&Math.abs(pose.heading-old.heading)<=.10)return recovered;}
+  if(primary?.partial==='inner'){const recovered=recoverParallelPaint(bundle,primary,prior);if(recoveredAgrees(recovered,prior))return recovered;}
   const alternatives=[];
   for(const {id,optics,rectify} of bundle.time-lastFullTime<=.5?cameras:[]){
    const raw=bundle.frames?.find(f=>f.id===id),frame=rectify(raw);if(!frame)continue;
