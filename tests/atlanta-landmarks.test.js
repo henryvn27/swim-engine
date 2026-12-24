@@ -120,3 +120,22 @@ test('third cohort photographed west/north main entry and historic/modern facade
  assert.equal(ray('177021936',[-8.3,5,-100],[0,0,1]),0x889095);
  assert.equal(ray('177021936',[-6.4,3.0,-100],[0,0,1]),0x4d6066,'modern gray-blue cladding is exposed between louver bands');
 });
+
+test('north and Cherry Street photos produce exposed entry/facade surfaces and separate measured roof masses',()=>{
+ const ray=(id,p,d,answer='color')=>{
+  const m=createAtlantaLandmark(buildings.get(id),()=>0,{detail:'near'});
+  m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
+  const h=new THREE.Raycaster(new THREE.Vector3(...p),new THREE.Vector3(...d)).intersectObject(m,true)[0];
+  return answer==='y'?h?.point.y:h?.object.material.color.getHex();
+ };
+ assert.equal(ray('42830677',[-100,2.1,.35],[1,0,0]),0x506364);
+ assert.equal(ray('42830677',[-100,6.8,10.7],[1,0,0]),0x506364);
+ assert.equal(ray('179212361',[4.9,1.9,100],[0,0,-1]),0x4e666b);
+ assert.equal(ray('179212361',[8,6,100],[0,0,-1]),0x506364);
+ assert.equal(ray('179212361',[-8,5.1,100],[0,0,-1]),0x4e666b);
+ assert.equal(ray('42831047',[100,3.2,32.9],[-1,0,0]),0x506364);
+ assert.equal(ray('42831047',[100,5.1,-27.65],[-1,0,0]),0x506364);
+ assert.equal(ray('42831050',[100,2.1,17.5],[-1,0,0]),0x506364);
+ for(const [x,z,h] of [[-13.82,0,8.14],[9.79,0,16.3],[0,32.82,19.8]])assert(Math.abs(ray('42831047',[x,100,z],[0,-1,0],'y')-h)<.03);
+ for(const [x,z,h] of [[-6.6,-.95,11.74],[10.45,-1,15.82]])assert(Math.abs(ray('179212361',[x,100,z],[0,-1,0],'y')-h)<.03);
+});

@@ -12,6 +12,11 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
+ '42830677':{name:'David M. Smith Building',height:16.34,model:'dmSmith',heightSource:'USGS lidar ridge 314.18m, edge ornament max314.80m; west entrance ground298.46m'},
+ '42706681':{name:'OIT Engineering Building',height:6.91,model:'oitEngineering',heightSource:'USGS lidar hipped roof max296.59m, northern near-ground289.68m; facade unresolved'},
+ '179212361':{name:'Daniel Environmental Engineering Laboratory',height:15.82,model:'danielLab',heightSource:'USGS lidar historic roof max302.67m, south entrance ground286.85m; original modern flat roof plateau298.6m'},
+ '42831047':{name:'John Saylor Coon Building',height:19.8,model:'coonBuilding',heightSource:'USGS lidar south original roof316.65m, east long wing313.15m, west wing304.99m; center ground296.85m'},
+ '42831050':{name:'Engineering Science and Mechanics Building',height:17.045,model:'engineeringMechanics',heightSource:'USGS lidar max316.67m, flat core314.4m, east approach299.625m'},
  '42706711':{name:'Bill Moore Student Success Center',height:16.02,model:'studentSuccess',heightSource:'USGS lidar plateau 310.26m and max 313.22m; measured west entrance 297.21m'},
  '177021936':{name:'William Henry Emerson Building',height:18.34,model:'emerson',heightSource:'USGS classified roof max 310.22m, measured north approach 291.88m'},
  '269885907':{name:'Unverified mapped utility pad (identity uncertain)',height:.22,model:'unresolvedUtilityPad',heightSource:'2018-19 lidar zero class6; ground returns ~297.7m; 2024 aerial dark surface, not verified raised building'},
@@ -936,7 +941,142 @@ function utilityCoolingExterior(m,f){
  if(m.near)for(let j=0;j<9;j++)m.box(-12+j*3.0,.65,f.d*.5+.06,2.45,1.15,.08,0x666e6b);
 }
 
-const models={studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// North/Cherry Street cohort. Model heights are calibrated to current public
+// roof imagery, 2018-19 USGS class6/ground returns and actual OSM coordinates.
+function dmSmith(m,f){
+ const r=f.ring,brick=0x935b47,stone=0xc8bca7,roof=0x747871,glass=0x435d65;
+ // Lower courtyard roof plateau measured ~308.32; perimeter hip ridges
+ // ~314.1m. Separately model four exterior wings, not a uniform block.
+ m.prism(r,0,9.86,brick);m.prism(rectangle(15.9,16.7,1.5,0),9.86,.12,0xa49f91);
+ const west=rectangle(9.55,27.9,-10.58,0),north=rectangle(28.9,8.20,.75,-13.02),south=rectangle(28.9,8.20,.75,13.02);
+ for(const rr of [west,north,south])m.prism(rr,9.86,2.74,brick);
+ hillHip(m,-10.55,0,9.65,28.05,12.63,3.04,roof);
+ hillHip(m,.75,-13.02,28.9,8.2,12.63,3.07,roof);hillHip(m,.75,13.02,28.9,8.2,12.63,3.07,roof);
+ band(m,r,.72,stone,.22);band(m,r,3.0,stone,.16);
+ // Collegiate Gothic stone corner quoins and paired vertically detailed sash.
+ edges(r,(a,b,len,n)=>{if(len<2.0)return;const rot=Math.atan2(n[0],n[1]),ncol=Math.max(1,Math.floor(len/(m.near?3.9:6.7)));
+ for(let i=0;i<ncol;i++){const t=(i+.5)/ncol,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+  if(n[0]<-.9&&Math.abs(z)<2.8)continue;
+  if(n[0]<-.9&&Math.abs(Math.abs(z)-10.15)<2.5)continue;
+  for(let j=0;j<4;j++){let yy=j===0?.44:3.25+(j-1)*3.12;hillWindow(m,x+n[0]*.08,z+n[1]*.08,yy,Math.min(1.65,len/ncol*.57),j===0?1.70:2.35,rot,false,stone);}
+ }
+ for(const p of [a]){m.box(p[0]+n[0]*.09,.6,p[1]+n[1]*.09,.40,12.0,.40,stone,rot);
+ if(m.near)for(let y=.90;y<12.2;y+=.48)m.box(p[0]+n[0]*.12,y,p[1]+n[1]*.12,.63,.14,.48,stone,rot);}
+ });
+ // Two full-height stone-framed, faceted projecting bay windows visible
+ // in current restoration photos on the Cherry Street (west) elevation.
+ const wx=-15.52;
+ for(let z of [-10.25,10.25]){
+  m.box(wx-.18,2.47,z,.43,9.73,3.75,stone);
+  m.box(wx-.44,3.03,z,.29,8.56,2.82,brick);
+  for(let j=0;j<3;j++){let y=3.20+j*2.94;for(let dz of [-.67,.67])hillWindow(m,wx-.65,z+dz,y,1.13,2.15,-Math.PI/2,false,stone);}
+  for(let y of [2.49,5.77,8.70,11.62])m.box(wx-.54,y,z,.55,.20,3.45,stone);
+  m.box(wx-.45,12.22,z,.40,.36,3.86,stone);
+  const a=[wx-.02,12.58,z-2.24],b=[wx-.02,12.58,z+2.24],c=[wx-.02,15.70,z];m.faces([a,b,c],brick);for(const [u,v] of [[a,c],[b,c]])m.beam(u,v,.18,stone);
+  m.cylinder(wx-.04,15.70,z,.05,.20,.64,stone,8);
+ }
+ // Recessed central Gothic public entrance with pale carved surround.
+ m.box(wx-.05,.36,0,.15,4.60,3.45,stone);
+ hillWindow(m,wx-.20,0,.41,2.28,3.83,-Math.PI/2,true,stone);
+ for(let s of [-1,1])m.box(wx-.30,.48,s*1.51,.26,4.05,.40,stone);
+ m.faces([[wx-.25,4.18,-2.02],[wx-.25,4.18,2.02],[wx-.25,5.40,0]],stone);
+ if(m.near){for(let j=0;j<6;j++)m.box(wx-.42,0,.0,.36+(5-j)*.22,(j+1)*.10,3.18,stone);hillMortar(m,r,.15,9.7,0xb38d77,.17);
+ for(let j=0;j<3;j++)m.box(2.0,9.98,-5+j*5,2.10,.41,2.50,0x81817b);
+ }else m.box(2.0,9.98,0,2.10,.41,2.50,0x81817b);
+}
+function oitEngineering(m,f){
+ const r=f.ring,stone=0xb9ad9c,wall=0x927563,roof=0x777b73;
+ // Public campus inventory identifies the small 1927 building and area.
+ // Current aerial and class6 measurements confirm a simple hipped roof;
+ // detailed street façade is not evidenced, so retain neutral restrained
+ // exterior openings rather than asserting a reconstructed exact façade.
+ m.prism(r,0,4.17,wall);band(m,r,.25,stone,.12);band(m,r,4.15,stone,.18);
+ hillHip(m,0,0,f.w,f.d,4.25,2.66,roof);
+ for(let side of [-1,1])for(let x of [-8.7,-4.4,0,4.4,8.7]){if(!m.near&&Math.abs(x)>5)continue;hillWindow(m,x,side*(f.d/2+.045),.8,1.35,2.10,side>0?0:Math.PI,false,stone);}
+ if(m.near)hillMortar(m,r,.2,4.05,0xb09884,.19);
+}
+function danielLab(m,f){
+ const r=f.ring,brick=0x985d4b,stone=0xc8c1b3,roof=0x777b76,glass=0x4e666b;
+ // Historic three-storey east wing with steep slate gables; west addition
+ // has flat roof and glass/stone exterior documented in 2019/2024 photos.
+ m.prism(r,0,11.48,brick);
+ m.prism(rectangle(17.95,19.5,-6.6,-.95),11.48,.26,0xcbcac0);
+ const east=rectangle(10.2,19.5,10.45,-1.0);m.prism(east,11.48,.28,brick);
+ // Roof ridge is north-south, with photographed south gable and paired
+ // dark rectangular rooftop elements, not invented internal equipment.
+ const w=10.3,d=19.5,xx=10.45,zz=-1.0,y=11.76,h=4.06;
+ const p=rectangle(w,d,xx,zz).map(([x,z])=>[x,y,z]),a=[xx,y+h,zz-d/2],b=[xx,y+h,zz+d/2];
+ m.faces([p[0],p[3],b,p[0],b,a,p[1],a,b,p[1],b,p[2]],roof);m.faces([p[0],p[1],a,p[3],b,p[2]],brick);
+ for(let k of [[p[0],a],[p[1],a],[p[2],b],[p[3],b]])m.beam(k[0],k[1],.20,stone);
+ hillMasonry(m,r,.75,11.15,{front:(a,b,n)=>n[1]>.85,levels:3,step:3.45});
+ const z=8.90;for(let j=0;j<3;j++)for(let x of [-12.1,-8.3,-4.5,7.4,11.3])hillWindow(m,x,z+.06,.80+j*3.42,1.65,2.50,0,false,stone);
+ // Modern west addition on south exterior: narrow stone transition tower,
+ // white horizontal fascia and continuous dark glazed bays.
+ m.box(-8.5,0,8.80,13.5,10.7,.22,stone);
+ for(let j=0;j<3;j++){m.box(-8.5,.87+j*3.17,8.97,12.76,2.12,.14,glass);for(let k=0;k<(m.near?9:4);k++)m.box(-14.6+k*12.2/(m.near?8:3),.87+j*3.17,9.09,.08,2.12,.05,stone);}
+ m.box(-1.30,.10,8.8,2.0,11.64,.27,stone);
+ for(let j=0;j<3;j++)m.box(-.95,3.03+j*3.2,9.00,1.24,.07,.09,0x777c78);
+ m.box(4.8,.10,11.20,2.60,2.75,.14,glass);m.box(4.8,2.86,11.26,3.2,.25,.78,roof);
+ // Public roof photograph shows six low raised shapes on modern flat roof.
+ // Keep static simplified silhouettes and no inferred functional internals.
+ for(let j=0;j<(m.near?6:3);j++)m.box(-10.9+(j%3)*4.25,11.74,-5.5+Math.floor(j/3)*6.0,1.70,.70,2.85,0x949995);
+ for(let z0 of [-3.2,2.6])m.box(6.85,13.28,z0,1.30,1.80,2.13,0x747d79);
+ if(m.near)hillMortar(m,r,.18,11.35,0xb58d78,.17);
+}
+function coonBuilding(m,f){
+ const r=f.ring,brick=0x985c47,stone=0xc3b49e,roof=0x777970;
+ // Independently measured three-part building (NPS historic description):
+ // original south 3-storey block, long 14-bay east shop wing, low west wing.
+ // Local base is actual center DEM 296.85m; east street sits ~2.27m higher.
+ m.prism(r,0,6.0,brick);
+ const original=rectangle(41.56,14.0,0,32.82),east=rectangle(13.51,65.62,9.79,-7.0),west=rectangle(13.32,53.01,-13.82,-.95);
+ m.prism(original,6.0,10.23,brick);m.prism(east,6.0,7.15,brick);
+ hillHip(m,0,32.82,41.56,14.0,16.25,3.55,roof);
+ hillHip(m,9.79,-7.0,13.52,65.62,13.15,3.15,roof);
+ hillHip(m,-13.82,-.95,13.32,53.01,6.03,2.11,roof);
+ // East long shop facade with the documented fourteen tall, paired
+ // multi-pane window bays, two floors above the elevated Cherry frontage.
+ for(let i=0;i<14;i++){const z=-37.15+i*4.65;
+ for(let j=0;j<2;j++){const y=3.05+j*4.38;hillWindow(m,16.69,z,y,2.93,3.18,Math.PI/2,false,stone);
+ if(m.near){for(let k=-2;k<=2;k++)m.box(16.80,y,z+k*.48,.035,3.15,.035,stone);for(let k=1;k<=4;k++)m.box(16.81,y+k*.63,z,.04,.04,2.86,stone);}}
+ m.box(16.68,2.35,z+2.04,.22,10.44,.35,brick);
+ }
+ m.box(16.73,12.96,-7.0,.32,.22,65.6,stone);
+ // Tall original block above the corner at Ferst, north/east image
+ // contains a rounded doorway and narrow divided rectangular windows.
+ for(let direction of [-1,1])for(let i=0;i<11;i++){let x=(i-5)*3.48;
+ for(let j=0;j<3;j++){if(j===0&&Math.abs(x)<1.5)continue;hillWindow(m,x,32.82+direction*7.07,3.15+j*3.92,1.62,2.90,direction>0?0:Math.PI,false,stone);}}
+ for(let direction of [-1,1])for(let z of [28.1,32.75,37.4])for(let j=0;j<3;j++){if(direction===1&&j===0&&Math.abs(z-32.75)<1)continue;hillWindow(m,direction*20.89,z,3.15+j*3.92,1.58,2.90,direction*Math.PI/2,false,stone);}
+ hillWindow(m,20.96,32.75,2.31,2.40,3.55,Math.PI/2,true,stone);
+ for(let side of [-1,1])m.box(side*20.95,15.94,32.82,.25,.24,14.03,stone);
+ if(m.near)hillMortar(m,r,.2,6.0,0xb48d75,.20);
+ // Lower western wing is deliberately kept at measured roof level (not
+ // scaled to the original block), simple brick openings face courtyard.
+ for(let i=0;i<9;i++)for(let side of [-1,1])for(let y of [.45,3.2])hillWindow(m,-13.82+side*6.69,-24.4+i*5.75,y,1.55,2.04,side*Math.PI/2,false,stone);
+}
+function engineeringMechanics(m,f){
+ const r=f.ring,brick=0x9d5f4d,stone=0xc6b8a1,roof=0xc7c8be;
+ // Long Academic Gothic block: 2024 aerial shows broad pale flat core
+ // with slate gabled end forms; measured roof plateau and max separated.
+ m.prism(r,0,14.62,brick);m.prism(r,14.62,.20,roof);
+ const z0=-f.d/2+.08,z1=f.d/2-.08;
+ for(const z of [z0,z1]){const a=[-9.03,14.66,z],b=[11.85,14.66,z],c=[1.75,17.045,z];m.faces([a,b,c],brick);m.beam(a,c,.19,stone);m.beam(b,c,.19,stone);}
+ band(m,r,2.76,stone,.22);band(m,r,14.43,stone,.31);
+ // Tall divided sash panels grouped vertically between brick piers, as
+ // photographed along Cherry Street; lower basement band distinct.
+ for(let i=0;i<7;i++){const z=-13.0+i*4.70;if(z>18.5)continue;
+ for(let j=0;j<2;j++){let y=3.2+j*4.66;hillWindow(m,12.30,z,y,3.03,3.87,Math.PI/2,false,stone);
+ if(m.near){for(let k=-2;k<=2;k++)m.box(12.43,y,z+k*.50,.06,3.82,.045,stone);for(let h=1;h<5;h++)m.box(12.43,y+h*.75,z,.05,.045,2.96,stone);}}
+ m.box(12.33,2.78,z+2.13,.24,11.24,.45,brick);}
+ for(let i=0;i<7;i++){const z=-11.6+i*4.65;hillWindow(m,12.2,z,.55,1.85,1.48,Math.PI/2,false,stone);}
+ // Recessed pale entrance surround, actual exterior photo at gable end.
+ m.box(12.27,.10,17.20,.25,4.22,3.48,stone);hillWindow(m,12.44,17.20,.18,2.50,3.56,Math.PI/2,true,stone);
+ hillMasonry(m,r,.65,14.10,{levels:3,step:3.55,front:(a,b,n)=>n[0]>.95&&a[0]>11&&b[0]>11});
+ if(m.near){hillMortar(m,r,.15,14.35,0xb88d76,.19);
+ for(let j=0;j<5;j++)m.box(0.9,14.82,-13.5+j*6.4,1.2,.32,1.8,0x90958f);}
+}
+
+const models={dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

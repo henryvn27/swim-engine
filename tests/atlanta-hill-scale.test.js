@@ -29,13 +29,13 @@ test('historic Hill dimensions use actual georeferenced metre scale, not normali
  assert(Math.abs(area-historicalFloorArea)<75,'T-shaped Lyman modern polygon consistent with historic 5600ft² floor');
 });
 test('actual public terrain yields approach-base deviations that would obscure or float modeled entrances',()=>{
- for(const [id,expected] of Object.entries({'42706705':-.721,'42706710':.146,'42706702':1.149,'42706703':1.710,'42830543':-.106,'42830610':-.223,'42830641':.137,'42706711':.722,'177021936':-1.799})){
+ for(const [id,expected] of Object.entries({'42706705':-.721,'42706710':.146,'42706702':1.149,'42706703':1.710,'42830543':-.106,'42830610':-.223,'42830641':.137,'42706711':.722,'177021936':-1.799,'42830677':.358,'179212361':.519,'42831050':.309})){
   const f=landmarkFrame(b.get(id).ring),base=hillApproachBase(id,f,elev);
   assert(Math.abs(base-elev(f.x,f.z)-expected)<.016,id);
   assert.equal(hillApproachBase(id,f,()=>null),null,'missing terrain fails to shared base fallback');
  }
  assert.equal(hillApproachBase('unknown',{x:0,z:0,angle:0},elev),null);
- assert.equal(Object.keys(HILL_APPROACH_POINTS).length,9);
+ assert.equal(Object.keys(HILL_APPROACH_POINTS).length,12);
 });
 
 test('measured public Holland stack is separate, correctly anchored and approximately fifty metres tall',()=>{
@@ -78,4 +78,16 @@ test('next four Hill footprints have measured dimensions or explicit unresolved 
  assert(evidence.results['269885907'].interiorClassCounts['2']>90);
  assert(evidence.results['42706711'].approachGround['1.8'].count>=20);
  assert(evidence.results['177021936'].approachGround['1.8'].count>=15);
+});
+
+test('north and west measured lidar cohorts fit original meter-scale mesh heights',()=>{
+ const n=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-hill-north-metrics.json',import.meta.url)));
+ const w=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-hill-west-metrics.json',import.meta.url)));
+ assert.equal(n.pointCount,242591);assert.equal(w.pointCount,48778);assert(w.downloadedBytes<20_000_000);
+ for(const [id,h] of Object.entries({'42830677':16.34,'42706681':6.91,'179212361':15.82,'42831047':19.8,'42831050':17.045})){
+  const m=createAtlantaLandmark(b.get(id),()=>0,{detail:'near'}),box=new THREE.Box3().setFromObject(m,true);
+  assert.equal(ATLANTA_LANDMARKS[id].height,h);assert(Math.abs(box.max.y-h)<.2,id);
+ }
+ assert(w.results['42831047'].roofSubregions.southOriginal.p50p90p95p99max.at(-1)>316);
+ assert(w.results['42831047'].roofSubregions.westWing.p50p90p95p99max.at(-1)<305.1);
 });
