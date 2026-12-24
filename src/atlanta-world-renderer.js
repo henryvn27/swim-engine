@@ -52,7 +52,7 @@ function* buildingWork(data,g,cx,cz){
  let landmarks=0,workCount=0;yield;
  for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,landmarkElev=HILL_APPROACH_POINTS[String(b.id)]&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:distance<300?'near':'far'});
   if(landmark){
-   if(!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,actualGround??elev,actualGround?0:.85);if(v.length)g.add(triangles(v,'#918b83'));}
+   if(!landmark.userData.openStructure&&!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,actualGround??elev,actualGround?0:.85);if(v.length)g.add(triangles(v,'#918b83'));}
    g.add(landmark);landmarks++;continue;
   }
   const heights=b.ring.map(v=>elev(...v)??0).sort((a,b)=>a-b),base=heights[Math.floor(heights.length/2)],roof=roofProfile(b,s),shape=shapeFor(b),isRoof=['roof','carport','canopy'].includes(b.tags['building:part']??b.tags.building),rawMin=parseFloat(b.tags.min_height),hasTallRoof=isRoof&&(Number(b.tags['building:levels'])>2||Number(b.tags.height)>7||Number.isFinite(rawMin)&&rawMin>6),openRoof=isRoof&&!hasTallRoof,roofTop=openRoof?Math.min(5,Number.isFinite(parseFloat(b.tags.height))?Math.max(2.8,parseFloat(b.tags.height)):3.8):roof.eave,minHeight=Math.max(0,Math.min(roofTop-.2,openRoof?roofTop-.3:Number.isFinite(rawMin)?rawMin:0)),geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.2,roofTop-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
