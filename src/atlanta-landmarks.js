@@ -865,15 +865,16 @@ function fox(m,f){
  const r=f.ring,sand=0xbc9c72,cream=0xd6bc90,dark=0x8b7359,glass=0x354344,roof=0x77746c;
  // Exact mapped outline, lower Peachtree retail frontage and distinct tall
  // west auditorium mass from 2024 overhead and classified public roof returns.
- m.prism(r,0,8.9,sand);m.prism(r,8.9,.16,roof);
+ const baseRing=campusClipX(r,-60,52.8); // The mapped east tip includes the projecting public canopy.
+ m.prism(baseRing,0,8.9,sand);m.prism(baseRing,8.9,.16,roof);
  const west=campusClipX(r,-60,-13),mid=campusClipX(r,-13,20),east=campusClipX(r,20,46);
  const ribbon=(ring,y)=>edges(ring,(a,b,len,n)=>{const v=(p,h)=>[p[0]+n[0]*.035,h,p[1]+n[1]*.035];m.faces([v(a,y),v(b,y),v(b,y+.15),v(a,y),v(b,y+.15),v(a,y+.15)],cream);});
  const westMain=campusClipZ(west,-29,28),midMain=campusClipZ(mid,-32,14);
  m.prism(westMain,9.06,17.0,sand);m.prism(westMain,26.06,.24,roof);
  m.prism(midMain,9.06,13.05,sand);m.prism(midMain,22.11,.2,0xb9b5a8);
  m.prism(east,9.06,9.35,sand);m.prism(east,18.41,.18,0xaeab9c);
- for(const [ring,h] of [[r,8.9],[westMain,26.06],[midMain,22.11],[east,18.41]]){
-  for(let y=ring===r?1.1:10.1;y<h-.35;y+=m.near?1.15:2.3)ribbon(ring,y);
+ for(const [ring,h] of [[baseRing,8.9],[westMain,26.06],[midMain,22.11],[east,18.41]]){
+  for(let y=ring===baseRing?1.1:10.1;y<h-.35;y+=m.near?1.15:2.3)ribbon(ring,y);
   band(m,ring,h-.20,dark,.28);
  }
  // South/Ponce face: broad striped masonry, original arched ornaments;
@@ -897,7 +898,7 @@ function fox(m,f){
   m.cylinder(x,top-1.1,z,.10,radius*.67,1.1,cream,12);
  };
  minaret(-52.3,26.5,35.8,1.8);
- minaret(50.8,-9.5,20.6,1.45);minaret(50.8,2.7,20.6,1.45);
+ minaret(50.8,-5.9,20.6,1.45);minaret(50.8,5.3,20.6,1.45);
  // Public street-facing storefront rhythm; ornamental arches on south.
  edges(r,(a,b,len,n)=>{
   if(len<5||!(n[1]>.7||n[0]>.75))return;
@@ -911,12 +912,26 @@ function fox(m,f){
  // The actual sign projects from the EAST, perpendicular to Peachtree,
  // with separate outward lettering for both traffic directions.
  const sx=54.05,sz=-5.9,red=0xa92831,trim=0xbfae73,light=0xf6e8af;
- m.box(sx,5.6,sz,4.4,.52,10.7,red);m.box(sx,6.12,sz,4.45,.62,10.65,trim);
- m.box(sx,6.2,sz,4.3,.54,10.45,glass);
- m.box(sx,8.1,sz,3.6,12.0,.54,red);
- m.box(sx,8.1,sz,3.9,.32,.68,trim);m.box(sx,19.8,sz,3.9,.32,.68,trim);
- for(const dx of [-1.87,1.87])m.box(sx+dx,8.42,sz,.18,11.4,.67,trim);
- for(const direction of [-1,1])for(const [i,ch] of [...'FOX'].entries())varsityLetters(m,ch,{x:sx,y:17.05-i*3.15,z:sz+direction*.31,h:2.30,span:1.44,axis:'x',direction},light);
+ // Marquee is a canopy over the public frontage, not a slab hidden in
+ // a generic extrusion. The eastern projection is within the source ring.
+ m.box(54.75,4.65,sz,4.5,.47,10.7,red);m.box(54.75,5.12,sz,4.55,.14,10.75,trim);
+ m.box(56.98,4.73,sz,.12,.31,10.1,glass);
+ for(const z of [sz-5.2,sz+5.2])m.box(54.8,4.74,z,4.16,.28,.1,glass);
+ for(let i=0;i<5;i++){
+  const z=sz-4.35+i*2.15;m.box(52.83,.25,z,.075,3.95,1.98,0x293c40);
+  m.box(52.89,.3,z,.12,3.85,.045,cream);
+ }
+ m.box(52.95,4.2,sz,.22,.24,10.6,cream);
+ // The original decorative pointed and scalloped profile. The three
+ // concentric plates are physical relief, not a copied sign texture.
+ const outline=[[-1.68,8.4],[-1.68,19.45],[-1.36,19.81],[-.48,19.81],[0,20.3],[.48,19.81],[1.36,19.81],[1.68,19.45],[1.68,8.4],[1.4,8.08],[.62,8.08],[0,7.66],[-.62,8.08],[-1.4,8.08]];
+ const plate=(scale,start,depth,col)=>{const pts=outline.map(([x,y])=>new THREE.Vector2(sx+x*scale,14+(y-14)*scale));const g=new THREE.ExtrudeGeometry(new THREE.Shape(pts),{depth,bevelEnabled:false,steps:1});g.translate(0,0,start);m.add(g,col)};
+ plate(1.08,sz-.34,.68,red);
+ for(const direction of [-1,1]){plate(.96,sz+direction*.345-.025,.05,trim);plate(.88,sz+direction*.375-.02,.04,red);}
+ for(const h of [10.2,17.9])m.beam([50.95,h,sz],[52.65,h,sz],.24,red);
+ for(const x of [sx-1.93,sx+1.93]){m.cylinder(x,8.25,sz,.11,.18,11.45,red,8);m.cylinder(x,19.70,sz,.06,.22,.42,red,8);}
+ for(const direction of [-1,1])for(const [i,ch] of [...'FOX'].entries())varsityLetters(m,ch,{x:sx,y:17.05-i*3.15,z:sz+direction*.41,h:2.30,span:1.44,axis:'x',direction},light);
+
 }
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
