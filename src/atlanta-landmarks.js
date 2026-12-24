@@ -8,7 +8,7 @@ import {landmarkBaseHeight} from './atlanta-site-grades.js';
 export const ATLANTA_LANDMARKS=Object.freeze({
  '25559294':{name:'Historic DeKalb Courthouse',height:16.2,model:'decaturCourthouse',heightSource:'estimated from NPS architectural description and public exterior photographs'},
  '184803195':{name:'Ponce City Market',height:50,model:'ponceCityMarket',heightSource:'OSM 50 m; roof sign height 16 feet from sign designer'},
- '51290125':{name:'Paideia • historic Tudor building',height:11.7,model:'paideiaTudor',heightSource:'estimated from two exterior reference angles and 2025 county roof image'},
+ '51290125':{name:'Paideia • historic Tudor building',height:13.5,model:'paideiaTudor',heightSource:'USGS B3 2018 classified continuous main ridge 304.4m above 291.7m game ground; chimneys visually estimated; high north edge returns unresolved'},
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
@@ -222,10 +222,10 @@ function paideiaTudor(m,f){
  for(let t=.12;t<.95;t+=m.near?.15:.3){const lo=a.map((v,k)=>v+(b[k]-v)*t),hi=lo.slice();hi[1]=y+h*(1-Math.abs(t*2-1));m.beam(lo,hi,.11,timber);}
  }
  };
- roof(-1.7,.12,13.8,13.0,6.35,3.92,'x');
- roof(-5.3,-3.95,5.45,5.28,6.34,3.8,'z');roof(.65,-4.15,8.85,8.0,6.34,4.55,'z');roof(-.1,3.5,7.66,9.48,6.34,4.10,'z');roof(6.66,-2.72,3.5,6.1,5.75,1.9,'z');
+ roof(-1.7,-.65,13.8,13.0,6.35,6.33,'x');
+ roof(-5.3,-3.95,5.45,5.28,6.34,4.85,'z');roof(.65,-4.15,8.85,8.0,6.34,5.7,'z');roof(-.1,3.5,7.66,9.48,6.34,5.40,'z');roof(6.66,-2.72,3.5,6.1,5.75,2.1,'z');
  // Two tall red-brick chimneys and pale stone cap, characteristic public silhouette.
- for(const [x,z,h] of [[-5.2,-3.2,11.7],[1.4,3,11.25]]){m.box(x,8.4,z,.98,h-8.4,.94,brick);m.box(x,h-.22,z,1.15,.22,1.06,0xb5a18c);if(m.near)for(let i=-1;i<=1;i++)m.box(x+i*.28,h-.76,z-.49,.065,.5,.065,0x6e493b);}
+ for(const [x,z,h] of [[-5.2,-3.2,13.5],[1.4,3,13.1]]){m.box(x,8.4,z,.98,h-8.4,.94,brick);m.box(x,h-.22,z,1.15,.22,1.06,0xb5a18c);if(m.near)for(let i=-1;i<=1;i++)m.box(x+i*.28,h-.76,z-.49,.065,.5,.065,0x6e493b);}
  for(const [x,z] of [[-3.52,-6.47],[5.27,-8.1],[-4.03,8.1]])m.box(x,0,z,.34,6.34,.34,brick);
  if(m.near){for(const [x,z] of [[-5.3,-6.49],[.6,-8.17],[-.1,8.17]]){m.box(x,4.22,z,2.4,1.74,.17,glass);for(let i=-2;i<=2;i++)m.box(x+i*.46,4.22,z+(z<0?-.1:.1),.095,1.74,.10,timber);}}
 }
