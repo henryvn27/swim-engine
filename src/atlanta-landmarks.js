@@ -12,7 +12,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
- '42706709':{name:'Georgia Tech • Tech Tower',height:31,model:'tech',heightSource:'estimated from historic 4-story building/7-story tower'},
+ '42706709':{name:'Georgia Tech • Tech Tower',height:32.2,model:'tech',heightSource:'estimated from historic 4-story building/7-story tower and exterior photos; 1.219m letters vendor-confirmed'},
  '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM'},
  '39449840':{name:'Bank of America Plaza',height:311.8,model:'bank',heightSource:'OSM'},
  '536744534':{name:'Mercedes-Benz Stadium',height:93,model:'stadium',heightSource:'OSM'},
@@ -299,19 +299,64 @@ function decaturCourthouse(m,f){
  if(m.near)edges(core,(a,b,len,n)=>{for(let y=.55;y<10.6;y+=.65)m.beam([a[0]+n[0]*.025,y,a[1]+n[1]*.025],[b[0]+n[0]*.025,y,b[1]+n[1]*.025],.025,shadow);});
  for(const dir of [-1,1]){const x=dir*bw*.37,z=dir*bd*.33;m.box(x,11.3,z,1.32,4.9,1.36,stone);m.box(x,16.02,z,1.43,.18,1.43,trim);}
 }
-function tech(m,f){const {ring,w,d}=f,brick=0x853f35,trim=0xc3ae94,slate=0x414952;
- m.prism(ring,0,1.1,0x888b86);m.prism(ring,1.1,14.1,brick);band(m,ring,1.35,trim,.28);band(m,ring,14.4,trim,.32);masonryWindows(m,ring,1.4,12.6,4);
- // Low hipped slate wings; seven-storey central tower on the south face.
- m.roof(0,-d*.07,w*.82,d*.75,15.2,4.6,slate);
- const tw=Math.min(9,w*.29),td=Math.min(10,d*.25),tz=d*.33;
- m.box(0,1,tz,tw,24.5,td,brick);m.box(0,24,tz,tw+.55,.65,td+.55,trim);
- const tr=rectangle(tw,td,0,tz);masonryWindows(m,tr,2,20,5,0x273e47);band(m,tr,23.9,trim,.26);
- m.roof(0,tz,tw+.5,td+.5,25.45,5.55,slate);
- for(const x of [-tw*.43,tw*.43]){m.cylinder(x,22,tz+td*.43,.36,.45,3,brick,8);m.cylinder(x,25,tz+td*.43,0,.54,1.6,slate,8);}
- const signY=22.2;letters(m,'TECH',0,signY,tz+td/2+.24,2.35,'x',0xe8d2aa,0x9e331b);letters(m,'TECH',0,signY,tz-td/2-.24,2.35,'x',0xe8d2aa,0x9e331b);
- letters(m,'TECH',tw/2+.24,signY,tz,2.35,'z',0xe8d2aa,0x9e331b);letters(m,'TECH',-tw/2-.24,signY,tz,2.35,'z',0xe8d2aa,0x9e331b);
- // Simplified double arch entry glazing / pale lintel.
- m.box(0,.9,tz+td/2+.16,tw*.64,3.4,.2,0x27363b);m.box(0,.9,tz+td/2+.28,.35,3.5,.25,trim);m.box(0,4.25,tz+td/2+.28,tw*.71,.32,.22,trim);
+// Georgia Tech historic Administration Building. Exterior and rooftop
+// silhouette cross-checked against the campus preservation report (p.74),
+// sign contractor's 4ft letter specification and 2024 Fulton orthophoto.
+function tech(m,f){
+ const {ring}=f,brick=0x9d5140,brickDark=0x743b32,trim=0xcfc6ad,slate=0x777b72,copper=0x8faeac,glass=0x455d65,gold=0xbd9847,white=0xf0e8cb;
+ const tx=-2.65,tz=15.68,tw=8.55,td=9.10,yWall=14.4;
+ m.prism(ring,0,1.0,0x8f9085);m.prism(ring,1.0,yWall-1.0,brick);
+ for(const y of [1.05,4.35,7.95,11.52,14.1])band(m,ring,y,trim,.20);
+ // Third-story Roman arches and rectangular windows elsewhere with granite
+ // sills; window geometry is built from original shapes, not decals.
+ const archPanel=(x,z,y,w,h,n,arched=false,frame=true)=>{
+ const sh=new THREE.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);
+ if(arched){sh.lineTo(w/2,h-w/2);for(let k=0;k<=8;k++){const a=k*Math.PI/8;sh.lineTo(Math.cos(a)*w/2,h-w/2+Math.sin(a)*w/2);}sh.lineTo(-w/2,0);}else{sh.lineTo(w/2,h);sh.lineTo(-w/2,h);}
+ const a=Math.atan2(n[0],n[1]);const face=(shape,color,offset)=>{const g=new THREE.ShapeGeometry(shape);g.rotateY(a);g.translate(x+n[0]*offset,y,z+n[1]*offset);m.add(g,color);};
+ if(frame){const r=sh.clone();r.curves=[];r.moveTo(-w/2-.14,-.08);r.lineTo(w/2+.14,-.08);if(arched){r.lineTo(w/2+.14,h-w/2);for(let k=0;k<=8;k++){const angle=k*Math.PI/8;r.lineTo(Math.cos(angle)*(w/2+.14),h-w/2+Math.sin(angle)*(w/2+.14));}}else{r.lineTo(w/2+.14,h+.12);r.lineTo(-w/2-.14,h+.12);}r.lineTo(-w/2-.14,-.08);face(r,trim,.055);}
+ face(sh,glass,.13);
+ if(m.near){const n2=[n[1],-n[0]];const p=(u,v)=>[x+n[0]*.20+n2[0]*u,y+v,z+n[1]*.20+n2[1]*u];m.beam(p(-w*.45,h*.47),p(w*.45,h*.47),.075,trim);m.beam(p(0,.03),p(0,h-.09),.085,trim);}
+ };
+ edges(ring,(a,b,len,n)=>{if(len<2.8)return;const cols=Math.max(1,Math.floor(len/(m.near?3.45:6.0)));for(let i=0;i<cols;i++){const t=(i+.5)/cols,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(z>16.0&&Math.abs(x-tx)<tw*.48)continue;for(let j=0;j<4;j++){const y=1.25+j*3.53,ww=Math.min(1.37,len/cols*.49);archPanel(x,z,y,ww,j===3?1.95:2.40,n,j===2,m.near||j===2);}}
+ if(m.near&&len>3)for(let y=2.0;y<14;y+=.72){{const p=[a[0]+n[0]*.04,y,a[1]+n[1]*.04],q=[b[0]+n[0]*.04,y,b[1]+n[1]*.04],r=[q[0],y+.025,q[2]],s=[p[0],y+.025,p[2]];m.faces([p,q,r,p,r,s],brickDark);}}
+ });
+ // Roof hips and cross-gables follow the public roof image; no large
+ // rectangular pyramid over nonexistent spaces. Main north wing, west/east
+ // wings, south portions and central connecting section have distinct ridges.
+ const hip=(x,z,w,d,y,h,color=slate)=>{const r=rectangle(w,d,x,z),ris=rectangle(w*.48,d*.32,x,z);for(let i=0;i<4;i++){const j=(i+1)%4,a=[r[i][0],y,r[i][1]],b=[r[j][0],y,r[j][1]],c=[ris[j][0],y+h,ris[j][1]],e=[ris[i][0],y+h,ris[i][1]];m.faces([a,b,c,a,c,e],color);}m.prism(ris,y+h-.03,.07,color);};
+ hip(-2.6,-11.9,14.6,14.0,14.4,4.6);hip(-2.65,-17.4,8.4,4.9,14.4,3.2);hip(-14.2,5.8,11.65,24.2,14.4,3.25);
+ hip(10.6,3.0,13.0,15.9,14.4,3.5);hip(10.2,12.0,8.7,12.1,14.4,3.25);hip(-2.4,5.0,13.7,14.8,14.4,3.7);
+ // South-facing gables on both low wings, including the distinctive large
+ // semicircular window above paired rectangular pane group.
+ for(const [x,z,w] of [[-14.4,18.05,9.0],[10.2,17.8,8.5]]){const y=14.0,h=3.8;const p=[[x-w/2,y,z],[x+w/2,y,z],[x,y+h,z]];m.faces(p,brick);m.beam(p[0],p[2],.19,trim);m.beam(p[1],p[2],.19,trim);m.faces([p[0],p[2],[x-w/2,y,z-7],p[2],[x,y+h,z-7],[x-w/2,y,z-7],p[1],[x+w/2,y,z-7],p[2],p[2],[x+w/2,y,z-7],[x,y+h,z-7]],slate);archPanel(x,z+.07,14.13,3.70,2.85,[0,1],true);}
+ // Tower body rises out of south-facing 4-story wings.
+ m.box(tx,1,tz,tw,23.55,td,brick);
+ const tr=rectangle(tw,td,tx,tz),towerZ=tz+td*.5;
+ for(const h of [4.85,8.8,12.65,15.15,19.6,22.35,24.4])band(m,tr,h,trim,h===24.4?.28:.17);
+ // Front porch has two recessed Roman arches, pale archivolts and a central
+ // granite column; upper central tower has a broad Roman arch and triad.
+ for(let i of [-1,1])archPanel(tx+i*1.80,towerZ+.03,.98,2.73,3.43,[0,1],true);
+ m.box(tx,1.0,towerZ+.22,.32,3.2,.28,trim);m.box(tx,4.56,towerZ+.06,tw+.12,.30,.75,trim);
+ for(const y of [5.45,9.4,21.8])for(let i=-1;i<=1;i++)archPanel(tx+i*1.49,towerZ+.03,y,1.09,y>20?1.67:2.42,[0,1],false);
+ archPanel(tx,towerZ+.03,15.0,4.96,4.55,[0,1],true);
+ m.box(tx-1.68,15.30,towerZ+.20,.15,3.8,.18,trim);m.box(tx+1.68,15.30,towerZ+.20,.15,3.8,.18,trim);
+ // Three other faces have the same high arch and upper triads.
+ for(const [n,x,z] of [[[0,-1],tx,tz-td/2],[[1,0],tx+tw/2,tz],[[-1,0],tx-tw/2,tz]]){archPanel(x,z,15.0,4.25,4.25,n,true);for(const j of [-1,0,1])archPanel(x+n[1]*j*1.40,z-n[0]*j*1.40,21.8,1.06,1.66,n);}
+ // Recessed decorative brick corbel band immediately below the top triad.
+ for(const [n,x,z] of [[[0,1],tx,towerZ],[[0,-1],tx,tz-td/2],[[1,0],tx+tw/2,tz],[[-1,0],tx-tw/2,tz]]){const a=Math.atan2(n[0],n[1]);for(let j=0;j<5;j++)m.box(x+n[0]*(.06+j*.026),20.0+j*.22,z+n[1]*(.06+j*.026),4.24-j*.12,.10,.16,brickDark,a);}
+ // Main cornice under elevated sign and tall pale-copper pyramidal spire.
+ m.box(tx,24.25,tz,tw+.48,.27,td+.48,trim);m.box(tx,24.52,tz,tw+.24,.38,td+.24,trim);
+ for(const x of [tx-tw*.43,tx+tw*.43])for(const z of [tz-td*.43,tz+td*.43]){m.cylinder(x,24.88,z,.32,.36,1.14,brick,10);m.cylinder(x,26.02,z,.04,.36,.92,copper,10);}
+ m.roof(tx,tz,tw+.34,td+.34,24.91,6.67,copper);
+ m.cylinder(tx,31.58,tz,.025,.18,.62,gold,10);
+ // Four white-and-gold serif letters mounted across eaves; original slab
+ // letter geometry, height 1.2192m per the actual replacement sign installer.
+ const H=1.2192,W=.91,bar=.21,serif=.10;
+ const blocks={T:[[0,.81,1,.19],[.39,.08,.22,.85],[.13,0,.74,.10]],E:[[.05,0,.22,1],[.05,.81,.91,.19],[.05,.42,.72,.18],[.05,0,.91,.19]],C:[[.02,.13,.22,.75],[.10,.81,.84,.19],[.10,0,.84,.19],[.70,.68,.24,.31],[.70,0,.24,.31]],H:[[.07,0,.23,1],[.70,0,.23,1],[.16,.42,.62,.18],[0,0,.38,.10],[.62,0,.38,.10],[0,.9,.38,.1],[.62,.9,.38,.1]]};
+ for(const [n,x,z] of [[[0,1],tx,towerZ+.39],[[0,-1],tx,tz-td/2-.39],[[1,0],tx+tw/2+.39,tz],[[-1,0],tx-tw/2-.39,tz]]){
+ const a=Math.atan2(n[0],n[1]),right=[n[1],-n[0]];
+ for(let i=0;i<4;i++)for(const [u,v,w,h] of blocks['TECH'[i]]){const q=(i-1.5)*1.50+(u+w/2-.5)*W,xx=x+right[0]*q,zz=z+right[1]*q;if(m.near)m.box(xx,25.0+v*H,zz,w*W,h*H,.32,gold,a);const pp=(u,vv)=>[xx+n[0]*.181+right[0]*u,25.0+v*H+vv,zz+n[1]*.181+right[1]*u],p1=pp(-w*W/2,0),p2=pp(w*W/2,0),p3=pp(w*W/2,h*H),p4=pp(-w*W/2,h*H);m.faces([p1,p2,p3,p1,p3,p4],white);}
+ }
 }
 function coda(m,f){const {ring,w,d}=f;const glass=0x325568,trim=0xabbac1;
  m.prism(ring,0,15,0x4a5459);glazing(m,ring,0,14,{spacing:4,floor:4,trim:0x8e9b9f});

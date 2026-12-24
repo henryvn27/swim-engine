@@ -32,3 +32,23 @@ test('LOD selects the authored near/far groups rather than duplicate visible mas
  const camera=new THREE.PerspectiveCamera();camera.position.copy(m.position);camera.position.y+=100;m.updateMatrixWorld(true);camera.updateMatrixWorld(true);m.update(camera);assert(m.levels[0].object.visible&&!m.levels[1].object.visible);
  camera.position.y+=m.levels[1].distance+100;camera.updateMatrixWorld(true);m.update(camera);assert(!m.levels[0].object.visible&&m.levels[1].object.visible);
 });
+
+test('Tech Tower reads TECH, not mirrored HCET, on all four outward-facing sign planes',()=>{
+ const model=createAtlantaLandmark(buildings.get('42706709'),()=>0,{detail:'near'});let vertices;
+ model.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0xf0e8cb)vertices=o.geometry.attributes.position;});assert(vertices);
+ const all=Array.from({length:vertices.count},(_,i)=>[vertices.getX(i),vertices.getY(i),vertices.getZ(i)]);
+ const ys=all.map(v=>v[1]);assert(Math.abs(Math.max(...ys)-Math.min(...ys)-4*.3048)<.005,'four-foot vendor-specified height');
+ const inside=(p,a,b,c)=>{const cross=(u,v,w)=>(v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]);const aa=cross(a,b,p),bb=cross(b,c,p),cc=cross(c,a,p);return (aa>=-1e-7&&bb>=-1e-7&&cc>=-1e-7)||(aa<=1e-7&&bb<=1e-7&&cc<=1e-7);};
+ for(const [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+  const depth=v=>v[0]*nx+v[2]*nz,u=v=>v[0]*nz-v[2]*nx,max=Math.max(...all.map(depth)),tri=[];
+  for(let i=0;i<all.length;i+=3){const p=all.slice(i,i+3);if(p.every(v=>Math.abs(depth(v)-max)<.01))tri.push(p.map(v=>[u(v),v[1]]));}
+  assert(tri.length>12,'all four faces have original lettering geometry');
+  const xs=tri.flat().map(v=>v[0]),mid=(Math.min(...xs)+Math.max(...xs))/2;
+  const sample=(char,pos,height)=>{const x=mid+(char-1.5)*1.50+pos*.91,y=25+height*1.2192;return tri.some(([a,b,c])=>inside([x,y],a,b,c));};
+  // T vertical center only; E stem on left; C stem on left; H both stems.
+  assert(sample(0,0,.3)&&!sample(0,-.33,.3)&&!sample(0,.33,.3),'T is the leftmost glyph');
+  assert(sample(1,-.33,.3)&&!sample(1,.33,.3),'E stem is left facing, not reversed');
+  assert(sample(2,-.33,.5)&&!sample(2,.33,.5),'C opening faces right');
+  assert(sample(3,-.33,.3)&&sample(3,.33,.3),'H is the rightmost glyph');
+ }
+});
