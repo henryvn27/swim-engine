@@ -3,31 +3,37 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
+const traffic=process.env.SWIM_TRAFFIC||'empty',seed=Number(process.env.SWIM_SEED||43);
 const out=process.env.SWIM_OUT||'/tmp/swim-ap3-mall-trip';fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SWIM_BROWSER,args:['--use-angle=metal']});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720},recordVideo:process.env.SWIM_RECORD==='true'?{dir:out+'/video',size:{width:1280,height:720}}:undefined});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4336/fsd.html')+'?vision=1&ap=3&traffic='+ (process.env.SWIM_TRAFFIC||'empty')+'&inspect=1&seed=43');
+ await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4336/fsd.html')+'?vision=1&ap=3&traffic='+ traffic+'&inspect=1&seed='+seed);
  await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
- await p.evaluate(()=>window.__swimQA.visionPose({z:100,x:3.7,yaw:0}));
+ // With normal traffic, preserve the actual spawn: a test pose might overlap a real NPC.
+ if(traffic==='empty')await p.evaluate(()=>window.__swimQA.visionPose({z:100,x:3.7,yaw:0}));
  await p.locator('#vision-nav-map-open').click();
  await p.locator('#vision-nav-map-end').selectOption('mall');
  await p.locator('#vision-nav-map-apply').click();
- await p.locator('#vision-cruise-speed').fill('45');await p.locator('#vision-cruise-speed').press('Tab');
- await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled,{},{timeout:20000});
+ await p.locator('#vision-cruise-speed').fill(String(process.env.SWIM_SPEED_MPH||45));await p.locator('#vision-cruise-speed').press('Tab');
+ try{await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled,{},{timeout:20000});}catch(e){await p.screenshot({path:out+'/start-failure.png'});const start=await p.evaluate(()=>({pose:window.__swimQA.snapshot(),evidence:window.__swimQA.visionEvidence(),radar:window.__swimQA.radarReport()}));fs.writeFileSync(out+'/start-failure.json',JSON.stringify({start,errors},null,2));throw e;}
  await p.locator('#vision-start-ap').click();await p.locator('#vision-nav-enable').click();
- const snap=()=>p.evaluate(()=>{const q=window.__swimQA,s=q.snapshot(),l=q.laneChange(),r=q.autoparkReport();return{x:s.x,z:s.z,yaw:s.yaw,t:s.time,speed:s.speed,impacts:s.impacts,route:s.route,parked:s.traffic.filter(a=>a.parkedDistrict||a.parkYaw!=null).length,manual:document.body.dataset.visionLocal==='true',as:document.querySelector('#vision-engage').getAttribute('aria-pressed'),cc:document.querySelector('#vision-cruise').getAttribute('aria-pressed'),active:l.active,laneStatus:l.status,signal:l.signal,nav:document.querySelector('#vision-nav-maneuver').textContent,parkingState:r?.state,plan:r?.plan};});
+ const snap=()=>p.evaluate(()=>{const q=window.__swimQA,s=q.snapshot(),l=q.laneChange(),r=q.autoparkReport();return{x:s.x,z:s.z,yaw:s.yaw,t:s.time,speed:s.speed,impacts:s.impacts,route:s.route,parked:s.traffic.filter(a=>a.parkedDistrict||a.parkYaw!=null).length,trafficCount:s.traffic.filter(a=>!a.parkedDistrict&&a.parkYaw==null).length,nearTraffic:s.traffic.filter(a=>!a.parkedDistrict&&a.parkYaw==null&&Math.abs(a.z-s.z)<100&&Math.abs(a.x-s.x)<12).length,manual:document.body.dataset.visionLocal==='true',as:document.querySelector('#vision-engage').getAttribute('aria-pressed'),cc:document.querySelector('#vision-cruise').getAttribute('aria-pressed'),active:l.active,laneStatus:l.status,signal:l.signal,nav:document.querySelector('#vision-nav-maneuver').textContent,parkingState:r?.state,plan:r?.plan};});
  const trace=[];let confirmed=0,completed=0,previousActive=false,handoff=null;
  for(let i=0;i<1800;i++){
   const s=await snap();trace.push({...s,phase:'highway'});if(i%100===0)console.log(JSON.stringify({phase:'highway',s,confirmed,completed}));
   if(previousActive&&!s.active&&s.laneStatus==='Lane change complete')completed++;previousActive=s.active;
-  if(s.manual){handoff=s;break;}
+  if(s.manual){
+   // The navigation state is applied in the control tick, while accessibility
+   // HUD state is refreshed at the next presentation tick. Verify both turn
+   // off promptly, without pretending the first stale ARIA sample is final.
+   const initial=s;await p.waitForFunction(()=>document.querySelector('#vision-engage').getAttribute('aria-pressed')==='false'&&document.querySelector('#vision-cruise').getAttribute('aria-pressed')==='false',{},{timeout:750});handoff=await snap();assert(handoff.t-initial.t<.35,'HUD handoff must reflect disengagement promptly');trace.push({...handoff,phase:'handoff'});break;}
   if(s.impacts||s.as!=='true'||s.cc!=='true')break;
   if(!s.active&&!s.signal&&await p.locator('#vision-nav-suggestion').isVisible()&&await p.locator('#vision-nav-accept').isEnabled()&&(await p.locator('#vision-nav-reason').textContent()).includes('follow route')){await p.locator('#vision-nav-accept').click();confirmed++;}
   await p.waitForTimeout(100);
  }
- if(!handoff){fs.writeFileSync(out+'/trace.json',JSON.stringify({trace,errors},null,2));await p.screenshot({path:out+'/failure.png'});}
+ fs.writeFileSync(out+'/highway-trace.json',JSON.stringify({handoff,confirmed,completed,trace,errors},null,2));if(!handoff){await p.screenshot({path:out+'/failure.png'});const failure=await p.evaluate(()=>{const q=window.__swimQA,b=q.visionCameraBundle();return{radar:q.radarReport(),ultrasonic:q.ultrasonicReport(),evidence:q.visionEvidence(),laneChange:q.laneChange(),command:q.visionCommand(),bundle:b?{time:b.time,frames:b.frames.map(f=>({...f,rgba:Array.from(f.rgba??[])}))}:null};});fs.writeFileSync(out+'/failure.json',JSON.stringify(failure));}
  assert(handoff,'must reach navigation handoff, not just disengage');assert.equal(handoff.impacts,0);assert.equal(handoff.as,'false');assert.equal(handoff.cc,'false');assert(handoff.x>36&&handoff.z>1450);assert(completed>=2);await p.screenshot({path:out+'/handoff.png'});
  // Ordinary keyboard inputs through streets. Snapshot-based feedback is the
  // TEST DRIVER only, never a production controller input. No pose resets.
