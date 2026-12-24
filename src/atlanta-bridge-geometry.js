@@ -58,7 +58,13 @@ export function buildBridgeGeometry(pieces,elevation){
   add('#a9aaa4',face(a,b,c,d),'ground');
   // Only underside and edge faces are obstacle geometry; road above is the
   // shared top pavement mesh, so the wheels cannot hit invisible walls.
-  add('#93948e',[...face(A,C,B,D),...face(a,A,c,C),...face(b,d,B,D)]);
+  // Keep the conservative collidable underside at full beam depth; render
+  // the thinner slab underside and the actual-looking longitudinal beams.
+  // No visual beam extends below the proven physical clearance envelope.
+  solid.push(...face(A,C,B,D));
+  add('#93948e',[...face(a,A,c,C),...face(b,d,B,D)]);
+  const slabDepth=plaza?.28:.32,beamRise=Math.max(.02,s.thickness-slabDepth);
+  add('#a0a29a',face(up(A,beamRise),up(C,beamRise),up(B,beamRise),up(D,beamRise)),'visual');
   const end0=Math.abs(p.station-s.start)<.02,end1=Math.abs(p.station+p.length-s.end)<.02;
   if(end0)add('#93948e',face(a,b,A,B));
   if(end1)add('#93948e',face(c,C,d,D));
@@ -81,7 +87,8 @@ export function buildBridgeGeometry(pieces,elevation){
   for(let j=0;j<beamCount;j++){
    const f=(j+.5)/beamCount,delta=.25/(dist(A,B)||1);
    const q0=mix(A,B,Math.max(0,f-delta)),q1=mix(A,B,Math.min(1,f+delta)),q2=mix(C,D,Math.max(0,f-delta)),q3=mix(C,D,Math.min(1,f+delta));
-   add('#777973',face(up(q0,.008),up(q1,.008),up(q2,.008),up(q3,.008)),'visual');
+   const t0=up(q0,beamRise),t1=up(q1,beamRise),t2=up(q2,beamRise),t3=up(q3,beamRise);
+   add('#858781',[...face(q0,q2,q1,q3),...face(q0,t0,q2,t2),...face(q1,q3,t1,t3)],'visual');
   }
   const k=p.roadId+':'+s.start+':'+s.end;if(!spans.has(k))spans.set(k,[]);spans.get(k).push(p);
  }
