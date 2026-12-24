@@ -11,7 +11,7 @@ export function parkingAuthority({manual={},mode,direction=null,autoparkState='r
 // The blinker indicates the observed parking space, not instantaneous
 // steering direction (parallel parking countersteers). Controller authority
 // and a confirmed plan are both required; all terminal states switch it off.
-const signalStates=new Set(['positioning','reposition reverse','stopping','reverse turn','counterturn','perp align','settling']);
+const signalStates=new Set(['positioning','reposition reverse','stopping','reverse turn','counterturn','perp align','centering','settling']);
 export function parkingSignal(report,authorityState=report?.state){
  return signalStates.has(authorityState)&&['left','right'].includes(report?.plan?.direction)?report.plan.direction:null;
 }

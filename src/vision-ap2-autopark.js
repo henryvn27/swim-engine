@@ -156,8 +156,9 @@ export function measuredParkingRowAngle(packet,side){
 }
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export function createAutoparkController({side=-1,kind='parallel',cameraRequired=false,district=false}={}){
- const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind});let state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null;
- function start(){scanner.reset();cameraMap.reset();state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;}
+ const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind});let state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null,refineVotes=[],refineSeen=new Set(),rowRefined=false,correctionStart=null,correctionAttempts=0;
+ const refineParallel=kind==='parallel'&&!district&&cameraRequired;
+ function start(){scanner.reset();cameraMap.reset();state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;refineVotes=[];refineSeen.clear();rowRefined=false;correctionStart=null;correctionAttempts=0;}
  function cancel(){state='cancelled';}
  function update(input={}){
   const {packet,speed,reverse}=input;
@@ -192,12 +193,12 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
    sonarRowVotes=sonarRowVotes.filter(v=>input.now-v.time<.8);
    const consistent=votes=>votes.filter(v=>votes.some(other=>Math.abs(v.time-other.time)>.09&&Math.abs(wrap(v.reference-other.reference))<.06));
    const echoConsensus=consistent(sonarRowVotes),cameraConsensus=consistent(rowVotes);
-   let consensus=cameraConsensus;
+   let consensus=refineParallel&&echoConsensus.length>=2?echoConsensus:cameraConsensus;
    if(sonarRowVotes.length&&consensus.length>=2&&!consensus.some(v=>sonarRowVotes.some(e=>Math.abs(wrap(v.reference-e.reference))<.15)))consensus=[];
    // Prefer consistent actual paint. Echo geometry is only a fallback when
    // multiple camera angles disagree/are absent, after giving them time.
    if(consensus.length<2&&input.now-rowSearchSince>.55&&echoConsensus.length>=2)consensus=echoConsensus;
-   if(consensus.length>=2){
+   if(consensus.length>=2&&(!refineParallel||echoConsensus.length>=2||input.now-rowSearchSince>.55)){
     const reference=Math.atan2(consensus.reduce((a,v)=>a+Math.sin(v.reference),0),consensus.reduce((a,v)=>a+Math.cos(v.reference),0));
     // Preserve the established straight approach for small calibration errors.
     // Where a row is clearly rotated, start a fresh row-aligned odometry frame.
@@ -207,7 +208,31 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
     rowLocked=true;
    }
   }
-  const sensed=scanner.update(input),pose=sensed.pose;if(state==='scanning'||state==='confirming')cameraMap.update(input.cameraEvidence,pose,input);
+  let sensed=scanner.update(input),pose=sensed.pose;
+  if(refineParallel&&rowLocked&&!rowRefined&&state==='scanning'&&!sensed.gap){
+   const views=(input.cameraEvidence??[]).filter(f=>f.time<=input.now&&input.now-f.time<=.3&&f.time>scanStartedAt&&Number.isFinite(f.rowAngle)&&Math.abs(f.rowAngle)<.28&&f.rowPaintCount>0);
+   const sonar=measuredParkingRowAngle(currentPacket,side);
+   for(const f of views){
+    const key=f.id+':'+f.time;if(refineSeen.has(key))continue;refineSeen.add(key);
+    const angle=wrap(f.rowAngle+(Number.isFinite(input.yawRate)?input.yawRate*(input.now-f.time):0));
+    const corroborated=views.some(g=>g.id!==f.id&&Math.abs(wrap(g.rowAngle-f.rowAngle))<.065)||sonar!==null&&Math.abs(wrap(sonar-angle))<.08;
+    if(corroborated)refineVotes.push({reference:wrap(input.heading-angle),time:f.time});
+   }
+   refineVotes=refineVotes.filter(v=>input.now-v.time<.7);
+   const agreeing=refineVotes.filter(v=>refineVotes.some(w=>Math.abs(v.time-w.time)>.09&&Math.abs(wrap(v.reference-w.reference))<.045));
+   if(agreeing.length>=2){
+    const reference=Math.atan2(agreeing.reduce((a,v)=>a+Math.sin(v.reference),0),agreeing.reduce((a,v)=>a+Math.cos(v.reference),0));
+    const delta=wrap(reference-(input.heading-pose.heading));
+    if(Math.abs(delta)>.055&&Math.abs(delta)<.22){
+     // Reacquire at the newly observed orientation, rather than parking in
+     // a falsely rotated coordinate map. No old projected paint/echo bins
+     // survive the coordinate reset.
+     scanner.reset(reference);cameraMap.reset();rowRefined=true;approachTarget=null;approachChecked=false;approachVotes=[];paintVotes=[];paintSeen.clear();approachStart=null;
+     sensed=scanner.update({...input,dt:0});pose=sensed.pose;
+    }
+   }
+  }
+  if(state==='scanning'||state==='confirming')cameraMap.update(input.cameraEvidence,pose,input);
   const respond=(control=brakeControl())=>({state,control,plan,pose,signal:parkingSignal({state,plan}),advice,echoBins:sensed.echoBins??0,cameraLines:cameraMap.snapshot()});
   if(['ready','complete','blocked','cancelled','not centered','no space'].includes(state))return respond();
   if(sensed.state==='sensor unavailable'||district&&cameraRequired&&!input.cameraEvidence?.some(f=>Number.isFinite(f.time)&&f.time<=input.now&&input.now-f.time<=.45))return {...respond(),state:'sensor unavailable'};
@@ -309,7 +334,9 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
   }
   if(state==='positioning'){
    if(pose.z>=plan.launchZ-.12){state='stopping';return respond();}
-   return respond(drive(speed,reverse,1,rowLocked?Math.max(-.45,Math.min(.45,-pose.heading*3)):0,Math.min(district?2.3:1.55,Math.max(.3,(plan.launchZ-pose.z)*.8))));
+   const target=Math.min(district?2.3:1.55,Math.max(.3,(plan.launchZ-pose.z)*.8)),cmd=drive(speed,reverse,1,rowLocked?Math.max(-.45,Math.min(.45,-pose.heading*3)):0,target);
+   if(refineParallel&&!reverse&&speed>target+.18)return respond({...cmd,throttle:0,brake:clamp((speed-target)*.48,.12,.75)});
+   return respond(cmd);
   }
   if(state==='stopping'){
    if(speed>.07)return respond();state='reverse turn';
@@ -326,9 +353,22 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
    if(pose.heading*(-side)<=.035){state='settling';return respond();}
    return respond(drive(speed,reverse,-1,-side,reverseTarget(packet,district?2.5:2.0)));
   }
+  if(state==='centering'){
+   const err=plan.centerZ-pose.z,wanted=err<0?-1:1,heading=wrap(pose.heading);
+   if(Math.abs(err)<.22||Math.abs(pose.z-correctionStart)>1.85){state='settling';return respond();}
+   const fresh=input.cameraEvidence?.some(f=>Number.isFinite(f.time)&&f.time<=input.now&&input.now-f.time<=.45);
+   if(!fresh)return {...respond(),state:'sensor unavailable'};
+   const clearance=packet.sensors.filter(s=>Number.isFinite(s.rangeM)&&Number.isFinite(s.echoBearingDeg)&&Math.abs(wrap((s.echoBearingDeg-(wanted<0?180:0))*RAD))<45*RAD).map(s=>s.rangeM);
+   if(Math.min(4.5,...clearance)<.65+speed*.3||nearObstacle(packet,wanted<0,speed)){state='not centered';advice='Unable to center the car with the observed clearance.';return respond();}
+   const steer=clamp(wanted*(clamp((plan.centerX-pose.x)*wanted*.28,-.08,.08)-heading)*2.5,-.35,.35),target=Math.min(.75,Math.max(.25,Math.abs(err)*.75));
+   return respond(drive(speed,reverse,wanted,steer,target));
+  }
   if(state==='settling'){
    if(speed>.06)return respond();
-   const good=Math.abs(pose.x-plan.centerX)<.65&&Math.abs(pose.z-plan.centerZ)<1.1&&Math.abs(wrap(pose.heading-(kind==='parallel'?0:-side*Math.PI/2)))<.12;
+   if(refineParallel&&correctionAttempts<2&&Math.abs(pose.x-plan.centerX)<.75&&Math.abs(wrap(pose.heading))<.17&&Math.abs(pose.z-plan.centerZ)>.38&&Math.abs(pose.z-plan.centerZ)<1.8){
+    correctionAttempts++;correctionStart=pose.z;state='centering';return respond();
+   }
+   const good=Math.abs(pose.x-plan.centerX)<.65&&Math.abs(pose.z-plan.centerZ)<(refineParallel?.55:1.1)&&Math.abs(wrap(pose.heading-(kind==='parallel'?0:-side*Math.PI/2)))<.12;
    state=good?'complete':'not centered';return respond();
   }
   return respond();
