@@ -49,3 +49,9 @@ and uncertain outlines are not reinterpreted. Far roofs use a simpler
 three-subdivision mesh; near roofs use five. These are architectural
 approximations, not measured roof designs. The visual/physical city
 ground remains unchanged.
+
+The integrated Druid Hills overhead render revealed pale wedges along some
+estimated hip roofs. Those were coplanar top-cap triangles from the extruded
+wall volume; a closed pitched roof now supplies the only rendered top,
+while retaining the wall and underside geometry. This is a mesh correction,
+not a claim of surveyed roof shapes.

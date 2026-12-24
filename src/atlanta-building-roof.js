@@ -1,7 +1,7 @@
 // Estimated roof geometry only uses actual footprint and available OSM roof tags.
 // Explicit unsupported forms retain a flat cap. Untagged small irregular houses
 // can use a bounded, clearly estimated hip surface on their actual footprint.
-import {ShapeUtils,Vector2} from 'three';
+import {BufferGeometry,Float32BufferAttribute,ShapeUtils,Vector2} from 'three';
 const mix=(a,b,t=.5)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);
@@ -54,4 +54,18 @@ export function roofProfile(building,style,{detail="near"}={}){
  const ends=[l[3],l[0],r[0],l[1],l[2],r[1]];
  if(style.roofShape==='hipped')faces.push(...ends);
  return {eave,vertices:faces.flat(),gableWalls:style.roofShape==='gabled'?ends.flat():[]};
+}
+
+// Closed pitched roofs already cover the entire footprint. A second rendered
+// top cap at eave level creates coplanar triangles and visible tan wedges.
+// Remove only upward-facing cap triangles, preserving walls and underside.
+export function withoutRoofTopCap(body){
+ const p=body.attributes.position,n=body.attributes.normal,uv=body.attributes.uv;
+ if(body.index||!p||!n||!uv)return body;
+ const positions=[],normals=[],uvs=[];
+ for(let i=0;i<p.count;i+=3){
+  if(n.getY(i)>.99&&n.getY(i+1)>.99&&n.getY(i+2)>.99)continue;
+  for(let j=i;j<i+3;j++){positions.push(p.getX(j),p.getY(j),p.getZ(j));normals.push(n.getX(j),n.getY(j),n.getZ(j));uvs.push(uv.getX(j),uv.getY(j));}
+ }
+ const mesh=new BufferGeometry();mesh.setAttribute('position',new Float32BufferAttribute(positions,3));mesh.setAttribute('normal',new Float32BufferAttribute(normals,3));mesh.setAttribute('uv',new Float32BufferAttribute(uvs,2));return mesh;
 }

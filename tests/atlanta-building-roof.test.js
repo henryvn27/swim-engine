@@ -34,3 +34,12 @@ test('distant estimated irregular roofs use bounded simpler geometry without exc
  assert.equal(far.roofForm,'estimated-hipped-footprint');assert.ok(far.vertices.length<near.vertices.length*.5);
  assert.ok(Math.abs(Math.max(...far.vertices.filter((_,i)=>i%3===1))-s.height)<1e-7);
 });
+
+test('closed pitched cap does not render a coincident wall-color top under eave triangles',async()=>{
+ const {ExtrudeGeometry,Shape,Vector2}=await import('three');const {withoutRoofTopCap}=await import('../src/atlanta-building-roof.js');
+ const geo=new ExtrudeGeometry(new Shape([new Vector2(0,0),new Vector2(12,0),new Vector2(12,-8),new Vector2(0,-8)]),{depth:4,bevelEnabled:false});geo.rotateX(-Math.PI/2);
+ const body=withoutRoofTopCap(geo);assert.ok(body.attributes.position.count<geo.attributes.position.count);
+ assert.equal(body.attributes.position.count,30);assert.equal(body.attributes.uv.count,30);
+ const ny=body.attributes.normal;assert.ok(Array.from({length:ny.count},(_,i)=>ny.getY(i)).every(y=>y<.99));assert.ok(Array.from({length:ny.count},(_,i)=>ny.getY(i)).some(y=>y<-.99));
+ geo.dispose();body.dispose();
+});

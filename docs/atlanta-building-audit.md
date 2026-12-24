@@ -132,3 +132,13 @@ Actual integrated overview and top-down renders showed detached/floating diagona
 CPU rays now verify multiple positions along both curved corners, the north-west fan, the aerial-confirmed northeast extension and the exposed gap in the scoreboard supporting frame. This is a corrective geometric pass, not a completed integrated visual comparison.
 
 Second integrated correction: the 1525 overview/top renders showed apparent grass punching through the southeastern lower seating and an unreasonably green northwest open terrace. This is principally terrain error, not a too-small stadium: at local bowl (39,79) the modeled tread is280.77m, coarse DEM282.18m, measured class2 surface279.73m; at (35,83) modeled280.22m vs DEM282.07m and measured279.28m. In the NW plaza local (−38.98,−44.02), class2 ground279.30m vs coarse284.24m. The shared terrain renderer must use the actual bounded classified ground observations around these public exterior sites, without raising seat geometry to erroneous DEM. New original pavement quads follow small specific visible 2024 aerial polygons and their corresponding ground elevations: low NW field-side passage279.19–279.42m, separate pale upper western approach287.96–289.37m, narrow southwest paved lip279.21–279.75m. Genuine shade, open terraces and vegetated space are left unfilled; no unseen structures inferred. The field text was a vertical reflection in the actual top-down render: the north and south placements are now genuine180-degree rotations with upper glyph edges oriented to their respective end, matching the reference; actual mesh ray tests recognize E/G handedness in both views. Integrated grade/render required after shared terrain correction.
+
+The integrated overhead check caught grass intersecting the southeastern lower
+deck and northwestern field-side concourse, despite the correct modeled seat
+heights. Local class-2 USGS samples showed the coarse surface about 1.9 m and
+5 m too high respectively. The adaptive shared render/physics grid now uses
+only three bounded observed corner crops at 2 m spacing, with 0.15 m terrain
+clearance beneath classified concrete surface returns. The field plane and
+unrelated terrain remain unchanged. This is a local visual/physical grade
+correction, not a survey of buried foundations; the northwestern elevated
+concourse is retained separately.
