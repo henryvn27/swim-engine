@@ -3,7 +3,7 @@ import {chromium} from 'playwright-core';
 const cases=JSON.parse(process.env.SWIM_PARK_CASES||'[["perpendicular",2.6,-10],["parallel",-4.1,-12],["perpendicular",2.9,-17],["parallel",-4.4,-19]]');
 const browser=await chromium.launch({headless:true,executablePath:process.env.SWIM_BROWSER,args:['--use-angle=metal']});
 try{
- const p=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];
+ const p=await browser.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_RECORD_DIR?{recordVideo:{dir:process.env.SWIM_RECORD_DIR,size:{width:1280,height:720}}}:{})}),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  for(const [mode,x,z,yaw=0] of cases){
   await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic=empty&inspect=1&seed=43');

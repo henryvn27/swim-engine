@@ -50,3 +50,26 @@ for(const [x,z,yaw,expected="complete"] of [[-4.1,19,0],[-4.1,19,-.14],[-4.1,19,
   }finally{c.dispose();}
  });
 }
+
+test('fast radar-guided parallel search brakes for a real parked obstacle without touching it',async()=>{
+ const {sampleForwardRadar}=await import('../src/vision-ap1-radar.js');
+ const c=new RigidCar({x:-4.1,z:28,yaw:0,carId:'tesla'});
+ try{
+  const ego=createEgoMotionSensor(),frames=new Map();
+  const cars=Array.from({length:9},(_,i)=>({id:i+1,type:'sedan',x:-8,z:-28+i*7,length:4.45,width:1.84,speed:0,parkYaw:0}));
+  cars.push({id:99,type:'sedan',x:-4.1,z:8,length:4.45,width:1.84,speed:0,parkYaw:0});
+  c.syncTraffic(cars,()=>0,()=>0);
+  const ctl=createAutoparkController({side:-1,kind:'parallel',cameraRequired:true});ctl.start();
+  let report,peak=0,radar,packet,contacts=0;
+  for(let i=0;i<60*28;i++){
+   const v=c.pose(),time=i/60;
+   if(i%6===0){radar=sampleForwardRadar(c.world,c.chassis,{time});packet=sampleUltrasonic(c.world,c.chassis,{time});}
+   if(i%6===0){const view=i/6%2;frames.set(view,image(v,time,view));}
+   report=ctl.update({packet,radar,now:time,dt:i?1/60:0,...ego.sample(c.chassis,c.direction<0,i?1/60:0),cameraEvidence:[...frames.values()]});
+   c.step(report.control,1/60);peak=Math.max(peak,v.speed);contacts+=c.contacts().length;
+   if(report.state==='blocked'&&c.pose().speed<.05)break;
+  }
+  console.log(JSON.stringify({peakMph:peak*2.23694,state:report.state,contacts,speed:c.pose().speed,x:c.pose().x,z:c.pose().z}));
+  assert(peak*2.23694>10.5,'must actually achieve fast search before obstacle');assert.equal(report.state,'blocked');assert.equal(contacts,0);assert(c.pose().speed<.05);
+ }finally{c.dispose();}
+});

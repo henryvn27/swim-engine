@@ -491,8 +491,9 @@ function renderVisionRadar(report){
   status.textContent=feet+' ft · '+(mph<1?'Steady':lead.rangeRateMps<0?'Closing '+mph+' mph':'Opening '+mph+' mph');
  }else status.textContent=association.status==='clear'?'No lead tracked':association.status==='caution'&&association.lead?'Moving return · lane uncertain':'Lane uncertain';
  const primaryStatus=$('#vision-radar-primary-status');primaryStatus.textContent=status.textContent;primaryStatus.dataset.tracking=association.status;if(visionRadarPrimary)status.textContent='View';else if(association.status==='tracked'){const lead=association.lead,rate=Math.round(lead.rangeRateMps*2.23694);status.textContent=Math.round(lead.rangeM*3.28084)+' ft · '+(rate>0?'+':'')+rate+' mph';}else status.textContent=association.status==='clear'?'No lead':'Uncertain';
- if(visionParking){primaryStatus.textContent='Preview · parking uses cameras and ultrasonic';status.textContent=visionRadarPrimary?'View':'Preview';}
- status.dataset.compact=visionRadarPrimary?'View':visionParking?'Preview':association.status==='tracked'?Math.round(association.lead.rangeM*3.28084)+' ft':association.status==='clear'?'No lead':'Uncertain';
+ const parkingSearch=visionParking&&!visionParkingManual&&['scanning','confirming','adjusting approach'].includes(visionAutoparkReport?.state);
+ if(visionParking){primaryStatus.textContent=parkingSearch?'Front clearance · camera and ultrasonic confirm spaces':'Preview · parking uses cameras and ultrasonic';status.textContent=visionRadarPrimary?'View':parkingSearch?'Clearance':'Preview';}
+ status.dataset.compact=visionRadarPrimary?'View':visionParking?(parkingSearch?'Clearance':'Preview'):association.status==='tracked'?Math.round(association.lead.rangeM*3.28084)+' ft':association.status==='clear'?'No lead':'Uncertain';
 }
 function setUltrasonicPrimary(active){
  if(!visionUltrasonic)return;if(active&&visionRadarPrimary)setRadarPrimary(false);if(active&&world.sensorLab.primaryView)world.sensorLab.selectView(null);
@@ -731,7 +732,7 @@ if(visionParking){
   if(authority.driver){visionParkingManual=true;visionParkingHold=false;visionSummonDirection=null;visionSummon.reset();visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;world.sensorLab.showSummonObservation(null);if(visionAutopark&&visionAutopark.state!=='ready')visionAutopark.cancel();visionAutoparkReport=null;}
   applied=control;
  }else if(authority.owner==='autopark'){
-  visionAutoparkReport=visionAutopark.update({packet:visionUltrasonicReport?.packet,now:visionTime,dt:DT,...visionEgo,cameraEvidence:world.sensorLab.parkingEvidence(visionTime)});applied=visionAutoparkReport.control;
+  visionAutoparkReport=visionAutopark.update({packet:visionUltrasonicReport?.packet,radar:visionRadarReport?.packet,now:visionTime,dt:DT,...visionEgo,cameraEvidence:world.sensorLab.parkingEvidence(visionTime)});applied=visionAutoparkReport.control;
  }else{
   const frame=world.sensorLab.summonFrame,packet=visionUltrasonicReport?.packet,key=[frame?.time,packet?.time,visionSummonDirection].join('|');
   if(key!==visionSummonCameraKey){visionSummonCameraKey=key;visionSummonCameraObservation=visionSummonDirection&&frame&&visionSummonCameraObserver?visionSummonCameraObserver(frame,frame.config,packet,visionTime,visionSummonDirection):null;world.sensorLab.showSummonObservation(visionSummonCameraObservation);}

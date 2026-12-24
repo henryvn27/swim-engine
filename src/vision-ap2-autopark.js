@@ -60,18 +60,22 @@ function reverseTarget(packet,desired,remaining=Infinity){
 }
 // Historical Tesla Autopark detects perpendicular spaces below 10 mph,
 // parallel spaces below 15 mph. In the simulator we cap the straight search
-// at 7.2 mph, then taper to the observed front clearance / orientation.
+// below those limits, only with fresh forward radar clearance. The
+// shorter ultrasonic horizon limits speed when radar is absent or stale.
 // The limit is a search speed, not a turning or reverse speed.
-export function parkingSearchTarget({packet,now,heading,rowLocked,approachChecked}={}){
+export function parkingSearchTarget({packet,radar,now,heading,rowLocked,approachChecked,kind='perpendicular'}={}){
  if(!Number.isFinite(packet?.time)||packet.time>now||now-packet.time>.25||packet.sensors?.length!==12)return 0;
  const forward=packet.sensors.filter(s=>Number.isFinite(s.rangeM)&&Number.isFinite(s.echoBearingDeg)&&Math.abs(wrap(s.echoBearingDeg*RAD))<42*RAD).map(s=>s.rangeM);
- const clearance=forward.length?Math.min(...forward):4.5;
+ const radarFresh=Number.isFinite(radar?.time)&&radar.time<=now&&now-radar.time<=.20&&Array.isArray(radar.returns);
+ const radarForward=radarFresh?radar.returns.filter(r=>Number.isFinite(r.rangeM)&&Number.isFinite(r.bearingDeg)&&r.rangeM>0&&Math.abs(r.rangeM*Math.sin(r.bearingDeg*RAD))<1.35).map(r=>Math.max(0,r.rangeM*Math.cos(r.bearingDeg*RAD)+Math.min(0,r.rangeRateMps??0)*.20)):[];
+ const radarClearance=radarFresh?Math.min(12,...radarForward):4.5;
+ const clearance=Math.min(radarClearance,forward.length?Math.min(...forward):Infinity);
  const stoppingSpeed=Math.max(0,Math.sqrt(.65*.65+5*Math.max(0,clearance-.65))-.65);
- const limit=rowLocked&&approachChecked&&Math.abs(heading)<.075?3.2:1.65;
+ const limit=rowLocked&&approachChecked&&Math.abs(heading)<.075?(radarFresh?(kind==='parallel'?5.8:4.0):3.2):1.65;
  return Math.min(limit,stoppingSpeed);
 }
-function searchMotion(input,pose,rowLocked,approachChecked,steer,approachLimit=null){
- const bound=parkingSearchTarget({packet:input.packet,now:input.now,heading:approachLimit===null?pose.heading:0,rowLocked:approachLimit!==null||rowLocked,approachChecked:approachLimit!==null||approachChecked});
+function searchMotion(input,pose,rowLocked,approachChecked,steer,approachLimit=null,kind='perpendicular'){
+ const bound=parkingSearchTarget({packet:input.packet,radar:input.radar,kind,now:input.now,heading:approachLimit===null?pose.heading:0,rowLocked:approachLimit!==null||rowLocked,approachChecked:approachLimit!==null||approachChecked});
  const target=approachLimit===null?bound:Math.min(bound,approachLimit);
  const command=move(input.speed,input.reverse,1,steer,target);
  if(input.speed>target+.25&&!input.reverse)return {...command,throttle:0,brake:clamp((input.speed-target)*.48,.14,.75)};
@@ -203,7 +207,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
   const respond=(control=brakeControl())=>({state,control,plan,pose,signal:parkingSignal({state,plan}),advice,echoBins:sensed.echoBins??0,cameraLines:cameraMap.snapshot()});
   if(['ready','complete','blocked','cancelled','not centered','no space'].includes(state))return respond();
   if(sensed.state==='sensor unavailable')return {...respond(),state:'sensor unavailable'};
-  if(nearObstacle(packet,reverse,speed)||(!reverse&&(state==='scanning'||state==='confirming')&&parkingSearchTarget({packet,now:input.now,heading:pose.heading,rowLocked,approachChecked})<.26)){
+  if(nearObstacle(packet,reverse,speed)||(!reverse&&(state==='scanning'||state==='confirming')&&parkingSearchTarget({packet,radar:input.radar,kind,now:input.now,heading:pose.heading,rowLocked,approachChecked})<.26)){
    if(packet.sensors?.some(s=>s.id.endsWith('-'+(side<0?'left':'right')+'-outer')&&Number.isFinite(s.rangeM)&&s.rangeM<.30))advice='Too close to parked cars. Move away, then try again.';
    state='blocked';return respond();
   }
@@ -293,7 +297,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
      state='reposition reverse';
     }else state='positioning';
    }else if(pose.z>45){state='no space';advice=sensed.echoBins===0?'Drive closer to the parking row, then try again.':'Drive alongside an open parking space, then try again.';return respond();}
-   else return respond(searchMotion(input,pose,rowLocked,approachChecked,alignSteer));
+   else return respond(searchMotion(input,pose,rowLocked,approachChecked,alignSteer,null,kind));
   }
   if(state==='reposition reverse'){
    if(pose.z<=plan.launchZ+.12){state='stopping';return respond();}

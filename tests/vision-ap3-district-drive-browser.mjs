@@ -10,9 +10,10 @@ try{
 const p=await browser.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_RECORD==='true'?{recordVideo:{dir:out+'/video',size:{width:1280,height:720}}}:{})});
 const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4336/fsd.html')+'?vision=1&ap=3&traffic=empty&seed=43&inspect=1');
 await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
-await p.evaluate(()=>window.__swimQA.visionPose({z:1760,x:41.1,yaw:0}));
+const west=process.env.SWIM_EXIT==='west',startX=west?12.2:41.1;
+await p.evaluate(x=>window.__swimQA.visionPose({z:1760,x,yaw:0}),startX);
 const snap=()=>p.evaluate(()=>{const s=window.__swimQA.snapshot();return{x:s.x,z:s.z,yaw:s.yaw,t:s.time,speed:s.speed,impacts:s.impacts,route:s.route,parked:s.traffic.filter(a=>a.parkedDistrict||a.parkYaw!=null).length,manual:document.querySelector('#vision-start-ap')?.textContent,as:document.querySelector('#vision-engage').getAttribute('aria-pressed')};});
-const points=[[41.1,1859],[41.8,1870],[45.8,1875],[71,1875],[78,1875],[82.4,1879],[83,1886],[83,1911]];
+const points=[[startX,1859],[startX+.7,1870],[startX+4.7,1875],[71,1875],[78,1875],[82.4,1879],[83,1886],[83,1911]];
 let held=new Set();async function keys(next){for(const k of held)if(!next.has(k))await p.keyboard.up(k);for(const k of next)if(!held.has(k))await p.keyboard.down(k);held=next;}
 const trace=[];let index=0;let first=await snap();const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));await p.screenshot({path:out+'/highway-start.png'});
 for(let i=0;i<2200;i++){
