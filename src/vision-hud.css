@@ -651,3 +651,21 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
 #vision-parking-plan-overlay[data-parked=true] .parking-space-marker{visibility:hidden}
 #vision-parking-plan-overlay[data-parked=true] .parking-space-highlight{stroke-opacity:.7}
 .parking-space-marker rect{fill:#4e5660;stroke:#8dcbff;stroke-width:2}
+
+/* Camera paint is an image annotation, not an overlay on the actual controls. */
+.vision-mode #touch{z-index:2}
+.vision-feed-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:landscape) and (max-height:450px) and (min-width:740px){
+ body[data-vision-generation=ap2] .vision-feed-title{font-size:0;line-height:0}
+ body[data-vision-generation=ap2] .vision-feed-title::before{content:attr(data-compact);font-size:8px;line-height:1.05}
+ body[data-vision-generation=ap2] #vision-radar-status{font-size:7.5px}
+}
+
+@media(orientation:landscape) and (max-height:450px) and (min-width:740px){
+ body[data-vision-generation=ap2] #vision-radar-status,
+ body[data-vision-generation=ap2] #vision-sonar-status,
+ body[data-vision-generation=ap2] #vision-radar-status[data-tracking=tracked],
+ body[data-vision-generation=ap2] #vision-sonar-status[data-warning=true]{font-size:0;line-height:0;width:auto;height:auto;flex:none;background:none;border-radius:0}
+ body[data-vision-generation=ap2] #vision-radar-status::before,
+ body[data-vision-generation=ap2] #vision-sonar-status::before{content:attr(data-compact);font-size:8px;line-height:1.05}
+}

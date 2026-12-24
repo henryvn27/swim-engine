@@ -305,7 +305,7 @@ function syncVision(){
   ['searching','Looking for lane lines'];
  if(shelf.dataset.state!==kind)shelf.dataset.state=kind;
  const readout=$('#vision-status');
- const laneStatus=visionSafetyResult?.emergency||visionSafetyResult?.departure?status:visionLaneChange?.pilot.active?visionLaneChange.pilot.status:visionLaneChange?.queue.direction?'Waiting for gap · '+visionLaneChange.queue.direction:visionLaneNotice&&visionTime<visionLaneNotice.until?visionLaneNotice.text:status;if(readout.textContent!==laneStatus)readout.textContent=laneStatus;if(visionLaneChange){for(const side of ['left','right']){const b=$('#vision-lane-'+side);b.disabled=!ready||!active||!cruise.active||(!visionLaneChange.queue.direction&&(visionEgo.speed*2.23694<30||visionEgo.speed*2.23694>90));b.setAttribute('aria-pressed',String(visionLaneChange.queue.direction===side));}}
+ const laneStatus=visionSafetyResult?.emergency||visionSafetyResult?.departure?status:visionLaneChange?.pilot.active?visionLaneChange.pilot.status:visionLaneChange?.queue.direction?'Waiting for gap · '+visionLaneChange.queue.direction:visionLaneNotice&&visionTime<visionLaneNotice.until?visionLaneNotice.text:status;if(readout.textContent!==laneStatus)readout.textContent=laneStatus;if(visionLaneChange){for(const side of ['left','right']){const b=$('#vision-lane-'+side);b.disabled=!ready||!active||!cruise.active||(!visionLaneChange.queue.direction&&(visionEgo.speed*2.23694<30||visionEgo.speed*2.23694>90));b.title=(!active||!cruise.active)?'Engage Autosteer and cruise first':visionEgo.speed*2.23694<30?'Lane changes available from 30 mph':visionEgo.speed*2.23694>90?'Reduce speed before changing lanes':'Signal '+side+' and wait for an observed gap';b.setAttribute('aria-pressed',String(visionLaneChange.queue.direction===side));}}
  const signal=visionLaneChange?.queue.direction;world.sensorLab.setSideDirection(!visionParking&&vision.active&&cruise.active&&!visionLaneChange?.pilot.active?signal:null);world.visionTurnSignal=signal==='left'?-1:signal==='right'?1:0;document.body.dataset.visionSignal=signal||'off';
  if(readout.title!==(state?.reason||''))readout.title=state?.reason||'';
  $('#vision-map').dataset.subsystem=active?'assisting':centered?'observing':'unavailable';
@@ -320,7 +320,7 @@ function setRadarPrimary(active){
  const radar=$('#vision-radar'),toggle=$('#vision-radar-toggle'),chart=$('#vision-radar-view'),chase=$('#vision-radar-chase'),primary=$('#vision-radar-primary');
  radar.dataset.primary=String(active);toggle.setAttribute('aria-pressed',String(active));toggle.setAttribute('aria-label',active?'Return to chase view':'View radar');
  if(active){$('#vision-radar-primary-chart').append(chart);chase.hidden=false;world.sensorLab.externalPrimaryTile=chase;}
- else{$('#vision-radar-image').prepend(chart);chase.hidden=true;world.sensorLab.externalPrimaryTile=null;}$('#vision-radar-caption').textContent=active?'Chase':'Forward radar';
+ else{$('#vision-radar-image').prepend(chart);chase.hidden=true;world.sensorLab.externalPrimaryTile=null;}$('#vision-radar-caption').textContent=active?'Chase':'Radar';
  primary.hidden=!active||!readyForVision();if(visionRadarReport)renderVisionRadar(visionRadarReport);world.needsRender=true;schedule();
 }
 function renderVisionRadar(report){
@@ -337,7 +337,9 @@ function renderVisionRadar(report){
   const lead=association.lead,feet=Math.round(lead.rangeM*3.28084),mph=Math.round(Math.abs(lead.rangeRateMps)*2.23694);
   status.textContent=feet+' ft · '+(mph<1?'Steady':lead.rangeRateMps<0?'Closing '+mph+' mph':'Opening '+mph+' mph');
  }else status.textContent=association.reason==='no supported in-lane target'?'No lead tracked':'Lane uncertain';
- const primaryStatus=$('#vision-radar-primary-status');primaryStatus.textContent=status.textContent;primaryStatus.dataset.tracking=association.status;if(visionRadarPrimary)status.textContent='View';else if(association.status==='tracked'){const lead=association.lead,rate=Math.round(lead.rangeRateMps*2.23694);status.textContent=Math.round(lead.rangeM*3.28084)+' ft · '+(rate>0?'+':'')+rate+' mph';}else status.textContent=association.reason==='no supported in-lane target'?'No lead':'Lane uncertain';
+ const primaryStatus=$('#vision-radar-primary-status');primaryStatus.textContent=status.textContent;primaryStatus.dataset.tracking=association.status;if(visionRadarPrimary)status.textContent='View';else if(association.status==='tracked'){const lead=association.lead,rate=Math.round(lead.rangeRateMps*2.23694);status.textContent=Math.round(lead.rangeM*3.28084)+' ft · '+(rate>0?'+':'')+rate+' mph';}else status.textContent=association.reason==='no supported in-lane target'?'No lead':'Uncertain';
+ if(visionParking){primaryStatus.textContent='Preview · parking uses cameras and ultrasonic';status.textContent=visionRadarPrimary?'View':'Preview';}
+ status.dataset.compact=visionRadarPrimary?'View':visionParking?'Preview':association.status==='tracked'?Math.round(association.lead.rangeM*3.28084)+' ft':association.reason==='no supported in-lane target'?'No lead':'Uncertain';
 }
 function setUltrasonicPrimary(active){
  if(!visionUltrasonic)return;if(active&&visionRadarPrimary)setRadarPrimary(false);if(active&&world.sensorLab.primaryView)world.sensorLab.selectView(null);
@@ -352,7 +354,7 @@ function renderUltrasonic(report){
  for(const p of plot){const {start,end,feet}=p; if(end){elts.push(element('line',{x1:start.x,y1:start.y,x2:end.x,y2:end.y,class:'sonar-ray'}),element('circle',{cx:end.x,cy:end.y,r:1.7,class:'sonar-hit'}));const label=element('text',{x:end.x+(end.x>=77?3:-3),y:end.y-2,'text-anchor':end.x>=77?'start':'end',class:'sonar-distance'});label.textContent=feet+' ft';elts.push(label);}}
  for(const p of plot)elts.push(element('circle',{cx:p.start.x,cy:p.start.y,r:1.3,class:p.end?'sonar-sensor sonar-sensor-active':'sonar-sensor','data-station':p.id}));group.replaceChildren(...elts);
  const left=occupancy.left.state==='occupied',right=occupancy.right.state==='occupied',closest=Math.min(left?occupancy.left.rangeM:Infinity,right?occupancy.right.rangeM:Infinity);const warning=left||right,short=occupancy.status==='unknown'?'Waiting':left&&right?'Both sides':left?'Object on left':right?'Object on right':'No close echoes';
- const status=$('#vision-sonar-status'),primary=$('#vision-ultrasonic-primary-status');status.dataset.warning=primary.dataset.warning=String(warning);status.textContent=visionUltrasonicPrimary?'View':short;primary.textContent=warning?short+' · nearest echo '+Math.round(closest*3.28084)+' ft':short;
+ const status=$('#vision-sonar-status'),primary=$('#vision-ultrasonic-primary-status');status.dataset.warning=primary.dataset.warning=String(warning);status.textContent=visionUltrasonicPrimary?'View':short;status.dataset.compact=visionUltrasonicPrimary?'View':occupancy.status==='unknown'?'Waiting':left&&right?'Both sides':left?'Near left':right?'Near right':'Clear';primary.textContent=warning?short+' · nearest echo '+Math.round(closest*3.28084)+' ft':short;
 }
 function updateVisionDriveInputs(s,command,dt){
  const panel=$('#vision-drive-inputs');if(panel.hidden)return;

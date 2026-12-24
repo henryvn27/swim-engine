@@ -31,7 +31,7 @@ export class TeslaCameraLab{
     const image=document.createElement('div');image.className='vision-feed-image';image.append(canvas);
     figure.setAttribute('role','button');figure.tabIndex=0;figure.setAttribute('aria-label','View '+short[config.id]);
     const select=()=>this.selectView(this.primaryView?.config.id===config.id?null:config.id);figure.addEventListener('click',select);figure.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select();}});
-    label.textContent=short[config.id];const tag=document.createElement('span');tag.className='vision-feed-tag';tag.textContent=config.id==='front-main'?'Steering':this.perceptionIds.has(config.id)?'Lane check':'Preview';label.append(tag);
+    const displayName=document.createElement('span');displayName.className='vision-feed-title';displayName.textContent=short[config.id];displayName.dataset.compact=({'front-narrow':'Narrow','front-main':'Main','front-wide':'Wide','left-pillar':'L pillar','right-pillar':'R pillar','left-repeater':'L fender','right-repeater':'R fender','rear':'Rear'})[config.id];label.append(displayName);const tag=document.createElement('span');tag.className='vision-feed-tag';tag.textContent=config.id==='front-main'?'Steering':this.perceptionIds.has(config.id)?'Lane check':'Preview';label.append(tag);
     if(config.id==='front-main'){
      image.insertAdjacentHTML('beforeend','<svg id="vision-camera-overlay" viewBox="0 0 320 180" aria-hidden="true" data-state="searching"><path id="vision-overlay-left"/><path id="vision-overlay-right"/></svg>');
     }else if(['front-wide','front-narrow'].includes(config.id)&&this.perceptionIds.has(config.id)){
@@ -53,14 +53,14 @@ export class TeslaCameraLab{
   if(id&&!next)return;
   if(this.primaryView){
    const old=this.primaryView;old.figure.dataset.camera=old.config.id;
-   old.label.firstChild.nodeValue=old.originalLabel;old.label.lastChild.textContent=this.parkingMode?'Preview':old.config.id==='front-main'?'Steering':this.perceptionIds.has(old.config.id)?'Lane check':'Preview';
+   const name=old.label.querySelector('.vision-feed-title');name.textContent=old.originalLabel;name.dataset.compact=old.originalCompact;old.label.lastChild.textContent=this.parkingMode?'Preview':old.config.id==='front-main'?'Steering':this.perceptionIds.has(old.config.id)?'Lane check':'Preview';
    old.figure.setAttribute('aria-label','View '+old.originalLabel);
   }
   this.primaryView=next;this.parkingPrimaryNext=0;this.atlas.detailReady=false;
   const overlay=document.querySelector('#vision-camera-overlay'),holder=document.querySelector('#vision-primary-overlay'),badge=document.querySelector('#vision-primary-label');
   if(next){
-   next.originalLabel??=next.label.firstChild.nodeValue;next.figure.dataset.camera='chase';
-   next.label.firstChild.nodeValue='Chase';next.label.lastChild.textContent='View';
+   const name=next.label.querySelector('.vision-feed-title');next.originalLabel??=name.textContent;next.originalCompact??=name.dataset.compact;next.figure.dataset.camera='chase';
+   name.textContent='Chase';name.dataset.compact='Chase';next.label.lastChild.textContent='View';
    next.figure.setAttribute('aria-label','Return to chase view');
    badge.textContent=next.originalLabel;badge.hidden=false;
   }else badge.hidden=true;
