@@ -175,3 +175,31 @@ test('stadium corners and northwest fan are continuous, while the aerial-confirm
  const ray=new THREE.Raycaster(new THREE.Vector3(.85,20.4,100),new THREE.Vector3(0,0,-1)).intersectObject(m,true);
  assert.equal(ray.length,0,'open structural screen frame, not solid wall');
 });
+
+test('both stadium end zones have upright original lettering rather than reflected glyphs',()=>{
+ const b=buildings.get('245699027'),m=createAtlantaLandmark(b,()=>0,{detail:'near'});
+ m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
+ const angle=.00898636,c=Math.cos(angle),s=Math.sin(angle),fx=5.278237736,fz=23.619398351;
+ const sample=(dir,index,u,v)=>{
+  const x=dir*(index*(2.65+.52)-(('GEORGIA TECH'.length*(2.65+.52)-.52)/2)+u*2.65);
+  // Top of a glyph must be farther north on the north end zone, and
+  // farther south on the south end zone: a true half-turn, never reflection.
+  const z=-dir*(109.728/2-4.5+(v-.5)*4.8);
+  const p=[fx+c*x-s*z,fz+s*x+c*z];
+  return new THREE.Raycaster(new THREE.Vector3(p[0],20,p[1]),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0]?.object.material.color.getHex();
+ };
+ const gold=0xb6a874;
+ for(const dir of [1,-1]){
+  // E has left stem, open right side, top/middle/bottom bars in the
+  // actual appropriate viewing orientation; R and G have differentiated
+  // top/bottom bars. A mirrored or upside-down glyph fails these rays.
+  assert.equal(sample(dir,1,0,.25),gold);
+  assert.notEqual(sample(dir,1,1,.25),gold);
+  assert.equal(sample(dir,1,.75,1),gold);
+  assert.equal(sample(dir,1,.70,.5),gold);
+  assert.equal(sample(dir,1,.75,0),gold);
+  assert.equal(sample(dir,0,1,.20),gold);
+  assert.notEqual(sample(dir,0,1,.72),gold);
+  assert.equal(sample(dir,0,.72,.43),gold);
+ }
+});

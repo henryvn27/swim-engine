@@ -1149,9 +1149,29 @@ function bobbyDoddBowl(m,f){
  tiers(eastUpper,58.5,75.5,115,'east',26,step);
  // At the northwest and southwest genuine open terraces visible in the
  // aerial, pale apron and retaining edge, not an invented set of seats.
- m.prism([[-39,-44],[-29.3,-48.3],[-26.4,-35.85],[-30.4,-33.8],[-36.3,-39.7]],280.27-base,.08,0xb0aea0);
- m.prism([[-32.2,82],[-30,82],[-31.2,98],[-34.5,96.5]],279.38-base,.1,0xb0aea0);
- m.prism([[43.82,99.4],[50.02,93.58],[55.1,96.1],[53.0,100.6]],284.80-base,.18,trim);
+ // Measured-grade concrete apron between northwest fan and west deck;
+ // source pixels in the 2024 aerial establish the actual narrow routes,
+ // not a uniform slab across the green trees or shadowed unknown structures.
+ const pave=0xb9b4a5,edge=0xd4cfc0;
+ const surface=(a,b,c,d,col=pave)=>{const p=[a,b,c,d].map(([x,z,y])=>[x,y-base+.045,z]);m.faces([p[0],p[2],p[1],p[0],p[3],p[2]],col);};
+ // Field-side northwestern pale strip with a fan-shaped end; grade
+ // is near playing surface (279.19–279.42m measured class2).
+ surface([-39.0,-44.0,279.30],[-31.2,-46.0,279.19],[-28.8,-40.95,279.25],[-36.0,-41.9,279.42]);
+ surface([-31.2,-46.0,279.19],[-27.2,-44.9,279.23],[-26.4,-36.85,279.26],[-28.8,-40.95,279.25]);
+ surface([-36,-41.9,279.42],[-28.8,-40.95,279.25],[-26.4,-36.85,279.26],[-29,-34.95,279.25]);
+ // Visible elevated pale western approach, a separate grade approximately
+ // 288–289m. Preserve real slope and avoid spanning the true access void.
+ surface([-69.44,-61.73,287.96],[-65.69,-61.61,288.05],[-65.68,-45.86,289.23],[-69.89,-47.24,289.22]);
+ surface([-69.89,-47.24,289.22],[-65.68,-45.86,289.23],[-62.28,-42.5,289.37],[-65.0,-42.7,289.37],edge);
+ m.beam([-69.44,287.96-base+.34,-61.73],[-69.89,289.22-base+.34,-47.24],.22,edge);
+ m.beam([-69.89,289.22-base+.34,-47.24],[-65.0,289.37-base+.34,-42.7],.22,edge);
+ // Western north terrace and its real change in elevation. Do not extend
+ // beyond the visible paved zone or invent the shadowed structures.
+ surface([-63.19,-61.54,287.81],[-57.54,-58.36,285.24],[-53.35,-56.23,285.23],[-58.1,-54.3,285.32]);
+ surface([-48.98,-52.09,279.42],[-44.86,-47.71,279.4],[-39.0,-44.0,279.30],[-41.1,-42.5,279.35],0x9c988d);
+ // Southwestern opening has the documented trees and a narrow paved lip.
+ surface([-39.45,91.28,279.75],[-33.09,87.73,279.21],[-29.42,90.34,279.22],[-30.14,97.57,279.54],0xa5a196);
+ m.prism([[43.82,99.4],[50.02,93.58],[55.1,96.1],[53.0,100.6]],284.8-base,.18,trim);
  // Separate horizontal east and north suite volumes, existing visible facade
  // bands, exterior structure and aisle divisions (not interior layout).
  for(const [y,x,w] of [[285.85,57.7,2.3],[288.5,57.7,2.3],[291.75,57.7,2.3]])m.box(x,y-base-.18,25.5,w,.18,112,trim);
@@ -1184,7 +1204,7 @@ function bobbyDoddBowl(m,f){
  const word='GEORGIA TECH',h=4.8,w=2.65,gap=.52,span=word.length*(w+gap)-gap,letterGold=0xb6a874;
  for(const dir of [-1,1])for(let j=0;j<word.length;j++){
   for(const [a,b,c,d] of (word[j]==='G'?G:glyph[word[j]]??[])){
-   const center=(j*(w+gap)-span/2),x0=dir*(center+a*w),z0=dir*(playD/2-4.5+(b-.5)*h),x1=dir*(center+c*w),z1=dir*(playD/2-4.5+(d-.5)*h);
+   const center=(j*(w+gap)-span/2),x0=dir*(center+a*w),z0=-dir*(playD/2-4.5+(b-.5)*h),x1=dir*(center+c*w),z1=-dir*(playD/2-4.5+(d-.5)*h);
    const len=Math.hypot(x1-x0,z1-z0);if(len<.01)continue;
    const dx=.20*(z1-z0)/len,dz=-.20*(x1-x0)/len;
    const r=[[x0+dx,z0+dz],[x1+dx,z1+dz],[x1-dx,z1-dz],[x0-dx,z0-dz]].map(([x,z])=>{const [u,v]=pt(x,z);return [u,fieldY+.025,v]});
