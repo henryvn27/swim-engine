@@ -7,7 +7,7 @@ const out=process.env.SWIM_OUT||'/tmp/swim-ap3-navigation-browser';fs.mkdirSync(
 const b=await chromium.launch({headless:true,executablePath:process.env.SWIM_BROWSER,args:['--use-angle=metal']});
 try{
  const p=await b.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_RECORD==='true'?{recordVideo:{dir:out+'/video',size:{width:1280,height:720}}}:{})}),errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto('http://127.0.0.1:4333/fsd.html?vision=1&ap=3&traffic='+ (process.env.SWIM_TRAFFIC||'empty')+'&inspect=1&seed='+seed+(process.env.SWIM_TIME?'&time='+process.env.SWIM_TIME:'')+(process.env.SWIM_WEATHER?'&weather='+process.env.SWIM_WEATHER:''));
+ await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=3&traffic='+ (process.env.SWIM_TRAFFIC||'empty')+'&inspect=1&seed='+seed+(process.env.SWIM_TIME?'&time='+process.env.SWIM_TIME:'')+(process.env.SWIM_WEATHER?'&weather='+process.env.SWIM_WEATHER:''));
  await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
  assert.equal(await p.evaluate(()=>window.__swimQA.snapshot().route),'navigation');
  assert.equal(await p.locator('#vision-title').textContent(),'Navigate on Autopilot');

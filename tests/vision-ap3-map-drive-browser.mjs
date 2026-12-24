@@ -4,7 +4,7 @@ const labels={'connector-start':'Connector south','connector-mid':'Connector nor
 fs.mkdirSync(out,{recursive:true});const b=await chromium.launch({headless:true,executablePath:process.env.SWIM_BROWSER,args:['--use-angle=metal']});
 try{
  const p=await b.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_RECORD==='true'?{recordVideo:{dir:out+'/video',size:{width:1280,height:720}}}:{})}),errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto('http://127.0.0.1:4333/fsd.html?vision=1&ap=3&traffic=normal&inspect=1&seed='+seed);
+ await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=3&traffic=normal&inspect=1&seed='+seed);
  await p.locator('#vision-nav-map-open').waitFor({timeout:90000});await p.locator('#vision-nav-map-open').click();await p.locator('#vision-nav-map-mode-start').click();await p.getByRole('button',{name:'Start: '+labels[start],exact:true}).click();
  await p.getByRole('button',{name:'Destination: '+destLabels[destination],exact:true}).click();
  assert(await p.locator('#vision-nav-map-apply').isEnabled());await p.screenshot({path:out+'/plan.png'});

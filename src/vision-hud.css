@@ -744,68 +744,110 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
  body[data-vision-navigation=true][data-compact-sensors=closed] #vision-ultrasonic{display:none!important}
 }
 
-/* AP3's actual route topology, not a second game renderer. */
-#vision-nav-map-open{position:relative;display:grid;grid-template-rows:1fr auto;min-width:0;padding:0!important;overflow:hidden;background:#10171c!important;text-align:left}
-#vision-nav-minimap{display:block;width:100%;height:102px;min-width:0;background:#121a20}
-#vision-nav-map-open>span{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;padding:4px 7px;border-top:1px solid #ffffff22;color:#d5dce2;font-weight:600;font-size:11px}
+/* AP3 navigation uses the actual course topology and coarse GNSS fix. */
+#vision-nav-map-open{position:relative;display:grid;grid-template-rows:1fr auto;min-width:0;padding:0!important;overflow:hidden;background:#151d23!important;text-align:left}
+#vision-nav-minimap{display:block;width:100%;height:102px;min-width:0;background:#182229}
+#vision-nav-map-open>span{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;padding:5px 8px;border-top:1px solid #ffffff18;color:#d5dce2;font-weight:600;font-size:11px}
+#vision-nav-enable:not([aria-pressed=true]):not(:disabled),#vision-nav-accept:not(:disabled){color:#eaf5ff!important;background:#1966a5!important;border-color:#62acdf!important}
 .nav-map-road-outline,.nav-map-road,.nav-map-route-line{fill:none;stroke-linejoin:round;stroke-linecap:round}
-.nav-map-road-outline{stroke:#10151a;stroke-width:12}
-.nav-map-road{stroke:#63707a;stroke-width:7}
-.nav-map-route-line{stroke:#52a7f6;stroke-width:5.5}
-.nav-map-road-label{fill:#b8c3c9;font-size:11px;font-weight:600;paint-order:stroke;stroke:#121a20;stroke-width:2;stroke-linejoin:round}
-.nav-map-location-halo{fill:#72b5ff;fill-opacity:.22;stroke:#8cc7ff;stroke-width:1}
-.nav-map-location-arrow{fill:#9bd3ff;stroke:#152532;stroke-width:1.1}
-.nav-map-pin-body{fill:#c7d1da;stroke:#11212d;stroke-width:1.6}
-.nav-map-pin-center{fill:#14212a}
-.nav-map-pin.selected.end .nav-map-pin-body{fill:#5badfa;stroke:#f0f6ff;stroke-width:1.8}
-.nav-map-pin.start .nav-map-pin-body{fill:#e9edf0}
-.nav-map-pin.selected.start .nav-map-pin-body{fill:#15232e;stroke:#f0f6ff;stroke-width:2}
-.nav-map-pin.selected.start .nav-map-pin-center{fill:#f0f6ff}
-.nav-map-pin-caption{fill:#dce6ed;font-size:11px;font-weight:600;paint-order:stroke;stroke:#0c151a;stroke-width:2}
+.nav-map-road-outline{stroke:#111a21;stroke-width:9}
+.nav-map-road{stroke:#58656e;stroke-width:5.4}
+.nav-map-route-line{stroke:#57a9fa;stroke-width:4.5}
+.nav-map-road-label{fill:#b2bcc3;font-size:7.8px;font-weight:600;letter-spacing:.15px;paint-order:stroke;stroke:#182229;stroke-width:1.7;stroke-linejoin:round}
+.nav-map-location-halo{fill:#235a91;stroke:#9acbff;stroke-width:.85}
+.nav-map-location-arrow{fill:#eaf5ff;stroke:#17314c;stroke-width:.75}
+.nav-map-pin-body{fill:#1b252c;stroke:#cbd7df;stroke-width:1.35}
+.nav-map-pin-center{fill:#cbd7df}
+.nav-map-pin.selected.end .nav-map-pin-body{fill:#2584d6;stroke:#f0f6ff;stroke-width:1.3}
+.nav-map-pin.selected.end .nav-map-pin-center{fill:#f0f6ff}
+.nav-map-pin.start .nav-map-pin-body{fill:#1c292f}
+.nav-map-pin.selected.start .nav-map-pin-body{fill:#dfe7ec;stroke:#1b303d;stroke-width:1.5}
+.nav-map-pin.selected.start .nav-map-pin-center{fill:#1c292f}
+.nav-map-pin-caption{fill:#e9f1f6;font-size:8px;font-weight:650;paint-order:stroke;stroke:#182229;stroke-width:1.7}
 .nav-map-pin-hit{fill:transparent;cursor:pointer}
-.nav-map-pin[role=button]:focus-visible{outline:none}
-.nav-map-pin[role=button]:focus-visible .nav-map-pin-body{stroke:#f6d689;stroke-width:3}
+#vision-nav-map-dialog .nav-map-pin[role=button]:focus{outline:none!important}
+#vision-nav-map-dialog .nav-map-pin[role=button]:focus-visible .nav-map-pin-body{stroke:#f6d689;stroke-width:2.5}
+.nav-map-pin[role=button]:hover .nav-map-pin-body{stroke:#9bcfff}
 #vision-nav-map-dialog:not([open]){display:none}
-#vision-nav-map-dialog{width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #414950;border-radius:5px;color:#e7e9ec;background:#111417;box-shadow:0 16px 44px #0009;overflow:auto;box-sizing:border-box;font-family:inherit;font-weight:500;font-size:13px}
+#vision-nav-map-dialog{width:min(848px,calc(100vw - 32px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #414950;border-radius:6px;color:#e7e9ec;background:#111417;box-shadow:0 18px 50px #0009;overflow:auto;box-sizing:border-box;font-family:inherit;font-weight:500;font-size:13px}
 #vision-nav-map-dialog::backdrop{background:#0009}
-.vision-route-map-panel{display:grid;gap:12px;padding:15px}
-.vision-route-map-heading,.vision-route-map-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.vision-route-map-heading strong{display:block;font-size:17px}
-.vision-route-map-panel small{display:block;color:#aeb5bd;font-size:11px;margin-top:4px}
-.vision-route-map-panel button,.vision-route-map-panel select{font:inherit;background:#181c20;color:#e7e9ec;border:1px solid #ffffff30;border-radius:3px;min-height:38px;padding:7px 10px;box-sizing:border-box}
-.vision-route-map-panel button[aria-pressed=true],#vision-nav-map-apply{background:#12324d;color:#a8d5ff;border-color:#469fee;font-weight:650}
+.vision-route-map-panel{display:grid;gap:0}
+.vision-route-map-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid #30363b}
+.vision-route-map-heading strong{display:block;font-size:21px;line-height:1.15;font-weight:650;letter-spacing:-.2px}
+.vision-route-map-panel small{display:block;color:#aeb5bd;font-size:12px;line-height:1.35;margin-top:4px}
+.vision-route-map-panel button,.vision-route-map-panel select{font:inherit;background:#191e22;color:#e7e9ec;border:1px solid #ffffff24;border-radius:4px;min-height:38px;padding:7px 10px;box-sizing:border-box}
+.vision-route-map-panel button[aria-pressed=true]{color:#b6dbff;border-color:#569ed9;background:#19344b}
 .vision-route-map-panel button:disabled{opacity:.45}
-#vision-nav-map-close{min-width:38px;font-size:21px;line-height:1}
-.vision-route-map-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.vision-route-map-fields label{min-width:0;display:grid;gap:4px;font-size:11px;color:#bcc4ca}
-.vision-route-map-fields select{width:100%;font-size:13px}
-.vision-route-map-canvas{position:relative;display:grid;gap:8px;background:#121a20;border:1px solid #ffffff26;border-radius:3px;padding:10px}
-.vision-route-map-canvas svg{display:block;width:100%;height:clamp(160px,43vh,345px);overflow:visible}
-.vision-route-map-mode{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#vision-nav-map-summary{font-size:13px;color:#dfe6ea}
-#vision-nav-map-apply{white-space:nowrap}
+#vision-nav-map-close{width:38px;min-width:38px;font-size:24px;line-height:1;border:0;background:transparent;color:#bfcbd4}
+#vision-nav-map-close:hover{background:#22292f;color:white}
+.vision-route-map-body{display:grid;grid-template-columns:minmax(242px,.84fr) minmax(0,1.6fr);grid-template-areas:"fields map" "footer map";grid-template-rows:1fr auto;align-items:start;padding:14px;gap:12px}
+.vision-route-map-fields{grid-area:fields;display:grid;gap:13px;min-width:0;padding:3px 2px}
+.vision-map-field{display:grid;grid-template-columns:13px minmax(0,1fr);grid-template-areas:"icon label" ". select" ". pick";gap:4px 7px;align-items:center}
+.vision-map-endpoint{grid-area:icon;display:block;width:10px;height:10px;border:2px solid #c3cfd8;border-radius:50%;box-sizing:border-box}
+.vision-map-endpoint.to{border-color:#68b2f5;background:#68b2f5}
+.vision-map-field label{grid-area:label;font-size:12px;color:#c1cad2;font-weight:600}
+.vision-map-field select{grid-area:select;width:100%;font-size:14px;text-align:left}
+.vision-map-field button{grid-area:pick;justify-self:start;min-height:29px;padding:4px 8px;font-size:11px;background:transparent;color:#aebbc4}
+.vision-route-map-canvas{grid-area:map;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:4px;background:#182229;border:1px solid #ffffff18;border-radius:4px;overflow:hidden;align-self:stretch;padding:10px 12px}
+.vision-map-instruction{color:#d5e4ec;font-size:11px;font-weight:600;line-height:1.25}
+.vision-route-map-canvas svg{display:block;width:100%;height:clamp(250px,45vh,380px);overflow:visible}
+.vision-map-legend{display:flex;gap:14px;align-items:center;justify-content:flex-end;color:#b7c1c9;font-size:10px;line-height:1.2}
+.vision-map-legend span{display:flex;gap:5px;align-items:center;white-space:nowrap}
+.vision-map-legend i{display:inline-block}
+.vision-map-route-key{width:17px;height:3px;border-radius:3px;background:#57a9fa}
+.vision-map-location-key{width:8px;height:8px;border-radius:50%;background:#dcefff;border:2px solid #3986cc}
+.vision-route-map-footer{grid-area:footer;display:grid;gap:10px;align-self:end;min-width:0;border-top:1px solid #30363b;padding:14px 2px 0}
+.vision-map-route-summary strong{display:block;font-size:25px;line-height:1.12;font-weight:650;letter-spacing:-.4px;overflow-wrap:anywhere}
+.vision-map-route-summary small{margin-top:4px}
+#vision-nav-map-apply{width:100%;background:#247bc3;border-color:#56a5e8;color:#fff;font-weight:650;font-size:14px;min-height:42px}
+#vision-nav-map-apply:hover:not(:disabled){background:#2d8bda}
+#vision-nav-map-note{margin-top:0;font-size:11px}
 @media(max-width:700px) and (orientation:portrait){
  #vision-navigation{grid-template-areas:"head map" "dest map" "guide status" "suggest suggest"}
  #vision-nav-map-open{grid-area:map;min-height:48px}
  #vision-nav-minimap{height:58px}
- .vision-route-map-canvas svg{height:auto;aspect-ratio:332/240;max-height:38vh}
  #vision-nav-map-open>span{font-size:9px;padding:2px 5px}
+ #vision-nav-map-dialog{width:calc(100vw - 18px);max-height:calc(100dvh - 18px)}
+ .vision-route-map-heading{padding:10px 12px}
+ .vision-route-map-heading strong{font-size:18px}
+ .vision-route-map-body{grid-template-columns:1fr;grid-template-areas:"fields" "map" "footer";grid-template-rows:auto auto auto;gap:8px;padding:10px}
+ .vision-route-map-fields{grid-template-columns:1fr 1fr;gap:8px;padding:0}
+ .vision-map-field{grid-template-columns:10px minmax(0,1fr);gap:3px 5px}
+ .vision-map-field select{font-size:12px;min-height:34px;padding:5px}
+ .vision-map-field button{font-size:10px;min-height:27px;padding:3px 5px}
+ .vision-route-map-canvas{padding:7px 9px}
+ .vision-route-map-canvas svg{height:clamp(150px,33vh,260px)}
+ .vision-route-map-footer{padding:8px 0 0;grid-template-columns:1fr minmax(0,1.2fr);gap:5px 9px;align-items:center}
+ .vision-map-route-summary strong{font-size:21px}
+ #vision-nav-map-apply{font-size:12px;min-height:36px}
+ #vision-nav-map-note{grid-column:1/-1}
 }
 @media(max-width:700px) and (max-height:700px) and (orientation:portrait){
  body[data-vision-navigation=true] #vision-navigation{grid-template-areas:"head map" "dest map" "guide guide" "suggest suggest"}
  #vision-nav-minimap{height:36px}
  #vision-nav-map-open{min-height:40px}
+ .vision-route-map-canvas svg{height:clamp(145px,30vh,190px)}
+ .vision-route-map-heading small,.vision-map-route-summary small{font-size:10px}
+ .vision-route-map-footer{gap:4px}
 }
 @media(orientation:landscape) and (max-height:450px){
  #vision-nav-minimap{height:35px}
  #vision-nav-map-open>span{font-size:9px;padding:2px 5px}
- #vision-nav-map-dialog{max-height:calc(100dvh - 12px)}
- .vision-route-map-panel{padding:9px;gap:7px;grid-template-columns:1fr 1.4fr}
- .vision-route-map-heading,.vision-route-map-footer{grid-column:1/-1}
- .vision-route-map-canvas{grid-column:2;grid-row:2/4;padding:6px}
- .vision-route-map-fields{grid-column:1;grid-template-columns:1fr;align-self:center}
- .vision-route-map-canvas svg{height:clamp(95px,37vh,155px)}
- .vision-route-map-panel button,.vision-route-map-panel select{min-height:30px;padding:4px 7px}
+ #vision-nav-map-dialog{width:min(750px,calc(100vw - 20px));max-height:calc(100dvh - 12px)}
+ .vision-route-map-heading{padding:7px 12px}
+ .vision-route-map-heading strong{font-size:16px}
+ .vision-route-map-heading small{font-size:10px;margin-top:2px}
+ .vision-route-map-body{grid-template-columns:minmax(200px,.9fr) minmax(0,1.5fr);padding:8px;gap:8px}
+ .vision-route-map-fields{gap:7px}
+ .vision-route-map-panel button,.vision-route-map-panel select{min-height:29px;padding:4px 7px}
+ .vision-map-field button{min-height:24px}
+ .vision-route-map-canvas{padding:6px 8px}
+ .vision-route-map-canvas svg{height:clamp(125px,52vh,210px)}
+ .vision-map-legend{font-size:9px}
+ .vision-route-map-footer{padding-top:6px;gap:5px}
+ .vision-map-route-summary strong{font-size:19px}
+ .vision-route-map-footer small{font-size:10px;margin-top:2px}
+ #vision-nav-map-apply{min-height:32px;font-size:12px}
 }
 /* Landscape phones have a short strip between the top controls and camera cards. */
 @media(orientation:landscape) and (max-height:450px){

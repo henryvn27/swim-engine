@@ -13,17 +13,17 @@ function candidate(s){
  // actual camera observation; branch already reached can be supplied only
  // by observed approach geometry, never a simulator lane index.
  if(routeKinds.has(m?.kind)&&['right','left'].includes(m.side)&&Number.isFinite(m.distanceM)&&m.distanceM>=0&&m.distanceM<=600){
-  if(s.routeSideReached||!observed(s.adjacent?.[m.side]))return null;
-  return {key:'route:'+routeKey+':'+m.to+':'+m.side,direction:m.side,reason:'route',distanceM:m.distanceM};
+  if(s.routeSideReached)return null;
+  return {key:'route:'+routeKey+':'+m.to+':'+m.side,direction:m.side,reason:'route',distanceM:m.distanceM,ready:observed(s.adjacent?.[m.side])};
  }
  const a=s.association,l=a?.lead;
  if(a?.status!=='tracked'||!fresh(a.time,now,.25)||!observed(s.adjacent?.left)||!Number.isFinite(s.egoSpeedMps)||!Number.isFinite(s.setSpeedMps)||!Number.isFinite(l?.rangeM)||!Number.isFinite(l.rangeRateMps))return null;
  if(s.setSpeedMps-s.egoSpeedMps<2||s.egoSpeedMps+l.rangeRateMps<=3||s.setSpeedMps-(s.egoSpeedMps+l.rangeRateMps)<3||l.rangeM<Math.max(12,s.egoSpeedMps*.6)||l.rangeM>85)return null;
- return {key:'passing:'+routeKey,direction:'left',reason:'passing'};
+ return {key:'passing:'+routeKey,direction:'left',reason:'passing',ready:true};
 }
 export function createNavigationIntent({confirmationSeconds=5,cooldownSeconds=8}={}){
  let pending=null,declined=null,blockedUntil=-Infinity,sequence=0,lastTime=-Infinity;
- function result(request=null){return {suggestion:pending?{id:pending.id,direction:pending.direction,reason:pending.reason,...(Number.isFinite(pending.distanceM)?{distanceM:pending.distanceM}:{}),expiresAt:pending.expiresAt}:null,request};}
+ function result(request=null){return {suggestion:pending?{id:pending.id,direction:pending.direction,reason:pending.reason,...(Number.isFinite(pending.distanceM)?{distanceM:pending.distanceM}:{}),expiresAt:pending.expiresAt,ready:pending.ready}:null,request};}
  function reset(){pending=null;declined=null;blockedUntil=-Infinity;lastTime=-Infinity;}
  function evaluate(s,allowProposal){
   const now=s?.time,c=candidate(s);
@@ -32,14 +32,17 @@ export function createNavigationIntent({confirmationSeconds=5,cooldownSeconds=8}
   if(!c){pending=null;return null;}
   if(declined&&declined!==c.key)declined=null;
   if(pending&&(pending.key!==c.key||now>pending.expiresAt)){if(pending.key===c.key)blockedUntil=Math.max(blockedUntil,now+cooldownSeconds);pending=null;}
-  if(pending){pending={...pending,distanceM:c.distanceM};return c;}
-  if(allowProposal&&declined!==c.key&&now>=blockedUntil)pending={...c,id:'nav-'+(++sequence),expiresAt:now+confirmationSeconds};
+  // Keep a route request visible while the underlying fresh route is
+  // unchanged. A fleeting paint observation disables confirmation rather
+  // than removing the controls; it cannot authorize a lane change.
+  if(pending){pending={...pending,distanceM:c.distanceM,ready:c.ready,...(c.reason==='route'?{expiresAt:now+confirmationSeconds}:{})};return c;}
+  if(allowProposal&&c.ready&&declined!==c.key&&now>=blockedUntil)pending={...c,id:'nav-'+(++sequence),expiresAt:now+confirmationSeconds};
   return c;
  }
  function update(s){evaluate(s,true);return result();}
  function confirm(id,s){
   const c=evaluate(s,false);
-  if(!c||!pending||pending.id!==id||pending.key!==c.key)return result();
+  if(!c?.ready||!pending||pending.id!==id||pending.key!==c.key)return result();
   const request={id:pending.id,direction:pending.direction,reason:pending.reason};
   pending=null;blockedUntil=s.time+cooldownSeconds;
   return result(request);

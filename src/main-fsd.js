@@ -170,12 +170,12 @@ if(visionMode){
   };
   $('#vision-nav-destination').onchange=e=>selectDestination(e.target.value);
   visionNav.map=createNavigationMap(graph,{mini:$('#vision-nav-minimap'),dialog:$('#vision-nav-map-dialog'),
-   onOpen:()=>{clearInput();acc=0;return !!vision.active&&!!cruise.active;},onApply:({startId,destination})=>{
+   onOpen:()=>{clearInput();acc=0;return !!vision.active&&!!cruise.active;},onApply:({startId,destination,navigate})=>{
     if(visionParking||sim.route.id!=='navigation')return;
     if(startId){
      visionNav.startId=startId;visionNav.session.setDestination(destination);$('#vision-nav-destination').value=destination;
      begin(true);world.sensorLab.setActive(false);world.sensorLab.setActive(true);world.needsRender=true;
-    }else selectDestination(destination);
+    }else{selectDestination(destination);if(navigate&&vision.active&&cruise.active){visionNav.session.setEnabled(true);updateNavigation();}}
    }
   });
   $('#vision-nav-map-open').onclick=()=>visionNav.map.open();
@@ -320,14 +320,14 @@ function applyNavigationResult(result){
  if(!visionNav)return;
  if(result.cancelQueue&&!visionLaneChange?.pilot.active)visionLaneChange?.queue.cancel();
  const n=result.navigation,button=$('#vision-nav-enable'),m=n.maneuver,suggestion=result.suggestion,ready=!!vision.active&&!!cruise.active;
- visionNav.map?.update({fix:visionNav.fix,route:n.route,destination:result.destination,assistActive:ready});
+ visionNav.map?.update({fix:visionNav.fix,route:n.route,destination:result.destination,assistActive:ready,navigationEnabled:result.enabled});
  const valid=['available','rerouted'].includes(n.status);
- button.disabled=!(result.enabled||valid&&ready);button.setAttribute('aria-pressed',String(result.enabled));button.textContent=result.enabled?'Navigating':'Navigate';
+ button.disabled=!(result.enabled||valid&&ready);button.setAttribute('aria-pressed',String(result.enabled));button.textContent=result.enabled?'Navigating':'Start navigation';
  const put=(selector,value)=>{const el=$(selector);if(el.textContent!==value)el.textContent=value;};
  put('#vision-nav-maneuver',n.arrived?'Route complete':n.status==='off-highway'?'Navigation ended':!valid?'Map position unavailable':m?.kind==='interchange'?'Take the east interchange':m?.kind==='exit'?(m.to==='west-ramp'?'Take downtown west exit':'Take downtown exit'):'Continue on highway');
  put('#vision-nav-distance',m?m.distanceM+' m':valid?n.remainingM+' m':'');
- put('#vision-nav-status',n.arrived?'Destination reached · monitor Autosteer':n.status==='off-highway'?'Navigation ended · monitor Autosteer':!valid?'Waiting for a valid route':!ready?'Start Autopilot to navigate':!result.enabled?'Driver confirmation required':n.status==='rerouted'?'Route recalculated':visionLaneChange?.pilot.active?'Changing lanes':visionLaneChange?.queue.direction?'Waiting for a sensor-confirmed gap':'Following route');
- $('#vision-nav-suggestion').hidden=!suggestion;$('#vision-nav-accept').dataset.suggestion=suggestion?.id||'';
+ put('#vision-nav-status',n.arrived?'Destination reached · monitor Autosteer':n.status==='off-highway'?'Navigation ended · monitor Autosteer':!valid?'Waiting for a valid route':!ready?'Start Autopilot to navigate':!result.enabled?'Select Start navigation to follow your route':suggestion?!suggestion.ready?'Waiting for target lane visibility':'Confirm '+suggestion.direction+' lane change':n.status==='rerouted'?'Route recalculated':visionLaneChange?.pilot.active?'Changing lanes':visionLaneChange?.queue.direction?'Waiting for a sensor-confirmed gap':'Following route');
+ $('#vision-nav-suggestion').hidden=!suggestion;$('#vision-nav-accept').dataset.suggestion=suggestion?.id||'';$('#vision-nav-accept').disabled=!!suggestion&&!suggestion.ready;if(suggestion)$('#vision-nav-accept').textContent=suggestion.ready?'Change '+suggestion.direction:'Waiting for lane';
  if(suggestion)put('#vision-nav-reason',(suggestion.direction==='right'?'Right':'Left')+' lane change · '+(suggestion.reason==='route'?'follow route':'pass slower traffic'));
 }
 function updateNavigation(){

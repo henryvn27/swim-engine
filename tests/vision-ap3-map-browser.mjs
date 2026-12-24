@@ -5,7 +5,7 @@ const browser=await engine.launch({headless:true,...(engine===chromium?{executab
 try{
  for(const [name,width,height,mobile] of [['desktop',1280,720,false],['phone',390,844,true],['landscape',844,390,true],['small-phone',320,568,true]]){
   const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile}),errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.goto('http://127.0.0.1:4333/fsd.html?vision=1&ap=3&traffic=normal&inspect=1&seed=43');
+  await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=3&traffic=normal&inspect=1&seed=43');
   await p.locator('#vision-nav-map-open').waitFor({timeout:90000});await p.waitForFunction(()=>document.querySelector('#vision-nav-minimap .nav-map-location [visibility="visible"]'),{},{timeout:15000});
   await p.screenshot({path:out+'/'+name+'-mini.png'});
   await p.locator('#vision-nav-map-open').click();assert(await p.locator('#vision-nav-map-dialog').isVisible());
@@ -26,7 +26,13 @@ try{
   await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled,{},{timeout:15000});
   await p.locator('#vision-nav-map-open').click();await p.locator('#vision-nav-map-close').click();assert(!(await p.locator('#vision-nav-map-dialog').isVisible()));
   if(name==='desktop'){
-   await p.locator('#vision-start-ap').click();await p.locator('#vision-nav-enable').click({timeout:10000});
+   await p.locator('#vision-start-ap').click();
+   assert.equal(await p.locator('#vision-nav-enable').textContent(),'Start navigation');
+   await p.locator('#vision-nav-map-open').click();
+   assert.equal(await p.locator('#vision-nav-map-apply').textContent(),'Set route & navigate');
+   await p.locator('#vision-nav-map-apply').click();
+   assert.equal(await p.locator('#vision-nav-enable').getAttribute('aria-pressed'),'true');
+   assert.equal(await p.evaluate(()=>window.__swimQA.laneChange().signal),null,'explicit navigation activation does not auto-confirm any lane change');
    await p.waitForFunction(()=>window.__swimQA.snapshot().z>905,{},{timeout:15000});
    // A destination-only change must not restart or silently disengage.
    await p.locator('#vision-nav-map-open').click();

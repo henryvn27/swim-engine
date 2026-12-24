@@ -41,3 +41,14 @@ test('no repeated proposal during cooling down or absent supported highway navig
  assert.equal(p.update(state(2)).suggestion,null);
  assert.equal(p.update(state(3,{navigation:{status:'off-highway'}})).suggestion,null);
 });
+
+test('a current route recommendation survives continued updates and a brief loss of adjacent paint without authorizing stale confirmation',()=>{
+ const p=createNavigationIntent(),a=p.update(state(1)).suggestion;
+ assert(a.ready);
+ for(const t of [2,4,6,8])assert.equal(p.update(state(t)).suggestion.id,a.id);
+ const hidden=state(9,{adjacent:{right:'unknown'}});
+ const unavailable=p.update(hidden).suggestion;assert.equal(unavailable.id,a.id);assert.equal(unavailable.ready,false);
+ assert.equal(p.confirm(a.id,hidden).request,null);
+ const restored=p.update(state(10)).suggestion;assert.equal(restored.id,a.id);assert(restored.ready);
+ assert.equal(p.confirm(a.id,state(10.1)).request.direction,'right');
+});

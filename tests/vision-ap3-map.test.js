@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {createRouteGraph} from '../src/vision-ap3-route.js';
 import {navMapSegments,navRoadGeometry} from '../src/vision-ap3-road.js';
-import {NAV_MAP_ROADS,NAV_MAP_STARTS,NAV_MAP_DESTINATIONS,mapPoint,mapDraft} from '../src/vision-ap3-map.js';
+import {NAV_MAP_ROADS,NAV_MAP_STARTS,NAV_MAP_DESTINATIONS,mapPoint,mapDraft,mapRouteDetails} from '../src/vision-ap3-map.js';
 import {navigationStartPose} from '../src/vision-ap3-world-route.js';
 import {mapMatchNavigationFix} from '../src/vision-ap3-gnss.js';
 const graph=createRouteGraph(navMapSegments());
@@ -29,4 +29,14 @@ test('route preview is a true graph route, rejects impossible reverse routes and
  assert.equal(mapDraft(graph,null,'connector-start','bogus').valid,false);
  assert.equal(mapDraft(graph,null,null,'downtown').valid,true);
  assert.deepEqual(mapDraft(graph,{segmentId:'east-freeway',progressM:200},null,'downtown').route,['east-freeway','downtown-exit','downtown']);
+});
+
+test('route planner shows the actual route distance, maneuver count and alternate downtown arrival',()=>{
+ const east=mapDraft(graph,null,'connector-start','downtown');
+ const a=mapRouteDetails(graph,east.route,east.start,'downtown');
+ assert.equal(a.distanceM,1510);assert.equal(a.maneuvers,2);assert.equal(a.arrivalSegment,'downtown');
+ const west=mapDraft(graph,null,'connector-mid','downtown');
+ const b=mapRouteDetails(graph,west.route,west.start,'downtown');
+ assert.equal(b.distanceM,840);assert.equal(b.maneuvers,1);assert.equal(b.arrivalSegment,'downtown-west');
+ assert.deepEqual(b.destinationPoint,mapPoint(graph,{segmentId:'downtown-west',progressM:0}));
 });
