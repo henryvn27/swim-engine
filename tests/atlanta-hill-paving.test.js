@@ -9,7 +9,7 @@ const e=siteAdjustedElevation(elevationSampler(terrain,300)),n=buildRoadSurfaces
 test('real 170m source block: 140 mapped paths, reference widths, plaza, brick bands, physical stairs',()=>{
  assert.equal(d.paths.length,140);assert.equal(d.paths.filter(r=>r.tags.highway==='steps').length,31);
  for(const id of ['240798158','9263267','241193244','552248717']){assert.ok(d.paths.find(r=>r.id===id));assert.ok(HILL_PATH_STYLE[id].width>=3.8);assert.ok(HILL_PATH_STYLE[id].bands);}
- assert.equal(p.stats.hillStairFlights,13);assert.ok(p.stats.hillRisers>=130);assert.equal(hillSitePolygons().length,14);assert.equal(p.stats.hillSitePolygons,14);
+ assert.equal(p.stats.hillStairFlights,13);assert.ok(p.stats.hillRisers>=130);assert.equal(hillSitePolygons().length,16);assert.equal(p.stats.hillSitePolygons,16);
  for(const k of ['brickWalkway','concreteWalkway','stairWalls','sitePlant','siteBorder'])assert.ok(p[k].length>0,k);
  assert.ok(p.physical.vertices.every(Number.isFinite));assert.ok(p.physical.indices.length>100);
  assert.equal(n.pieces.find(q=>q.way==='561765803').spec.width,5);assert.equal(n.pieces.find(q=>q.way==='561765803').spec.widthSource,'aerial-reference-estimate');

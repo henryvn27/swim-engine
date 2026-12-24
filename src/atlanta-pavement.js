@@ -73,7 +73,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0};
+ const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -179,7 +179,30 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     const n=Math.min(run.count-1,Math.floor((mid-run.s0)/run.tread)),u=run.y0+n*run.rise,v=u+run.rise;
     const l0=flat(a[i-1],u),r0=flat(b[i-1],u),l1=flat(a[i],u),r1=flat(b[i],u),l2=flat(a[i],v),r2=flat(b[i],v);
     const before=concreteWalkway.length;quad(concreteWalkway,l0,r0,l1,r1);
-    if(concreteWalkway.length>before){stairWalls.push(...l1,...r1,...l2,...l2,...r1,...r2);stats.hillRisers++;}
+    if(concreteWalkway.length>before){
+     stairWalls.push(...l1,...r1,...l2,...l2,...r1,...r2);stats.hillRisers++;
+     // Aerial/photo-confirmed formal terrace stair flights have narrow stone
+     // cheek margins, not grassy wedges on every individual riser. Build a
+     // continuous sloping cheek top; its inner face connects exactly to each
+     // tread and its outer face reaches the actual measured terrain.
+     if(['44116562','552248716','43674713','43674714','43674715'].includes(id)){
+      const w=id==='44116562'||id==='552248716'?.18:.13,offset=Math.max(0,-run.rise)+.035,ht0=u+offset,ht1=v+offset;
+      const face=(p,q,r,s)=>stairCheekWalls.push(...p,...q,...r,...r,...q,...s);
+      for(const [p0,p1,o0,o1] of [[l0,l1,r0,r1],[r0,r1,l0,l1]]){
+       const side=(p,o,h)=>{const dx=p[0]-o[0],dz=p[2]-o[2],l=Math.hypot(dx,dz);return [p[0]+dx/l*w,h,p[2]+dz/l*w]};
+       const a0=[p0[0],ht0,p0[2]],a1=[p1[0],ht1,p1[2]],b0=side(p0,o0,ht0),b1=side(p1,o1,ht1);
+       const beforeCheek=stairCheekTop.length;quad(stairCheekTop,a0,a1,b0,b1);
+       if(stairCheekTop.length>beforeCheek){
+        face(p0,p1,a0,a1);
+        const g0=[b0[0],groundAt(b0[0],b0[2]),b0[2]],g1=[b1[0],groundAt(b1[0],b1[2]),b1[2]];
+        face(b0,b1,g0,g1);
+        if(n===0)face(a0,b0,[a0[0],u,a0[2]],[b0[0],u,b0[2]]);
+        if(n===run.count-1)face(a1,b1,[a1[0],v,a1[2]],[b1[0],v,b1[2]]);
+        stats.hillCheeks++;
+       }
+      }
+     }
+    }
    }else{
     if(onlyStairs)continue;
     const dest=style?.material==='brick'||style?.bands&&hillBand(mid)?brickWalkway:style?.material==='concrete'?concreteWalkway:walkway;
@@ -240,27 +263,93 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    }
   }
  }
+ // Lower stair-to-promenade joins two independently measured planes.
+ // There can be a few centimetres of vertical difference at their exact
+ // shared footprint boundary. Close that physical joint using the actual
+ // neighboring plane, never a blanket strip or fabricated flat pavement.
+ if(hill){
+  const keySet=new Set(),inArea=(x,z)=>x>=-689.6&&x<=-684.0&&z>=-2541.05&&z<=-2539.3;
+  const weight=(t,x,z)=>{const d=area(...t),p=[x,0,z];if(Math.abs(d)<EPS)return null;const a=area(p,t[1],t[2])/d,b=area(t[0],p,t[2])/d;return [a,b,1-a-b];};
+  const contains=(t,x,z)=>{const w=weight(t,x,z);return w&&Math.min(...w)>-1e-5;};
+  const height=(t,x,z)=>weight(t,x,z).reduce((s,w,i)=>s+w*t[i][1],0);
+  const pathAndRoad=[concreteWalkway,...pieces.filter(p=>p.hillPromenade).map(p=>p.vertices)];
+  for(const batch of pathAndRoad)for(let i=0;i<batch.length;i+=9){const t=[batch.slice(i,i+3),batch.slice(i+3,i+6),batch.slice(i+6,i+9)];
+   for(let j=0;j<3;j++){
+    const a=t[j],b=t[(j+1)%3],c=t[(j+2)%3],l=len(a,b);if(l<.005)continue;
+    const m=mix(a,b,.5);if(!inArea(m[0],m[2]))continue;
+    let nx=-(b[2]-a[2])/l,nz=(b[0]-a[0])/l;if(nx*(c[0]-m[0])+nz*(c[2]-m[2])>0){nx*=-1;nz*=-1;}
+    for(let k=0,n=Math.ceil(l/.20);k<n;k++){
+     const p=mix(a,b,k/n),q=mix(a,b,(k+1)/n),mid=mix(p,q,.5),x=mid[0]+nx*.003,z=mid[2]+nz*.003;
+     if(!inArea(mid[0],mid[2]))continue;
+     const candidates=[...occupied.query([x-.001,z-.001,x+.001,z+.001])].filter(v=>contains(v.p,x,z));
+     if(!candidates.length)continue;
+     const other=candidates.reduce((best,v)=>!best||Math.abs(height(v.p,x,z)-mid[1])<Math.abs(height(best.p,x,z)-mid[1])?v:best,null).p;
+     const P=[p[0],height(other,p[0],p[2]),p[2]],Q=[q[0],height(other,q[0],q[2]),q[2]],dh=Math.max(Math.abs(P[1]-p[1]),Math.abs(Q[1]-q[1]));
+     if(dh<.003||dh>.25)continue;
+     const key=[xyzKey(p),xyzKey(q),xyzKey(P),xyzKey(Q)].sort().join('|');if(keySet.has(key))continue;keySet.add(key);
+     siteInterfaces.push(...p,...q,...P,...P,...q,...Q);stats.hillInterfaces++;
+    }
+   }
+  }
+ }
  stats.sidewalkTriangles=sidewalk.length/9;
- const batches=[sidewalk,curb,verge,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,sitePlant,siteBorder,siteSeam],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
- return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ const batches=[sidewalk,curb,verge,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
+ return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
 
 // Cut only the portions of the existing ground that would otherwise sit on
 // top of the surveyed/modelled paved surfaces. This avoids masking terrace
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
-export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north=-2750,south=-2450}={}){
- const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
+export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true}={}){
+ const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
  for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){const p=[Array.from(a.slice(i,i+3)),Array.from(a.slice(i+3,i+6)),Array.from(a.slice(i+6,i+9))],box=bounds(p);if(Math.abs(area(...p))<EPS||!intersects(box,site))continue;index.add({p,minY:Math.min(...p.map(q=>q[1]))},box);}}
  return function clipMesh(mesh){
-  const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map();let cuts=0;
+  const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map(),wallKeys=new Set();let cuts=0,terrainClosures=0;
   const vertex=p=>{const k=xyzKey(p);let i=cache.get(k);if(i===undefined){i=out.length/3;cache.set(k,i);out.push(...p);uv.push(p[0]/5,p[2]/5);}return i;};
-  for(let i=0;i<idx.length;i+=3){const tri0=[idx[i],idx[i+1],idx[i+2]].map(j=>[v[j*3],v[j*3+1],v[j*3+2]]),box=bounds(tri0);let polys=[tri0];
-   if(intersects(box,site)){const height=Math.max(...tri0.map(p=>p[1]));
-    for(const other of index.query(box)){if(height<other.minY-.025||!intersects(box,other.box))continue;const next=[];for(const p of polys){const before=polygonArea(p),parts=subtract(p,other.p);if(parts.reduce((s,x)=>s+polygonArea(x),0)<before-EPS)cuts++;next.push(...parts);}polys=next;if(!polys.length)break;}
+  const weight=(t,x,z)=>{const d=area(...t),p=[x,0,z];if(Math.abs(d)<EPS)return null;const a=area(p,t[1],t[2])/d,b=area(t[0],p,t[2])/d;return [a,b,1-a-b];};
+  const contains=(t,x,z)=>{const w=weight(t,x,z);return w&&Math.min(...w)>-1e-5;};
+  const height=(t,x,z)=>{const w=weight(t,x,z);return w.reduce((s,v,i)=>s+v*t[i][1],0);};
+  const cross2=(a,b)=>a[0]*b[1]-a[1]*b[0];
+  // The surviving terrain polygon edge is a real cut boundary if its
+  // outward side touches a paved plane and its inward side is unpaved.
+  // Split along *actual* pavement triangle intersections, then join the
+  // precise ground and pavement planes. These vertical interface triangles
+  // close the geometric volume and preserve both measured surface grades.
+  const closePolygon=(poly,candidates)=>{
+   const center=poly.reduce((s,p)=>[s[0]+p[0]/poly.length,s[1]+p[1]/poly.length,s[2]+p[2]/poly.length],[0,0]);
+   for(let j=0;j<poly.length;j++){
+    const p=poly[j],q=poly[(j+1)%poly.length],l=len(p,q);if(l<.004)continue;
+    const r=[q[0]-p[0],q[2]-p[2]],mid=mix(p,q,.5),box=bounds([p,q]),near=candidates.filter(t=>box[0]<=t.box[2]+.008&&box[2]>=t.box[0]-.008&&box[1]<=t.box[3]+.008&&box[3]>=t.box[1]-.008);
+    if(!near.length)continue;
+    let nx=-r[1]/l,nz=r[0]/l;if(nx*(center[0]-mid[0])+nz*(center[2]-mid[2])>0){nx*=-1;nz*=-1;}
+    const ts=[0,1];
+    for(const item of near)for(let i=0;i<3;i++){
+     const a=item.p[i],b=item.p[(i+1)%3],t=[b[0]-a[0],b[2]-a[2]],delta=[a[0]-p[0],a[2]-p[2]],d=cross2(r,t);
+     if(Math.abs(d)>1e-9){const f=cross2(delta,t)/d,g=cross2(delta,r)/d;if(f>1e-6&&f<1-1e-6&&g>=-1e-6&&g<=1+1e-6)ts.push(f);}
+     else if(Math.abs(cross2(delta,r))/l<.002){for(const endpoint of [a,b]){const f=((endpoint[0]-p[0])*r[0]+(endpoint[2]-p[2])*r[1])/(l*l);if(f>1e-6&&f<1-1e-6)ts.push(f);}}
+    }
+    ts.sort((a,b)=>a-b);for(let i=1;i<ts.length;i++){
+     const f0=ts[i-1],f1=ts[i];if((f1-f0)*l<.003)continue;
+     const a=mix(p,q,f0),b=mix(p,q,f1),c=mix(a,b,.5),probe=Math.min(.004,(f1-f0)*l/3);
+     const outer=near.filter(t=>contains(t.p,c[0]+nx*probe,c[2]+nz*probe));
+     if(!outer.length||near.some(t=>contains(t.p,c[0]-nx*probe,c[2]-nz*probe)))continue;
+     const plane=outer.reduce((best,t)=>!best||Math.abs(height(t.p,c[0],c[2])-c[1])<Math.abs(height(best.p,c[0],c[2])-c[1])?t:best,null).p;
+     const A=[a[0],height(plane,a[0],a[2]),a[2]],B=[b[0],height(plane,b[0],b[2]),b[2]];
+     if(Math.max(Math.abs(A[1]-a[1]),Math.abs(B[1]-b[1]))<.005)continue;
+     // A clip polygon can share a collinear boundary segment with a second
+     // triangle; deduplicate exact closure faces, avoiding z-fighting.
+     const k=[xyzKey(a),xyzKey(b),xyzKey(A),xyzKey(B)].sort().join('|');if(wallKeys.has(k))continue;wallKeys.add(k);
+     const ia=vertex(a),ib=vertex(b),iA=vertex(A),iB=vertex(B);indices.push(ia,ib,iA,iA,ib,iB);terrainClosures++;
+    }
    }
-   for(const p of polys)for(let j=1;j+1<p.length;j++){if(Math.abs(area(p[0],p[j],p[j+1]))<EPS)continue;indices.push(vertex(p[0]),vertex(p[j]),vertex(p[j+1]));}
+  };
+  for(let i=0;i<idx.length;i+=3){const tri0=[idx[i],idx[i+1],idx[i+2]].map(j=>[v[j*3],v[j*3+1],v[j*3+2]]),box=bounds(tri0);let polys=[tri0],candidates=[];
+   if(intersects(box,site)){const height=Math.max(...tri0.map(p=>p[1]));candidates=[...index.query([box[0]-.008,box[1]-.008,box[2]+.008,box[3]+.008])];
+    for(const other of candidates){if(height<other.minY-.025||!intersects(box,other.box))continue;const next=[];for(const p of polys){const before=polygonArea(p),parts=subtract(p,other.p);if(parts.reduce((s,x)=>s+polygonArea(x),0)<before-EPS)cuts++;next.push(...parts);}polys=next;if(!polys.length)break;}
+   }
+   for(const p of polys){for(let j=1;j+1<p.length;j++){if(Math.abs(area(p[0],p[j],p[j+1]))<EPS)continue;indices.push(vertex(p[0]),vertex(p[j]),vertex(p[j+1]));}if(closeEdges&&candidates.length)closePolygon(p,candidates);}
   }
-  return cuts?{vertices:new Float32Array(out),indices:new Uint32Array(indices),uv:new Float32Array(uv),terrainCuts:cuts}:mesh;
+  return cuts||terrainClosures?{vertices:new Float32Array(out),indices:new Uint32Array(indices),uv:new Float32Array(uv),terrainCuts:cuts,terrainClosures}:mesh;
  };
 }

@@ -104,3 +104,43 @@ stair-side terrain, showed no missing surface and maximum grade differences
 0.081, 0.113 (low planter edge) and 0.029m respectively. Final integrated
 visual inspection remains necessary, including the relationship between
 the terrain verges and the low stone borders seen in 2024 aerial/photographs.
+
+## Watertight interface review — actual blue-gap pixel audit
+
+In the subsequent integrated three-angle render ff3cb86, thin sky-blue
+holes persisted beneath the upper landing, terrace stair sides, and right-hand
+promenade. An exact CPU ray audit used 36 representative pixels from visible
+blue components in the 1440×900 street/opposite/tower captures, same camera
+poses/FOV/orbit clamp and the same neighborhood scene geometry. Before the
+fix only **1/36 rays** intersected local pavement/ground; original uncut terrain
+intersected the other rays at the known site coordinates. This demonstrated the
+problem was exposed open vertical interfaces between adjacent grade planes, not
+an absent entire top footprint.
+
+The terrain clipper now finds the actual surviving ground polygon edge adjacent
+to a paved plane, splits it at the existing pavement triangle boundaries, and
+connects the exact terrain and pavement plane heights with physical interface
+triangles. This is a local geometric retaining interface, not a visual color
+overlay or arbitrary blanket slab, and does not change either surface's grade.
+Decorative grass overlays explicitly omit duplicate interface faces.
+
+The two photographed formal terrace flights and three entrance stair runs now
+include narrow (0.18m terrace, 0.13m entrance, approximate visual estimates)
+stone cheek tops continuous along the actual stair pitch. Inner cheek faces
+meet each actual level tread, outer faces run down to measured ground. This
+eliminates the former grass sawtooth wedges around individual risers. The
+middle cross-path landing and the lower stair/road apron use continuous
+measured planes; the remaining lower toe paved-to-paved height interface is
+closed locally from the actual adjacent triangle planes, without changing
+promenade geometry.
+
+Result: **36/36 sampled known bad screenshot rays now intersect a real local
+surface** in both exact full-tile CPU recreation and the checked-in public
+Hill fixture. The physical terrain-edge unit test also raycasts the new
+interface at its exact boundary and confirms the unclosed original surface
+misses the same ray. Forecourt and planter edge samples remain below
+0.081m/0.113m step; actual stair-side stone cheek has a deliberate 0.187m
+maximum edge height (one ordinary step). This is numeric verification of
+those known gaps, not a claim every pixel or the entire city is gap-free.
+Three-angle integrated browser comparison is still required to confirm the
+material appearance and detect any remaining adjacent geometry defect.

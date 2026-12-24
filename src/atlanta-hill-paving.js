@@ -73,6 +73,11 @@ export const HILL_AUTHORED_STAIRS=new Set(['43674552','43674705','43674706']);
 const HILL_FORECOURT={kind:'brick',outer:[[-694.7,-2566.8],[-678.0,-2566.8],[-678.0,-2560.2],[-680.0,-2558.5],[-683.0,-2557.1],[-686.9,-2556.6],[-691.7,-2557.8],[-694.7,-2560.0]],holes:[],grade:1.21,gradeZ0:-2556.6,slope:-.10/10.2,gradeX0:-686.9,slopeX:-.018};
 const HILL_UPPER_LANDING={kind:'concrete',outer:[[-690.3,-2570.94],[-683.68,-2570.91],[-683.68,-2568.51],[-685.21,-2567.92],[-688.41,-2567.92],[-690.3,-2568.54]],holes:[],grade:1.95};
 const HILL_CARNEGIE_APRON={kind:'concrete',outer:[[-650.922,-2575.699],[-644.222,-2575.771],[-645.7,-2572.0],[-649.1,-2571.95]],holes:[],grade:-1.22,gradeZ0:-2575.68,slope:-.052};
+// The central cross-path landing and the lower stair-to-road apron are
+// continuous planar hardscape in the 2024 aerial. Their two endpoint
+// elevations come from the measured stair profile and lower pavement.
+const HILL_MIDDLE_LANDING={kind:'brick',outer:[[-689.18,-2552.19],[-684.75,-2552.19],[-684.65,-2549.46],[-689.25,-2549.46]],holes:[],grade:-.53,gradeZ0:-2552.15,slope:-.11/2.65};
+const HILL_LOWER_LANDING={kind:'concrete',outer:[[-689.06,-2540.89],[-684.43,-2540.89],[-684.32,-2538.1],[-689.03,-2538.1]],holes:[],grade:-4.26,gradeZ0:-2540.85,slope:-.05/2.75};
 export function hillShapeGrade(shape,x,z,fallback){return shape.grade===undefined?fallback:shape.grade+(shape.slope??0)*(z-(shape.gradeZ0??z))+(shape.slopeX??0)*(x-(shape.gradeX0??x));}
 function ringDistance(r,x,z){let inside=false,d=Infinity;for(let i=0,j=r.length-1;i<r.length;j=i++){
  const a=r[j],b=r[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/Math.max(l,1e-8)));
@@ -101,7 +106,7 @@ export function hillApproachHeight(x,z,base,anchors){
  for(const a of anchors){const d=Math.hypot(x-a[0],z-a[1]);if(d<a[3]&&(!closest||d<closest.d))closest={a,d};}
  let h=base;if(closest){const {a,d}=closest,w=smooth(1-d/a[3]);h=base+(a[2]-base)*w;}
  // Real terrace crossfall is in the classified ground: west median 1.405m, east 1.11m, middle 1.24–1.32m. Join adjacent paths to that same sloped plane, tapering only beyond its measured edge.
- for(const shape of [HILL_FORECOURT,HILL_CARNEGIE_APRON]){if(Math.abs(x-shape.outer[0][0])>23||Math.abs(z-shape.outer[0][1])>14)continue;const d=ringDistance(shape.outer,x,z);if(d<1.5)h+=(hillShapeGrade(shape,x,z,h)-h)*smooth(1-d/1.5);}
+ for(const shape of [HILL_FORECOURT,HILL_CARNEGIE_APRON,HILL_MIDDLE_LANDING,HILL_LOWER_LANDING]){if(Math.abs(x-shape.outer[0][0])>23||Math.abs(z-shape.outer[0][1])>14)continue;const d=ringDistance(shape.outer,x,z);if(d<1.5)h+=(hillShapeGrade(shape,x,z,h)-h)*smooth(1-d/1.5);}
  return h;
 }
 const length=(r)=>r.points.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-r.points[i][0],p[1]-r.points[i][1]),0);
@@ -141,7 +146,7 @@ export function hillSitePolygons(){
  // Brick entrance forecourt: measured extents/curved southern edge from
  // 2024 aerial; original polygon, not copied municipal polygon coordinates.
  // Forecourt, common entrance landing and Carnegie apron share measured geometry above.
- return [disk,inner,center,...beds,HILL_FORECOURT,HILL_UPPER_LANDING,HILL_CARNEGIE_APRON];
+ return [disk,inner,center,...beds,HILL_FORECOURT,HILL_UPPER_LANDING,HILL_CARNEGIE_APRON,HILL_MIDDLE_LANDING,HILL_LOWER_LANDING];
 }
 
 // A shared two-way pedestrian centerline join uses a single miter/width,
