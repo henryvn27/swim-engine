@@ -55,3 +55,31 @@ the path ends. Without this, unrelated ground-height sidewalk ribbons
 incorrectly crossed the interstate beneath the bridge.
 
 The North Avenue approach changes from four tagged lanes to five and six. Connected same-name or same-reference bidirectional source ways now maintain a shared opposing-lane divider and interpolate added width away from the shared node rather than jumping to a new centered rectangle. Both triangles and markings use the same transverse layout. Actual source joins 38976991→311764292→119882106 give zero edge or double-yellow endpoint mismatch in the local full-tile test. This is an estimated lane layout, not surveyed paint.
+
+### Standalone Tech campus pedestrian bridge over North Avenue
+
+A real driving screenshot exposed a pale strip across four driving
+lanes near x−610.5. This is not a crossing marking. OSM way 30455708
+(highway=footway, bridge=yes, layer=1, surface=concrete) and connected
+elevated ways 241039476 / 241193241 describe an overhead pedestrian route.
+The [official 2024 Fulton County aerial](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer/export?bbox=741085,3739795,741450,3740160&bboxSR=26916&imageSR=26916&size=1460,1460&layers=show:3&format=jpg&f=image)
+visibly shows the narrow bridge and its shadow across the highway. The
+ordinary path builder erroneously used the bare-earth fallback because the
+pedestrian-only span has no adjacent upper motor-road deck. The three
+exact source ways now use a shared independent physical/render deck.
+
+The approximately 2.2m deck width is an aerial estimate, slab depth 0.34m
+and open 0.96m railing heights modeled estimates; overhead clearance
+5.18m is the existing conservative roadway design target, not a surveyed
+bridge height. Current actual road profile produces deck y≈−2.74m
+(relative 300m origin). The northern elevated approach tapers along the
+mapped chain to the 2018 USGS ground return median ≈−5.68m at the north
+terminus; south building entrance and precise bridge structural detailing
+remain unsurveyed. Supports are placed only outside the actual road
+envelope. No imagery or unlicensed source geometry is redistributed.
+
+Compact actual OSM fixture verifies both road and upper physical deck
+heights, absence of ground-level path ribbon, and actual Rapier drives
+under the span: eastbound 47.1m (355/355 steps all four wheel contacts),
+westbound 40.0m (309/309), zero impacts. Browser visual verification
+still needed to assess the deck endpoints and rail presentation.

@@ -1,3 +1,4 @@
+import {NORTH_PEDESTRIAN_BRIDGE_WAYS} from './atlanta-north-pedestrian-bridge.js';
 // OSM mapped footways and exact road edges form a shared render/physics mesh.
 // No invented walkways on an unmapped street. Widths, curb height and ramps
 // are modeled; mapped coordinates and the road surface determine attachment.
@@ -150,7 +151,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  const pathJoins=hillPathEndpointJoins(paths);
  const emitPath=(r,onlyStairs=false)=>{
   const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id],width=sidewalkWidth(r);
-  if(HILL_AUTHORED_STAIRS.has(id))return;
+  if(HILL_AUTHORED_STAIRS.has(id)||NORTH_PEDESTRIAN_BRIDGE_WAYS.has(id))return;
   const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,isCrossing(r)?1.5:3.5);if(points.length<2||onlyStairs&&!prof?.run)return;
   const a=offsetPolyline(points,-1),b=offsetPolyline(points,1);if(a.length!==b.length||a.length!==points.length)return;
   for(let i=0;i<points.length;i++){const point=points[i],s=prof?.station[i]??0,w=style?.startWidth?width+(style.startWidth-width)*clamp(1-s/4,0,1):width;for(const rows of [a,b])rows[i]=[point[0]+(rows[i][0]-point[0])*w/2,point[1]+(rows[i][1]-point[1])*w/2];}

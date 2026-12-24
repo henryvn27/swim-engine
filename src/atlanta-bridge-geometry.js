@@ -1,3 +1,4 @@
+import {standaloneNorthPedestrianBridge} from './atlanta-north-pedestrian-bridge.js';
 // Physical and render meshes derived from the *same* driveable road pieces.
 // Dimensions are estimated except the published Fifth Street plaza width/depth.
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
@@ -18,7 +19,7 @@ function boxAt(point,base,halfX,halfZ,angle=0){
  const low=p=>[p[0],base,p[2]],A=low(a),B=low(b),D=low(d),E=low(e);
  return [...face(a,b,d,e),...face(A,D,B,E),...face(a,A,b,B),...face(d,e,D,E),...face(a,d,A,D),...face(b,B,e,E)];
 }
-export function buildBridgeGeometry(pieces,elevation){
+export function buildBridgeGeometry(pieces,elevation,paths=[]){
  const ground=[],solid=[],batches=new Map(),supports=[],spans=new Map(),bucket=new Map();
  const add=(color,v,physics='solid')=>{if(!batches.has(color))batches.set(color,[]);batches.get(color).push(...v);if(physics==='solid')solid.push(...v);if(physics==='ground')ground.push(...v)};
  // Index lower road strips so a pier or retaining wall cannot occupy traffic.
@@ -132,7 +133,8 @@ export function buildBridgeGeometry(pieces,elevation){
    }
   }
  }
- return {visual:[...batches].map(([color,vertices])=>({color,vertices})),groundMesh:ground.length?mesh(ground):null,solidMesh:solid.length?mesh(solid):null,supports,spans:spans.size};
+ const pedestrianBridge=standaloneNorthPedestrianBridge(paths,pieces,elevation);if(pedestrianBridge){add('#b1afa5',pedestrianBridge.ground,'ground');add('#8b8981',pedestrianBridge.slab);add('#6d706f',pedestrianBridge.rails);add('#908e85',pedestrianBridge.supports);}
+ return {pedestrianBridge,visual:[...batches].map(([color,vertices])=>({color,vertices})),groundMesh:ground.length?mesh(ground):null,solidMesh:solid.length?mesh(solid):null,supports,spans:spans.size};
 }
 // Mapped paths on a plaza/bridge are visually placed on the deck, not on
 // bare-earth elevation under the interstate. Tunnel paths remain below.
