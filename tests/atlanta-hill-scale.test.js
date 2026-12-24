@@ -29,11 +29,39 @@ test('historic Hill dimensions use actual georeferenced metre scale, not normali
  assert(Math.abs(area-historicalFloorArea)<75,'T-shaped Lyman modern polygon consistent with historic 5600ft² floor');
 });
 test('actual public terrain yields approach-base deviations that would obscure or float modeled entrances',()=>{
- for(const [id,expected] of Object.entries({'42706705':-.721,'42706710':.146,'42706702':1.149,'42706703':1.710})){
+ for(const [id,expected] of Object.entries({'42706705':-.721,'42706710':.146,'42706702':1.149,'42706703':1.710,'42830543':-.106,'42830610':-.223,'42830641':.137})){
   const f=landmarkFrame(b.get(id).ring),base=hillApproachBase(id,f,elev);
   assert(Math.abs(base-elev(f.x,f.z)-expected)<.016,id);
   assert.equal(hillApproachBase(id,f,()=>null),null,'missing terrain fails to shared base fallback');
  }
  assert.equal(hillApproachBase('unknown',{x:0,z:0,angle:0},elev),null);
- assert.equal(Object.keys(HILL_APPROACH_POINTS).length,4);
+ assert.equal(Object.keys(HILL_APPROACH_POINTS).length,7);
+});
+
+test('measured public Holland stack is separate, correctly anchored and approximately fifty metres tall',()=>{
+ const id='42706690',m=createAtlantaLandmark(b.get(id),()=>0,{detail:'near'}),stack=m.getObjectByName('Holland public brick smokestack');
+ assert(stack);m.updateMatrixWorld(true);assert.deepEqual(stack.userData.worldXZ,[-690.35,-2667.2]);
+ const box=new THREE.Box3().setFromObject(stack,true),center=box.getCenter(new THREE.Vector3());
+ assert(Math.abs(center.x+690.35)<.05);assert(Math.abs(center.z+2667.2)<.05);
+ assert(Math.abs(box.max.y-box.min.y-50.05)<.03);
+ assert(Math.abs(box.min.y-4.69)<.03);assert(Math.abs(box.max.y-54.74)<.03);
+});
+test('landmark roof proportions reflect measured classified lidar heights, not original guesses',()=>{
+ const metrics=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-hill-lidar-metrics.json',import.meta.url),'utf8'));
+ assert.equal(metrics.pointCount,242591);assert(metrics.downloadedBytes<20_000_000);assert(metrics.classCounts['6']>120000);
+ const targets={'42706709':34.0,'42706705':6.98,'42706710':9.84,'42706702':12.80,'42706703':12.41,'42830543':16.78,'42830610':16.02,'42830641':13.21,'42706690':54.74};
+ for(const [id,h] of Object.entries(targets))assert.equal(ATLANTA_LANDMARKS[id].height,h);
+});
+
+test('derived lidar ground contains observed class-2 sample counts and nodata, not invented zero terrain',()=>{
+ const grid=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/hill-lidar-ground-v1.json',import.meta.url)));
+ assert.equal(grid.classification,2);assert.equal(grid.sourcePointCount,59029);assert.equal(grid.spacing,2);
+ assert.equal(grid.width,87);assert.equal(grid.height,155);assert(grid.verticalDatum.includes('EPSG:5703'));
+ let valid=0;
+ for(let j=0;j<grid.height;j++)for(let i=0;i<grid.width;i++){
+  const v=grid.elevations[j][i],n=grid.sampleCounts[j][i],spread=grid.p10p90SpreadMetres[j][i];
+  if(v===grid.nodata){assert(n<grid.minPoints);assert.equal(spread,grid.nodata);}
+  else{valid++;assert(n>=4);assert(v>280&&v<305);assert(spread>=0);}
+ }
+ assert.equal(valid,8482);assert(Math.abs(valid/(87*155)-grid.coverage)<1e-9);
 });

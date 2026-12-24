@@ -62,7 +62,7 @@ test('Tech Tower reads TECH, not mirrored HCET, on all four outward-facing sign 
   for(let i=0;i<all.length;i+=3){const p=all.slice(i,i+3);if(p.every(v=>Math.abs(depth(v)-max)<.01))tri.push(p.map(v=>[u(v),v[1]]));}
   assert(tri.length>12,'all four faces have original lettering geometry');
   const xs=tri.flat().map(v=>v[0]),mid=(Math.min(...xs)+Math.max(...xs))/2;
-  const sample=(char,pos,height)=>{const x=mid+(char-1.5)*1.50+pos*.91,y=25+height*1.2192;return tri.some(([a,b,c])=>inside([x,y],a,b,c));};
+  const sample=(char,pos,height)=>{const x=mid+(char-1.5)*1.50+pos*.91,y=Math.min(...ys)+height*1.2192;return tri.some(([a,b,c])=>inside([x,y],a,b,c));};
   // T vertical center only; E stem on left; C stem on left; H both stems.
   assert(sample(0,0,.3)&&!sample(0,-.33,.3)&&!sample(0,.33,.3),'T is the leftmost glyph');
   assert(sample(1,-.33,.3)&&!sample(1,.33,.3),'E stem is left facing, not reversed');
@@ -105,5 +105,5 @@ test('second Historic Hill cohort has individually visible public entrance and f
  assert.equal(visible('42830610','x',1,1.6,2),0x506364,'Swann courtyard entrance');
  for(const z of [-1.875,5.475])assert.equal(visible('42830610','x',1,z,5),0xd2c5ae,'Swann portico outer columns');
  assert.equal(visible('42830641','x',-1,.2,2.15),0x506364,'Chapin west entrance');
- assert.equal(visible('42706690','z',1,17.8,3.4),0x9ba59b,'Holland glass-block opening');
+ assert.equal(visible('42706690','z',1,17.8,4.4),0x9ba59b,'Holland glass-block opening');
 });

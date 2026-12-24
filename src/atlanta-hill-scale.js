@@ -7,6 +7,9 @@ export const HILL_APPROACH_POINTS=Object.freeze({
  '42706710':[0,16.0], // Carnegie bottom of monumental southern stair
  '42706702':[0,15.7], // French southern fanlight-entry stair
  '42706703':[0,18.2], // Lyman low south approach
+ '42830543':[-13.1,0], // Savant west Cherry Street entrance
+ '42830610':[10.5,1.8], // Swann courtyard portico
+ '42830641':[-15.7,0], // Chapin west entrance
  // Tech Tower has separate street-grade stair treatment pending, since its
  // existing door geometry is high and multiple entrances face different slopes.
 });
