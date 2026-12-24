@@ -25,7 +25,9 @@ export function recoverParallelPaint(bundle,primary,prior){
  // Association uses measured widths, not an assumed lane-center position.
  // Refuse inconsistent or competing clusters across the two native cameras.
  const am=median(near.map(v=>v.w)),bm=median(far.map(v=>v.w));
- if(Math.abs(am-bm)>.18||near.some(v=>Math.abs(v.w-am)>.20)||far.some(v=>Math.abs(v.w-bm)>.20))return null;
+ if(Math.abs(am-bm)>.18||near.some(v=>Math.abs(v.w-am)>.20)||far.some(v=>Math.abs(v.w-bm)>.20)){
+  return primary.partial==='inner'&&primary.observedOuterConfidence>=.60?recoverDepthAlignedPaint(near,far,narrowOuter,outer,n,f,sign):null;
+ }
  const combined=[...near.map(v=>v.p),...far.map(v=>groundPixel(v.g,AP2_MAIN))].filter(p=>p&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180).sort((a,b)=>a.y-b.y);
  if(combined.length<19||combined.at(-1).y-combined[0].y<18)return null;
  const inner=fit(combined);if(!inner)return null;
@@ -60,6 +62,32 @@ export function recoverParallelPaint(bundle,primary,prior){
  return width&&Math.min(width.near,width.far)>=3.45&&Math.max(width.near,width.far)<=4.2&&Math.abs(width.near-width.far)<=.25&&pose&&old&&Math.abs(pose.offset-old.offset)<=.5&&Math.abs(pose.heading-old.heading)<=.10?result:null;
 }
 
+
+// Native cameras may observe different lengths of staggered dashed paint.
+// Compare their real metric fits at the SAME depth rather than rejecting a
+// genuinely changing measured width by comparing independent width medians.
+// Both observed inner tracks and the native outside must agree; no prior
+// samples or unobserved boundaries enter the output.
+function recoverDepthAlignedPaint(main,narrow,narrowOuter,outer,n,f,sign){
+ const fit=points=>{
+  const z=points.reduce((a,v)=>a+v.g.z,0)/points.length,x=points.reduce((a,v)=>a+v.g.x,0)/points.length,den=points.reduce((a,v)=>a+(v.g.z-z)**2,0);
+  if(!den)return null;
+  const slope=points.reduce((a,v)=>a+(v.g.z-z)*(v.g.x-x),0)/den,at=d=>x+slope*(d-z),lo=Math.min(...points.map(v=>v.g.z)),hi=Math.max(...points.map(v=>v.g.z)),error=Math.max(...points.map(v=>Math.abs(v.g.x-at(v.g.z))));
+  return Math.abs(slope)<=.25&&error<=.12&&hi-lo>=8?{at,slope,lo,hi,error}:null;
+ };
+ const a=fit(main),b=fit(narrow),no=fit(narrowOuter),slope=(f.x-n.x)/(f.z-n.z),outside=z=>n.x+slope*(z-n.z);
+ if(!a||!b||!no||Math.abs(a.slope-b.slope)>.025||Math.abs(no.slope-slope)>.025)return null;
+ const lo=Math.max(a.lo,b.lo,n.z),hi=Math.min(a.hi,b.hi,f.z),olo=Math.max(no.lo,n.z),ohi=Math.min(no.hi,f.z);
+ if(hi-lo<8||ohi-olo<8||[lo,hi].some(z=>Math.abs(a.at(z)-b.at(z))>.12)||[olo,ohi].some(z=>Math.abs(no.at(z)-outside(z))>.12))return null;
+ const all=[...main,...narrow],l=fit(all);if(!l||Math.abs(l.slope-slope)>.025)return null;
+ const widths=[lo,hi].map(z=>sign*(outside(z)-l.at(z)));
+ if(widths.some(w=>w<3.45||w>4.2)||Math.abs(widths[0]-widths[1])>.25)return null;
+ const samples=all.map(v=>groundPixel(v.g,AP2_MAIN)).filter(p=>p&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180).sort((a,b)=>a.y-b.y),near=groundPixel({x:l.at(l.lo),z:l.lo},AP2_MAIN),far=groundPixel({x:l.at(l.hi),z:l.hi},AP2_MAIN);
+ if(!near||!far||samples.length<19)return null;
+ const result={available:true,confidence:Math.min(.85,1-Math.max(a.error,b.error,l.error,no.error)/.5),inner:{near,far,samples},outer,sensorId:'front-narrow',depthAlignedNative:true,mainSamples:{inner:main.map(v=>v.p),outer:outer.samples},sourceSamples:{inner:narrow.map(v=>v.p),outer:narrowOuter.map(v=>v.p)}};
+ const width=measuredLaneWidth(result),pose=measuredLanePose(result);
+ return width&&pose&&Math.min(width.near,width.far)>=3.45&&Math.max(width.near,width.far)<=4.2&&Math.abs(width.near-width.far)<=.25?result:null;
+}
 
 // Current outside paint may be clipped to 10–15m by the tracking window,
 // even though both native cameras actually observe farther paint. Refit
