@@ -18,6 +18,14 @@ try{
   assert(!overlap(rects['vision-navigation'],rects['vision-sensors']),name+' navigation overlaps sensor previews');
   assert(await p.locator('#vision-nav-accept').isEnabled());await p.locator('#vision-nav-decline').click();
   assert(!(await p.locator('#vision-nav-suggestion').isVisible()),name+' dismiss did not hide recommendation');
+  if(name==='phone'){
+   assert(!(await p.locator('#vision-cruise-speed').isVisible()));assert(await p.locator('#vision-compact-settings').isVisible());
+   await p.locator('#vision-compact-settings').click();assert(await p.locator('#vision-cruise-speed').isVisible());
+   const old=Number(await p.locator('#vision-cruise-speed').inputValue());await p.locator('#vision-speed-plus').click();assert(Number(await p.locator('#vision-cruise-speed').inputValue())>old);
+   await p.locator('#vision-follow-distance [data-gap="4"]').click();assert.equal(await p.locator('#vision-follow-distance [data-gap="4"]').getAttribute('aria-pressed'),'true');
+   await p.locator('#vision-compact-settings').click();assert(!(await p.locator('#vision-cruise-speed').isVisible()));assert(await p.locator('#vision-sensors').isVisible());
+   assert.equal(await p.locator('#vision-engage').getAttribute('aria-pressed'),'true');
+  }
   if(name==='small-phone'){assert(!(await p.locator('#vision-sensors').isVisible()));await p.locator('#vision-compact-sensors').click();assert(await p.locator('#vision-sensors').isVisible());await p.locator('#vision-compact-sensors').click();assert(!(await p.locator('#vision-sensors').isVisible()));await p.locator('#vision-compact-settings').click();assert(await p.locator('#vision-cruise-speed').isVisible());await p.locator('#vision-compact-settings').click();assert(!(await p.locator('#vision-cruise-speed').isVisible()));}
   assert.deepEqual(errors,[]);console.log(JSON.stringify({name,width,height,rects,errors}));await p.close();
  }

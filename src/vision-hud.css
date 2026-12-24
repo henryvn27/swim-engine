@@ -869,3 +869,16 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
 .nav-map-location{pointer-events:none}
 
 .parking-side{display:grid;grid-template-columns:1fr 55px 55px;gap:4px;align-items:center;color:#b8c1cc;font-size:11px}.parking-side[hidden]{display:none!important}.parking-side button{min-height:30px;font-size:11px;padding:3px}
+
+/* On ordinary portrait phones, keep the chase car clear of AP3 navigation.
+   The existing accessible settings drawer stays one tap away; the default
+   view keeps the independent assists, signals, map, and all sensor cards. */
+@media(max-width:700px) and (min-height:701px) and (max-height:900px) and (orientation:portrait){
+ body[data-vision-navigation=true] #vision-compact-settings{display:block!important;grid-column:2;min-height:40px;background:#181c20;border:1px solid #ffffff30;border-radius:3px;font-size:12px;font-weight:650;color:#d5dce2}
+ body[data-vision-navigation=true][data-compact-drive-settings=closed] #vision-shelf .vision-set-speed,
+ body[data-vision-navigation=true][data-compact-drive-settings=closed] #vision-shelf .vision-follow-gap{display:none!important}
+ body[data-vision-navigation=true][data-compact-drive-settings=open] #vision-shelf{z-index:12}
+ body[data-vision-navigation=true][data-compact-drive-settings=open] #vision-shelf .vision-set-speed{grid-column:1/-1;grid-template-columns:1fr 44px 52px 44px}
+ body[data-vision-navigation=true] #vision-navigation{padding:7px;gap:5px 8px}
+ body[data-vision-navigation=true] #vision-nav-minimap{height:48px}
+}
