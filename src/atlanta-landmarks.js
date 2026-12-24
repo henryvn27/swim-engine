@@ -668,12 +668,15 @@ function bradley(m,f){
  const r=f.ring,brick=0x9c5846,roof=0xa8aaa1,metal=0xe0e0d9;
  m.prism(r,0,4.4,brick);m.prism(r,4.4,.23,roof);band(m,r,4.45,0xd1cabe,.20);
  // Low, modernist rear addition and glazed entrance on public east approach.
- const x=15.02,z=-.6; m.box(x+.04,1.24,z,.12,2.5,7.7,0x516565);
+ const x=15.14,z=-.3; m.box(x+.04,1.25,z,.12,2.42,7.7,0x516565);
  for(let i=0;i<=(m.near?8:4);i++)m.box(x+.12,1.24,z-3.85+i*7.7/(m.near?8:4),.12,2.5,.06,metal);
- m.box(x+.48,3.75,z,1.12,.23,8.9,metal);
- m.box(x+.30,1.05,z,.85,.16,8.5,0xbcb8ad);
- for(let j=0;j<6;j++)m.box(x+.6,.15*j,z-4.5-j*.53,.9,.15,.6,0xbcb8ad);
- if(m.near){for(let i=0;i<7;i++)m.beam([x+.94,1.19,z-4+i*1.32],[x+.94,2.05,z-4+i*1.32],.055,metal);m.beam([x+.94,2.05,z-4],[x+.94,2.05,z+4],.085,metal);}
+ m.box(x+.43,3.74,z,1.22,.22,8.9,metal);
+ m.box(x+.40,1.04,z,1.09,.21,8.5,0xbcb8ad);
+ for(let j=0;j<7;j++)m.box(x+.44,0,-8.06+j*.52,1.02,(j+1)*.17,.54,0xbcb8ad);
+ for(let k of [-3.95,3.95])m.beam([x+.87,1.24,z+k],[x+.87,3.74,z+k],.10,metal);
+ if(m.near){for(let i=0;i<12;i++)m.beam([x+.91,1.24,z-4+i*.72],[x+.91,2.13,z-4+i*.72],.055,metal);m.beam([x+.91,2.13,z-4],[x+.91,2.13,z+4],.085,metal);
+ for(let j=0;j<7;j++)m.beam([x+.91,(j+1)*.17,-8.06+j*.52],[x+.91,(j+1)*.17+.89,-8.06+j*.52],.055,metal);
+ m.beam([x+.91,1.06,-8.06],[x+.91,2.13,-4.42],.085,metal);}
  for(let i=0;i<4;i++)m.box(-8+i*4.6,4.63,-2,1.3,.32,1.8,0x8b8e85);
 }
 function carnegie(m,f){
@@ -682,25 +685,25 @@ function carnegie(m,f){
  hillMasonry(m,r,1.8,8.8,{front:(a,b,n)=>n[1]>.98&&a[1]>11&&b[1]>11,levels:1,step:3.0});
  for(let side of [-1,1])for(let i=0;i<3;i++){const x=side*(5.2+i*2.0);hillWindow(m,x,z+.08,3.0,1.27,4.6,0,false,hillWhite);hillWindow(m,x,z+.08,.28,1.0,.95);}
  // Recessed monumental portal, paired Ionic columns and heavy entablature.
- m.box(0,1.52,z+.12,5.6,6.05,.32,0xa88a6c);hillWindow(m,0,z+.33,1.75,2.6,4.1,0,true,hillWhite);
- for(let x of [-2.85,2.85]){m.box(x,1.47,z+.8,.95,.3,.78,hillStone);m.cylinder(x,1.77,z+.8,.31,.39,6.03,hillWhite,m.near?14:8);m.box(x,7.8,z+.8,1.03,.38,.94,hillWhite);}
- m.box(0,8.17,z+.69,7.7,.58,1.15,hillWhite);m.box(0,8.75,z+.61,8.0,.33,1.25,hillStone);
+ const portal=13.15; m.box(0,1.52,portal+.05,5.6,6.05,.18,0xa88a6c);hillWindow(m,0,portal+.16,1.75,2.6,4.1,0,true,hillWhite);
+ for(let x of [-2.85,2.85]){m.box(x,1.47,portal+.54,.95,.3,.78,hillStone);m.cylinder(x,1.77,portal+.54,.31,.39,6.03,hillWhite,m.near?14:8);m.box(x,7.8,portal+.54,1.03,.38,.94,hillWhite);}
+ m.box(0,8.17,portal+.45,7.7,.58,1.15,hillWhite);m.box(0,8.75,portal+.42,8.0,.33,1.25,hillStone);
  m.box(0,9.96,z-1,7.9,.47,3.1,hillStone);m.box(0,10.43,z-.4,4.35,.48,1.7,hillWhite);
- for(let j=0;j<6;j++)m.box(0,.245*j,z+1.1-j*.14,5.9,.245,.55,hillStone);
+ for(let j=0;j<6;j++)m.box(0,.245*j,portal+.79-j*.105,5.9,.245,.55,hillStone);
  if(m.near)for(let x of [-9.99,9.99])for(let y=2;y<8.9;y+=.5)m.box(x,y,z+.07,.58,.11,.14,0xac8a72);
 }
 function french(m,f){
  const r=f.ring,z=12.76,brick=0x9a644c,light=0xc7b79b;
  m.prism(r,0,11.7,brick);m.prism(r,11.7,.26,0xd6d5c9);band(m,r,11.54,light,.30);
- hillMasonry(m,r,.8,11.15,{front:(a,b,n)=>n[1]>.98&&a[1]>12&&b[1]>12,levels:3,step:3.15,arched:true});
+ hillMasonry(m,r,.8,11.15,{front:(a,b,n)=>n[1]>.98&&a[1]>12&&b[1]>12,levels:3,step:3.15,arched:false});
  // Repetitive three-storey mill bays, central arched fanlight and masonry plaque.
- for(let x=-21.1;x<=21.5;x+=3.25){if(Math.abs(x)<2)continue;for(let y of [.45,4.3,8.08])hillWindow(m,x,z+.07,y,1.58,2.75,0,y>7,light);}
+ for(let x=-21.1;x<=21.5;x+=3.25){if(Math.abs(x)<2)continue;for(let y of [.45,4.3,8.08])hillWindow(m,x,z+.07,y,1.58,2.75,0,false,light);}
  hillWindow(m,0,z+.08,1.45,2.3,3.6,0,true,hillWhite);
  m.box(0,5.55,z+.09,5.4,.50,.10,0x9a775a);m.box(0,5.56,z+.18,5.15,.43,.09,0xb89d7b);
  if(m.near){for(let x=-21;x<22;x+=1.8)m.box(x,11.15,z+.07,.18,.37,.42,light);for(let j=0;j<7;j++)m.box(0,j*.2,z+.76-j*.08,3.25,.20,.43,light);}
 }
 function lyman(m,f){
- const r=f.ring,z=17.15; m.prism(r,0,1.35,0x9b8874);m.prism(r,1.35,8.8,hillBrick);band(m,r,1.3,hillStone,.25);
+ const r=f.ring,z=17.48; m.prism(r,0,1.35,0x9b8874);m.prism(r,1.35,8.8,hillBrick);band(m,r,1.3,hillStone,.25);
  band(m,r,9.88,hillWhite,.44);band(m,r,10.2,0xb9b5a9,.36);
  hillHip(m,0,10.1,22.0,14.0,10.32,2.2,0x666865);hillHip(m,.15,-7.0,13.5,20.4,10.32,2.12,0x666865);
  hillMasonry(m,r,1.45,9.55,{front:(a,b,n)=>n[1]>.97&&a[1]>16&&b[1]>16,levels:2,step:2.8,arched:true});

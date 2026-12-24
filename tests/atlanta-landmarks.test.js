@@ -79,3 +79,17 @@ test('Historic Hill audit accounts for every mapped building in the first block'
  for(const id of ['42706705','42706710','42706702','42706703'])assert(ATLANTA_LANDMARKS[id]);
  assert.equal(ATLANTA_LANDMARKS['269885907'],undefined,'unnamed structure must not be falsely identified');
 });
+
+test('historic public entrance and portico are exposed, not occluded by the footprint mass',()=>{
+ // CPU raycasts select the first actual rendered surface in the south-facing
+ // exterior; this catches the visually discovered hidden-door/column defect.
+ const visible=(id,x,y)=>{
+  const m=createAtlantaLandmark(buildings.get(id),()=>0,{detail:'near'});
+  m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
+  return new THREE.Raycaster(new THREE.Vector3(x,y,100),new THREE.Vector3(0,0,-1)).intersectObject(m,true)[0]?.object.material.color.getHex();
+ };
+ assert.equal(visible('42706710',.35,3.2),0x506364,'Carnegie entrance glass');
+ for(const x of [-2.85,2.85])assert.equal(visible('42706710',x,5),0xe5dbc4,'Carnegie limestone columns');
+ assert.equal(visible('42706703',0,2.2),0x506364,'Lyman entrance glass');
+ for(const x of [-.55,.55])assert.equal(visible('42706703',x,7),0x506364,'Lyman central upper windows');
+});
