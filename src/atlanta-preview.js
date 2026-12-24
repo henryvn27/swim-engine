@@ -2,17 +2,28 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {laneSpec,grade,buildingHeight,ribbon} from './atlanta-world-geometry.js';
-const [roads,buildings,manifest] = await Promise.all(['roads','buildings','manifest'].map(name=>fetch('./atlanta-data/'+name+'.json').then(r=>{if(!r.ok)throw Error(name);return r.json()})));
+import {elevationSampler} from './atlanta-terrain.js';
+const [roads,buildings,manifest,terrain] = await Promise.all(['roads','buildings','manifest','terrain'].map(name=>fetch('./atlanta-data/'+name+'.json').then(r=>{if(!r.ok)throw Error(name);return r.json()})));
 const root = new THREE.Scene();root.background=new THREE.Color('#a9bed0');
 const renderer = new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,2,100000);
 const controls=new OrbitControls(camera,renderer.domElement);controls.maxDistance=65000;controls.minDistance=80;
 root.add(new THREE.HemisphereLight('#e6f2ff','#727a6f',2.2));
 const sun=new THREE.DirectionalLight('#fff5db',2.1);sun.position.set(-2500,6000,-1500);root.add(sun);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(65000,65000),new THREE.MeshLambertMaterial({color:'#82947f'}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;root.add(ground);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(65000,65000),new THREE.MeshLambertMaterial({color:'#82947f'}));ground.rotation.x=-Math.PI/2;ground.position.y=-160;root.add(ground);
+const elevation=elevationSampler(terrain,300), groundMaterial=new THREE.MeshLambertMaterial({color:'#82947f',side:THREE.DoubleSide});
+function terrainMesh(grid){
+ const v=[],indices=[];
+ for(let z=0;z<grid.height;z++)for(let x=0;x<grid.width;x++){
+ const h=grid.elevations[z][x];v.push(grid.x0+x*grid.spacing,h===grid.nodata?-160:h-300,grid.z0+z*grid.spacing);
+ if(x>0&&z>0&&h!==grid.nodata&&grid.elevations[z-1][x]!==grid.nodata&&grid.elevations[z][x-1]!==grid.nodata&&grid.elevations[z-1][x-1]!==grid.nodata){const i=z*grid.width+x;indices.push(i-grid.width-1,i-grid.width,i-1,i-1,i-grid.width,i);}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(indices);g.computeVertexNormals();return new THREE.Mesh(g,groundMaterial);
+}
+const largeTerrain=terrainMesh(terrain.grids.find(g=>g.name==='region')),localTerrain=terrainMesh(terrain.grids.find(g=>g.name==='downtown'));root.add(largeTerrain,localTerrain);
 const city=new THREE.Group(), overview=new THREE.Group();root.add(city,overview);
 const tile=512,batches=new Map();
-function batch(group,key,points,color,vertices){if(!vertices.length)return;const mid=points[Math.floor(points.length/2)], k=[group,key,Math.floor(mid[0]/tile),Math.floor(mid[1]/tile)].join('|');if(!batches.has(k))batches.set(k,{group,color,verts:[]});let a=batches.get(k).verts;for(let v of vertices)a.push(v);}
+function batch(group,key,points,color,vertices){if(!vertices.length)return;const mid=points[Math.floor(points.length/2)], k=[group,key,Math.floor(mid[0]/tile),Math.floor(mid[1]/tile)].join('|');if(!batches.has(k))batches.set(k,{group,color,verts:[]});let a=batches.get(k).verts;for(let i=0;i<vertices.length;i+=3){const x=vertices[i], z=vertices[i+2], h=elevation(x,z)??0;a.push(x,vertices[i+1]+h+0.8,z);}}
 const major=t=>/^(motorway|trunk)/.test(t.highway);
 function withinCity(r){return r.points.some(([x,z])=>Math.abs(x)<3300&&z>-7000&&z<5200)}
 for(const r of roads){
@@ -40,6 +51,7 @@ for(const b of buildings){
  const shape=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z))), h=buildingHeight(b.tags);
  if(!Number.isFinite(h.height)||h.height>600)continue;
  const g=new THREE.ExtrudeGeometry(shape,{depth:h.height,bevelEnabled:false,steps:1});g.rotateX(-Math.PI/2);
+ const c=b.ring.reduce((a,p)=>[a[0]+p[0]/b.ring.length,a[1]+p[1]/b.ring.length],[0,0]);g.translate(0,elevation(...c)??0,0);
  const [x,z]=b.ring[0], color=h.source==='osm height'?'#b6b8ba':h.height>35?'#b1b6bb':'#cbccc2',key=[Math.floor(x/tile),Math.floor(z/tile),color].join('|');
  if(!buildingTiles.has(key))buildingTiles.set(key,{color,geometries:[]});buildingTiles.get(key).geometries.push(g);
 }
@@ -48,8 +60,9 @@ for(const {color,geometries} of buildingTiles.values()){
 }
 function draw(){renderer.render(root,camera)}
 function select(mode){
- const current=mode==='downtown';city.visible=current;overview.visible=!current;controls.target.set(0,0,0);
- camera.position.set(...(current?[2300,2600,3200]:[0,31500,12000]));controls.update();
+ const current=mode==='downtown';city.visible=current;overview.visible=!current;localTerrain.visible=current;largeTerrain.visible=!current;controls.target.set(0,0,current?0:-2000);
+ camera.near=current?12:80;camera.far=current?30000:100000;camera.updateProjectionMatrix();
+ camera.position.set(...(current?[2300,2600,3200]:[0,45000,-1500]));controls.update();
  for(const id of ['downtown','perimeter'])document.getElementById(id).setAttribute('aria-pressed',String(id===mode));
  draw();
 }

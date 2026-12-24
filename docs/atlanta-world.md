@@ -33,3 +33,11 @@ The imported I-285 mainline alone forms two complete, directed carriageway
 loops (1,190 and 1,181 graph nodes; 444 ways; 201.93 km combined mapped
 centerline length). Each node has one outgoing mainline edge. This verifies
 ring topology, not the drivability of yet-unbuilt ramps and junctions.
+
+### Terrain import
+USGS 3DEP 1/3 arc-second public-domain GeoTIFF (March 2026), read by HTTP range
+requests, not a full 476 MB download. A 100 m metro grid and 20 m downtown
+grid retain 280,678 valid samples. Region elevations 147.5–467.0 m; downtown
+238.9–330.0 m. The source stores bare-earth elevation, not bridge decks;
+road grade offsets are provisional preview only and cannot be used directly
+as driveable ramps. See terrain.json source and sample spacing.
