@@ -367,3 +367,16 @@ test('Corey Tower preserves true 300-foot height and operator-sized north-facing
  assert.equal(setCoreyBillboardTexture(m,null),2);for(const s of surfaces)assert.equal(s.material.map,null);
  t.dispose();
 });
+
+test('public Paideia sign is compact, ground-supported, two-peaked blue name panel independent of buildings or access',async()=>{
+ const {createPaideiaPublicSign,PAIDEIA_PUBLIC_SIGN:p}=await import('../src/atlanta-landmarks.js');
+ assert.equal(createPaideiaPublicSign({cx:0,cz:0,radius:400}),null);
+ const m=createPaideiaPublicSign({cx:p.x,cz:p.z,groundAt:()=>5});
+ assert.equal(m.position.y,5);assert.equal(m.userData.visualOnly,true);assert.equal(m.userData.approximatePlacement,true);
+ m.updateMatrixWorld(true);let ray=new THREE.Raycaster();const front=(x,y)=>{const a=m.localToWorld(new THREE.Vector3(x,y,3)),b=m.localToWorld(new THREE.Vector3(x,y,0));ray.set(a,b.sub(a).normalize());return ray.intersectObject(m,true)[0];};
+ for(const x of [-1.86,-.91])assert.equal(front(x,1.60)?.object.material.color.getHex(),0x173c84);
+ assert.equal(front(1.2,1.60),undefined,'flat right edge');
+ assert.equal(front(0,.80)?.object.material.color.getHex(),0x173c84);
+ assert.ok(Math.abs(new THREE.Box3().setFromObject(m,true).max.y-6.86)<.02);
+ assert.ok(new THREE.Box3().setFromObject(m,true).min.y<5);
+});

@@ -342,13 +342,13 @@ function paideiaRoofRanges(m,f){
 // Original Tudor/Arts-and-Crafts landmark exterior only. Public photograph,
 // Atlanta historic district description, and 2025 county overhead imagery.
 function paideiaTudor(m,f){
- const {ring}=f,brick=0x894b3c,cream=0xe3d9c3,timber=0x3e3831,slate=0x777b76,glass=0x53635d,trim=0x424843;
+ const {ring}=f,brick=0x80503e,cream=0xd8cdb5,timber=0x3a332e,slate=0x6d6d67,glass=0x43504d,trim=0x424843;
  m.prism(ring,0,3.45,brick);m.prism(ring,3.45,2.92,cream);band(m,ring,3.46,timber,.20);band(m,ring,6.34,timber,.18);
  // Tudor vertical half-timbering and paired narrow mullioned windows.
  edges(ring,(a,b,len,n)=>{if(len<2.1)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=-Math.atan2(dz,dx),step=m.near?.72:1.45;
  const at=t=>[a[0]+dx*t+n[0]*.055,a[1]+dz*t+n[1]*.055];
  for(let t=.34;t<len-.12;t+=step){const [x,z]=at(t);m.box(x,3.48,z,.13,2.82,.13,timber,angle);}
- for(let t=1.15;t<len-1;t+=m.near?2.05:3.8){const [x,z]=at(t);for(const y of [.82,4.0]){m.box(x,y,z,1.22,1.85,.16,glass,angle);m.box(x,y+.68,z,.10,1.2,.20,timber,angle);m.box(x,y+.8,z,1.22,.075,.19,timber,angle);if(m.near){for(let k of [-.33,.33])m.box(x+dx*k,y,z+dz*k,.06,1.85,.22,timber,angle);m.box(x,y+1.3,z,1.22,.06,.20,timber,angle);}m.box(x,y-.08,z,1.32,.13,.21,trim,angle);}}
+ for(let t=1.15;t<len-1;t+=m.near?2.05:3.8){if(n[1]<-.75&&len>3.4)continue;const [x,z]=at(t);for(const y of [.82,4.0]){m.box(x,y,z,1.22,1.85,.16,glass,angle);m.box(x,y+.68,z,.10,1.2,.20,timber,angle);m.box(x,y+.8,z,1.22,.075,.19,timber,angle);if(m.near){for(let k of [-.33,.33])m.box(x+dx*k,y,z+dz*k,.06,1.85,.22,timber,angle);m.box(x,y+1.3,z,1.22,.06,.20,timber,angle);}m.box(x,y-.08,z,1.32,.13,.21,trim,angle);}}
  if(m.near){for(let y=.42;y<3.4;y+=.32){const [x1,z1]=at(.03),[x2,z2]=at(len-.03);m.beam([x1,y,z1],[x2,y,z2],.024,0xb0876b);}for(let t=.3;t<len-.9;t+=.82){const [x,z]=at(t),[x2,z2]=at(t+.72);m.beam([x,3.60,z],[x2,4.03,z2],.10,timber);m.beam([x2,3.60,z2],[x,4.03,z],.10,timber);}}
  });
  // Gabled roof pieces reproduce the steep intersecting ridge silhouette;
@@ -367,8 +367,66 @@ function paideiaTudor(m,f){
  // Two tall red-brick chimneys and pale stone cap, characteristic public silhouette.
  for(const [x,z,h] of [[-5.2,-3.2,13.5],[1.4,3,13.1]]){m.box(x,8.4,z,.98,h-8.4,.94,brick);m.box(x,h-.22,z,1.15,.22,1.06,0xb5a18c);if(m.near)for(let i=-1;i<=1;i++)m.box(x+i*.28,h-.76,z-.49,.065,.5,.065,0x6e493b);}
  for(const [x,z] of [[-3.52,-6.47],[5.27,-8.1],[-4.03,8.1]])m.box(x,0,z,.34,6.34,.34,brick);
- if(m.near){for(const [x,z] of [[-5.3,-6.49],[.6,-8.17],[-.1,8.17]]){m.box(x,4.22,z,2.4,1.74,.17,glass);for(let i=-2;i<=2;i++)m.box(x+i*.46,4.22,z+(z<0?-.1:.1),.095,1.74,.10,timber);}}
+ // The historic exterior's street-facing gables contain grouped,
+ // deeply timber-framed tall glazing bays instead of uniform little squares.
+ // This is broad public architectural detailing; no door/access layout.
+ for(const [x,z,bw] of [[-5.3,-6.49,2.48],[.6,-8.17,3.4],[-.1,8.17,2.45]]){
+  const side=Math.sign(z),z1=z+side*.13;
+  for(const y of [1.0,4.0]){
+   m.box(x,y-.12,z1,bw+.20,2.03,.21,timber);
+   m.box(x,y,z1+side*.11,bw,1.76,.06,glass);
+   for(let k=1;k<(m.near?6:3);k++){const n=m.near?6:3;m.box(x-bw*.5+k*bw/n,y,z1+side*.15,.065,1.76,.075,timber);}
+   for(const yy of (m.near?[.43,.88,1.31]:[.88]))m.box(x,y+yy,z1+side*.15,bw,.069,.075,timber);
+   m.box(x,y-.13,z1+side*.14,bw+.29,.12,.18,trim);
+  }
+ }
+
 }
+// Public roadside identity sign only, stylized at a broad scenic frontage.
+// Scale/position not a physical survey; never a gate, access marker,
+// route, collider, or actual school site plan. Source: published exterior
+// sign photographs (blue peaked panel, white serif lettering, low stone).
+export const PAIDEIA_PUBLIC_SIGN=Object.freeze({x:4437,z:-2858,normal:Object.freeze([.46,-.888]),width:4.9,rectHeight:.73,peakHeight:.57,boardBottom:.56});
+const signSerif={
+ T:[[.06,.94,.94,.94,0],[.5,.94,.5,.09,1]],
+ H:[[.14,.94,.14,.08,1],[.86,.94,.86,.08,1],[.14,.48,.86,.48,0]],
+ E:[[.16,.94,.16,.08,1],[.16,.94,.9,.94,0],[.16,.51,.76,.51,0],[.16,.08,.93,.08,0]],
+ A:[[.07,.08,.5,.94,1],[.5,.94,.94,.08,1],[.24,.42,.76,.42,0]],
+ I:[[.5,.94,.5,.08,1]],L:[[.14,.94,.14,.08,1],[.14,.08,.91,.08,0]],
+ D:[[.14,.94,.14,.08,1],[.14,.94,.55,.94,0],[.55,.94,.82,.83,0],[.82,.83,.94,.65,1],[.94,.65,.94,.37,1],[.94,.37,.82,.19,1],[.82,.19,.55,.08,0],[.55,.08,.14,.08,0]],
+ P:[[.14,.94,.14,.08,1],[.14,.94,.58,.94,0],[.58,.94,.85,.83,0],[.85,.83,.85,.62,1],[.85,.62,.58,.51,0],[.58,.51,.14,.51,0]],
+ S:[[.88,.81,.72,.94,0],[.72,.94,.35,.94,0],[.35,.94,.13,.82,1],[.13,.82,.14,.65,1],[.14,.65,.42,.53,0],[.42,.53,.72,.43,0],[.72,.43,.9,.28,1],[.9,.28,.76,.11,1],[.76,.11,.31,.08,0],[.31,.08,.10,.22,0]],
+ C:[[.89,.82,.71,.94,0],[.71,.94,.35,.94,0],[.35,.94,.12,.78,1],[.12,.78,.06,.52,1],[.06,.52,.12,.25,1],[.12,.25,.35,.08,1],[.35,.08,.71,.08,0],[.71,.08,.90,.22,0]],
+ O:[]
+};
+for(let k=0;k<16;k++){const a=k*Math.PI/8,b=(k+1)*Math.PI/8;signSerif.O.push([.5+.43*Math.cos(a),.51+.43*Math.sin(a),.5+.43*Math.cos(b),.51+.43*Math.sin(b),Math.abs(Math.cos(a))>.5?1:0]);}
+function signLetter(m,ch,x,y,z,w,h,col){
+ for(const [a,b,c,d,heavy] of signSerif[ch]??[]){const p=(u,v)=>[x+u*w,y+v*h,z],weight=h*(heavy?.065:.035);m.beam(p(a,b),p(c,d),weight,col);
+ // Small serif terminals give the original all-caps inscription the
+ // characteristic roman type proportion rather than a sans stroke font.
+ if(heavy&&Math.abs(a-c)<.02&&(b>.9||b<.1))m.beam(p(a-.14,b),p(a+.14,b),h*.037,col);
+ if(heavy&&Math.abs(a-c)<.02&&(d>.9||d<.1))m.beam(p(c-.14,d),p(c+.14,d),h*.037,col);
+ }
+}
+export function createPaideiaPublicSign({cx,cz,radius=760,groundAt=()=>0}={}){
+ const p=PAIDEIA_PUBLIC_SIGN;if(Number.isFinite(cx)&&Number.isFinite(cz)&&Math.hypot(cx-p.x,cz-p.z)>radius)return null;
+ const m=new MeshBatch(true),w=p.width,low=p.boardBottom,y=low+p.rectHeight,blue=0x173c84,white=0xe9e7d8,gray=0x9b9b8e;
+ const outline=[[-w/2,low],[w/2,low],[w/2,y],[-w/2+w*.43,y],[-w/2+w*.31,y+p.peakHeight],[-w/2+w*.21,y+.10],[-w/2+w*.12,y+p.peakHeight],[-w/2,y+.08]];
+ const face=new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(v=>new THREE.Vector2(...v))),{depth:.09,bevelEnabled:false});face.translate(0,0,-.045);m.add(face,blue);
+ for(let i=2;i<outline.length-1;i++){const a=outline[i],b=outline[i+1];m.beam([a[0],a[1]-.016,.055],[b[0],b[1]-.016,.055],.035,white);}
+ // Low rough stone plinth and two discrete supports, all decorative
+ // scenery and not a representation of access/circulation infrastructure.
+ m.box(0,-.12,0,w+.34,.37,.72,0x88887b);m.box(0,.22,0,w+.38,.11,.76,gray);
+ for(const x of [-w*.37,w*.37])m.cylinder(x,.22,0,.05,.06,low-.18,gray,10);
+ for(let i=0;i<13;i++){const x=-w/2+i*(w/12);m.box(x,.08,.36,.018,.14,.018,0x666c66);}
+ const str='THE PAIDEIA SCHOOL',h=.31,advance=.238,start=-w*.421;
+ let xx=start;for(const ch of str){if(ch===' '){xx+=advance*.65;continue;}signLetter(m,ch,xx,low+.19,.061,advance*.82,h,white);xx+=advance;}
+ for(const yy of [low+.105,low+.575])m.beam([-w*.43,yy,.055],[w*.445,yy,.055],.018,white);
+ const g=m.finish(),base=groundAt(p.x,p.z);if(!Number.isFinite(base))return null;
+ g.position.set(p.x,base,p.z);g.rotation.y=Math.atan2(p.normal[0],p.normal[1]);g.name='Paideia public blue roadside name sign';g.userData={publicDecorativeSign:true,visualOnly:true,approximatePlacement:true};
+ return g;
+}
+
 // Ponce City Market (original Sears warehouse): public Jamestown exterior
 // photos, original signage designer's measured 16ft letters, and 2024 orthophoto.
 function ponceCityMarket(m,f){
