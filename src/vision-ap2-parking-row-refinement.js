@@ -29,7 +29,12 @@ export function createParkingRowRefinement(){
   // A changing set of echo hit-points must remain consistent across
   // actual ego movement, so a single bumper edge cannot rotate the map.
   const echoTravel=echo.length?Math.max(...echo.map(v=>v.travel))-Math.min(...echo.map(v=>v.travel)):0;
-  const useEcho=echo.length>=3&&echoTravel>=.20;
+  // Two independent painted-camera views are the more direct estimate
+  // of stripe orientation. Bumper side echoes can be biased by curved
+  // vehicle corners even when temporally consistent. Use echoes only
+  // as corroboration/fallback, not to override agreeing paint.
+  const cameraStrong=camera.length>=2&&new Set(camera.map(v=>v.id)).size>=2;
+  const useEcho=!cameraStrong&&echo.length>=3&&echoTravel>=.20;
   const votes=useEcho?echo:camera;
   if(votes.length<2)return null;
   const observed=mean(votes),delta=wrap(observed-reference);

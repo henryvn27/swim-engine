@@ -158,10 +158,10 @@ export function measuredParkingRowAngle(packet,side){
 }
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export function createAutoparkController({side=-1,kind='parallel',cameraRequired=false,district=false}={}){
- const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind}),visualPaintMap=createParkingPaintMap();let paintPlan=null,state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null,rowRefined=false,correctionStart=null,correctionAttempts=0,initialScanHeading=null,shortApproachEligible=false,scanTravel=0,lastRowSupportTravel=0,scanAway=0;
+ const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind}),visualPaintMap=createParkingPaintMap();let paintPlan=null,state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null,rowRefinements=0,lastRowRefineTime=-Infinity,correctionStart=null,correctionAttempts=0,initialScanHeading=null,shortApproachEligible=false,scanTravel=0,lastRowSupportTravel=0,scanAway=0;
  const refineParallel=kind==='parallel'&&!district&&cameraRequired;
  const rowRefinement=createParkingRowRefinement();
- function start(){scanner.reset();cameraMap.reset();visualPaintMap.reset();paintPlan=null;state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;rowRefinement.reset();rowRefined=false;correctionStart=null;correctionAttempts=0;initialScanHeading=null;shortApproachEligible=false;scanTravel=0;lastRowSupportTravel=0;scanAway=0;}
+ function start(){scanner.reset();cameraMap.reset();visualPaintMap.reset();paintPlan=null;state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;rowRefinement.reset();rowRefinements=0;lastRowRefineTime=-Infinity;correctionStart=null;correctionAttempts=0;initialScanHeading=null;shortApproachEligible=false;scanTravel=0;lastRowSupportTravel=0;scanAway=0;}
  function cancel(){state='cancelled';}
  function update(input={}){
   const {packet,speed,reverse}=input;
@@ -216,13 +216,13 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
    }
   }
   let sensed=scanner.update(input),pose=sensed.pose;
-  if(refineParallel&&rowLocked&&!rowRefined&&state==='scanning'&&!sensed.gap){
+  if(refineParallel&&rowLocked&&rowRefinements<2&&input.now-lastRowRefineTime>.45&&state==='scanning'&&!sensed.gap){
    const sonar=measuredParkingRowAngle(currentPacket,side);
    const result=rowRefinement.update({now:input.now,heading:input.heading,yawRate:input.yawRate??0,reference:wrap(input.heading-pose.heading),scanStartedAt,cameraEvidence:input.cameraEvidence,sonarAngle:sonar,sonarTime:currentPacket?.time,travel:pose.z});
    if(result){
     // Reacquire at the corroborated orientation. Old projected paint and
     // echo bins must not survive a coordinate reset.
-    scanner.reset(result.reference);cameraMap.reset();visualPaintMap.reset();paintPlan=null;rowRefined=true;shortApproachEligible=Math.abs(wrap(initialScanHeading-result.reference))<.075;approachTarget=null;approachChecked=false;approachVotes=[];paintVotes=[];paintSeen.clear();approachStart=null;
+    scanner.reset(result.reference);cameraMap.reset();visualPaintMap.reset();paintPlan=null;rowRefinements++;lastRowRefineTime=input.now;rowRefinement.reset();shortApproachEligible=Math.abs(wrap(initialScanHeading-result.reference))<.075;approachTarget=null;approachChecked=false;approachVotes=[];paintVotes=[];paintSeen.clear();approachStart=null;
     sensed=scanner.update({...input,dt:0});pose=sensed.pose;
    }
   }

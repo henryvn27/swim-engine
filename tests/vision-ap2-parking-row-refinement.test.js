@@ -52,3 +52,23 @@ test('actual late lost-row camera trace cannot grant continued scan authority',(
  assert.equal(hasParkingRowSupport({now:7.1,cameraEvidence:[{time:7,rowPaintCount:2,rowParallel:true}]}),true);
  assert.equal(hasParkingRowSupport({now:7.1,cameraEvidence:[{time:6,rowPaintCount:2,rowParallel:true}]}),false);
 });
+
+// Actual seed1 second observation after an initial partial reframe:
+// both real cameras see the residual misalignment while the local
+// reference remains ~0.09rad rotated from the physical painted row.
+test('a newer independently corroborated paint observation corrects a residual row-reference error',()=>{
+ const r=createParkingRowRefinement();
+ const result=r.update({now:5.15,heading:-.2022,reference:-.0599,scanStartedAt:1.5,travel:3.4,cameraEvidence:[
+  {id:'left-pillar',time:5.0018,rowAngle:-.0638,rowPaintCount:3},{id:'left-repeater',time:5.1351,rowAngle:-.0554,rowPaintCount:3}
+ ]});
+ assert(result);assert.equal(result.source,'camera');assert(Math.abs(result.delta+.0827)<.008);
+});
+test('repeated side echoes cannot override an independently agreeing actual camera row',()=>{
+ const r=createParkingRowRefinement(),step=(now,travel,cam=[])=>r.update({now,heading:0,reference:.10,scanStartedAt:1,travel,sonarAngle:-.10,sonarTime:now,cameraEvidence:cam});
+ // A side vehicle's curved surfaces yield a repeatable but biased echo;
+ // camera row candidates are deliberately too weak to choose yet.
+ assert.equal(step(2,1,[{id:'left-pillar',time:1.99,rowAngle:-.02,rowPaintCount:1}]),null);
+ assert.equal(step(2.15,1.12,[{id:'left-pillar',time:2.14,rowAngle:-.02,rowPaintCount:1}]),null);
+ const result=step(2.3,1.25,[{id:'left-pillar',time:2.18,rowAngle:0,rowPaintCount:2},{id:'left-repeater',time:2.29,rowAngle:0,rowPaintCount:2}]);
+ assert(result);assert.equal(result.source,'camera');assert(Math.abs(result.reference)<.001);
+});
