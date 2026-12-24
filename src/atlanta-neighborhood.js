@@ -67,6 +67,13 @@ const place=document.querySelector('#place');place.addEventListener('change',()=
 await loadAt(...places[place.value]);
 if(new URLSearchParams(location.search).has("qa")&&["localhost","127.0.0.1"].includes(location.hostname)){window.atlantaCameraQA=(x,z,above,tx,tz,targetAbove)=>{camera.position.set(x,(elev(x,z)??0)+above,z);orbit.target.set(tx,(elev(tx,tz)??0)+targetAbove,tz);orbit.update();draw();};}
 
+
+// Development-only visual inspection: identify which rendered surface
+// actually produced a reported raster artifact. Never used by vehicle control.
+if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].includes(location.hostname)){
+ window.atlantaInspectPixelQA=(x,y)=>{const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2),camera);return ray.intersectObject(group,true).slice(0,5).map(hit=>({point:hit.point.toArray(),normal:hit.face?.normal?.toArray(),color:hit.object.material?.color?.getHexString(),name:hit.object.name,ground:elev(hit.point.x,hit.point.z)??null}));};
+}
+
 // Local filmmaking only. Normal neighborhood and driving lighting remain unchanged.
 if(new URLSearchParams(location.search).get('cinematic')==='1'&&['localhost','127.0.0.1'].includes(location.hostname)){
  const film=makeAtlantaCinematicLight(scene,hemi,sun);
