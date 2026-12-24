@@ -1,4 +1,5 @@
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
+import {buildLaneLayouts,laneLayoutAt} from './atlanta-lane-layout.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const key=(x,z,s)=>Math.floor(x/s)+','+Math.floor(z/s);
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -204,7 +205,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths
 }
 export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[]}={}){
  const p=profiles??buildGradeProfiles(roads,{elevation,paths}),{offsets,coords}=p;
- const pieces=[],tiles=new Map();
+ const pieces=[],tiles=new Map(),laneLayouts=buildLaneLayouts(roads);
  const insert=(piece)=>{
   const idx=pieces.push(piece)-1, v=piece.vertices,xs=[],zs=[];
   for(let i=0;i<v.length;i+=3){xs.push(v[i]);zs.push(v[i+2])}
@@ -218,7 +219,14 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=
   let station=0;
   const src=p.samples?.get(r.id)??r.points.map((point,i)=>{if(i)station+=dist(r.points[i-1],point);return {id:r.nodes[i],point,station}});
   const row=src.filter((v,i)=>i===0||dist(v.point,src[i-1].point)>1e-5);
-  const points=row.map(v=>v.point),left=offsetPolyline(points,-width/2),right=offsetPolyline(points,width/2);
+  const points=row.map(v=>v.point),layout=laneLayouts.get(r.id),total=row.at(-1).station;
+  let left=offsetPolyline(points,-width/2),right=offsetPolyline(points,width/2),layoutRows=null;
+  if(layout){const leftUnit=offsetPolyline(points,-1),rightUnit=offsetPolyline(points,1);layoutRows=row.map(v=>laneLayoutAt(layout,v.station,total));
+   const make=(side,units)=>points.map((q,i)=>{let normal=[units[i][0]-q[0],units[i][1]-q[1]],shared=i===0?layout.startNormal:i===points.length-1?layout.endNormal:null;
+    if(shared)normal=side==='left'?shared.map(x=>-x):shared;
+    return [q[0]+normal[0]*layoutRows[i][side],q[1]+normal[1]*layoutRows[i][side]];});
+   left=make('left',leftUnit);right=make('right',rightUnit);
+  }
   if(left.length!==row.length||right.length!==row.length)continue;
   const spans=p.spans?.get(r.id)??[];
   const heights=row.map(v=>p.height?.get(v.id)??((elevation(...v.point)??NaN)+(offsets.get(v.id)||0)));
@@ -240,7 +248,9 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=
     const point=(v,w,u)=>{const pos=xy(v,w,u);return [pos[0],heightAt(u)+.06,pos[1]]};
     const l0=point(left[i-1],left[i],f),r0=point(right[i-1],right[i],f),l1=point(left[i-1],left[i],t),r1=point(right[i-1],right[i],t);
     const centre=xy(a.point,b.point,m),structure=spans.find(s=>st>=s.start-.001&&st<=s.end+.001);
-    insert({way:r.osmWay,roadId:r.id,tunnel:hasTunnel(r)||relativeLayer(r)<0,layer:relativeLayer(r),highway:r.tags.highway,spec,station:mix(a.station,b.station,f),length:len*(t-f),vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre,width,structure:structure??null,terrainGap:heightAt(m)-(elevation(...centre)??heightAt(m))});
+    const layoutAt=u=>layoutRows?{left:mix(layoutRows[i-1].left,layoutRows[i].left,u),right:mix(layoutRows[i-1].right,layoutRows[i].right,u)}:null;
+    const laneLayout=layout?{start:layoutAt(f),end:layoutAt(t),laneWidth:layout.step}:null;
+    insert({laneLayout,way:r.osmWay,roadId:r.id,tunnel:hasTunnel(r)||relativeLayer(r)<0,layer:relativeLayer(r),highway:r.tags.highway,spec,station:mix(a.station,b.station,f),length:len*(t-f),vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre,width,structure:structure??null,terrainGap:heightAt(m)-(elevation(...centre)??heightAt(m))});
    }
   }
  }

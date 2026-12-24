@@ -53,3 +53,5 @@ North Avenue's two separate mapped pedestrian bridge ways (OSM 924968756,
 includes that inferred width and the paths follow the deck elevation, including
 the path ends. Without this, unrelated ground-height sidewalk ribbons
 incorrectly crossed the interstate beneath the bridge.
+
+The North Avenue approach changes from four tagged lanes to five and six. Connected same-name or same-reference bidirectional source ways now maintain a shared opposing-lane divider and interpolate added width away from the shared node rather than jumping to a new centered rectangle. Both triangles and markings use the same transverse layout. Actual source joins 38976991→311764292→119882106 give zero edge or double-yellow endpoint mismatch in the local full-tile test. This is an estimated lane layout, not surveyed paint.
