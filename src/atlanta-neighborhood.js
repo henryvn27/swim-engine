@@ -49,7 +49,7 @@ async function loadAt(cx,cz,resetCamera=true){
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
  const style=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(style.has(b.id))b.tags={...b.tags,...style.get(b.id)};
  const next=new THREE.Group();const pieces=surfaceAndPaint(data,next,cx,cz);next.add(land(cx,cz));const actual=landSurface(),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),pavement:pavementMeshes(),landGrid:{radius:1000,spacing:12,offset:-.75,...(actual?{groundAt:actual.groundAt,refined:actual.refined,fineSpacing:actual.fineSpacing}:{})}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
- if(facadeMaterial)upgradeAtlantaLandmarkMaterials(next);
+ if(facadeMaterial)upgradeAtlantaLandmarkMaterials(next,facadeMaterial);
  atlantaApplyStaticShadows(next,{enabled:rendered});
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
  if(rendered){aimAtlantaSun(sun,cx,elev(cx,cz)??0,cz);renderer.shadowMap.needsUpdate=true;}
@@ -65,7 +65,7 @@ function varsityView(view){
 const viewPick=document.querySelector('#detailView');viewPick.addEventListener('change',()=>{if(place.value==='varsity'&&viewPick.value!=='orbit')varsityView(viewPick.value);else loadAt(...places[place.value]);});
 const place=document.querySelector('#place');place.addEventListener('change',()=>{viewPick.value='orbit';viewPick.disabled=place.value!=='varsity';loadAt(...places[place.value]);});orbit.addEventListener('end',()=>{if(loadedCenter&&Math.hypot(orbit.target.x-loadedCenter[0],orbit.target.z-loadedCenter[1])>360)loadAt(orbit.target.x,orbit.target.z,false)});
 await loadAt(...places[place.value]);
-if(new URLSearchParams(location.search).has("qa")&&["localhost","127.0.0.1"].includes(location.hostname)){window.atlantaCameraQA=(x,z,above,tx,tz,targetAbove)=>{camera.position.set(x,(elev(x,z)??0)+above,z);orbit.target.set(tx,(elev(tx,tz)??0)+targetAbove,tz);orbit.update();draw();};}
+if(new URLSearchParams(location.search).has("qa")&&["localhost","127.0.0.1"].includes(location.hostname)){window.atlantaCameraQA=(x,z,above,tx,tz,targetAbove)=>{camera.position.set(x,(elev(x,z)??0)+above,z);orbit.target.set(tx,(elev(tx,tz)??0)+targetAbove,tz);camera.lookAt(orbit.target);camera.updateMatrixWorld(true);draw();};}
 
 
 // Development-only visual inspection: identify which rendered surface

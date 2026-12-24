@@ -403,8 +403,10 @@ test('Fox Theatre street marquee is on the east Peachtree edge, not the rear ser
   const red=byColor(0xa92831),letter=byColor(0xf6e8af),copper=byColor(0x7a8e81);
   assert(red.length&&letter.length&&copper.length);
   assert(red.every(p=>p[0]>50),'main sign and entrance project east');
-  assert(letter.every(p=>p[0]>53&&p[0]<55.2),'both sign faces are at Peachtree');
+  assert(letter.every(p=>p[0]>54&&p[0]<56.3),'both sign faces are at Peachtree');
   assert(letter.some(p=>p[2]<-6.2)&&letter.some(p=>p[2]>-5.6),'north and south sign face letter relief');
+  assert(Math.min(...letter.map(p=>p[0]))>53.4,'face clears the east masonry cornice');
+  assert(Math.max(...letter.map(p=>p[1]))<18.5 && Math.min(...letter.map(p=>p[1]))>9.8,'top and bottom letters clear the decorative sign surround');
   assert(copper.every(p=>p[1]>19&&p[2]>19),'copper onion dome sits at south Ponce frontage');
   const box=measure(model).box;assert(Math.abs(box.max.y-35.8)<.02);
  }

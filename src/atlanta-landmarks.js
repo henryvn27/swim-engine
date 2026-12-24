@@ -891,11 +891,18 @@ function fox(m,f){
  // Exterior minarets: one high on the southwest, two shorter ones lining
  // the Peachtree marquee. The rear apex is from the public roof survey.
  const minaret=(x,z,top,radius)=>{
-  m.cylinder(x,8.9,z,radius*.9,radius,top-13.1,sand,m.near?12:8);
-  for(let h=10.1;h<top-4.1;h+=m.near?1.25:2.5)m.cylinder(x,h,z,radius*.96,radius*.96,.14,cream,m.near?12:8);
-  m.cylinder(x,top-4.2,z,radius*1.03,radius*.84,.65,cream,12);
-  m.cylinder(x,top-3.55,z,radius*.67,radius*.74,2.45,sand,12);
-  m.cylinder(x,top-1.1,z,.10,radius*.67,1.1,cream,12);
+  const shaftTop=top-4.2,side=radius*1.66;
+  m.box(x,8.9,z,side,shaftTop-8.9,side,sand);
+  for(let h=10.1;h<shaftTop-.12;h+=m.near?1.25:2.5)m.box(x,h,z,side+.05,.12,side+.05,cream);
+  m.box(x,shaftTop-.16,z,side+.27,.25,side+.27,cream);
+  m.cylinder(x,shaftTop+.09,z,radius*1.02,radius*.89,.56,cream,8);
+  m.cylinder(x,top-3.55,z,radius*.67,radius*.74,2.45,sand,8);
+  for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+   const dx=Math.sin(angle),dz=Math.cos(angle),rr=radius*.72;
+   hillWindow(m,x+dx*rr,z+dz*rr,top-3.29,radius*.37,1.29,angle,true,cream);
+  }
+  m.cylinder(x,top-1.1,z,.23*radius,radius*.67,.80,cream,8);
+  m.cylinder(x,top-.3,z,.07,radius*.23,.30,cream,8);
  };
  minaret(-52.3,26.5,35.8,1.8);
  minaret(50.8,-5.9,20.6,1.45);minaret(50.8,5.3,20.6,1.45);
@@ -911,7 +918,7 @@ function fox(m,f){
  });
  // The actual sign projects from the EAST, perpendicular to Peachtree,
  // with separate outward lettering for both traffic directions.
- const sx=54.05,sz=-5.9,red=0xa92831,trim=0xbfae73,light=0xf6e8af;
+ const sx=55.10,sz=-5.9,red=0xa92831,trim=0xbfae73,light=0xf6e8af;
  // Marquee is a canopy over the public frontage, not a slab hidden in
  // a generic extrusion. The eastern projection is within the source ring.
  m.box(54.75,4.65,sz,4.5,.47,10.7,red);m.box(54.75,5.12,sz,4.55,.14,10.75,trim);
@@ -928,9 +935,22 @@ function fox(m,f){
  const plate=(scale,start,depth,col)=>{const pts=outline.map(([x,y])=>new THREE.Vector2(sx+x*scale,14+(y-14)*scale));const g=new THREE.ExtrudeGeometry(new THREE.Shape(pts),{depth,bevelEnabled:false,steps:1});g.translate(0,0,start);m.add(g,col)};
  plate(1.08,sz-.34,.68,red);
  for(const direction of [-1,1]){plate(.96,sz+direction*.345-.025,.05,trim);plate(.88,sz+direction*.375-.02,.04,red);}
- for(const h of [10.2,17.9])m.beam([50.95,h,sz],[52.65,h,sz],.24,red);
+ for(const h of [10.2,17.9])m.beam([50.95,h,sz],[sx-1.35,h,sz],.24,red);
  for(const x of [sx-1.93,sx+1.93]){m.cylinder(x,8.25,sz,.11,.18,11.45,red,8);m.cylinder(x,19.70,sz,.06,.22,.42,red,8);}
- for(const direction of [-1,1])for(const [i,ch] of [...'FOX'].entries())varsityLetters(m,ch,{x:sx,y:17.05-i*3.15,z:sz+direction*.41,h:2.30,span:1.44,axis:'x',direction},light);
+ // Broad original channel letters, clear of the raised gilded surround:
+ // F cap ends well below the decorative top; no coplanar strokes or frame overlap.
+ const rr=(w,h,rad)=>smoothRect(w,h,rad).map(([u,v])=>[u,v+h/2]);
+ const glyphs=[
+  {outer:[[-.79,0],[-.38,0],[-.38,.94],[.55,.94],[.55,1.30],[-.38,1.30],[-.38,1.80],[.79,1.80],[.79,2.15],[-.79,2.15]]},
+  {outer:rr(1.58,2.15,.28),hole:rr(.78,1.45,.14).map(([u,v])=>[u,v+.35])},
+  {outer:[[-.85,0],[-.39,0],[0,.75],[.39,0],[.85,0],[.24,1.07],[.85,2.15],[.39,2.15],[0,1.39],[-.39,2.15],[-.85,2.15],[-.24,1.07]]}
+ ];
+ for(const direction of [-1,1])for(const [i,glyph] of glyphs.entries()){
+  const y=16.22-i*3.05,to=arr=>arr.map(([u,v])=>new THREE.Vector2(sx+direction*u,y+v));
+  const shape=new THREE.Shape(to(glyph.outer));if(glyph.hole)shape.holes.push(new THREE.Path(to(glyph.hole)));
+  const g=new THREE.ExtrudeGeometry(shape,{depth:.075,bevelEnabled:false,steps:1});
+  g.translate(0,0,sz+direction*.43-(direction<0?.075:0));m.add(g,light);
+ }
 
 }
 function westin(m,f){

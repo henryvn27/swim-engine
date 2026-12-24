@@ -59,7 +59,7 @@ async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged
  const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt,{externalGroundAt:localGround,facadeMaterial});
  const args=[world,group,region.cx,region.cz],sceneryArgs=[scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces,pavement:region.sidewalks,parkingMesh:region.lots,landGrid:{radius:region.radius,spacing:10,offset:-.85,...(localGround?{groundAt:localGround,refined,fineSpacing:2}:{})}}];
  if(staged){const road=await surfaceAndPaintAsync(...args,region.pieces,region.sidewalks),built=await buildingsAsync(...args),trees=await addSceneryAsync(...sceneryArgs);group.userData.viewWork={road,built,trees};if(!ambientRequested)signals(...args);}else{surfaceAndPaint(...args,region.pieces,region.sidewalks);buildings(...args);if(!ambientRequested)signals(...args);addScenery(...sceneryArgs);}
- if(facadeMaterial)upgradeAtlantaLandmarkMaterials(group);
+ if(facadeMaterial)upgradeAtlantaLandmarkMaterials(group,facadeMaterial);
  atlantaApplyStaticShadows(group,{enabled:rendered});
  return group;
 }

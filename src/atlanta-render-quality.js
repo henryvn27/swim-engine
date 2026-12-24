@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {facadeUV} from './atlanta-facade-material.js';
 // First real-time lighting upgrade, shared by both Atlanta views. The
 // geometry, colliders and sensor/traffic state are deliberately untouched.
 export function atlantaRenderedLighting(requested){return requested==='rendered'||requested==='materials';}
@@ -53,10 +54,14 @@ export function atlantaEnvironment(renderer,scene){
  const pmrem=new THREE.PMREMGenerator(renderer),result=pmrem.fromEquirectangular(t);t.dispose();pmrem.dispose();
  scene.environment=result.texture;scene.environmentIntensity=.22;return result;
 }
-export function upgradeAtlantaLandmarkMaterials(group){
+// Explicit finish palettes for individually reference-reviewed exterior models.
+const landmarkFinishes=Object.freeze({fox:{0xbc9c72:'brick',0xd6bc90:'stone',0x77746c:'roof',0xb9b5a8:'roof',0xaeab9c:'roof',0x354344:'glass',0x293c40:'glass'},northAvenueNorth:{0x95513e:'brick',0x77736c:'roof',0xd4c1a6:'stone'},northAvenueEast:{0x95513e:'brick',0x77736c:'roof',0xd4c1a6:'stone'}});
+export function upgradeAtlantaLandmarkMaterials(group,facadeMaterial=null){
  group.traverse(o=>{if(!o.isMesh||!o.material?.isMeshLambertMaterial||o.userData.billboardSurface)return;
-  let landmark=false;for(let p=o.parent;p&&p!==group;p=p.parent)if(p.userData.landmark){landmark=true;break;}if(!landmark)return;
-  const material=o.material;const m=new THREE.MeshStandardMaterial({color:material.color,roughness:.82,metalness:0,emissive:material.emissive,emissiveIntensity:material.emissiveIntensity,side:material.side,transparent:material.transparent,opacity:material.opacity});
+  let landmark=null;for(let p=o.parent;p&&p!==group;p=p.parent)if(p.userData.landmark){landmark=p.userData;break;}if(!landmark)return;
+  const material=o.material,finish=landmarkFinishes[landmark.model]?.[material.color.getHex()];
+  if(facadeMaterial&&finish){facadeUV(o.geometry,finish);o.material=facadeMaterial(material.color.getHex(),finish);material.dispose();return;}
+  const m=new THREE.MeshStandardMaterial({color:material.color,roughness:.82,metalness:0,emissive:material.emissive,emissiveIntensity:material.emissiveIntensity,side:material.side,transparent:material.transparent,opacity:material.opacity});
   o.material=m;material.dispose();
  });
 }

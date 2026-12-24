@@ -20,3 +20,15 @@ test('brick finish is deterministic and has physical relief contrast; shared mat
  assert.equal(make('#a85f50','brick'),m);assert.equal(make('#b77f62','brick').map,m.map);assert.notEqual(make('#a85f50','roof').map,m.map);
  assert.equal(m.userData.atlantaSharedFacade,true);
 });
+
+test('reference-reviewed Fox masonry gets meter-based texture but lettering stays clean',async()=>{
+ const {upgradeAtlantaLandmarkMaterials}=await import('../src/atlanta-render-quality.js');
+ const root=new THREE.Group(),landmark=new THREE.Group();landmark.userData={landmark:true,model:'fox'};root.add(landmark);
+ const wall=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),new THREE.MeshLambertMaterial({color:0xbc9c72})),sign=new THREE.Mesh(new THREE.BoxGeometry(1,1,.1),new THREE.MeshLambertMaterial({color:0xf6e8af}));
+ landmark.add(wall,sign);const before=Array.from(wall.geometry.attributes.position.array),cache=createFacadeMaterialCache();
+ upgradeAtlantaLandmarkMaterials(root,cache);
+ assert.equal(wall.material,cache(0xbc9c72,'brick'));
+ assert.equal(wall.geometry.attributes.uv.count,wall.geometry.attributes.position.count);
+ assert.deepEqual(Array.from(wall.geometry.attributes.position.array),before);
+ assert.equal(sign.material.map,null,'do not texture the lettering with generic brick');
+});
