@@ -5,6 +5,7 @@ import {siteAdjustedElevation,varsityRetainingWall} from './atlanta-site-grades.
 import {parkingGroundMesh} from './atlanta-parking-surface.js';
 import {varsityFrontage,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 import {buildingWallMesh} from './atlanta-building-colliders.js';
+import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {visualBuildings} from './atlanta-tile-store.js';
 export function districtTerrain(elevation,cx,cz,radius,spacing=10){
  const n=Math.ceil(radius*2/spacing)+1,verts=[],idx=[];
@@ -19,8 +20,8 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  if(terrainAt(cx,cz)==null)throw Error('District outside available terrain');
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
  const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls}).nearby(cx,cz,radius);
- const siteGrade=varsityParkingGrade(pieces,terrainAt);
- const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=mergeSurfaceTriangles(pieces),land=districtTerrain(terrainAt,cx,cz,radius,10),lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:null}),frontage=varsityFrontage(pieces,terrainAt).physical;
+ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt);
+ const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=mergeSurfaceTriangles(pieces),land=districtTerrain(terrainAt,cx,cz,radius,10),lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const buildingWalls=buildingWallMesh(buildings,terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;

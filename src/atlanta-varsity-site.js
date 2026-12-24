@@ -39,7 +39,7 @@ function frontageGrade(pieces,elev){
  return {edgeAt,height};
 }
 export const isVarsityParkingLot=id=>['w234941898','w234941901'].includes(String(id));
-export function varsityParkingGrade(pieces,elev){return frontageGrade(pieces,elev).height}
+export function varsityParkingGrade(pieces,elev){const grade=frontageGrade(pieces,elev).height;grade.detailAt=(p,q,r)=>Math.max(p[1],q[1],r[1])>-2486;return grade}
 export function regradeVarsityServicePieces(pieces,elev){
  const {height}=frontageGrade(pieces,elev);
  for(const p of pieces){if(!isVarsityServiceWay(p.way))continue;

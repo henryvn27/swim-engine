@@ -6,7 +6,7 @@ export function parkingPolygonGeometry(p,elev,{surfaceHeight=null}={}){
  const source=new THREE.ShapeGeometry(shape);source.rotateX(-Math.PI/2);const a=source.attributes.position;
  const vertices=[],uv=[],indices=[];const pt=i=>[a.getX(i),a.getZ(i)],mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],len=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
  function triangle(p,q,r,depth=0){
-  const detail=surfaceHeight&&Math.max(p[1],q[1],r[1])>-2486?1.25:6;
+  const detail=surfaceHeight?.detailAt?.(p,q,r)?1.25:6;
   if(depth<9&&Math.max(len(p,q),len(q,r),len(r,p))>detail){const x=mid(p,q),y=mid(q,r),z=mid(r,p);triangle(p,x,z,depth+1);triangle(x,q,y,depth+1);triangle(z,y,r,depth+1);triangle(x,y,z,depth+1);return}
   for(const [x,z] of [p,q,r]){indices.push(vertices.length/3);vertices.push(x,surfaceHeight?.(x,z)??((elev(x,z)??0)-.2),z);uv.push(x/6,z/6)}
  }
