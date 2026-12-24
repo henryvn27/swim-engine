@@ -44,7 +44,7 @@ class MeshBatch{
  roof(a,b,w,d,y,h,color){const r=rectangle(w,d,a,b),top=[a,y+h,b];this.faces(r.flatMap((p,i)=>[[p[0],y,p[1]],[r[(i+1)%4][0],y,r[(i+1)%4][1]],top]),color);}
  cylinder(x,y,z,top,bottom,h,color,sides=12){const g=new THREE.CylinderGeometry(top,bottom,h,sides,1,false);g.translate(x,y+h*.5,z);this.add(g,color);}
  faces(vertices,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));g.computeVertexNormals();this.add(g,color);}
- finish(){const group=new THREE.Group();for(const {color,emissive,g} of this.bins.values()){const merged=mergeGeometries(g,false);if(merged)group.add(new THREE.Mesh(merged,new THREE.MeshLambertMaterial({color,emissive,emissiveIntensity:emissive?.55:0,side:THREE.DoubleSide})));g.forEach(x=>x.dispose());}return group;}
+ finish(){const group=new THREE.Group();for(const {color,emissive,g} of this.bins.values()){const merged=mergeGeometries(g,false);if(merged)group.add(new THREE.Mesh(merged,([0xc7cbc8,0xc9cecc].includes(color)?new THREE.MeshStandardMaterial({color,metalness:.18,roughness:.25,emissive:0xa4b3bc,emissiveIntensity:.15,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color,emissive,emissiveIntensity:emissive?.55:0,side:THREE.DoubleSide}))));g.forEach(x=>x.dispose());}return group;}
 }
 const area=r=>r.reduce((n,p,i)=>{const b=r[(i+1)%r.length];return n+p[0]*b[1]-p[1]*b[0];},0);
 function edges(r,f){const sign=Math.sign(area(r));for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len>.25)f(a,b,len,[dz/len*sign,-dx/len*sign],i);}}
@@ -62,8 +62,17 @@ function letters(m,word,x,y,z,h,axis,color,emissive=0){const w=h*.62,step=w*1.23
 // 2020 Urbanize apron photograph, official 45-foot chrome-and-red sign.
 // Dimensions except the freestanding pylon height are visual estimates.
 Object.assign(glyph,{A:[[0,0,.5,1],[.5,1,1,0],[.25,.45,.75,.45]],R:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[0,.55,1,0]],S:[[1,1,0,1],[0,1,0,.5],[0,.5,1,.5],[1,.5,1,0],[1,0,0,0]],I:[[0,1,1,1],[.5,1,.5,0],[0,0,1,0]]});
+// Original stroke lettering with reversible facing direction and deliberate
+// letter spacing. This is used only for readable masonry/site signage.
+function varsityLetters(m,word,{x,y,z,h,span,axis='x',direction=1},color){
+ const width=h*.63,step=(span-width)/(word.length-1||1);
+ for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){
+ const u=(i-(word.length-1)/2)*step,point=(s,t)=>{const q=(u+(s-.5)*width)*direction;return axis==='x'?[x+q,y+t*h,z]:[x,y+t*h,z+q];};
+ m.beam(point(a,b),point(c,d),h*.13,color);
+ }
+}
 function varsity(m,f){
- const {w,d}=f,raw=f.ring,cream=0xd7c592,maroon=0x7c292d,red=0xc92c36,chrome=0xc7cbc8,glass=0x354b4b,white=0xe6ddc7;
+ const {w,d}=f,raw=f.ring,cream=0xd8c28d,maroon=0x7c292d,red=0xc92c36,chrome=0xc7cbc8,glass=0x354b4b,white=0xe6ddc7;
  // Soften the documented southwest Streamline Moderne corner without
  // extending the OSM outline. The actual roof boundary remains anchored.
  const ring=[];for(let i=0;i<raw.length;i++){const p=raw[i];if(p[0]<-10&&p[0]>-11&&p[1]>d*.49){const r=1.7;for(let j=0;j<=8;j++){const a=Math.PI-j*Math.PI/16;ring.push([p[0]+r+r*Math.cos(a),p[1]-r+r*Math.sin(a)]);}}else ring.push(p);}
@@ -71,18 +80,32 @@ function varsity(m,f){
  // V sign. The 45-ft pylon is a separate site object on the drive-in side.
  m.prism(ring,0,4.1,cream);m.prism(ring,4.1,1.05,maroon);m.prism(ring,5.15,.1,0xe2e2d8);
  band(m,ring,.28,maroon,.24);band(m,ring,4.11,red,.19);
- // Alternating shallow accordion panels on the side elevations.
- edges(ring,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;if(len<10||Math.abs(dz)<.8)return;
- for(let t=.9;t<len-.5;t+=m.near?2.1:4.2){const x=a[0]+dx*t+n[0]*.055,z=a[1]+dz*t+n[1]*.055,angle=-Math.atan2(dz,dx);
- m.box(x,0.55,z,.085,3.27,.14,0xbfad7f,angle);if(m.near){m.faces([[x-dx*.7,.55,z-dz*.7],[x+dx*.7,.55,z+dz*.7],[x+n[0]*.04,1.12,z+n[1]*.04]],maroon);m.faces([[x-dx*.7,3.85,z-dz*.7],[x+dx*.7,3.85,z+dz*.7],[x+n[0]*.04,3.34,z+n[1]*.04]],maroon);}
- }});
+ // Alternating raised accordion wall panels. The photographed east parking
+ // elevation is honey-colored, with triangular maroon ends and corrugated
+ // upper fascia. The other elevations retain the cream ceramic cladding.
+ edges(ring,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+ const at=(t,off=.06)=>[a[0]+dx*t+n[0]*off,a[1]+dz*t+n[1]*off],pt=(t,y,off=.06)=>[...at(t,off).slice(0,1),y,at(t,off)[1]];
+ const stride=m.near?1.1:2.2;
+ if(len>8&&Math.abs(dz)>.8){for(let t=0;t+stride<len+.01;t+=stride){
+ const mid=t+stride*.5,zmid=at(mid)[1],east=n[0]>.75;
+ // No panel overlay across the east-facing transom/entry.
+ if(east&&(zmid>9&&zmid<22||zmid>d/2-2.5))continue;
+ const lo=.58,hi=3.83;const l0=pt(t,lo),l1=pt(t,hi),p0=pt(mid,lo+.20,.13),p1=pt(mid,hi-.20,.13),r0=pt(t+stride,lo),r1=pt(t+stride,hi);
+ m.faces([l0,p0,p1,l0,p1,l1],0xe1ce99);m.faces([p0,r0,r1,p0,r1,p1],0xcdb580);
+ m.faces([l0,r0,p0,l1,p1,r1],maroon);
+ }}
+ // Shallow ceramic course joints on the photographed frontage and west wall.
+ if(m.near&&len>2){for(let y of [1.1,2.05,3.0])m.beam(pt(.04,y,.018),pt(len-.04,y,.018),.028,0xbfad7f);
+ // Narrow raised fins read as the actual vertically corrugated fascia.
+ for(let t=.2;t<len-.16;t+=.42){const a=pt(t-.02,4.19,.08),b=pt(t+.02,4.19,.08),c=pt(t+.02,5.08,.08),d=pt(t-.02,5.08,.08);m.faces([a,b,c,a,c,d],0x8e3d41);}}
+ });
  // North Avenue entry wall is on the south side of the building. Glass-block
  // rounded entrance surround, recessed door panels, porthole, chrome marquee.
  const z=d/2-.6,x=-w*.06;const rounded=smoothRect(7.7,1.55,.70).map(([u,v])=>[u+x,v+z]);
  m.prism(rounded,.3,3.7,0xa5b6b1);band(m,rounded,3.85,chrome,.21);
- m.box(x,.05,z+.91,2.65,3.15,.10,glass);for(let i=-1;i<=1;i++)m.box(x+i*1.25,.1,z+1.02,.10,3.05,.10,chrome);for(let i of [-.48,.48])m.box(x+i,1.35,z+1.04,.12,.09,.08,chrome);
+ m.box(x,.05,z+.91,2.65,3.15,.10,glass);for(let i=-1;i<=1;i++)m.box(x+i*1.25,.1,z+1.02,.10,3.05,.10,chrome);for(let i of [-.48,.48]){m.box(x+i,1.35,z+1.04,.12,.09,.08,chrome);m.box(x+i,.18,z+1.04,1.03,.44,.05,chrome);}m.box(x,2.88,z+1.03,2.65,.12,.07,chrome);
  if(m.near){for(let i=0;i<8;i++){if(i>=2&&i<=5)continue;const xx=x+(i-3.5)*.87;m.box(xx,.38,z+.80,.78,2.93,.085,0x91a2a0);for(let j=0;j<8;j++)m.box(xx,.45+j*.36,z+.87,.78,.045,.04,white);for(let k=-1;k<=1;k++)m.box(xx+k*.25,.38,z+.87,.035,2.93,.04,white);}}
- const canopy=smoothRect(9.2,1.85,.65).map(([u,v])=>[u+x,v+z+.22]);m.prism(canopy,3.44,.26,chrome);band(m,canopy,3.53,red,.17);
+ const canopy=smoothRect(9.2,1.85,.65).map(([u,v])=>[u+x,v+z+.22]);m.prism(canopy,3.34,.13,chrome);m.prism(canopy,3.47,.105,red);m.prism(canopy,3.575,.13,chrome);m.prism(canopy,3.705,.09,red);m.prism(canopy,3.795,.12,chrome);
  for(const x0 of [w*.15,w*.32,w*.43]){m.box(x0,.35,d/2+.08,3.9,2.65,.14,glass);m.box(x0,3.02,d/2+.12,3.9,.13,.17,chrome);m.box(x0,.35,d/2+.18,.07,2.65,.075,chrome);}
  const portTrim=new THREE.CylinderGeometry(.60,.60,.10,24);portTrim.rotateX(Math.PI/2);portTrim.translate(x-6.1,2.30,d/2+.10);m.add(portTrim,chrome);const port=new THREE.CylinderGeometry(.52,.52,.13,20);port.rotateX(Math.PI/2);port.translate(x-6.1,2.30,d/2+.14);m.add(port,glass);
  if(m.near){for(let x0=-w*.24;x0<w*.5;x0+=1.4)m.box(x0,3.3,d/2+.025,.035,.75,.06,0xbeb09a);for(let y=3.4;y<4.0;y+=.4)m.box(w*.12,y,d/2+.03,w*.73,.035,.05,0xbeb09a);}
@@ -93,29 +116,53 @@ function varsity(m,f){
  m.box(x+.93,3.68,d/2+.18,.35,5.21,.38,0xa8b4b1);
  if(m.near)for(let i=0;i<14;i++)m.box(x+.93,3.76+i*.35,d/2+.39,.31,.025,.035,white);
  for(let i=0;i<7;i++)letters(m,'VARSITY'[i],x,8.62-i*.68,d/2+.48,.53,'x',red);
- // Parking-facing horizontal individual red letters over an upper glass transom.
- const wx=-w*.292;for(let i=0;i<9;i++)m.box(wx-.12,2.72,8+(i-4)*1.22,.2,.85,1.16,glass);
- letters(m,'VARSITY',wx-.27,2.83,8,.73,'z',red);
+ // Spring Street / east parking elevation photographed with red lettering
+ // across a 9-bay glazed transom, chrome/red cantilever marquee and glass blocks.
+ const ex=w*.499,cz=15.3;
+ m.box(ex+.035,.30,d/2-1.18,.10,3.85,2.36,maroon);m.box(ex-.5,.30,d/2+.04,1.02,3.85,.09,maroon);
+ const sb=(z,y,l,h,col,depth=.11,offset=.10)=>m.box(ex+offset,y,z,depth,h,l,col);
+ sb(cz,.32,12.1,2.18,0x91a2a0);
+ for(let i=0;i<10;i++){const zz=cz+(i-4.5)*1.18;sb(zz,2.6,1.10,1.02,glass);sb(zz,3.00,1.10,.62,0x91a2a0,.065,.185);sb(zz+.56,2.54,.075,1.18,chrome,.16,.18);}
+ sb(cz,2.5,12.1,.07,chrome,.17,.20);sb(cz,3.66,12.1,.075,chrome,.17,.20);
+ sb(cz,.04,3.25,2.52,glass,.14,.20);for(let i=-1;i<=1;i++)sb(cz+i*1.03,.07,.10,2.39,chrome,.14,.30);
+ for(let y of [.22,2.08])sb(cz,y,3.22,.09,chrome,.13,.29);
+ if(m.near){for(let k=0;k<23;k++){const zz=cz+(k-11)*.50;if(Math.abs(zz-cz)<1.95)continue;sb(zz,.37,.042,1.93,chrome,.06,.22);}
+ for(let y=.40;y<2.3;y+=.28)for(let zz of [cz-3.92,cz+3.92])sb(zz,y,4.0,.035,chrome,.06,.22);}
+ const er=smoothRect(1.72,13.75,.56).map(([a,b])=>[a+ex+.25,b+cz]);
+ for(const [yy,h,col] of [[2.37,.095,chrome],[2.465,.105,red],[2.57,.17,chrome],[2.74,.095,red],[2.835,.095,chrome]])m.prism(er,yy,h,col);
+ varsityLetters(m,'THE VARSITY',{x:ex+.25,y:2.82,z:cz,h:.75,span:10.7,axis:'z',direction:-1},red);
+ // Three short protective yellow bollards in front of the public storefront.
+ if(m.near)for(let zz of [cz-5.7,cz+5.7,cz-2.25])m.cylinder(ex+.74,0,zz,.075,.08,1.02,0xd6bc60,8);
+ // West drive-in side visible behind the long canopy: glazed block bands,
+ // larger dark service windows, brick-red lower wall and red panel door.
+ const wx=-w*.292;for(let zz of [-5,2,26]){m.box(wx-.09,.57,zz,.17,1.36,5.6,0x91a2a0);if(m.near){for(let j=-7;j<=7;j++)m.box(wx-.2,.57,zz+j*.37,.05,1.35,.035,chrome);for(let k=1;k<5;k++)m.box(wx-.2,.57+k*.27,zz,.05,.028,5.6,chrome);}}
+ m.box(wx-.13,.05,14,.12,2.66,3.45,maroon);m.box(wx-.22,.30,14,.10,2.23,1.74,red);m.box(wx-.26,1.09,14,.07,.09,.36,chrome);
  // Roof flags and mechanical vents remain inside the actual roof plane.
  if(m.near){for(const [px,pz] of [[-7,29],[9,29],[12,7],[-3,-7]]){m.beam([px,5.17,pz],[px,7.5,pz],.075,chrome);m.faces([[px,7.5,pz],[px,6.7,pz],[px+1.3,7.15,pz]],red);}for(const [px,pz,bw,bd,bh] of [[8,18,2.5,1.9,.55],[8,-3,2.5,1.9,.55],[-6,-30,3,2.6,.8],[12,11,2.6,1.8,.65],[6,30,1.8,1.5,.7],[-3,22,3.1,2.4,.6],[0,-29,2.3,2,.7],[12,3,2,2,.55],[-4,1,2,3.2,.7],[-8,29,1.5,2.5,.8]])m.box(px,5.25,pz,bw,bh,bd,0x969891);}
 }
 function varsityCanopy(m,f){
  const {w,d}=f,red=0xc93137,chrome=0xc9cecc,cream=0xd8d3c1,shadow=0x777a75;
- const r=smoothRect(w,d,Math.min(1.28,w*.18));m.prism(r,3.25,.40,cream);m.prism(r,3.65,.26,chrome);band(m,r,3.72,red,.17);band(m,r,3.48,red,.13);
- m.prism(r,3.91,.10,cream);if(m.near)for(let i=0;i<5;i++){const x=(i-2)*w*.17;m.box(x,4.01,0,.085,.025,d*.94,shadow);}for(let i=0;i<6;i++)m.box(0,4.01,(i-2.5)*d*.15,w*.92,.045,.18,shadow);
- for(let i=0;i<(m.near?10:5);i++){const z=-d*.42+i*(d*.84)/(m.near?9:4);m.box(0,0,z,.28,3.25,.42,chrome);m.box(0,0,z,.40,.37,.52,red);}
- if(m.near)for(let i=0;i<12;i++)m.box(0,3.21,-d*.44+i*d*.88/11,5.7,.06,.09,0xf2efdc);
+ const r=smoothRect(w,d,Math.min(1.28,w*.18));m.prism(r,3.18,.15,cream);
+ // Solid polished stacked perimeter fascia: three bright chrome bands
+ // separated by two red rounded accent bars, matching approach photo.
+ for(const [yy,h,col] of [[3.33,.15,chrome],[3.48,.115,red],[3.595,.18,chrome],[3.775,.115,red],[3.89,.145,chrome]])m.prism(r,yy,h,col);
+ m.prism(r,4.035,.07,cream);if(m.near)for(let i=0;i<5;i++){const x=(i-2)*w*.17;m.box(x,4.105,0,.085,.025,d*.94,shadow);}for(let i=0;i<6;i++)m.box(0,4.105,(i-2.5)*d*.15,w*.92,.045,.18,shadow);
+ for(let i=0;i<(m.near?10:5);i++){const z=-d*.42+i*(d*.84)/(m.near?9:4);m.box(0,0,z,.32,3.18,.42,red);m.box(0,1.10,z,.34,.95,.44,chrome);}
+ if(m.near){for(let i=0;i<12;i++)m.box(0,3.15,-d*.44+i*d*.88/11,5.7,.06,.09,0xf2efdc);for(let i=-2;i<=2;i++)m.box(i*w*.15,3.12,0,.075,.11,d*.96,shadow);}
  // Independent pylon base from the 2024 Fulton County orthophoto, within
  // approximately 0.5m image picking precision. Sign panel spans east-west.
  const dx=-227.1-f.x,dz=-2482.5-f.z,c=Math.cos(f.angle),sn=Math.sin(f.angle),x=c*dx+sn*dz,z=-sn*dx+c*dz,signY=13.716;
  m.cylinder(x,0,z,.26,.34,8.0,chrome,14);m.cylinder(x,0,z,.48,.56,.28,shadow,14);
  // Two tapered, silver-rimmed red wings and tapered lower triangular panel.
- // A flat original shape extruded along its viewing normal (east/west).
+ // Flat original panels extruded along the north/south viewing normal.
  const face=(pts,depth,color,offset=0)=>{const sh=new THREE.Shape(pts.map(([u,v])=>new THREE.Vector2(u,v)));const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false});g.translate(x,0,z-depth/2+offset);m.add(g,color);};
  const wings=[[[-3.0,signY],[-1.05,signY],[.0,10.35],[-1.85,10.35]],[[3.0,signY],[1.05,signY],[.0,10.35],[1.85,10.35]],[[-1.75,10.36],[1.75,10.36],[.58,7.65],[-.58,7.65]]];
  for(const poly of wings){face(poly,.28,chrome);const center=poly.reduce((p,q)=>[p[0]+q[0]/poly.length,p[1]+q[1]/poly.length],[0,0]);const inset=poly.map(p=>p.map((v,i)=>center[i]+(v-center[i])*.86));for(const dir of [-1,1])face(inset,.05,red,dir*.17);}
  const disk=new THREE.CylinderGeometry(.58,.58,.35,24);disk.rotateX(Math.PI/2);disk.translate(x,12.53,z);m.add(disk,red);
- m.box(x,10.32,z,6.45,.80,.60,chrome);for(const dir of [-1,1])letters(m,'VARSITY',x,10.49,z+dir*.34,.44,'x',red);
+ m.box(x,10.21,z,6.65,.84,.60,chrome);m.box(x,10.11,z,6.72,.12,.65,shadow);
+ // Widely spaced red individual capitals (the sign designer's real lettering
+ // is a straight bold sans serif). Both faces readable, not mirrored.
+ for(const dir of [-1,1]){varsityLetters(m,'VARSITY',{x,y:10.35,z:z+dir*.34,h:.60,span:5.73,direction:dir},red);varsityLetters(m,'THE',{x,y:11.09,z:z+dir*.22,h:.28,span:.8,direction:dir},cream);}
 }
 function varsityParking(m,f){
  const {ring}=f,brick=0x8f5140,concrete=0xbab5a4,shadow=0x646967,red=0x8d3031;
