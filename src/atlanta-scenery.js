@@ -7,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {treeExclusions,treeSpacing} from './atlanta-tree-placement.js';
 import {buildingClearanceIndex,fitTreeCrown} from './atlanta-tree-clearance.js';
 import {addTreeMeshes,treeKind} from './atlanta-tree-models.js';
-import {ATLANTA_LANDMARKS} from './atlanta-landmarks.js';
+import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
 import {parkingPolygonGeometry,isSurfaceParking} from './atlanta-parking-surface.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {varsityGroundPaint,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
@@ -20,11 +20,11 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
  const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev);
- const blocked=treeExclusions({...world,roadPieces}),pavingBlocked=treeExclusions({pavement}),blockedEstimated=treeExclusions({parking:data.parking});
+ const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({polygons:[{outer:b.ring,holes:[]}]}));const allBuildings=[...(world.buildings??[]),...supplemental];const blocked=treeExclusions({...world,buildings:allBuildings,roadPieces}),pavingBlocked=treeExclusions({pavement}),blockedEstimated=treeExclusions({parking:data.parking});
  // Source-supported custom landmark overhangs must also be kept clear.
  const envelopes=(world.buildings??[]).flatMap(b=>{const e=ATLANTA_LANDMARKS[String(b.id).replace(/^w/,'')]?.siteEnvelope;if(!e)return [];
   return (b.polygons??[]).map(p=>{const xs=p.outer.map(q=>q[0]),zs=p.outer.map(q=>q[1]),a=Math.min(...xs)-(e.west??0),b=Math.max(...xs)+(e.east??0),c=Math.min(...zs)-(e.north??0),d=Math.max(...zs)+(e.south??0);return {polygons:[{outer:[[a,c],[b,c],[b,d],[a,d],[a,c]]}]};});});
- const clearance=buildingClearanceIndex([...(world.buildings??[]),...envelopes]);yield;let step=0;
+ const clearance=buildingClearanceIndex([...allBuildings,...envelopes]);yield;let step=0;
  const exactSpacing=treeSpacing([],1.0),inventorySpacing=treeSpacing([],2.4),estimatedSpacing=treeSpacing([],4.8);
  let removedStems=0,pavingConflicts=0,trimmedCrowns=0,minCrownClearance=Infinity;
  const addTree=t=>{
