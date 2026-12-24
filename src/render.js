@@ -24,6 +24,7 @@ import armadaUrl from './assets/packed-carla-armada-reviewed.glb?url';import low
 import priusUrl from './assets/packed-carla-prius-reviewed.glb?url';import lowPrius from './assets/low-carla-prius-reviewed.glb?url';import impalaUrl from './assets/packed-carla-impala-reviewed.glb?url';import lowImpala from './assets/low-carla-impala-reviewed.glb?url';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {DisplayMaterialCache} from './display-material-cache.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {makeExhaustEffects} from './exhaust-effects.js';
@@ -1100,6 +1101,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
     this.renderer.setViewport(0,stripH,layout.width,layout.viewportHeight);this.renderer.setScissor(0,stripH,layout.width,layout.viewportHeight);this.renderer.setScissorTest(true);
     if(this.sensorLab.externalPrimaryTile){const color=this.renderer.getClearColor(new T.Color()),alpha=this.renderer.getClearAlpha();this.renderer.setClearColor(0x171617,1);this.renderer.clear(true,true,true);this.renderer.setClearColor(color,alpha);}
     else if(this.sensorLab.primaryView)this.sensorLab.renderPrimary(this.renderer,this.scene,this.player,this.sky,this.camera,layout);
+    else if(!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='uncached')){this.displayMaterials??=new DisplayMaterialCache();this.displayMaterials.swap(this.scene,()=>this.renderer.render(this.scene,this.camera));}
     else this.renderer.render(this.scene,this.camera);
     this.sensorLab.atlas.composite(this.renderer,layout,this.sensorLab.primaryView);
     this.sensorLab.renderChaseTile(this.renderer,this.scene,this.sky,this.camera,layout);
