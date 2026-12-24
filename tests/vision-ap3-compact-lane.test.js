@@ -72,3 +72,21 @@ test('actual overlapping main and narrow depth samples recover both dashed bound
  const hazard={...d.radar,returns:[...d.radar.returns,{bearingDeg:-6,rangeM:12,rangeRateMps:-d.controller.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)};
  assert.equal(observeCrossingExterior(hazard,target,r).status,'unresolved');
 });
+
+test('actual wet67 short dash and one horizon sample produce compact measured width and guarded active crossing',()=>{
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet67-compact-horizon.json',import.meta.url))),args={bundle:d.bundle,primary:d.target,prior:d.prior,lastFullTime:d.widthObservation.time,now:d.controller.time},recover=createAP3TargetTracker();
+ const t=recover(args),measured=compactGroundLane(t);assert(t.compactOverlap&&measured);
+ assert(measured.width.near>3.7&&measured.width.far<3.8&&Math.abs(measured.width.near-measured.width.far)<.02);
+ const r={direction:'right',speed:d.controller.speed,now:d.controller.time,sourceTime:d.sourceTime,widthObservation:d.widthObservation},front=observeCrossingExterior(d.radar,t,r);
+ assert.equal(front.status,'caution');
+ const pilot=createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});
+ assert(pilot.request({direction:'right',activeSteering:true,speed:r.speed,target:d.target,side:'no-return',front:'clear',time:r.now-2}));
+ const u=pilot.update({target:t,side:'no-return',front:front.status,frontReason:front.reason,frontEvidence:front,time:r.now,speed:r.speed,sourceTime:r.sourceTime});assert(u.active&&!u.takeover);
+ assert(!createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22}).request({direction:'right',activeSteering:true,speed:r.speed,target:t,side:'no-return',front:'clear',time:r.now}));
+ assert(!recover({...args,now:args.now+.4}).compactOverlap);
+ assert.equal(observeCrossingExterior({...d.radar,returns:[...d.radar.returns,{bearingDeg:.25,rangeM:12,rangeRateMps:-r.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)},t,r).status,'unresolved');
+ const badInner={...d.target,inner:{...d.target.inner,samples:d.target.inner.samples.map((p,i)=>i===0?{...p,y:72}:p)}};
+ assert.equal(compactGroundLane(badInner),null);
+ const badOuter={...d.target,outer:{...d.target.outer,samples:d.target.outer.samples.map((p,i)=>i===10?{...p,y:73}:p)}};
+ assert.equal(compactGroundLane(badOuter),null);
+});

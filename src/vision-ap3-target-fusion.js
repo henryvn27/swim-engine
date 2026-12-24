@@ -58,7 +58,12 @@ export function createAP3TargetTracker(){
  return ({bundle,primary,prior,lastFullTime,now})=>{
   const invalidPose=!!primary?.available&&!measuredLanePose(primary);
   if(primary?.available&&!primary.partial&&!invalidPose){
-   const w=measuredLaneWidth(primary),n=pixelGround(primary.outer.near,AP2_MAIN),f=pixelGround(primary.outer.far,AP2_MAIN),shortUnmeasured=!w&&n&&f&&f.z-n.z>=10&&f.z-n.z<15,suspect=shortUnmeasured||w&&(Math.min(w.near,w.far)<3.30||Math.abs(w.near-w.far)>.38);
+   const w=measuredLaneWidth(primary);
+   // A real short common dash may already yield a pose but not a full
+   // measured width. Preserve its compact observed geometry for crossing
+   // radar association; compact targets cannot initiate or finish a merge.
+   if(!w&&bundle&&Number.isFinite(bundle.time)&&Number.isFinite(now)&&now>=bundle.time&&now-bundle.time<=.25&&Number.isFinite(lastFullTime)&&bundle.time>=lastFullTime&&bundle.time-lastFullTime<=.75&&compactGroundLane(primary))return {...primary,compactOverlap:true};
+   const n=pixelGround(primary.outer.near,AP2_MAIN),f=pixelGround(primary.outer.far,AP2_MAIN),shortUnmeasured=!w&&n&&f&&f.z-n.z>=10&&f.z-n.z<15,suspect=shortUnmeasured||w&&(Math.min(w.near,w.far)<3.30||Math.abs(w.near-w.far)>.38);
    if(suspect&&bundle&&Number.isFinite(bundle.time)&&Number.isFinite(now)&&now>=bundle.time&&now-bundle.time<=.25&&Number.isFinite(lastFullTime)&&bundle.time>=lastFullTime&&bundle.time-lastFullTime<=.75){
     const recovered=recoverParallelPaint(bundle,primary,prior);
     if(recoveredAgrees(recovered,prior))return recovered;
