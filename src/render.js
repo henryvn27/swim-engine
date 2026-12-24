@@ -735,10 +735,29 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
     g.add(roadRibbon(s.from,s.to,z=>pos(z)-.11,z=>pos(z)+.11,railmat,.74,flat));
     g.add(roadRibbon(s.from,s.to,z=>pos(z)-.11,z=>pos(z)+.11,railmat,[.10,.74],flat));
    }
+   // Reuse the shared Connector's facade palette and genuine scaled wall
+   // geometry. Seed the landscaping and building profiles independently per
+   // chunk; keep every visual object outside the highway and gore ribbons.
+   const rand=rng(n+58319);
    for(const side of [-1,1]){
-    const x=side<0?-22:66;
-    for(let z=a+6;z<b;z+=15){g.add(mesh(new T.CylinderGeometry(.18,.28,3.0,7),railmat,x,1.5,-z));g.add(mesh(new T.IcosahedronGeometry(1.9,1),shrubDark,x,3.8,-z));}
-    const facade=mesh(box(13,8,CHUNK-7),this.buildMats[side<0?0:2],side<0?-39:82,4,-(a+b)/2);g.add(facade);
+    const roadSide=side<0?-18:56;
+    for(let z=a+5+rand()*9;z<b;z+=12+rand()*10){
+     const x=roadSide+side*(2+rand()*7),h=2.0+rand()*3.2,rad=.8+rand()*1.45;
+     g.add(mesh(new T.CylinderGeometry(.12,.21,h*.67,7),railmat,x,h*.335,-z));
+     const tree=mesh(new T.IcosahedronGeometry(rad,1),rand()>.45?shrubDark:shrubMat,x,h*.68,-z);
+     tree.scale.set(.8+rand()*.35,1.0+rand()*.6,.8+rand()*.35);g.add(tree);
+    }
+    if((n+(side<0?0:1))%4===2)continue;
+    const style=Math.floor(rand()*this.buildMats.length),material=this.buildMats[style],floor=FACADES[style].floor;
+    const form=Math.floor(rand()*FOOTPRINTS.length),w=17+rand()*24,d=18+rand()*18,h=floor*(3+Math.floor(rand()*13));
+    const x=roadSide+side*(w*.5+17+rand()*14),z=a+CHUNK*.5+(rand()-.5)*6;
+    g.add(mesh(buildingWalls(w,h,d,material.userData.facade,rand(),form),material,x,h*.5,-z));
+    g.add(mesh(buildingRoof(w,d,form),concrete,x,h+.04,-z));
+    if(h>26&&rand()>.48){
+     const towerH=floor*(12+Math.floor(rand()*14)),towerW=17+rand()*15,towerD=16+rand()*12,towerX=x+side*(w*.5+towerW*.5+10),towerZ=z+(rand()-.5)*16;
+     g.add(mesh(buildingWalls(towerW,towerH,towerD,material.userData.facade,rand(),(form+1)%FOOTPRINTS.length),material,towerX,towerH*.5,-towerZ));
+     g.add(mesh(buildingRoof(towerW,towerD,(form+1)%FOOTPRINTS.length),concrete,towerX,towerH+.04,-towerZ));
+    }
    }
    batchChunk(g);this.scene.add(g);this.chunks.set(n,g);return;
   }
@@ -1077,13 +1096,14 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
   const h=menuPreview?carHeading:this.cameraHeading,dist=this.camType===1?-Math.max(1.70,this.heroSpec.fleetType?this.heroSpec.length*.38:1.70):this.camType===2?-.20:Math.max(6.7,this.heroSpec.fleetType?this.heroSpec.length*1.13:6.7)+s.speed*.013, height=this.camType===1?Math.max(1.43,this.heroSpec.fleetType?this.heroSpec.height*.94:1.43):this.camType===2?1.18:Math.max(2.82,this.heroSpec.fleetType?this.heroSpec.height+1.12:2.82)+s.speed*.004;
   const visionChase=this.visionFleet&&this.camType===0&&!this.rearView;
-  const chaseDist=parking&&visionChase?(this.deviceTouch?8.6:7.4):visionChase?dist+(this.deviceTouch?2.9:1.6):dist;
-  const chaseHeight=parking&&visionChase?(this.deviceTouch?11.0:8.0):visionChase?height+(this.deviceTouch?.8:.5):height;
+  const navPortrait=visionChase&&this.route==='navigation'&&this.deviceTouch&&this.camera.aspect<.8;
+  const chaseDist=parking&&visionChase?(this.deviceTouch?8.6:7.4):visionChase?dist+(navPortrait?5.8:this.deviceTouch?2.9:1.6):dist;
+  const chaseHeight=parking&&visionChase?(this.deviceTouch?11.0:8.0):visionChase?height+(navPortrait?1.3:this.deviceTouch?.8:.5):height;
   this.camera.position.set(px-Math.sin(h)*chaseDist,chaseHeight+(s.rideHeight||0)*.25,pz+Math.cos(h)*chaseDist);
   if(this.camType===2&&this.cockpit){const eye=new T.Vector3(-.34,1.10,.32).applyQuaternion(this.player.quaternion).add(this.player.position);this.camera.position.copy(eye);}
 
   // Aim at a short look-ahead on the filtered travel direction; horizon stays level.
-  const look=parking&&visionChase?1.2:this.camType?20:10;
+  const look=parking&&visionChase?1.2:this.camType?20:navPortrait?7.2:10;
   this.cameraAim.set(px+Math.sin(h)*look,this.camType===1?1.07:this.camType===2?1.12:visionChase?.85:1.36,pz-Math.cos(h)*look);
   const arrive=arrivalBlend(s,{enabled:!parking&&this.arrivalEnabled!==false,hood:this.camType!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
   if(arrive){

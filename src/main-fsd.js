@@ -141,7 +141,13 @@ if(visionMode){
   const {createNavigationSession}=await import('./vision-ap3-session.js');
   visionNav={session:createNavigationSession(createRouteGraph(navMapSegments())),gnss:createNavigationGnss({seed:initialSeed}),adjacent:{},adjacentTime:-Infinity};
   document.body.dataset.visionNavigation='true';
+  document.body.dataset.compactDriveSettings='closed';
+  document.body.dataset.compactSensors='closed';const compactSensors=$('#vision-compact-sensors');compactSensors.hidden=false;compactSensors.onclick=()=>{const open=document.body.dataset.compactSensors!=='open';document.body.dataset.compactSensors=open?'open':'closed';compactSensors.setAttribute('aria-expanded',String(open));compactSensors.textContent=open?'Hide sensors':'Sensors';};
+
+  const compactSettings=$('#vision-compact-settings');compactSettings.hidden=false;compactSettings.onclick=()=>{const open=document.body.dataset.compactDriveSettings!=='open';document.body.dataset.compactDriveSettings=open?'open':'closed';compactSettings.setAttribute('aria-expanded',String(open));compactSettings.textContent=open?'Close settings':'Speed & gap';};
   const panel=$('#vision-navigation');panel.hidden=false;
+  const measureNavLayout=()=>{const shelf=$('#vision-shelf'),controls=$('#vision-drive-inputs');if(!shelf.hidden){document.body.style.setProperty('--vision-shelf-bottom',Math.ceil(shelf.getBoundingClientRect().bottom)+'px');}if(!controls.hidden){document.body.style.setProperty('--vision-drive-width',Math.ceil(controls.getBoundingClientRect().width)+'px');}};
+  const navLayoutObserver=new ResizeObserver(measureNavLayout);navLayoutObserver.observe($('#vision-shelf'));navLayoutObserver.observe($('#vision-drive-inputs'));window.addEventListener('resize',measureNavLayout);
   $('#vision-nav-enable').onclick=()=>{visionNav.session.setEnabled(!visionNav.session.enabled);updateNavigation();};
   $('#vision-nav-destination').onchange=e=>{visionNav.session.setDestination(e.target.value);updateNavigation();};
   $('#vision-nav-accept').onclick=()=>{const id=$('#vision-nav-accept').dataset.suggestion;if(!id)return;const result=visionNav.session.confirm(id,navigationInput());applyNavigationResult(result);if(result.request&&!visionLaneChange?.queue.direction&&!visionLaneChange?.pilot.active)requestLaneChange(result.request.direction,true);};
