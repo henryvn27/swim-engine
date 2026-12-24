@@ -21,7 +21,7 @@ export function grade(tags) {
 export function buildingHeight(tags) {
   const height = metres(tags.height);
   if(height && height>0) return {height,source:'osm height'};
-  const levels = count(tags['building:levels']) ?? (/^\d+$/.test(tags['building:levels'] ?? '') ? Number(tags['building:levels']) : null);
+  const raw=String(tags['building:levels']??'').trim(),levels=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):null;
   return levels > 0 ? {height:levels*3.3,source:'estimated from osm levels'} : {height:tags.building === 'house' ? 6.6 : 9.0,source:'estimated'};
 }
 // Consecutive segments meet with a bounded miter. Never joins roads merely

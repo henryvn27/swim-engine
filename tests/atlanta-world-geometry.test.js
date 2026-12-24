@@ -7,7 +7,7 @@ test('lane counts and widths retain source provenance',()=>{
   l=laneSpec({highway:'primary',oneway:'-1',lanes:'2',width:'7 m'});assert.equal(l.backward,2);assert.equal(l.width,7);assert.equal(l.widthSource,'osm');
   l=laneSpec({highway:'residential'});assert.equal(l.lanes,2);assert.equal(l.laneCountSource,'estimated');
 });
-test('grade and heights distinguish actual tags and estimates',()=>{assert.equal(grade({bridge:'yes',layer:'2'}).layer,2);assert.equal(grade({tunnel:'yes'}).deckOffset,-5.5);assert.equal(buildingHeight({height:'82'}).height,82);assert.equal(buildingHeight({}).source,'estimated');});
+test('grade and heights distinguish actual tags and estimates',()=>{assert.equal(grade({bridge:'yes',layer:'2'}).layer,2);assert.equal(grade({tunnel:'yes'}).deckOffset,-5.5);assert.equal(buildingHeight({height:'82'}).height,82);assert.equal(buildingHeight({}).source,'estimated');assert.equal(buildingHeight({'building:levels':'12.5'}).height,41.25);assert.equal(buildingHeight({'building:levels':'19.5'}).source,'estimated from osm levels');});
 test('ribbon geometry finite with repeated vertices and sharp turns',()=>{let v=ribbon([[0,0],[0,0],[0,10],[10,10],[10,0]],7); assert.equal(v.length,54);assert.ok(v.every(Number.isFinite));});
 test('crossing without common node remains disconnected and -1 is reverse',()=>{const g=directedGraph([{osmWay:'1',nodes:['a','b'],tags:{oneway:'yes'}},{osmWay:'2',nodes:['c','d'],tags:{oneway:'-1'}}]);assert.deepEqual(g.get('a'),[{to:'b',way:'1'}]);assert.equal(g.has('b'),false);assert.deepEqual(g.get('d'),[{to:'c',way:'2'}]);assert.equal(g.has('c'),false);});
 test('full OSM extract preserves both directed Perimeter carriageway loops',async()=>{

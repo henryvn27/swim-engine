@@ -1,3 +1,4 @@
+import {prepareGroundIndex} from './atlanta-physical-region.js';
 import {buildRoadSurfaces,buildGradeProfiles,mergeSurfaceTriangles} from './atlanta-road-network.js';
 import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {elevationSampler} from './atlanta-terrain.js';
@@ -27,7 +28,7 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const buildingWalls=buildingWallMesh(buildings,terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;
-const ground=[roadGround,land,lots,frontage,sidewalks.physical,bridges.groundMesh].filter(m=>m?.indices.length),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
+const ground=[roadGround,land,lots,frontage,sidewalks.physical,bridges.groundMesh].filter(m=>m?.indices.length).map(m=>prepareGroundIndex(m)),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
  return {cx,cz,radius,ground,obstacles,roadGround,land,lots,frontage,sidewalks,pieces,bridges,profiles,terrainAt,rawTerrainAt};
 }
 export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,campusTreeStore=null,terrain,cx,cz,radius=720}){

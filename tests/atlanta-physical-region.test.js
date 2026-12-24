@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {RigidCar,initRigidPhysics} from '../src/rigid-vehicle.js';
-import {PhysicalRegion,meshHeightNear} from '../src/atlanta-physical-region.js';
+import {PhysicalRegion,meshHeightNear,prepareGroundIndex} from '../src/atlanta-physical-region.js';
 function ground(zmin,zmax,y=0){return {vertices:new Float32Array([-30,y,zmin,30,y,zmin,-30,y,zmax,30,y,zmax]),indices:new Uint32Array([0,2,1,1,2,3])};}
 test('vertical surface choice keeps upper/lower bridge layers separate',()=>{assert.equal(meshHeightNear([ground(-20,20,0),ground(-20,20,6)],0,0,6.1),6);assert.equal(meshHeightNear([ground(-20,20,0),ground(-20,20,6)],0,0,.1),0);});
 test('stream region swap physically drives through seam without modifying car state',async()=>{await initRigidPhysics();const a={ground:[ground(-80,40)],obstacles:[]},b={ground:[ground(-180,-10)],obstacles:[]};const car=new RigidCar({z:10,y:0,speed:12,groundMeshes:a.ground});try{const stream=new PhysicalRegion(car,a);const handle=car.chassis.handle;for(let i=0;i<160;i++)car.step({throttle:.2},1/60);
@@ -10,3 +10,5 @@ test('stream region swap physically drives through seam without modifying car st
  let contact=0;for(let i=0;i<180;i++){car.step({throttle:.3},1/60);if(car.pose().wheels.every(w=>w.contact))contact++}
  assert.ok(car.pose().z<-80);assert.equal(contact,180);
  }finally{car.dispose()}});
+
+test('indexed real ground sampling matches brute-force including tile boundaries and layers',()=>{const low=ground(-60,60,0),high=ground(-60,60,7);const expected=[-24,-.001,0,24,29.99].flatMap(x=>[-35,-24,0,24,50].map(z=>[x,z,meshHeightNear([low,high],x,z,6.9)]));prepareGroundIndex(low);prepareGroundIndex(high);for(const [x,z,y] of expected)assert.equal(meshHeightNear([low,high],x,z,6.9),y);assert.equal(meshHeightNear([low,high],100,100,0),null);});
