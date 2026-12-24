@@ -1,7 +1,9 @@
+import {HILL_PROMENADE_WIDTH} from './atlanta-hill-paving.js';
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {joinRoadJunctions} from './atlanta-road-junctions.js';
 import {buildLaneLayouts,laneLayoutAt} from './atlanta-lane-layout.js';
 import {isVarsityServiceWay,regradeVarsityServicePieces} from './atlanta-varsity-site.js';
+const hillRoads=roads=>roads.map(r=>HILL_PROMENADE_WIDTH[String(r.osmWay??r.id)]&&!r.tags.width?{...r,tags:{...r.tags,swimReferenceWidth:HILL_PROMENADE_WIDTH[String(r.osmWay??r.id)]}}:r);
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const key=(x,z,s)=>Math.floor(x/s)+','+Math.floor(z/s);
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -134,6 +136,7 @@ function legacyProfiles(roads,maxRampGrade){
 // an arbitrary layer offset. Raise only mapped higher spans sufficiently for
 // clearance; a maximum-grade envelope propagates into connected approaches.
 export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths=[]}={}){
+ roads=hillRoads(roads);
  if(!elevation)return legacyProfiles(roads,maxRampGrade??.06);
  maxRampGrade??=.045;
  const {byRoad,hits,sampleId}=prepare(roads,paths),base=new Map(),height=new Map(),coords=new Map(),graph=new Map(),samples=new Map();
@@ -206,6 +209,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths
  return {offsets,coords,height,samples,spans:new Map([...byRoad].map(([id,v])=>[id,v.spans])),crossings:constraints};
 }
 export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[],controls=[]}={}){
+ roads=hillRoads(roads);
  const p=profiles??buildGradeProfiles(roads,{elevation,paths}),{offsets,coords}=p;
  const pieces=[],tiles=new Map(),laneLayouts=buildLaneLayouts(roads);
  const insert=(piece)=>{

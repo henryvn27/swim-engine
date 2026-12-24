@@ -8,10 +8,11 @@ export function laneSpec(tags) {
   const specified = count(tags.lanes) ?? (forward && backward ? forward + backward + shared : null);
   const lanes = specified ?? (tags.highway === 'motorway' ? 3 : oneWay || tags.highway?.endsWith('_link') || tags.highway === 'service' ? 1 : 2);
   const explicitWidth = metres(tags.width);
-  const width = explicitWidth ?? lanes * (/^(motorway|trunk)/.test(tags.highway) ? 3.66 : tags.highway === 'service' ? 3.0 : 3.15);
+  const referenceWidth=Number.isFinite(tags.swimReferenceWidth)&&tags.swimReferenceWidth>0?tags.swimReferenceWidth:null;
+  const width = explicitWidth ?? referenceWidth ?? lanes * (/^(motorway|trunk)/.test(tags.highway) ? 3.66 : tags.highway === 'service' ? 3.0 : 3.15);
   const f = oneWay === 1 ? lanes : oneWay === -1 ? 0 : forward ?? Math.ceil((lanes-shared)/2);
   const b = oneWay === -1 ? lanes : oneWay === 1 ? 0 : backward ?? Math.max(0, lanes-shared-f);
-  return {lanes, forward:f, backward:b, shared, oneWay, width, laneCountSource:specified ? 'osm' : 'estimated', widthSource:explicitWidth ? 'osm' : 'estimated'};
+  return {lanes, forward:f, backward:b, shared, oneWay, width, laneCountSource:specified ? 'osm' : 'estimated', widthSource:explicitWidth ? 'osm' : referenceWidth ? 'aerial-reference-estimate' : 'estimated'};
 }
 export function grade(tags) {
   const explicit = Number(tags.layer);

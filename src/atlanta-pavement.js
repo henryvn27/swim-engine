@@ -1,6 +1,8 @@
 // OSM mapped footways and exact road edges form a shared render/physics mesh.
 // No invented walkways on an unmapped street. Widths, curb height and ramps
 // are modeled; mapped coordinates and the road surface determine attachment.
+import {ShapeUtils,Vector2} from 'three';
+import {HILL_PATH_STYLE,HILL_AUTHORED_STAIRS,hillPathAnchors,hillApproachHeight,hillPathProfile,hillBand,hillSitePolygons} from './atlanta-hill-paving.js';
 import {grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {bridgeSurfaceHeight} from './atlanta-bridge-geometry.js';
 const EPS=1e-5,grid=12;
@@ -52,7 +54,7 @@ function edgeData(piece){
  const v=piece.vertices;return [[v.slice(0,3),v.slice(6,9)],[v.slice(3,6),v.slice(15,18)]];
 }
 const xyzKey=p=>p.map(v=>Math.round(v*1000)).join(',');
-function sidewalkWidth(tags){const m=/^\s*(\d+(?:\.\d+)?)\s*m?\s*$/.exec(tags.width??'');return m?clamp(+m[1],.8,4.5):tags.highway==='cycleway'?2.3:1.6;}
+function sidewalkWidth(r){const ref=HILL_PATH_STYLE[String(r.osmWay??r.id)];if(ref)return ref.width;const tags=r.tags,m=/^\s*(\d+(?:\.\d+)?)\s*m?\s*$/.exec(tags.width??'');return m?clamp(+m[1],.8,4.5):tags.highway==='cycleway'?2.3:1.6;}
 const terrainGround=(elev,x,z)=>(elev(x,z)??0)-.85;
 export function sampleDistrictGround(elev,cx,cz,radius,spacing=10,offset=-.85){
  const x0=cx-radius,z0=cz-radius;
@@ -71,7 +73,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0};
+ const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],sitePlant=[],siteBorder=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -85,7 +87,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  for(const r of pathsGround){
   const crossing=isCrossing(r);
   for(let i=1;i<r.points.length;i++){const a=[r.points[i-1][0],0,r.points[i-1][1]],b=[r.points[i][0],0,r.points[i][1]],l=len(a,b);if(l<EPS)continue;
-   if(!crossing)sidePaths.add({a,b,width:sidewalkWidth(r.tags),path:r.id},bounds([a,b]));else{const box=bounds([a,b]);ramps.add({a,b},[box[0]-2.5,box[1]-2.5,box[2]+2.5,box[3]+2.5]);}
+   if(!crossing&&r.tags.highway!=='steps')sidePaths.add({a,b,width:sidewalkWidth(r),path:r.id},bounds([a,b]));else if(crossing){const box=bounds([a,b]);ramps.add({a,b},[box[0]-2.5,box[1]-2.5,box[2]+2.5,box[3]+2.5]);}
   }
  }
  for(const p of pieces)if(isRoadsidePiece(p)){
@@ -117,7 +119,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const c=pt(curbWidth,v[1]+h),outer=pt(walkWidth,v[1]+h-.015*(m?1:0));
   const rise=Math.abs(outer[1]-groundAt(outer[0],outer[2])),width=clamp(rise*2.3,.7,3.2);
   const toe=pt(walkWidth+width,0);toe[1]=groundAt(toe[0],toe[2])+.008;
-  const row={road:v,curb:c,outer,toe,mapped:!!m,h};
+  const row={road:v,curb:c,outer,toe,mapped:!!m,h,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
   if(isEnd)cache.set(k,row);return row;
  };
  const emit=(dest,t,block=occupied,register=true)=>{
@@ -134,28 +136,65 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const first=sample(e.a,e,true),last=sample(e.b,e,true),mid=sample(mix(e.a,e.b,.5),e);
   const smooth=[first,last,mid].every(v=>v.mapped===first.mapped&&Math.abs(v.h-first.h)<.004&&Math.abs(len(v.road,v.outer)-len(first.road,first.outer))<.12);
   const n=smooth?1:Math.ceil(len(e.a,e.b)/1.5),rows=[first];for(let i=1;i<n;i++)rows.push(sample(mix(e.a,e.b,i/n),e));rows.push(last);
-  for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mapped||b.mapped){stats.matchedEdges++;quad(curb,a.road,b.road,a.curb,b.curb);quad(sidewalk,a.curb,b.curb,a.outer,b.outer);}toeRows.push([a,b]);}
+  for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mapped||b.mapped){stats.matchedEdges++;quad(curb,a.road,b.road,a.curb,b.curb);quad(a.material==='brick'&&b.material==='brick'?brickWalkway:sidewalk,a.curb,b.curb,a.outer,b.outer);}toeRows.push([a,b]);}
  }
  // Remaining mapped paths keep their source centerline. Exact clipping
  // prevents a footway from painting over the road or sitting on top of a
  // previously generated sidewalk. Bridge paths retain their mapped deck.
  const structures=pieces.filter(p=>p.structure);
  const nearRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-4,z-4,x+4,z+4])){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
+ const anchors=hillPathAnchors(paths),hill=paths.some(r=>String(r.osmWay??r.id)==='240798169');
+ const liftBase=(x,z)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z);if(!q)return ground;const target=q.p[1]+.12*rampFactor(x,z),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
+ const liftHill=(x,z)=>hillApproachHeight(x,z,liftBase(x,z),anchors);
+ // Site polygons take priority over the centerline ribbons. Holes and the
+ // four planted lobes remain off the paved radial paths.
+ if(hill)for(const shape of hillSitePolygons()){
+  const dest=shape.kind==='brick'?brickWalkway:shape.kind==='plant'?sitePlant:shape.kind==='border'?siteBorder:concreteWalkway;
+  const outer=shape.outer.map(p=>new Vector2(...p)),holes=shape.holes.map(h=>h.map(p=>new Vector2(...p))),verts=[...shape.outer,...shape.holes.flat()];
+  const elevAt=p=>[p[0],shape.grade!==undefined?shape.grade+(shape.slope??0)*Math.max(0,-2556.6-p[1]):liftHill(p[0],p[1])+(shape.kind==='border'?.065:.018),p[1]];
+  // Exact shared ring vertices and original triangulated material patches.
+  for(const ids of ShapeUtils.triangulateShape(outer,holes)){
+   const t=tri(...ids.map(i=>elevAt(verts[i])));emit(dest,t);
+  }
+  stats.hillSitePolygons++;
+ }
  for(const r of paths){
-  const points=pathSamples(r,isCrossing(r)?1.5:3.5),width=sidewalkWidth(r.tags);if(points.length<2)continue;
+  const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id],width=sidewalkWidth(r);
+  if(HILL_AUTHORED_STAIRS.has(id))continue;
+  const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,isCrossing(r)?1.5:3.5);if(points.length<2)continue;
   const a=offsetPolyline(points,-width/2),b=offsetPolyline(points,width/2);if(a.length!==b.length||a.length!==points.length)continue;
   if(!isGroundPath(r)){
    const lift=([x,z])=>[x,(bridgeSurfaceHeight(structures,x,z,r.tags)??elev(x,z)??0)+.04,z];
    for(let i=1;i<a.length;i++){const l0=lift(a[i-1]),r0=lift(b[i-1]),l1=lift(a[i]),r1=lift(b[i]);bridgeWalkway.push(...tri(l0,r0,l1).flat(),...tri(l1,r0,r1).flat());}
    continue;
   }
-  const lift=([x,z])=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z);if(!q)return [x,ground,z];const target=q.p[1]+.12*rampFactor(x,z),weight=clamp((4-q.d)/2.5,0,1);return [x,ground+(target-ground)*weight,z];};
-  for(let i=1;i<a.length;i++){const l0=lift(a[i-1]),r0=lift(b[i-1]),l1=lift(a[i]),r1=lift(b[i]);quad(walkway,l0,r0,l1,r1);}
+  // Stair ends are exactly level with their landings. The local correction
+  // fades into the underlying measured district, without changing building
+  // anchors or any road/terrain elevations.
+  const run=prof?.run;
+  if(run)stats.hillStairFlights++;
+  const lift=(p,s,center)=>{const x=p[0],z=p[1];let y=style||hill?liftHill(x,z):liftBase(x,z);
+   const endpoint=anchors.find(a=>Math.hypot(a[0]-center[0],a[1]-center[1])<.025);if(endpoint&&(style||hill))y=endpoint[2];
+   if(run){if(Math.abs(s-run.s0)<1e-5)y=run.y0;else if(Math.abs(s-run.s1)<1e-5)y=run.y1;}
+   return [x,y,z];};
+  const flat=(p,h)=>[p[0],h,p[1]];
+  for(let i=1;i<a.length;i++){
+   const s0=prof?.station[i-1]??0,s1=prof?.station[i]??0,mid=(s0+s1)/2;
+   if(run&&mid>=run.s0&&mid<run.s1){
+    const n=Math.min(run.count-1,Math.floor((mid-run.s0)/run.tread)),u=run.y0+n*run.rise,v=u+run.rise;
+    const l0=flat(a[i-1],u),r0=flat(b[i-1],u),l1=flat(a[i],u),r1=flat(b[i],u),l2=flat(a[i],v),r2=flat(b[i],v);
+    const before=concreteWalkway.length;quad(concreteWalkway,l0,r0,l1,r1);
+    if(concreteWalkway.length>before){stairWalls.push(...l1,...r1,...l2,...l2,...r1,...r2);stats.hillRisers++;}
+   }else{
+    const dest=style?.material==='brick'||style?.bands&&hillBand(mid)?brickWalkway:style?.material==='concrete'?concreteWalkway:walkway;
+    quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]));
+   }
+  }
  }
  // Lowest priority apron fills the artificial terrain-road offset where no
  // actual sidewalk/path is present. Shared exact endpoints eliminate cracks.
  for(const [a,b] of toeRows)quad(verge,a.outer,b.outer,a.toe,b.toe);
  stats.sidewalkTriangles=sidewalk.length/9;
- const vertices=new Float32Array(sidewalk.length+curb.length+verge.length+walkway.length);let i=0;for(const p of [sidewalk,curb,verge,walkway]){vertices.set(p,i);i+=p.length;}
- return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ const batches=[sidewalk,curb,verge,walkway,brickWalkway,concreteWalkway,stairWalls,sitePlant,siteBorder],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
+ return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
