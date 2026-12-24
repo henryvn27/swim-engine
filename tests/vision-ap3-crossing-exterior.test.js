@@ -42,3 +42,21 @@ test('full actual target at a moderate crossing heading allows independently obs
  assert(!p.request({direction:'right',activeSteering:true,speed:d.args.speed,target,side:'no-return',front:'caution',time:d.args.now}));
  assert.equal(observeCrossingExterior({...d.packet,returns:[...d.packet.returns,{bearingDeg:.25,rangeM:10,rangeRateMps:-d.args.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)},target,d.args).status,'unresolved');
 });
+
+test('captured wet43 long dashed inner stripe is fitted from its metric samples, with unchanged radar residual limit',()=>{
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet43-metric-radar-refit.json',import.meta.url)));
+ const args={direction:'right',speed:d.controller.speed,now:d.controller.time,sourceTime:d.sourceTime,widthObservation:d.widthObservation};
+ const result=observeCrossingExterior(d.radar,d.target,args);
+ assert.equal(result.status,'caution');assert.equal(result.reason,'Observed target exterior · restrained crossing');
+ // Replay the actual failed tick after a separately admitted crossing;
+ // neither this recorder nor the sensor classification authorizes entry.
+ const pilot=createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});
+ assert(pilot.request({direction:'right',activeSteering:true,speed:args.speed,target:d.target,side:'no-return',front:'clear',time:args.now-1.23}));
+ const update=pilot.update({target:d.target,side:'no-return',front:result.status,frontReason:result.reason,frontEvidence:result,time:args.now,speed:args.speed,sourceTime:args.sourceTime});
+ assert(update.active&&!update.takeover&&update.caution);
+ assert.equal(observeCrossingExterior({...d.radar,returns:[...d.radar.returns,{bearingDeg:.25,rangeM:12,rangeRateMps:-d.controller.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)},d.target,args).status,'unresolved');
+ // A fit outside the same metric residual bound cannot certify the wall.
+ const broken={...d.target,inner:{...d.target.inner,samples:d.target.inner.samples.map((p,i)=>i===9?{...p,x:p.x+70}:p)}};
+ assert.equal(observeCrossingExterior(d.radar,broken,args).status,'unresolved');
+ assert.equal(observeCrossingExterior(d.radar,d.target,{...args,sourceTime:args.sourceTime-.3}).status,'unresolved');
+});

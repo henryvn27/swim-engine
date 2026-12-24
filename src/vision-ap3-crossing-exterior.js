@@ -29,7 +29,20 @@ export function observeCrossingExterior(packet,target,{direction,speed,now,sourc
   }
   if(!samples.every(finite)||far.z-near.z<minDepth)return null;
   const slope=(far.x-near.x)/(far.z-near.z),line=z=>near.x+slope*(z-near.z);
-  if(Math.abs(slope)>.25||samples.some(p=>Math.abs(p.x-line(p.z))>.32))return null;
+  if(Math.abs(slope)>.25)return null;
+  if(samples.some(p=>Math.abs(p.x-line(p.z))>.32)){
+   // The pixel-space chord can slightly disagree with the calibrated
+   // metric stripe, especially over a long broken line. Refit the actual
+   // ground samples rather than increasing the residual allowance.
+   // Stay anchored to both measured endpoints and their observed depth.
+   const ordered=[...samples].sort((a,b)=>a.z-b.z),a=ordered[0],b=ordered.at(-1);
+   if(a.z>12||b.z-a.z<minDepth||Math.abs(a.z-near.z)>1||Math.abs(b.z-far.z)>2)return null;
+   const mz=samples.reduce((sum,p)=>sum+p.z,0)/samples.length,mx=samples.reduce((sum,p)=>sum+p.x,0)/samples.length,den=samples.reduce((sum,p)=>sum+(p.z-mz)**2,0);
+   if(!den)return null;
+   const m=samples.reduce((sum,p)=>sum+(p.z-mz)*(p.x-mx),0)/den,fit=z=>mx+m*(z-mz);
+   if(Math.abs(m)>.25||Math.abs(m-slope)>.025||[near,far].some(p=>Math.abs(p.x-fit(p.z))>.15)||samples.some(p=>Math.abs(p.x-fit(p.z))>.32))return null;
+   return {near:a,far:b,slope:m,line:fit};
+  }
   return {near,far,slope,line};
  };
  const outer=boundary(target.outer),inner=target.partial?null:boundary(target.inner),shortInner=target.partial?null:boundary(target.inner,4);
