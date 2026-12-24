@@ -2,9 +2,9 @@ import {createLaneEvidenceGate} from './camera-lane-gate.js';
 const cap=(x,min,max)=>Math.max(min,Math.min(x,max));
 // Estimate a lookahead point by projecting the front-main camera's observed
 // lane-center pixel onto a flat local ground plane. No map or world pose.
-export function visionSteeringRequest(lane,speed){
+export function visionSteeringRequest(lane,speed,{ap2Lookahead=false}={}){
  const low=lane.crossTrackNormalized*.25+lane.headingNormalized*.55;
- const fast=cap((speed-12)/25,0,1);
+ const fast=ap2Lookahead?cap((speed-6)/14,0,1):cap((speed-12)/25,0,1);
  if(!fast)return cap(low,-.23,.23);
  const x=(lane.farLeft.x+lane.farRight.x)/2,y=lane.farLeft.y;
  const focal=160/Math.tan(Math.PI/6),pitch=5*Math.PI/180;
@@ -51,7 +51,7 @@ export function createVisionAssist({maxAge=.52,detector,onCancel,reacquireConfli
   if(Math.abs(manual.steer||0)>.015){status='Driver steering · assist armed';return manual;}
   status='Lane Assist active';
   const lane=evidence.lane;
-  return {...manual,steer:visionSteeringRequest(lane,Math.max(0,bundle?.egoSpeed||0))};
+  return {...manual,steer:visionSteeringRequest(lane,Math.max(0,bundle?.egoSpeed||0),{ap2Lookahead:reacquireConflict})};
  }
  return {get evidence(){return evidence;},get active(){return active;},get status(){return status;},engage,cancel,finishLaneChange,observe,update};
 }

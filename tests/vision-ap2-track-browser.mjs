@@ -10,7 +10,7 @@ fs.mkdirSync(out,{recursive:true});
 try{
  const p=await b.newPage({viewport:{width:1280,height:720},...(process.env.TRACK_VIDEO?{recordVideo:{dir:out,size:{width:1280,height:720}}}:{})}),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic=empty&markings=dashed&laneChange=1&inspect=1&seed='+seed);
+ await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic=empty&markings=dashed&laneChange=1&inspect=1&seed='+seed+(process.env.TRACK_FLAGS||''));
  await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
  await p.evaluate(({time,weather})=>window.__swimQA.visionSetEnvironment({time,weather}),{time,weather});
  await p.locator('#vision-cruise-speed').fill(String(mph));await p.locator('#vision-cruise-speed').press('Tab');
