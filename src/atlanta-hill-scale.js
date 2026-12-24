@@ -15,6 +15,7 @@ export const HILL_APPROACH_POINTS=Object.freeze({
  '42830677':[-15.8,0], // D.M. Smith west Cherry Street entrance
  '179212361':[4.9,11.5], // Daniel Lab south entrance
  '42831050':[12.6,17], // Engineering Science & Mechanics east south entrance
+ '42831083':[0,11.95], // Guggenheim principal south approach
  // Tech Tower has separate street-grade stair treatment pending, since its
  // existing door geometry is high and multiple entrances face different slopes.
 });

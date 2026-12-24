@@ -12,6 +12,9 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
+ '42706712':{name:'Bobby Dodd Stadium • west grandstand',height:36.56,model:'bobbyDoddWest',heightSource:'USGS measured stand cross-section: upper tier 314.45–304.85m, lower tier 294.18–279.23m, gantry 326.75m; center base290.19m',openStructure:true},
+ '42831079':{name:'Montgomery Knight Building',height:18.79,model:'montgomeryKnight',heightSource:'USGS lidar north flat roof314.34m, center/south311.0m, west low wing304.01m, raised roof feature316.27m; center base297.48m'},
+ '42831083':{name:'Daniel Guggenheim Building',height:15.74,model:'guggenheim',heightSource:'USGS lidar central roof313.5m and high edge314.43m, south approach298.69m'},
  '42830677':{name:'David M. Smith Building',height:16.34,model:'dmSmith',heightSource:'USGS lidar ridge 314.18m, edge ornament max314.80m; west entrance ground298.46m'},
  '42706681':{name:'OIT Engineering Building',height:6.91,model:'oitEngineering',heightSource:'USGS lidar hipped roof max296.59m, northern near-ground289.68m; facade unresolved'},
  '179212361':{name:'Daniel Environmental Engineering Laboratory',height:15.82,model:'danielLab',heightSource:'USGS lidar historic roof max302.67m, south entrance ground286.85m; original modern flat roof plateau298.6m'},
@@ -1076,7 +1079,112 @@ function engineeringMechanics(m,f){
  for(let j=0;j<5;j++)m.box(0.9,14.82,-13.5+j*6.4,1.2,.32,1.8,0x90958f);}
 }
 
-const models={dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Stadium west stand only: public OSM way 42706712 is NOT the whole bowl.
+// Measured 2018-19 USGS cross-section, 2024 county overhead and Dec 18 2026
+// GT Athletics construction photos. Model existing tier structure; renovation
+// is in progress and 2027 finishes are deliberately not invented.
+function bobbyDoddWest(m,f){
+ const concrete=0xb5b5ad,risers=0x90928f,trim=0xe0e0d6,seat=0x6a6e6c,metal=0xd0d3d1,glass=0x607378;
+ const base=290.1918;
+ const curve=(points,x)=>{for(let i=1;i<points.length;i++)if(x<=points[i][0]){const [a,b]=points[i-1],[c,d]=points[i];return b+(d-b)*(x-a)/(c-a)-base;}return points.at(-1)[1]-base;};
+ const upper=[[-27,314.45],[-25.5,314.045],[-22.5,312.57],[-19.5,310.82],[-16.5,308.825],[-13.5,307.05],[-10.5,305.31],[-9,304.85]];
+ const lower=[[-6,294.18],[-4.5,293.53],[-1.5,292.145],[1.5,290.54],[4.5,288.41],[7.5,287.93],[10.5,286.88],[13.5,285.75],[16.5,284.49],[19.5,283.36],[22.5,282.32],[24.8,281.60],[26.65,279.23]];
+ function deck(points,left,right,z0,z1,step,stripes){
+  const n=Math.ceil((right-left)/step),dx=(right-left)/n,zMid=(z0+z1)/2,zLen=z1-z0;
+  for(let i=0;i<n;i++){const x=left+(i+.5)*dx,y=curve(points,x),next=curve(points,x+dx);
+   // Individual thin tread and actual riser surfaces; no solid rectangular
+   // building-box/fake-fill underneath open concrete stands.
+   m.box(x,y-.18,zMid,dx+.007,.18,zLen,concrete);
+   if(y-next>.02)m.box(x+dx/2-.025,next,zMid,.05,y-next,zLen,risers);
+   if(stripes&&m.near&&(stripes==='upper'||i%3!==1)){
+    for(let s=0;s<7;s++){const z=z0+(s+.5)*zLen/7;m.box(x-.11,y+.012,z,.23,.055,zLen/7-1.45,seat);}
+   }
+  }
+  // Pale aisle strips and section separators, stepped at the same elevations.
+  if(m.near)for(let s=1;s<7;s++){const z=z0+s*zLen/7;for(let i=0;i<n;i++){const x=left+(i+.5)*dx,y=curve(points,x);const q=y+.009,a=[x-dx/2,q,z-.64],b=[x+dx/2,q,z-.64],c=[x+dx/2,q,z+.64],d=[x-dx/2,q,z+.64];m.faces([a,b,c,a,c,d],trim);}}
+ }
+ deck(upper,-26.9,-9.02,-65.0,65.7,m.near?.74:1.51,'upper');
+ deck(lower,-5.92,26.62,-63.7,60.5,m.near?.77:1.55,'lower');
+ // Open upper concrete structural underside, white horizontal suite
+ // balconies and vertical beams photographed Dec 2026. Lower concourse
+ // transition is separate; transparent-looking surfaces only on some bays.
+ for(const [y,x,w] of [[294.9,-8.2,4.6],[298.2,-8.2,4.6],[301.5,-8.2,4.6],[304.85,-8.1,4.2]]){
+  m.box(x,y-base-.24,-1.0,w,.24,124.4,trim);
+  m.box(x+w*.5-.05,y-base-.06,-1.0,.13,.18,124.4,trim);
+ }
+ for(let i=0;i<=(m.near?20:10);i++){const z=-61+i*120/(m.near?20:10);
+  m.box(-9.9,0,z,.47,14.73,.47,concrete);m.box(-6.15,4.7,z,.38,10.04,.38,trim);
+  if(m.near&&i%4!==1){m.box(-6.02,5.02,z+2.75,.12,2.55,4.90,glass);m.box(-6.02,8.35,z+2.75,.12,2.58,4.9,glass);}
+ }
+ for(let i=0;i<=(m.near?14:7);i++){const z=-63+i*126/(m.near?14:7);
+  for(const x of [-25.9,-17.4])m.box(x,0,z,.82,curve(upper,x)-.2,.76,concrete);
+  m.beam([-25.9,curve(upper,-25.9)-.65,z],[-17.4,curve(upper,-17.4)-.65,z],.54,risers);
+  if(m.near)m.beam([-25.9,5.2,z],[-17.4,curve(upper,-17.4)-1.4,z],.30,concrete);
+ }
+ // Exterior stair cores are visible from the public Daniel Lab approach.
+ for(let z of [-46.5,45]){m.box(-23.9,0,z,3.15,19.6,5.1,0x976950);for(let j=0;j<5;j++)m.box(-21.4,2.0+j*3.65,z,1.4,.17,5.3,trim);}
+ // Public photograph shows white open steel gantries above upper deck;
+ // measured high returns (x≈-21 to -18) reach 326.75m. Gantry positions and
+ // brace count are approximate, not a surveyed lighting system.
+ for(let z of [-43,0,43]){
+  const top=326.75-base,foot=curve(upper,-21)-.25;
+  for(let zz of [z-2.5,z+2.5]){m.beam([-22.2,foot,zz],[-20.0,top,zz],.29,metal);m.beam([-20.0,top,zz],[-14.8,top-2.3,zz],.20,metal);m.beam([-22.2,foot,zz],[-14.8,top-2.3,zz],.16,metal);}
+  for(let x of [-20,-17.4,-14.8])m.beam([x,top-(x+20)*2.3/5.2,z-2.5],[x,top-(x+20)*2.3/5.2,z+2.5],.18,metal);
+ }
+}
+function montgomeryKnight(m,f){
+ const r=f.ring,brick=0x9a5d4c,stone=0xbab5a8,roof=0x999b93,glass=0x536871;
+ // Lidar roof subregions: north flat plateau314.34, central/south311.0,
+ // west projection304.01, with measured raised north/south roof features.
+ // Base center ground297.48m. Preserve Brick Brutalist massing.
+ m.prism(r,0,6.25,brick);m.prism(rectangle(13.95,10.9,-9.36,4.87),6.25,.28,roof);
+ const main=rectangle(15.84,72.3,5.82,-.16),north=rectangle(15.84,24.3,5.82,-24.15);
+ m.prism(main,6.25,7.07,brick);m.prism(main,13.32,.20,roof);m.prism(north,13.52,3.20,brick);m.prism(north,16.72,.20,roof);
+ m.box(6.15,16.92,-29.8,6.85,1.41,7.76,stone);
+ m.box(12.0,13.52,30.4,3.75,5.27,4.20,brick);
+ // Current public facade photo: vertical strip of glazing above pale
+ // cantilever canopy, brick elevations largely unadorned.
+ const ex=16.66,z=33.15;
+ m.box(15.15,6.25,z,2.94,7.07,11.55,brick);
+ m.box(ex+.04,1.72,z,.14,9.75,2.75,stone);
+ for(let j=0;j<3;j++)m.box(ex+.14,3.58+j*2.52,z,.12,2.10,2.30,glass);
+ m.box(ex+.16,1.72,z,.15,2.52,2.46,glass);
+ m.box(ex+.48,4.22,z,1.14,.23,5.25,stone);
+ for(let zz of [-2.12,2.12])m.box(ex+.85,1.72,z+zz,.15,2.50,.19,stone);
+ // Repetitive exposed concrete fins framing dark narrow window apertures
+ // on photographed brick-Brutalist lower west projection.
+ for(let i=0;i<7;i++){const x=-15.58+i*1.98;m.box(x,3.18,10.43,1.78,3.12,.35,0xb8b1a0);m.box(x+.91,3.32,10.45,.18,2.88,.09,glass);}
+ if(m.near){hillMortar(m,r,.17,6.1,0xb08a77,.22);for(let i=0;i<8;i++)m.box(3.8+(i%2)*3.70,13.52,-7+i*4.92,1.0,.27,1.35,0x7e827b);}
+}
+function guggenheim(m,f){
+ const r=f.ring,brick=0x985e4d,stone=0xd0c4ad,roof=0xb8b8b0;
+ // Current aerial and 2019 roofing restoration confirm lower perimeter
+ // flat roofs surrounding a higher flat central block, not a full gabled roof.
+ m.prism(r,0,13.18,brick);m.prism(r,13.18,.28,roof);m.prism(rectangle(11.8,11.5,-.75,-1.25),13.46,1.44,0x91958f);
+ band(m,r,.55,stone,.18);band(m,r,10.76,stone,.38);band(m,r,12.87,stone,.30);
+ const z=11.61;
+ hillMasonry(m,r,.65,10.5,{levels:3,step:3.05,front:(a,b,n)=>n[1]>.92&&a[1]>10&&b[1]>10});
+ // South principal facade in 2023 photo: large divided Gothic windows and
+ // fine classical stone horizontal inscription frieze; two corner gables.
+ for(let i=-4;i<=4;i++){let x=i*2.95;if(i!==0)hillWindow(m,x,z+.05,.75,1.55,3.45,0,false,stone);hillWindow(m,x,z+.05,6.25,1.55,3.82,0,false,stone);
+ if(m.near){for(let j of [-.50,.50])m.box(x+j,6.30,z+.16,.05,3.70,.07,stone);m.box(x,8.07,z+.16,1.48,.06,.08,stone);}}
+ for(let sign of [-1,1]){
+  const x=sign*11.5,a=[x-2.55,13.3,z+.06],b=[x+2.55,13.3,z+.06],c=[x,15.50,z+.06];m.faces([a,b,c],brick);
+  for(const [u,v] of [[a,c],[b,c]])m.beam(u,v,.17,stone);m.cylinder(x,15.50,z+.06,.035,.16,.24,stone,8);
+  const med=new THREE.CircleGeometry(.46,20);med.translate(x,14.05,z+.13);m.add(med,stone);
+ }
+ // Decorative repeated miniature parapet pediments and central entrance.
+ for(let i=-3;i<=3;i++){const x=i*2.70,a=[x-.95,13.45,z],b=[x+.95,13.45,z],c=[x,14.11,z];m.faces([a,b,c],brick);for(const [u,v] of [[a,c],[b,c]])m.beam(u,v,.13,stone);}
+ m.box(0,.40,z+.08,3.72,4.92,.24,stone);
+ hillWindow(m,0,z+.23,.42,2.46,4.08,0,true,stone);
+ for(let s of [-1,1]){m.box(s*1.55,.44,z+.23,.43,4.66,.38,stone);m.box(s*1.55,4.92,z+.24,.62,.32,.47,stone);}
+ m.box(0,5.15,z+.24,3.92,.29,.55,stone);m.box(0,5.44,z+.18,3.35,.25,.42,stone);
+ for(let j=0;j<3;j++)m.box(0,0,z+.62-j*.14,2.95,(j+1)*.14,.28,stone);
+ if(m.near){varsityLetters(m,'DANIEL GUGGENHEIM SCHOOL OF AERONAUTICS',{x:0,y:11.15,z:z+.10,h:.27,span:18.3},0xa49a83);
+ for(let j=0;j<31;j++)m.box(-10.8+j*.72,12.59,z+.12,.25,.17,.22,stone);hillMortar(m,r,.15,10.65,0xb38d77,.19);}
+}
+
+const models={bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

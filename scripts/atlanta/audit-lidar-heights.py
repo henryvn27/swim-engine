@@ -14,7 +14,7 @@ ROOT=Path(__file__).resolve().parents[2]
 DATASET='GA_Statewide_B2_2018'
 BUCKET='https://s3-us-west-2.amazonaws.com/usgs-lidar-public'
 IDS=['42706709','42706705','42706710','42706702','42706703','42830543','42830610','42830641','42706690']
-APPROACH={'42706709':[-2.65,20.3],'42706705':[17.4,7.57],'42706710':[0,16.0],'42706702':[0,15.7],'42706703':[0,18.2],'42830543':[-13.1,0],'42830610':[10.5,1.8],'42830641':[-15.7,0],'42706690':[17.9,16.3],'42706711':[-10.45,0],'177021936':[6,-16.2],'269885907':[0,0],'269885911':[0,0],'42830677':[-15.8,0],'42706681':[0,-5.45],'179212361':[4.9,11.5],'42831047':[21.2,33],'42831050':[12.6,17]}
+APPROACH={'42706709':[-2.65,20.3],'42706705':[17.4,7.57],'42706710':[0,16.0],'42706702':[0,15.7],'42706703':[0,18.2],'42830543':[-13.1,0],'42830610':[10.5,1.8],'42830641':[-15.7,0],'42706690':[17.9,16.3],'42706711':[-10.45,0],'177021936':[6,-16.2],'269885907':[0,0],'269885911':[0,0],'42830677':[-15.8,0],'42706681':[0,-5.45],'179212361':[4.9,11.5],'42831047':[21.2,33],'42831050':[12.6,17],'42831079':[16.8,29.5],'42831083':[0,11.95]}
 class BoundedFetch:
     def __init__(self,cap):self.cap=cap;self.used=0
     def get(self,url):
@@ -91,8 +91,17 @@ def summarize(a,buildings,ids):
         # Specialized front-central Carnegie roof, original Holland east/west, Tech Tower top:
         fx,fz,ang=frame(b['ring']);q=a[isRoof&(edge>1)];c,s=math.cos(ang),math.sin(ang)
         x=c*(q[:,0]-fx)+s*(q[:,1]-fz);z=-s*(q[:,0]-fx)+c*(q[:,1]-fz)
-        sub={'42706710':{'frontCenter':(np.abs(x)<4)&(z>9)},'42706690':{'westExtension':x<6.8,'eastHistoric':x>8},'42706709':{'tower':(np.abs(x+2.65)<4.2)&(np.abs(z-15.68)<4.45),'westWing':x<-9,'eastWing':x>7,'northWing':z<-8},'42830641':{'westMain':x<-5,'eastWing':x>0},'42830543':{'centerRoof':(np.abs(x)<5)&(np.abs(z)<5)},'42831047':{'southOriginal':z>26,'eastLongWing':(x>2.9)&(z<24),'westWing':(x<-7)&(z<24)},'42831050':{'centralRoof':(np.abs(z)<13)&(np.abs(x)<8)},'179212361':{'westModern':x<-1,'eastHistoric':x>5}}.get(id,{})
+        sub={'42706710':{'frontCenter':(np.abs(x)<4)&(z>9)},'42706690':{'westExtension':x<6.8,'eastHistoric':x>8},'42706709':{'tower':(np.abs(x+2.65)<4.2)&(np.abs(z-15.68)<4.45),'westWing':x<-9,'eastWing':x>7,'northWing':z<-8},'42830641':{'westMain':x<-5,'eastWing':x>0},'42830543':{'centerRoof':(np.abs(x)<5)&(np.abs(z)<5)},'42831047':{'southOriginal':z>26,'eastLongWing':(x>2.9)&(z<24),'westWing':(x<-7)&(z<24)},'42831050':{'centralRoof':(np.abs(z)<13)&(np.abs(x)<8)},'179212361':{'westModern':x<-1,'eastHistoric':x>5},'42831079':{'eastLongRoof':x>-2,'westProjection':x<-2,'northRoofEquipment':(z<-26)&(x>0),'northLong':(z<-12)&(x>-2),'centerLong':(np.abs(z)<12)&(x>-2),'southLong':(z>12)&(x>-2)},'42831083':{'centralRoof':(np.abs(x)<7)&(np.abs(z)<6),'southFront':z>7}}.get(id,{})
         item['roofSubregions']={k:{'count':int(mask.sum()),'p50p90p95p99max':quantile(q[mask,2],[50,90,95,99,100])} for k,mask in sub.items()}
+        if id=='42706712':
+            p=a[inside];x=c*(p[:,0]-fx)+s*(p[:,1]-fz);z=-s*(p[:,0]-fx)+c*(p[:,1]-fz)
+            item['standCrossSection']={}
+            for lo in range(-27,27,3):
+                reg=(x>=lo)&(x<lo+3)&(np.abs(z)<50)
+                item['standCrossSection'][str(lo)]={
+                    'all':{'count':int(reg.sum()),'p10P50P90P99Max':quantile(p[reg,2],[10,50,90,99,100])},
+                    'class6':{'count':int((reg&(p[:,3]==6)).sum()),'p10P50P90P99Max':quantile(p[reg&(p[:,3]==6),2],[10,50,90,99,100])}
+                }
         results[id]=item
     # Separate public Holland stack: high, isolated class-6 cluster outside
     # the L-shaped building footprint. Confirm measured top and near ground.

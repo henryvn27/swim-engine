@@ -29,13 +29,13 @@ test('historic Hill dimensions use actual georeferenced metre scale, not normali
  assert(Math.abs(area-historicalFloorArea)<75,'T-shaped Lyman modern polygon consistent with historic 5600ft² floor');
 });
 test('actual public terrain yields approach-base deviations that would obscure or float modeled entrances',()=>{
- for(const [id,expected] of Object.entries({'42706705':-.721,'42706710':.146,'42706702':1.149,'42706703':1.710,'42830543':-.106,'42830610':-.223,'42830641':.137,'42706711':.722,'177021936':-1.799,'42830677':.358,'179212361':.519,'42831050':.309})){
+ for(const [id,expected] of Object.entries({'42706705':-.721,'42706710':.146,'42706702':1.149,'42706703':1.710,'42830543':-.106,'42830610':-.223,'42830641':.137,'42706711':.722,'177021936':-1.799,'42830677':.358,'179212361':.519,'42831050':.309,'42831083':-.337})){
   const f=landmarkFrame(b.get(id).ring),base=hillApproachBase(id,f,elev);
   assert(Math.abs(base-elev(f.x,f.z)-expected)<.016,id);
   assert.equal(hillApproachBase(id,f,()=>null),null,'missing terrain fails to shared base fallback');
  }
  assert.equal(hillApproachBase('unknown',{x:0,z:0,angle:0},elev),null);
- assert.equal(Object.keys(HILL_APPROACH_POINTS).length,12);
+ assert.equal(Object.keys(HILL_APPROACH_POINTS).length,13);
 });
 
 test('measured public Holland stack is separate, correctly anchored and approximately fifty metres tall',()=>{
@@ -90,4 +90,21 @@ test('north and west measured lidar cohorts fit original meter-scale mesh height
  }
  assert(w.results['42831047'].roofSubregions.southOriginal.p50p90p95p99max.at(-1)>316);
  assert(w.results['42831047'].roofSubregions.westWing.p50p90p95p99max.at(-1)<305.1);
+});
+
+test('final Hill cohort uses measured stepped stadium tiers and distinct aerospace roof masses',()=>{
+ const aero=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-hill-aerospace-metrics.json',import.meta.url)));
+ const stadium=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-hill-stadium-metrics.json',import.meta.url)));
+ assert.equal(aero.pointCount,35127);assert.equal(stadium.pointCount,34586);assert(aero.downloadedBytes<20_000_000&&stadium.downloadedBytes<20_000_000);
+ assert(ATLANTA_LANDMARKS['42706712'].openStructure,'renderer must not add a closed opaque foundation');
+ const stand=createAtlantaLandmark(b.get('42706712'),()=>0,{detail:'near'});stand.position.set(0,0,0);stand.rotation.y=0;stand.updateMatrixWorld(true);
+ const yAt=(m,x,z)=>new THREE.Raycaster(new THREE.Vector3(x,100,z),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0]?.point.y;
+ for(const [x,z,absolute] of [[-25.5,10,314.045],[-19.5,10,310.82],[-13.5,10,307.05],[-4.5,10,293.53],[10.5,10,286.88],[22.5,10,282.32]])
+  assert(Math.abs(yAt(stand,x,z)+290.1918-absolute)<.6,x);
+ const frontRay=new THREE.Raycaster(new THREE.Vector3(30,0,10),new THREE.Vector3(-1,0,0)).intersectObject(stand,true)[0];
+ assert(frontRay&&frontRay.point.x<4,'field-side edge must not be hidden behind fake full-footprint wall');
+ const knight=createAtlantaLandmark(b.get('42831079'),()=>0,{detail:'near'});knight.position.set(0,0,0);knight.rotation.y=0;knight.updateMatrixWorld(true);
+ for(const [x,z,h] of [[5.82,-19,16.92],[5.82,0,13.52],[-8,5,6.53],[12,30.4,18.79]])assert(Math.abs(yAt(knight,x,z)-h)<.05);
+ const gug=createAtlantaLandmark(b.get('42831083'),()=>0,{detail:'near'});gug.position.set(0,0,0);gug.rotation.y=0;gug.updateMatrixWorld(true);
+ assert(Math.abs(yAt(gug,-.75,-1.25)-14.90)<.04);assert(Math.abs(yAt(gug,0,9.5)-13.46)<.04);
 });

@@ -139,3 +139,10 @@ test('north and Cherry Street photos produce exposed entry/facade surfaces and s
  for(const [x,z,h] of [[-13.82,0,8.14],[9.79,0,16.3],[0,32.82,19.8]])assert(Math.abs(ray('42831047',[x,100,z],[0,-1,0],'y')-h)<.03);
  for(const [x,z,h] of [[-6.6,-.95,11.74],[10.45,-1,15.82]])assert(Math.abs(ray('179212361',[x,100,z],[0,-1,0],'y')-h)<.03);
 });
+
+test('all initial Historic Hill footprint IDs have explicit authored or unresolved semantics',()=>{
+ const ledger=fs.readFileSync(new URL('../docs/atlanta-building-audit.md',import.meta.url),'utf8');
+ const keys=[...ledger.matchAll(/^\| (\d+) \| \d+ m \|/gm)].map(m=>m[1]);
+ assert.equal(keys.length,21);for(const id of keys)assert(ATLANTA_LANDMARKS[id],id+' must not remain generic');
+ assert(ATLANTA_LANDMARKS['42706712'].openStructure);
+});
