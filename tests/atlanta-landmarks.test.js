@@ -335,3 +335,14 @@ test('unresolved North Avenue office has the classified roof silhouette and cont
   }}
  }
 });
+
+test('Weber SST3 retains measured flat roof, high brick crown and asymmetric street facade',()=>{
+ const b=buildings.get('r3178625:0'),f=landmarkFrame(b.ring);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail}),ray=new THREE.Raycaster();m.updateMatrixWorld(true);
+  for(const [x,z,height] of [[0,0,10.96],[f.w*.27,-f.d*.39,12.60]]){ray.set(m.localToWorld(new THREE.Vector3(x,18,z)),new THREE.Vector3(0,-1,0));assert.ok(Math.abs(ray.intersectObject(m,true)[0].point.y-height)<.015);}
+  for(const [x,colors] of [[-15,[0x3c4b4d,0xd2d0c6]],[-9,[0x3c4b4d,0xd2d0c6]],[0,[0xa06b47,0xb27f56]],[10,[0xa06b47,0xb27f56]]]){
+   const p=m.localToWorld(new THREE.Vector3(x,3.5,25)),q=m.localToWorld(new THREE.Vector3(x,3.5,15));ray.set(p,q.sub(p).normalize());assert.ok(colors.includes(ray.intersectObject(m,true)[0].object.material.color.getHex()));
+  }
+ }
+});

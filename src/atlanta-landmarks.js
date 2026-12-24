@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ 'r3178625:0':{name:'Paul Weber Space, Science & Technology 3',height:12.60,model:'weberSstIII',heightSource:'USGS B2 2018-19 class6 median306.0m/roof306.19m and exterior high brick crown307.83m; game base295.23m; GT 2023 preservation photos and 2024 overhead'},
  '536718216':{name:'North Avenue office mass (exact building name unresolved)',height:48.72,model:'northOfficeMass',heightSource:'USGS B2 2018-19 class6 roof 344.79m median, edge 346.09m p99; near-ground297.365m and game base297.39m; public exterior photos and 2024 county aerial'},
  '103769592':{name:'Hampton Inn Atlanta–Georgia Tech Downtown',height:21.75,model:'hamptonNorth',heightSource:'2018-19 USGS class6 roof 315.72m median, main ridge ~317.37m, crown 319.80m; center DEM298.05m; public hotel and county aerial confirm footprint',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:6.8}},
  '536717630':{name:'Coca-Cola North Avenue Tower',height:122.8,model:'cocaColaNorth',heightSource:'Company 2011 official release gives 122.8m tower; 29 stories from corporate careers location; 2024 Fulton orthophoto and published architectural exterior views'},
@@ -1698,7 +1699,42 @@ function northOfficeMass(m,f){
   }
  });
 }
-const models={northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Weber SST3, 1967 John W. Cherry Brutalist academic exterior.
+// Public heritage-inventory north/south photography confirms warm brick
+// massing, white structural facade frame, large dark glazing bands.
+// No private access, external circulation layout, interiors or equipment.
+function weberSstIII(m,f){
+ const {w,d}=f,r=f.ring,brick=0xa06b47,brickLight=0xb27f56,mortar=0x8d674f,concrete=0xd2d0c6,base=0x666965,glass=0x3c4b4d,trim=0x898c86,roof=0xd7d7d0;
+ m.prism(r,-.30,1.38,base);m.prism(r,1.08,9.76,brick);m.prism(r,10.69,.27,roof);
+ // White shallow flat parapet, dark roof edge and plain broad brick crown
+ // visible in northern heritage-inventory elevation. No fixtures inferred.
+ band(m,r,10.80,0x414847,.15);
+ m.box(w*.27,10.55,-d*.39,w*.22,1.80,d*.20,brick);
+ m.box(w*.27,12.35,-d*.39,w*.23,.25,d*.21,0x39413e);
+ edges(r,(a,b,len,n)=>{
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=-Math.atan2(dz,dx);
+  const face=(t,y,ww,h,dep,col,off=.04)=>m.box(a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off,ww,h,dep,col,angle);
+  const p=(t,y,off)=>[a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off];
+  const flat=(t,y,ww,h,col,off=.024)=>{const a=p(t-ww/2,y,off),b=p(t+ww/2,y,off),c=p(t+ww/2,y+h,off),d=p(t-ww/2,y+h,off);m.faces([a,b,c,a,c,d],col);};
+  // Warm masonry course pattern, subtle in the older actual facade.
+  if(m.near&&len>1.0){for(let y=1.12;y<10.55;y+=.21)flat(len*.5,y,len-.06,.013,mortar);}
+  for(let t=6.0;t<len-.2;t+=6.0)face(t,1.11,.14,9.50,.12,brickLight,.04);
+  // Broad, visible southern street-facing white Brutalist bay near the
+  // southwestern corner, not a repeated generic brick-window grid.
+  if(n[1]>.75&&len>25){
+    // Work from actual western end of this dominant mapped segment.
+    const westFirst=a[0]<b[0],at=u=>westFirst?u:len-u;
+    const width=14.0,bays=3,bay=width/bays,start=1.0;
+    face(at(start+width/2),1.06,width,9.0,.12,glass,.19);
+    for(let k=0;k<=bays;k++){const t=at(start+k*bay);face(t,1.08,k===1?1.22:.88,9.60,.42,concrete,.34);}
+    for(const y of [1.08,5.35,9.80])face(at(start+width/2),y,width+.95,.82,.48,concrete,.34);
+    if(m.near)for(let k=0;k<bays;k++)for(const y of [1.99,6.19]){
+      const t=at(start+(k+.5)*bay);face(t,y,.10,3.38,.10,trim,.28);face(t,y+1.54,bay-.89,.065,.105,trim,.27);
+    }
+  }
+ });
+}
+const models={weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
