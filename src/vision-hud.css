@@ -867,3 +867,5 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
 }
 
 .nav-map-location{pointer-events:none}
+
+.parking-side{display:grid;grid-template-columns:1fr 55px 55px;gap:4px;align-items:center;color:#b8c1cc;font-size:11px}.parking-side[hidden]{display:none!important}.parking-side button{min-height:30px;font-size:11px;padding:3px}
