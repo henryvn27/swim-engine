@@ -56,14 +56,14 @@ export class RigidCar {
   for(let k=0;k<90;k++){this.vehicle.updateVehicle(PHYSICS_STEP,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,c=>this.groundHandles.has(c.handle));this.world.step();}
   this.setSpeed(speed);this.launchBlend=speed>1?1:0;
  }
- addGroundMesh({vertices,indices}){
+ addGroundMesh({vertices,indices},{enabled=true}={}){
   if(!(vertices instanceof Float32Array)||!(indices instanceof Uint32Array)||vertices.length<9||indices.length<3)throw Error('Invalid physical ground mesh');
-  const c=this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setCollisionGroups(groups(1,2)).setFriction(.85));
+  const c=this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setEnabled(enabled).setCollisionGroups(groups(1,2)).setFriction(.85));
   this.groundHandles.add(c.handle);return c;
  }
- addObstacleMesh({vertices,indices}){
+ addObstacleMesh({vertices,indices},{enabled=true}={}){
   if(!(vertices instanceof Float32Array)||!(indices instanceof Uint32Array)||vertices.length<9||indices.length<3)throw Error('Invalid static obstacle mesh');
-  const c=this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setCollisionGroups(groups(1,2)).setFriction(.76));this.obstacleMeshHandles.add(c.handle);return c;
+  const c=this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,indices).setEnabled(enabled).setCollisionGroups(groups(1,2)).setFriction(.76));this.obstacleMeshHandles.add(c.handle);return c;
  }
  removeGroundMesh(c){if(!this.groundHandles.has(c.handle)||c===this.ground)return false;this.groundHandles.delete(c.handle);this.world.removeCollider(c,true);return true}
  removeObstacleMesh(c){if(!this.obstacleMeshHandles.has(c.handle))return false;this.obstacleMeshHandles.delete(c.handle);this.world.removeCollider(c,true);return true}

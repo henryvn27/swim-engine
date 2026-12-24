@@ -34,6 +34,17 @@ export function meshHeightNear(meshes,x,z,target,maxDistance=1.4){
 }
 const validMesh=m=>m?.vertices instanceof Float32Array&&m?.indices instanceof Uint32Array&&m.vertices.length>=9&&m.indices.length>=3;
 const valid=r=>r&&Array.isArray(r.ground)&&r.ground.length>0&&r.ground.every(validMesh)&&(r.obstacles??[]).every(validMesh);
+// Split large physical triangle soups into bounded batches, preserving every
+// triangle and position. Rapier meshes can then be constructed in small slices.
+export function splitColliderMesh(mesh,maxTriangles=18000){
+ const {vertices:v,indices:idx}=mesh;if(idx.length/3<=maxTriangles)return [mesh];const out=[];
+ for(let i=0;i<idx.length;i+=maxTriangles*3){
+  const end=Math.min(idx.length,i+maxTriangles*3),map=new Map(),positions=[],ids=[];
+  for(let j=i;j<end;j++){const old=idx[j];let id=map.get(old);if(id===undefined){id=positions.length/3;map.set(old,id);positions.push(v[old*3],v[old*3+1],v[old*3+2]);}ids.push(id);}
+  out.push({vertices:new Float32Array(positions),indices:new Uint32Array(ids)});
+ }
+ return out;
+}
 export class PhysicalRegion {
  constructor(car,initial){
   if(car.ground||!valid(initial))throw Error('Streaming requires finite custom ground');
@@ -57,10 +68,21 @@ export class PhysicalRegion {
   }
   return {ok:true,maxDelta};
  }
+ async stage(next,{pause=()=>new Promise(resolve=>requestAnimationFrame(resolve))}={}){
+  if(!valid(next))return {ok:false,reason:"invalid-region"};const g=[],o=[];let worstMs=0;
+  try{for(const m of next.colliderGround??next.ground){const start=performance.now();g.push(this.car.addGroundMesh(m,{enabled:false}));worstMs=Math.max(worstMs,performance.now()-start);await pause();}for(const m of next.colliderObstacles??next.obstacles??[]){const start=performance.now();o.push(this.car.addObstacleMesh(m,{enabled:false}));worstMs=Math.max(worstMs,performance.now()-start);await pause();}}catch(err){for(const c of g)this.car.removeGroundMesh(c);for(const c of o)this.car.removeObstacleMesh(c);return {ok:false,reason:"collider-staging",error:String(err)};}
+  return {ok:true,next,g,o,worstMs};
+ }
+ discard(stage){if(!stage?.ok)return;for(const c of stage.g)this.car.removeGroundMesh(c);for(const c of stage.o)this.car.removeObstacleMesh(c);}
+ install(stage){if(!stage?.ok)return stage;const check=this.verify(stage.next);if(!check.ok){this.discard(stage);return check;}
+  for(const c of stage.g)c.setEnabled(true);for(const c of stage.o)c.setEnabled(true);
+  for(const c of this.ground)this.car.removeGroundMesh(c);for(const c of this.obstacles)this.car.removeObstacleMesh(c);
+  this.current=stage.next;this.ground=stage.g;this.obstacles=stage.o;return check;
+ }
  replace(next){
   const check=this.verify(next);if(!check.ok)return check;
   const g=[],o=[];
-  try{for(const m of next.ground)g.push(this.car.addGroundMesh(m));for(const m of next.obstacles??[])o.push(this.car.addObstacleMesh(m));}
+  try{for(const m of next.colliderGround??next.ground)g.push(this.car.addGroundMesh(m));for(const m of next.colliderObstacles??next.obstacles??[])o.push(this.car.addObstacleMesh(m));}
   catch(err){for(const c of g)this.car.removeGroundMesh(c);for(const c of o)this.car.removeObstacleMesh(c);return {ok:false,reason:'collider-creation',error:String(err)};}
   // No physics step or browser frame occurs between adding and removing.
   for(const c of this.ground)this.car.removeGroundMesh(c);

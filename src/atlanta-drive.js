@@ -36,7 +36,7 @@ async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged
 let group=await buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
 function disposeGroup(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...cache.values()].includes(o.material))o.material.dispose()});}
 const modeStatus=startPoint.label+(streaming?' · streaming pilot':' · manual driving');
-let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0,lastPrepMs=0,lastViewWork=null;
+let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0,lastPrepMs=0,lastViewWork=null,lastColliderSliceMs=0;
 if(streaming)try{loader=new DistrictLoader(terrain,{canopy:!!canopyPreview,campus:!!campusTreePreview});}catch(e){loadError=String(e);}
 function maybeStream(p,now){
  if(!loader||pendingRegion||now-lastLoadAt<1800||Math.hypot(p.x-runtime.cx,p.z-runtime.cz)<145)return;
@@ -44,8 +44,8 @@ function maybeStream(p,now){
  pendingRegion=true;lastLoadAt=now;
  loader.load(cx,cz,runtime.radius).then(async next=>{
   const check=runtime.region.verify(next);if(!check.ok){swapFailures++;loadError=check.reason;return;}
-  const prep=performance.now(),view=await buildRegionView(next,next.data,next.scenery,next.canopy,next.campusTrees,true);lastPrepMs=performance.now()-prep;lastViewWork=view.userData.viewWork;const begin=performance.now();
-  const installed=runtime.replaceDistrict(next);
+  const prep=performance.now(),view=await buildRegionView(next,next.data,next.scenery,next.canopy,next.campusTrees,true);lastViewWork=view.userData.viewWork;const staged=await runtime.region.stage(next);lastPrepMs=performance.now()-prep;if(!staged.ok){disposeGroup(view);swapFailures++;loadError=staged.reason;return;}lastColliderSliceMs=staged.worstMs;const begin=performance.now();
+  const installed=runtime.installPreparedDistrict(staged);
   if(!installed.ok){disposeGroup(view);swapFailures++;loadError=installed.reason;return;}
   scene.remove(group);disposeGroup(group);group=view;scene.add(group);swapCount++;maxSwapMs=Math.max(maxSwapMs,performance.now()-begin);minWheelContacts=Math.min(minWheelContacts,runtime.pose().wheels.filter(w=>w.contact).length);loadError=null;
   document.querySelector('#status').textContent=modeStatus;
@@ -74,5 +74,5 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMa
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');
 if(canopyPreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
 document.querySelector('#status').textContent=modeStatus;
-window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,lastPrepMs,lastViewWork,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version]};
+window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,lastPrepMs,lastViewWork,lastColliderSliceMs,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version]};
 requestAnimationFrame(frame);

@@ -24,11 +24,12 @@ export async function createAtlantaPilot({roads,paths=[],controls=[],parking=[],
  const y=spawn?meshHeightNear(district.ground,start.x,start.z,elev(start.x,start.z)+.06,2):startPiece?startPiece.vertices[1]+(startPiece.vertices[7]-startPiece.vertices[1])*(14-startPiece.station)/startPiece.length:h0+(h1-h0)*14/d+.06;
  if(y==null)throw Error('Mapped spawn surface unavailable');
  await initRigidPhysics();
- const car=new RigidCar({x:start.x,z:start.z,y,yaw:start.yaw,carId,groundMeshes:district.ground,obstacleMeshes:district.obstacles});
+ const car=new RigidCar({x:start.x,z:start.z,y,yaw:start.yaw,carId,groundMeshes:district.colliderGround??district.ground,obstacleMeshes:district.colliderObstacles??district.obstacles});
  const region=new PhysicalRegion(car,district);
  const visibleBuildings=buildings.filter(b=>b.ring.some(p=>sq(p[0]-start.x,p[1]-start.z)<radius*radius));
  const result={...district,start:{...start,y},visibleBuildings,region,car,step:(input,dt)=>car.step(input,dt),pose:()=>car.pose(),dispose:()=>car.dispose()};
- result.replaceDistrict=next=>{const check=region.replace(next);if(check.ok){Object.assign(result,next);if(next.data?.buildings)result.visibleBuildings=visualBuildings(next.data.buildings);};return check;};
+ const adopt=(next,check)=>{if(check.ok){Object.assign(result,next);if(next.data?.buildings)result.visibleBuildings=visualBuildings(next.data.buildings);}return check;};
+ result.replaceDistrict=next=>adopt(next,region.replace(next));result.installPreparedDistrict=stage=>adopt(stage.next,region.install(stage));
 
  return result;
 }
