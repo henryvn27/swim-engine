@@ -9,7 +9,7 @@ export const HILL_PATH_STYLE=Object.freeze({
  '9263267':{width:3.8,material:'concrete',bands:true},
  '241193244':{width:4.0,material:'concrete',bands:true},
  '552248717':{width:3.9,material:'concrete',bands:true},
- '595330198':{width:3.8,material:'concrete',bands:true},
+ '595330198':{width:3.8,startWidth:4.7,material:'concrete',bands:false},
  '240798169':{width:3.6,material:'concrete',bands:false},
  // Terraced approach and paths around the Tower; actual campus brick and
  // pale concrete stair treads, not generic 1.6m gray ribbons.
@@ -58,14 +58,27 @@ export const HILL_STAIR_RUNS=Object.freeze({
  '43674718':{whole:true,y0:-8.825,y1:-6.7,samples:[14,5]},
  // Upper landings obscured in lidar, rise estimate from visible entrance stairs.
  '43674713':{whole:true,y0:1.95,y1:1.36,samples:[3,10],estimated:true},
- '43674714':{whole:true,y0:2.20,y1:1.61,samples:[2,10],estimated:true},
+ '43674714':{whole:true,y0:1.95,y1:1.61,samples:[2,10],estimated:true,estimatedCount:3},
  '43674715':{whole:true,y0:1.95,y1:1.31,samples:[0,9],estimated:true},
  '44116562':{z0:-2556.6,z1:-2552.15,y0:1.21,y1:-.53,samples:[20,21]},
  '552248716':{z0:-2549.5,z1:-2540.85,y0:-.64,y1:-4.26,samples:[8,17]},
 });
 // These stair models belong to the landmark building author, not an extra
 // generic flight. Their mapped centerlines still support approach selection.
+// These are observed radial/terraced approach connectors, not sidewalks
+// running alongside the service road. They must meet the carriageway once
+// instead of being consumed by a falsely parallel road-side strip.
+export const HILL_PAVEMENT_CONNECTORS=new Set(['240798158','9263267','241193244','552248717','595330198','240798169','44116562','552248716']);
 export const HILL_AUTHORED_STAIRS=new Set(['43674552','43674705','43674706']);
+const HILL_FORECOURT={kind:'brick',outer:[[-694.7,-2566.8],[-678.0,-2566.8],[-678.0,-2560.2],[-680.0,-2558.5],[-683.0,-2557.1],[-686.9,-2556.6],[-691.7,-2557.8],[-694.7,-2560.0]],holes:[],grade:1.21,gradeZ0:-2556.6,slope:-.10/10.2,gradeX0:-686.9,slopeX:-.018};
+const HILL_UPPER_LANDING={kind:'concrete',outer:[[-690.3,-2570.94],[-683.68,-2570.91],[-683.68,-2568.51],[-685.21,-2567.92],[-688.41,-2567.92],[-690.3,-2568.54]],holes:[],grade:1.95};
+const HILL_CARNEGIE_APRON={kind:'concrete',outer:[[-650.922,-2575.699],[-644.222,-2575.771],[-645.7,-2572.0],[-649.1,-2571.95]],holes:[],grade:-1.22,gradeZ0:-2575.68,slope:-.052};
+export function hillShapeGrade(shape,x,z,fallback){return shape.grade===undefined?fallback:shape.grade+(shape.slope??0)*(z-(shape.gradeZ0??z))+(shape.slopeX??0)*(x-(shape.gradeX0??x));}
+function ringDistance(r,x,z){let inside=false,d=Infinity;for(let i=0,j=r.length-1;i<r.length;j=i++){
+ const a=r[j],b=r[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/Math.max(l,1e-8)));
+ d=Math.min(d,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));
+ if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+ }return inside?0:d;}
 export const HILL_TOE_ANCHORS=[
  // Measured exterior stair toe positions supplied by the separate building audit.
  [-647.57,-2575.85,-1.22,4.0],[-675.14,-2624.91,-1.31,4.0],[-636.28,-2628.0,-3.12,4.0],
@@ -86,8 +99,10 @@ export function hillApproachHeight(x,z,base,anchors){
  if(lawn<9)return base+(-4.99-base)*smooth((9-lawn)/3.5);
  let closest=null;
  for(const a of anchors){const d=Math.hypot(x-a[0],z-a[1]);if(d<a[3]&&(!closest||d<closest.d))closest={a,d};}
- if(!closest)return base;
- const {a,d}=closest,w=smooth(1-d/a[3]);return base+(a[2]-base)*w;
+ let h=base;if(closest){const {a,d}=closest,w=smooth(1-d/a[3]);h=base+(a[2]-base)*w;}
+ // Real terrace crossfall is in the classified ground: west median 1.405m, east 1.11m, middle 1.24–1.32m. Join adjacent paths to that same sloped plane, tapering only beyond its measured edge.
+ for(const shape of [HILL_FORECOURT,HILL_CARNEGIE_APRON]){if(Math.abs(x-shape.outer[0][0])>23||Math.abs(z-shape.outer[0][1])>14)continue;const d=ringDistance(shape.outer,x,z);if(d<1.5)h+=(hillShapeGrade(shape,x,z,h)-h)*smooth(1-d/1.5);}
+ return h;
 }
 const length=(r)=>r.points.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-r.points[i][0],p[1]-r.points[i][1]),0);
 export function atStation(r,s){
@@ -100,7 +115,7 @@ export function hillRun(r){
  const d=HILL_STAIR_RUNS[String(r.osmWay??r.id)];if(!d)return null;
  const s0=d.whole?0:zStation(r,d.z0),s1=d.whole?length(r):zStation(r,d.z1);
  if(s0==null||s1==null||s1<=s0)return null;
- const count=Math.round(Math.abs(d.y1-d.y0)/.16),tread=(s1-s0)/count;
+ const count=d.estimatedCount??Math.round(Math.abs(d.y1-d.y0)/.16),tread=(s1-s0)/count;
  if(count<2||tread<.20||tread>.85)return null;
  return {...d,s0,s1,count,tread,rise:(d.y1-d.y0)/count};
 }
@@ -125,6 +140,25 @@ export function hillSitePolygons(){
   beds.push({kind:'border',outer:rim,holes:[fill]},{kind:'plant',outer:fill,holes:[]});}
  // Brick entrance forecourt: measured extents/curved southern edge from
  // 2024 aerial; original polygon, not copied municipal polygon coordinates.
- const forecourt={kind:'brick',outer:[[-694.7,-2566.8],[-678.0,-2566.8],[-678.0,-2560.2],[-680.0,-2558.5],[-683.0,-2557.1],[-686.9,-2556.6],[-691.7,-2557.8],[-694.7,-2560.0]],holes:[],grade:1.21,slope:.10/10.2};
- return [disk,inner,center,...beds,forecourt];
+ // Forecourt, common entrance landing and Carnegie apron share measured geometry above.
+ return [disk,inner,center,...beds,HILL_FORECOURT,HILL_UPPER_LANDING,HILL_CARNEGIE_APRON];
+}
+
+// A shared two-way pedestrian centerline join uses a single miter/width,
+// based on the same OSM endpoint. This avoids independent rotated end caps
+// at the radial-path bend. Branches and stair mouths retain explicit geometry.
+export function hillPathEndpointJoins(paths){
+ const nodes=new Map(),result=new Map();
+ for(const r of paths){const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id];if(!style||r.tags.highway==='steps'||HILL_AUTHORED_STAIRS.has(id)||r.points.length<2)continue;
+  for(const i of [0,r.points.length-1]){const a=r.points[i],b=r.points[i===0?1:i-1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.01)continue;
+   const key=String(r.nodes?.[i]??a.map(v=>Math.round(v*100)).join(','));if(!nodes.has(key))nodes.set(key,[]);nodes.get(key).push({r,id,style,a,out:[(b[0]-a[0])/l,(b[1]-a[1])/l],start:i===0});
+  }
+ }
+ for(const group of nodes.values()){
+  if(group.length!==2)continue;const [a,b]=group;if(a.id===b.id||a.style.material!==b.style.material||Math.abs(a.style.width-b.style.width)>1||Math.hypot(a.a[0]-b.a[0],a.a[1]-b.a[1])>.02)continue;
+  const d=[a.out[0]-b.out[0],a.out[1]-b.out[1]],l=Math.hypot(...d);if(l<.7)continue;
+  const n=[-d[1]/l,d[0]/l],den=Math.max(.7,Math.abs(n[0]*(-a.out[1])+n[1]*a.out[0])),half=(a.style.width+b.style.width)/4/den,center=a.a,lo=[center[0]-n[0]*half,center[1]-n[1]*half],hi=[center[0]+n[0]*half,center[1]+n[1]*half];
+  for(const e of group){const tangent=e.start?e.out:e.out.map(v=>-v),side=[tangent[1],-tangent[0]],same=(lo[0]-center[0])*side[0]+(lo[1]-center[1])*side[1]>0;result.set(String(e.r.id)+':'+(e.start?'start':'end'),same?[lo,hi]:[hi,lo]);}
+ }
+ return result;
 }

@@ -2,7 +2,7 @@
 // No invented walkways on an unmapped street. Widths, curb height and ramps
 // are modeled; mapped coordinates and the road surface determine attachment.
 import {ShapeUtils,Vector2} from 'three';
-import {HILL_PATH_STYLE,HILL_AUTHORED_STAIRS,hillPathAnchors,hillApproachHeight,hillPathProfile,hillBand,hillSitePolygons} from './atlanta-hill-paving.js';
+import {HILL_PATH_STYLE,HILL_PAVEMENT_CONNECTORS,HILL_AUTHORED_STAIRS,hillPathAnchors,hillApproachHeight,hillPathProfile,hillBand,hillSitePolygons,hillPathEndpointJoins,hillShapeGrade} from './atlanta-hill-paving.js';
 import {grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {bridgeSurfaceHeight} from './atlanta-bridge-geometry.js';
 const EPS=1e-5,grid=12;
@@ -73,7 +73,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0};
+ const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -87,7 +87,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  for(const r of pathsGround){
   const crossing=isCrossing(r);
   for(let i=1;i<r.points.length;i++){const a=[r.points[i-1][0],0,r.points[i-1][1]],b=[r.points[i][0],0,r.points[i][1]],l=len(a,b);if(l<EPS)continue;
-   if(!crossing&&r.tags.highway!=='steps')sidePaths.add({a,b,width:sidewalkWidth(r),path:r.id},bounds([a,b]));else if(crossing){const box=bounds([a,b]);ramps.add({a,b},[box[0]-2.5,box[1]-2.5,box[2]+2.5,box[3]+2.5]);}
+   if(!crossing&&r.tags.highway!=='steps'&&!HILL_PAVEMENT_CONNECTORS.has(String(r.osmWay??r.id)))sidePaths.add({a,b,width:sidewalkWidth(r),path:r.id},bounds([a,b]));else if(crossing){const box=bounds([a,b]);ramps.add({a,b},[box[0]-2.5,box[1]-2.5,box[2]+2.5,box[3]+2.5]);}
   }
  }
  for(const p of pieces)if(isRoadsidePiece(p)){
@@ -145,34 +145,28 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  const nearRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-4,z-4,x+4,z+4])){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
  const anchors=hillPathAnchors(paths),hill=paths.some(r=>String(r.osmWay??r.id)==='240798169');
  const liftBase=(x,z)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z);if(!q)return ground;const target=q.p[1]+(q.e.piece.hillPromenade?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
- const liftHill=(x,z)=>hillApproachHeight(x,z,liftBase(x,z),anchors);
- // Site polygons take priority over the centerline ribbons. Holes and the
- // four planted lobes remain off the paved radial paths.
- if(hill)for(const shape of hillSitePolygons()){
-  const dest=shape.kind==='brick'?brickWalkway:shape.kind==='plant'?sitePlant:shape.kind==='border'?siteBorder:concreteWalkway;
-  const outer=shape.outer.map(p=>new Vector2(...p)),holes=shape.holes.map(h=>h.map(p=>new Vector2(...p))),verts=[...shape.outer,...shape.holes.flat()];
-  const elevAt=p=>[p[0],shape.grade!==undefined?shape.grade+(shape.slope??0)*Math.max(0,-2556.6-p[1]):liftHill(p[0],p[1])+(shape.kind==='border'?.065:.018),p[1]];
-  // Exact shared ring vertices and original triangulated material patches.
-  for(const ids of ShapeUtils.triangulateShape(outer,holes)){
-   const t=tri(...ids.map(i=>elevAt(verts[i])));emit(dest,t);
-  }
-  stats.hillSitePolygons++;
- }
- for(const r of paths){
+ const liftHill=(x,z)=>{const h=hillApproachHeight(x,z,liftBase(x,z),anchors),r=nearRoad(x,z);if(!r?.e.piece.hillPromenade)return h;
+  const t=clamp(r.d/.85,0,1);return r.p[1]+(h-r.p[1])*t;};
+ const pathJoins=hillPathEndpointJoins(paths);
+ const emitPath=(r,onlyStairs=false)=>{
   const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id],width=sidewalkWidth(r);
-  if(HILL_AUTHORED_STAIRS.has(id))continue;
-  const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,isCrossing(r)?1.5:3.5);if(points.length<2)continue;
-  const a=offsetPolyline(points,-width/2),b=offsetPolyline(points,width/2);if(a.length!==b.length||a.length!==points.length)continue;
+  if(HILL_AUTHORED_STAIRS.has(id))return;
+  const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,isCrossing(r)?1.5:3.5);if(points.length<2||onlyStairs&&!prof?.run)return;
+  const a=offsetPolyline(points,-1),b=offsetPolyline(points,1);if(a.length!==b.length||a.length!==points.length)return;
+  for(let i=0;i<points.length;i++){const point=points[i],s=prof?.station[i]??0,w=style?.startWidth?width+(style.startWidth-width)*clamp(1-s/4,0,1):width;for(const rows of [a,b])rows[i]=[point[0]+(rows[i][0]-point[0])*w/2,point[1]+(rows[i][1]-point[1])*w/2];}
+  const j0=pathJoins.get(String(r.id)+':start'),j1=pathJoins.get(String(r.id)+':end');
+  if(j0)[a[0],b[0]]=j0;if(j1)[a[a.length-1],b[b.length-1]]=j1;
   if(!isGroundPath(r)){
+   if(onlyStairs)return;
    const lift=([x,z])=>[x,(bridgeSurfaceHeight(structures,x,z,r.tags)??elev(x,z)??0)+.04,z];
    for(let i=1;i<a.length;i++){const l0=lift(a[i-1]),r0=lift(b[i-1]),l1=lift(a[i]),r1=lift(b[i]);bridgeWalkway.push(...tri(l0,r0,l1).flat(),...tri(l1,r0,r1).flat());}
-   continue;
+   return;
   }
   // Stair ends are exactly level with their landings. The local correction
   // fades into the underlying measured district, without changing building
   // anchors or any road/terrain elevations.
   const run=prof?.run;
-  if(run)stats.hillStairFlights++;
+  if(run&&onlyStairs)stats.hillStairFlights++;
   const lift=(p,s,center)=>{const x=p[0],z=p[1];let y=style||hill?liftHill(x,z):liftBase(x,z);
    const endpoint=anchors.find(a=>Math.hypot(a[0]-center[0],a[1]-center[1])<.025);if(endpoint&&(style||hill))y=endpoint[2];
    if(run){if(Math.abs(s-run.s0)<1e-5)y=run.y0;else if(Math.abs(s-run.s1)<1e-5)y=run.y1;}
@@ -181,22 +175,74 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   for(let i=1;i<a.length;i++){
    const s0=prof?.station[i-1]??0,s1=prof?.station[i]??0,mid=(s0+s1)/2;
    if(run&&mid>=run.s0&&mid<run.s1){
+    if(!onlyStairs)continue;
     const n=Math.min(run.count-1,Math.floor((mid-run.s0)/run.tread)),u=run.y0+n*run.rise,v=u+run.rise;
     const l0=flat(a[i-1],u),r0=flat(b[i-1],u),l1=flat(a[i],u),r1=flat(b[i],u),l2=flat(a[i],v),r2=flat(b[i],v);
     const before=concreteWalkway.length;quad(concreteWalkway,l0,r0,l1,r1);
     if(concreteWalkway.length>before){stairWalls.push(...l1,...r1,...l2,...l2,...r1,...r2);stats.hillRisers++;}
    }else{
+    if(onlyStairs)continue;
     const dest=style?.material==='brick'||style?.bands&&hillBand(mid)?brickWalkway:style?.material==='concrete'?concreteWalkway:walkway;
     quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]));
    }
   }
+ };
+ // Stair treads take precedence over the surrounding landings so an apron
+ // cannot erase the last riser or leave a floating fragment over a flight.
+ for(const r of paths)if(HILL_PATH_STYLE[String(r.osmWay??r.id)])emitPath(r,true);
+ // Site polygons follow measured stair treads, then take priority over ordinary ribbons. Holes and the
+ // four planted lobes remain off the paved radial paths.
+ if(hill)for(const shape of hillSitePolygons()){
+  const dest=shape.kind==='brick'?brickWalkway:shape.kind==='plant'?sitePlant:shape.kind==='border'?siteBorder:concreteWalkway;
+  const outer=shape.outer.map(p=>new Vector2(...p)),holes=shape.holes.map(h=>h.map(p=>new Vector2(...p))),verts=[...shape.outer,...shape.holes.flat()];
+  const elevAt=p=>[p[0],hillShapeGrade(shape,p[0],p[1],liftHill(p[0],p[1])+(shape.kind==='border'?.065:.018)),p[1]];
+  // Exact shared ring vertices and original triangulated material patches.
+  for(const ids of ShapeUtils.triangulateShape(outer,holes)){
+   const t=tri(...ids.map(i=>elevAt(verts[i])));emit(dest,t);
+  }
+  stats.hillSitePolygons++;
  }
+ for(const r of paths)emitPath(r);
  // Lowest priority apron fills the artificial terrain-road offset where no
  // actual sidewalk/path is present. Shared exact endpoints eliminate cracks.
  for(const [a,b,hillPromenade] of toeRows)quad(hillPromenade?promenadeVerge:verge,a.outer,b.outer,a.toe,b.toe);
+ // The exact clipped road/path triangles meet a piecewise-linear ground
+ // mesh. Where their *exposed* edge differs in grade, create an actual
+ // sloped, wheel-supporting verge to the sampled ground. This is not a
+ // painted cover or a substitute pavement: endpoints share the real edge,
+ // toes sit on the exact underlying terrain, and all overlaps are clipped.
+ if(hill){
+  const inside=(p,x,z)=>{const q=[x,0,z],d=area(p[0],p[1],p[2]);if(Math.abs(d)<EPS)return false;return area(q,p[1],p[2])/d>=-1e-4&&area(p[0],q,p[2])/d>=-1e-4&&area(p[0],p[1],q)/d>=-1e-4;};
+  const covered=(x,z)=>{for(const t of occupied.query([x-.01,z-.01,x+.01,z+.01]))if(inside(t.p,x,z))return true;return false;};
+  // Bound work to the audited pedestrian core, not all city paths.
+  const active=(x,z)=>x>=-742&&x<=-600&&z>=-2645&&z<=-2468;
+  for(const batch of [brickWalkway,concreteWalkway,sitePlant,siteBorder,walkway]){
+   for(let i=0;i<batch.length;i+=9){
+    const t=[batch.slice(i,i+3),batch.slice(i+3,i+6),batch.slice(i+6,i+9)];
+    for(let j=0;j<3;j++){
+     const a=t[j],b=t[(j+1)%3],c=t[(j+2)%3],l=len(a,b);if(l<.025)continue;
+     const m=mix(a,b,.5);if(!active(m[0],m[2]))continue;
+     let nx=-(b[2]-a[2])/l,nz=(b[0]-a[0])/l;
+     if(nx*(c[0]-m[0])+nz*(c[2]-m[2])>0){nx*=-1;nz*=-1;}
+     for(let u=0,n=Math.ceil(l/.7);u<n;u++){
+      const p=mix(a,b,u/n),q=mix(a,b,(u+1)/n),mid=mix(p,q,.5),x=mid[0],z=mid[2];
+      // The actual authored building-stair toe and doorway are already
+      // matched to the landing; do not excavate into the building footprint.
+      if(nz<-.5&&(x>-690.7&&x<-683.2&&Math.abs(z+2570.93)<.23||x>-651.4&&x<-643.9&&Math.abs(z+2575.68)<.23))continue;
+      if(covered(x+nx*.035,z+nz*.035))continue;
+      const dh=Math.max(Math.abs(p[1]-groundAt(p[0],p[2])),Math.abs(q[1]-groundAt(q[0],q[2])));
+      if(dh<.018)continue;
+      const toe=v=>{const width=clamp(Math.abs(v[1]-groundAt(v[0],v[2]))*1.65,.14,1.65),px=v[0]+nx*width,pz=v[2]+nz*width;return [px,groundAt(px,pz)+.008,pz];};
+      const before=siteSeam.length;quad(siteSeam,p,q,toe(p),toe(q));
+      if(siteSeam.length>before)stats.hillSeams++;
+     }
+    }
+   }
+  }
+ }
  stats.sidewalkTriangles=sidewalk.length/9;
- const batches=[sidewalk,curb,verge,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,sitePlant,siteBorder],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
- return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ const batches=[sidewalk,curb,verge,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,sitePlant,siteBorder,siteSeam],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
+ return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
 
 // Cut only the portions of the existing ground that would otherwise sit on
@@ -204,7 +250,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
 export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north=-2750,south=-2450}={}){
- const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge'];
+ const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
  for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){const p=[Array.from(a.slice(i,i+3)),Array.from(a.slice(i+3,i+6)),Array.from(a.slice(i+6,i+9))],box=bounds(p);if(Math.abs(area(...p))<EPS||!intersects(box,site))continue;index.add({p,minY:Math.min(...p.map(q=>q[1]))},box);}}
  return function clipMesh(mesh){
   const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map();let cuts=0;

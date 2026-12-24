@@ -58,3 +58,49 @@ consecutive elevation change of 0.022m and no overlapping higher terrain.
 Rapier traversed 27.1m with 399/399 four-wheel contact, zero impacts, no terrain
 collider beneath the road. Visual three-angle comparison of the integrated
 revision remains the release gate.
+
+## Integrated site seam review — subsequent three-angle corrections
+
+The next street, opposite-side, tower-front and overhead renders revealed
+remaining real geometry issues (not missing decorative textures): independent
+service-strip caps at mapped bends; a triangular NW radial spur where a diagonal
+connector was misclassified as a parallel roadside sidewalk; exposed ground
+cuts alongside stairs, planters and terrace paths; and a warped, disconnected
+upper Tech Tower threshold landing.
+
+The three exact connected promenade/parking-aisle way joints now share full 3D
+edge cross sections, without changing any other road. Public OSM-connected
+radial paths 552248717 and 595330198 share one source-node cross section and a
+photo-referenced flared concrete road mouth. The radial/terrace connectors are
+not eligible to become generic parallel roadside sidewalks. The latter was
+the source of a real 0.161m step at the NW spur; after correction, 196 samples
+every 5cm showed a greatest grade difference of 0.009m, no holes and no higher
+terrain intrusions. The flare and its width are approximate visible reference
+dimensions, not copied municipal polygon geometry.
+
+Actual stair treads are constructed before adjacent paving (the former
+priority admitted partial cut-off treads and detached fragments). A common
+Tech Tower upper landing at relative elevation 1.95m aligns the three
+photographed entry stairs and the separately calibrated building threshold.
+Upper landing grade is an estimate from the visible stairs and measured
+lower landing; lidar is sparse below the overhang. The forecourt also now
+uses the observed transverse grade: western class-2 ground around 1.405m,
+eastern 1.11m and center 1.24–1.32m; modeled slope −1.8% in x. Paths taper
+to that same plane rather than intersecting it as raised triangles. Carnegie's
+modeled stair toe is 6.7m wide, endpoints (−650.922,−2575.639) and
+(−644.222,−2575.711); an actual approach apron follows the ground medians
+−1.23 to −1.42m over the next 3.8m, with a 6cm overlap under the authored
+bottom riser (no independent duplicated stair).
+
+For audited exposed paving edges with a real elevation difference, wheel-
+supporting grade transitions extend from the exact pavement edge to the
+underlying terrain triangle at the toe. They are bounded, physically modeled
+sloping terrain verges and clipped precisely against already occupied
+pavement, not flat color applied across a gap. The corresponding terrain/
+grass overlap is removed only where the new transition physically exists.
+Actual building door/stair toe edges are excluded from these verge additions.
+Three edge transects, 51/104/41 samples every 5cm around forecourt, planter and
+stair-side terrain, showed no missing surface and maximum grade differences
+0.081, 0.113 (low planter edge) and 0.029m respectively. Final integrated
+visual inspection remains necessary, including the relationship between
+the terrain verges and the low stone borders seen in 2024 aerial/photographs.

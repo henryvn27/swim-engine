@@ -20,6 +20,23 @@ export function regradeHillPromenadePieces(pieces,siteGrid,elev){
   const k=key(x,z);if(cache.has(k))return cache.get(k);
   const h=median([[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].map(([dx,dz])=>measured(x+dx,z+dz)));cache.set(k,h);return h;
  };
+ // Adjacent service ways were previously independently capped at a shared
+ // OSM node. At a bend their cross sections differed, making a triangular
+ // void. Join only the exact contiguous end sections of this specific group.
+ const byWay=new Map();for(const p of selected){if(!byWay.has(p.way))byWay.set(p.way,[]);byWay.get(p.way).push(p);}
+ const ends=[];
+ for(const list of byWay.values()){list.sort((a,b)=>a.station-b.station);for(const [p,l,r,ol,orr] of [[list[0],0,3,6,15],[list.at(-1),6,15,0,3]]){const v=p.vertices,center=[(v[l]+v[r])/2,(v[l+2]+v[r+2])/2],other=[(v[ol]+v[orr])/2,(v[ol+2]+v[orr+2])/2],d=Math.hypot(other[0]-center[0],other[1]-center[1]);if(d>1e-5)ends.push({p,l,r,center,out:[(other[0]-center[0])/d,(other[1]-center[1])/d],width:Math.hypot(v[l]-v[r],v[l+2]-v[r+2])});}}
+ let joins=0;
+ for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++){
+  const a=ends[i],b=ends[j];if(a.p.way===b.p.way||Math.hypot(a.center[0]-b.center[0],a.center[1]-b.center[1])>.035)continue;
+  const tangent=[a.out[0]-b.out[0],a.out[1]-b.out[1]],l=Math.hypot(...tangent);if(l<.7)continue;
+  const n=[-tangent[1]/l,tangent[0]/l],den=Math.max(.70,Math.abs(n[0]*(-a.out[1])+n[1]*a.out[0])),half=(a.width+b.width)/4/den;
+  const center=[(a.center[0]+b.center[0])/2,(a.center[1]+b.center[1])/2],left=[center[0]-n[0]*half,center[1]-n[1]*half],right=[center[0]+n[0]*half,center[1]+n[1]*half];
+  for(const e of [a,b]){const v=e.p.vertices,old=[v[e.l],v[e.l+2]],same=Math.hypot(old[0]-left[0],old[1]-left[1])<=Math.hypot(old[0]-right[0],old[1]-right[1]),q=same?[left,right]:[right,left];for(const [k,t] of [[e.l,q[0]],[e.r,q[1]]]){v[k]=t[0];v[k+2]=t[1];}
+   // Duplicate triangle vertices must follow identical seam positions.
+   v[9]=v[6];v[11]=v[8];v[12]=v[3];v[14]=v[5];
+  }joins++;
+ }
  let maxCorrection=0;
  for(const p of selected){
   const v=p.vertices,way=String(p.way);p.hillPromenade=true;
@@ -35,5 +52,5 @@ export function regradeHillPromenadePieces(pieces,siteGrid,elev){
   };
   row(0,3,p.station);row(6,15,p.station+p.length);v[10]=v[7];v[13]=v[4];p.terrainGap=0;
  }
- return {count:selected.length,maxCorrection};
+ return {count:selected.length,maxCorrection,joins};
 }
