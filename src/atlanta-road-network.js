@@ -30,7 +30,7 @@ function segTiles(s,step=64){
  const out=[];for(let x=Math.floor(Math.min(s.a[0],s.b[0])/step);x<=Math.floor(Math.max(s.a[0],s.b[0])/step);x++)for(let z=Math.floor(Math.min(s.a[1],s.b[1])/step);z<=Math.floor(Math.max(s.a[1],s.b[1])/step);z++)out.push(x+','+z);
  return out;
 }
-function prepare(roads){
+function prepare(roads,paths=[]){
  const byRoad=new Map(),segments=[],bucket=new Map();
  for(const r of roads){
   const segs=[];let station=0;
@@ -42,6 +42,10 @@ function prepare(roads){
    for(const k of segTiles(seg)){if(!bucket.has(k))bucket.set(k,[]);bucket.get(k).push(seg)}
   }
   byRoad.set(r.id,{r,segs,length:station,spans:[]});
+ }
+ const bridgePaths=[];
+ for(const r of paths)if(hasBridge(r)||Number(r.tags.layer)>0)for(let i=1;i<r.points.length;i++){
+  const a=r.points[i-1],b=r.points[i],len=dist(a,b);if(len>.01)bridgePaths.push({a,b,len})
  }
  const hits=[],seen=new Set();
  for(const a of segments){
@@ -81,6 +85,27 @@ function prepare(roads){
    const a=merged.at(-1);
    if(a&&a.kind===s.kind&&s.start-a.end<7)a.end=Math.max(s.end,a.end);else merged.push(s);
   }
+  // Preserve mapped side-walk/footway bridges at their real positions. Their
+  // parallel centreline offsets supply a deck envelope rather than drawing
+  // them as detached ribbons on bare earth below the roadway.
+  for(const s of merged)if(s.kind!=='fifth-plaza'){
+   const roadWidth=laneSpec(r.tags).width;let half=roadWidth/2+.55;
+   for(const roadSeg of segs){
+    if(s.end<roadSeg.station||s.start>roadSeg.station+roadSeg.len)continue;
+    const a=roadSeg.a,b=roadSeg.b,dx=b[0]-a[0],dz=b[1]-a[1];
+    for(const path of bridgePaths){
+     const px=(path.a[0]+path.b[0])/2,pz=(path.a[1]+path.b[1])/2;
+     const along=((px-a[0])*dx+(pz-a[1])*dz)/(roadSeg.len*roadSeg.len);
+     if(along<-.15||along>1.15)continue;
+     const parallel=Math.abs((path.b[0]-path.a[0])*dx+(path.b[1]-path.a[1])*dz)/(roadSeg.len*path.len);
+     if(parallel<.86)continue;
+     const lateral=Math.abs((px-a[0])*dz-(pz-a[1])*dx)/roadSeg.len;
+     if(lateral>roadWidth/2+12)continue;
+     half=Math.max(half,lateral+1.25);
+    }
+   }
+   if(half>roadWidth/2+.56){s.width=half*2;s.widthSource='mapped adjacent bridge path envelope'}
+  }
   info.spans=merged;
   for(const seg of segs){
    // Sample deck profile across the actual span, not just endpoint elevations.
@@ -105,10 +130,10 @@ function legacyProfiles(roads,maxRampGrade){
 // DEM is bare earth: use it as the lower-road baseline rather than subtracting
 // an arbitrary layer offset. Raise only mapped higher spans sufficiently for
 // clearance; a maximum-grade envelope propagates into connected approaches.
-export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null}={}){
+export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths=[]}={}){
  if(!elevation)return legacyProfiles(roads,maxRampGrade??.06);
  maxRampGrade??=.045;
- const {byRoad,hits,sampleId}=prepare(roads),base=new Map(),height=new Map(),coords=new Map(),graph=new Map(),samples=new Map();
+ const {byRoad,hits,sampleId}=prepare(roads,paths),base=new Map(),height=new Map(),coords=new Map(),graph=new Map(),samples=new Map();
  function add(id,p){coords.set(id,p);if(!base.has(id)){const h=elevation(...p);if(h!==null&&Number.isFinite(h)){base.set(id,h);height.set(id,h)}}}
  function edge(a,b,d){if(!graph.has(a))graph.set(a,[]);graph.get(a).push({to:b,d})}
  for(const info of byRoad.values()){
@@ -156,7 +181,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null}={}){
  const constraints=[];
  for(const h of hits.sort((a,b)=>a.upper.layer-b.upper.layer)){
   const up=sampleId(h.upper,h.uf),lo=sampleId(h.lower,h.lf);if(!height.has(up)||!height.has(lo))continue;
-  const upRow=samples.get(h.upper.road.id),loWidth=laneSpec(h.lower.road.tags).width,upWidth=namedFifth(h.upper.road)?FIFTH_STREET_DIMENSIONS.width:laneSpec(h.upper.road.tags).width+1;
+  const upRow=samples.get(h.upper.road.id),loWidth=laneSpec(h.lower.road.tags).width,upWidth=byRoad.get(h.upper.road.id).spans.find(s=>h.center>=s.start&&h.center<=s.end)?.width??laneSpec(h.upper.road.tags).width+1;
   const half=loWidth/(2*h.sin)+.8,lowerCenter=h.lower.station+h.lower.len*h.lf,lowerHalf=upWidth/(2*h.sin)+.5;
   const left=upRow.filter(v=>v.station<h.center-half).at(-1),right=upRow.find(v=>v.station>h.center+half);
   const upperNodes=[...new Set([up,...upRow.filter(v=>v.station>=h.center-half&&v.station<=h.center+half).map(v=>v.id),...(left?[left.id]:[]),...(right?[right.id]:[])])];
@@ -177,8 +202,8 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null}={}){
  const offsets=new Map();for(const [id,h] of height)offsets.set(id,h-base.get(id));
  return {offsets,coords,height,samples,spans:new Map([...byRoad].map(([id,v])=>[id,v.spans])),crossings:constraints};
 }
-export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null}={}){
- const p=profiles??buildGradeProfiles(roads,{elevation}),{offsets,coords}=p;
+export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[]}={}){
+ const p=profiles??buildGradeProfiles(roads,{elevation,paths}),{offsets,coords}=p;
  const pieces=[],tiles=new Map();
  const insert=(piece)=>{
   const idx=pieces.push(piece)-1, v=piece.vertices,xs=[],zs=[];

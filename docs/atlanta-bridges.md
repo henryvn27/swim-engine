@@ -47,3 +47,9 @@ Unsurveyed heights, local walls, railing dimensions, tunnels away from mapped
 road crossings, and missing bridge tags remain incomplete. The solver does
 not cut/survey every real tunnel portal or reconstruct detailed structural
 engineering from lidar; such work needs independent elevation/bridge data.
+
+North Avenue's two separate mapped pedestrian bridge ways (OSM 924968756,
+924968760) supply a parallel sidewalk envelope. The physical bridge deck
+includes that inferred width and the paths follow the deck elevation, including
+the path ends. Without this, unrelated ground-height sidewalk ribbons
+incorrectly crossed the interstate beneath the bridge.

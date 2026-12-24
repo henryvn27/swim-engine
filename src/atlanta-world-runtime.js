@@ -20,10 +20,10 @@ export function resolvePilot(roads,way='337901413'){
  const x=a[0]+dx/length*m-dz/length*offset,z=a[1]+dz/length*m+dx/length*offset,yaw=Math.atan2(-dx,-dz)+(spec.oneWay===-1?Math.PI:0);
  return {way:r.osmWay,x,z,yaw,centre:a,heading:[dx/length,dz/length],spec};
 }
-export async function createAtlantaPilot({roads,buildings,terrain,way='337901413',radius=720,carId='tesla'}){
+export async function createAtlantaPilot({roads,paths=[],buildings,terrain,way='337901413',radius=720,carId='tesla'}){
  const start=resolvePilot(roads,way), elev=elevationSampler(terrain,300);
  const nearby=roads.filter(r=>inside(r,start.x,start.z,radius+100));
- const profiles=buildGradeProfiles(roads,{elevation:elev});
+ const profiles=buildGradeProfiles(roads,{elevation:elev,paths});
  const network=buildRoadSurfaces(nearby,elev,{profiles,step:5});
  const pieces=network.nearby(start.x,start.z,radius);
  const bridges=buildBridgeGeometry(pieces,elev);

@@ -18,12 +18,14 @@ function land(cx,cz,r=1000,spacing=12){
 }
 function surfaceAndPaint(data,g,cx,cz,prebuilt=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
- const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6}).nearby(cx,cz,radius),batches=new Map();
+ const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths}).nearby(cx,cz,radius),batches=new Map();
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
  for(const piece of pieces){const color=/^(motorway|trunk)/.test(piece.highway)?'#42474a':piece.highway==='service'?'#797a76':'#636664';add(color,piece.vertices,0);for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  const structures=pieces.filter(p=>p.structure),bridges=buildBridgeGeometry(pieces,elev);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
- for(const r of data.paths){if(!r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius))continue;const v=ribbon(r.points,r.tags.highway==='cycleway'?2.3:1.6);for(let i=0;i<v.length;i+=3)v[i+1]=(bridgeSurfaceHeight(structures,v[i],v[i+2],r.tags)??elev(v[i],v[i+2])??0)+.04;add('#aaa99e',v);}
+ for(const r of data.paths){if(!r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius))continue;const pathPoints=[r.points[0]];
+ for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));for(let j=1;j<=n;j++)pathPoints.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}
+ const v=ribbon(pathPoints,r.tags.highway==='cycleway'?2.3:1.6);for(let i=0;i<v.length;i+=3)v[i+1]=(bridgeSurfaceHeight(structures,v[i],v[i+2],r.tags)??elev(v[i],v[i+2])??0)+.04;add('#aaa99e',v);}
  for(const [c,v] of batches)if(v.length)g.add(triangles(v,c));
  return pieces.length;
 }

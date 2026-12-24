@@ -50,7 +50,7 @@ export function buildBridgeGeometry(pieces,elevation){
    continue;
   }
   const s=p.structure,plaza=s.kind==='fifth-plaza';
-  const extra=plaza?(s.width-p.width)/2:.55;
+  const extra=s.width?(s.width-p.width)/2:.55;
   // Measured plaza width, asymmetric landscaping toward the north side.
   const northLeft=l0[2]<r0[2],lExtra=extra+(plaza?(northLeft?3.8:-3.8):0),rExtra=extra+(plaza?(northLeft?-3.8:3.8):0);
   const a=down(side(l0,r0,-lExtra),.055),b=down(side(r0,l0,-rExtra),.055),c=down(side(l1,r1,-lExtra),.055),d=down(side(r1,l1,-rExtra),.055);
@@ -137,7 +137,7 @@ export function bridgeSurfaceHeight(pieces,x,z,tags={}){
   const [l0,r0,l1,r1]=edges(p),a=mix(l0,r0,.5),b=mix(l1,r1,.5);
   const d=distanceToSegment([x,0,z],a,b),w=p.structure.width??p.width+1.1;
   const dx=b[0]-a[0],dz=b[2]-a[2],len=dx*dx+dz*dz,t=len?((x-a[0])*dx+(z-a[2])*dz)/len:0;
-  if(t>=0&&t<=1&&d.distance<=w/2)result=result==null?d.y:Math.max(result,d.y);
+  if(t>=-1.5/Math.sqrt(len)&&t<=1+1.5/Math.sqrt(len)&&d.distance<=w/2)result=result==null?d.y:Math.max(result,d.y);
  }
  return result;
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {buildRoadSurfaces,mergeSurfaceTriangles,FIFTH_STREET_DIMENSIONS} from '../src/atlanta-road-network.js';
-import {buildBridgeGeometry} from '../src/atlanta-bridge-geometry.js';
+import {buildBridgeGeometry,bridgeSurfaceHeight} from '../src/atlanta-bridge-geometry.js';
 import {elevationSampler} from '../src/atlanta-terrain.js';
 import {terrainPatch} from '../src/atlanta-world-runtime.js';
 import {RigidCar,initRigidPhysics} from '../src/rigid-vehicle.js';
@@ -10,9 +10,12 @@ import {RigidCar,initRigidPhysics} from '../src/rigid-vehicle.js';
 const load=async name=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+name+'.json',import.meta.url)));
 const [all,terrain]=await Promise.all([load('roads'),load('terrain')]);
 const e=elevationSampler(terrain,300);
+// Actual mapped sidewalks on opposite sides of North Avenue, OSM IDs
+// 924968756/924968760 from the same Dec 23 full-area extract.
+const bridgePaths=[{id:'924968756',points:[[-307.78,-2453.13],[-230.49,-2452.41]],tags:{highway:'footway',bridge:'yes',layer:'1'}},{id:'924968760',points:[[-306.81,-2478.66],[-231.91,-2477.16]],tags:{highway:'footway',bridge:'yes',layer:'1'}}];
 function district(cx,cz,radius=250,look=400){
  const roads=all.filter(r=>r.points.some(p=>Math.hypot(p[0]-cx,p[1]-cz)<look)||r.points.length>1&&r.points.some(p=>Math.abs(p[0]-cx)<1500&&Math.abs(p[1]-cz)<80));
- const n=buildRoadSurfaces(roads,e,{step:5}),pieces=n.nearby(cx,cz,radius),bridge=buildBridgeGeometry(pieces,e);
+ const n=buildRoadSurfaces(roads,e,{step:5,paths:bridgePaths}),pieces=n.nearby(cx,cz,radius),bridge=buildBridgeGeometry(pieces,e);
  return {n,pieces,bridge,ground:mergeSurfaceTriangles(pieces),land:terrainPatch(e,cx,cz,radius,10)};
 }
 function sample(pieces,way,x,z){
@@ -70,6 +73,10 @@ test('actual Rapier cross Fifth Street both ways and both Connector carriageways
 test('actual Rapier crossing above and below North Avenue bridge',async()=>{
  await initRigidPhysics();const d=district(-270,-2467);
  assert.ok(d.n.profiles.crossings.filter(c=>c.upper==='38976991').length>=4);
+ const s=d.n.profiles.spans.get('38976991')[0];assert.ok(s.width>28,s.width);assert.equal(s.widthSource,'mapped adjacent bridge path envelope');
+ for(const v of bridgePaths){
+  for(const f of [0,.25,.5,.75,1]){const x=v.points[0][0]+(v.points[1][0]-v.points[0][0])*f,z=v.points[0][1]+(v.points[1][1]-v.points[0][1])*f,h=bridgeSurfaceHeight(d.pieces,x,z,v.tags);assert.ok(h!=null,JSON.stringify({x,z,h,ground:e(x,z)}));if(f===.5)assert.ok(h>e(x,z)+3);}
+ }
  assert.ok(d.n.profiles.crossings.filter(c=>c.upper==='38976991').every(c=>c.estimatedClearance>=5.17));
  for(const q of [
   {name:'North Avenue east',way:'38976989',x:-311,z:-2467,steps:410,cross:crossX(-307,-231)},
