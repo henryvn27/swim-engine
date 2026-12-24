@@ -8,7 +8,7 @@ import {createAtlantaLandmark,ATLANTA_LANDMARKS} from './atlanta-landmarks.js';
 import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {ribbon} from './atlanta-world-geometry.js';
 export function createAtlantaSceneBuilder(elev,mat){
-function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return new THREE.Mesh(g,mat(color))}
+function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx-r+i*spacing,z=cz-r+j*spacing;vs.push(x,(elev(x,z)??0)-.75,z);if(i&&j){const a=j*n+i;idx.push(a-n-1,a-1,a-n,a-n,a-1,a)}}

@@ -1,0 +1,47 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {AtlantaTileStore,visualBuildings} from './atlanta-tile-store.js';
+import {createAtlantaPilot} from './atlanta-world-runtime.js';
+import {createAtlantaSceneBuilder} from './atlanta-world-renderer.js';
+import {addScenery} from './atlanta-scenery.js';
+import {asphaltTextures,groundTexture} from './world-textures.js';
+import {makeSky} from './sky.js';
+import modelUrl from './assets/packed-model3-surface-lamps-reviewed.glb?url';
+const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
+const [data,scenery]=await Promise.all([store.around(609.2,-217.47,1050),sceneryStore.around(609.2,-217.47,1050)]);
+const styles=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
+const runtime=await createAtlantaPilot({roads:data.roads,buildings:visualBuildings(data.buildings),terrain,way:'316454382',radius:720,carId:'tesla'});
+const scene=new THREE.Scene();scene.background=new THREE.Color('#a4bed1');scene.fog=new THREE.FogExp2('#a4bed1',.0017);const sky=makeSky();scene.add(sky);
+scene.add(new THREE.HemisphereLight('#edf4ff','#7a8271',2.2));const sun=new THREE.DirectionalLight('#fff3dc',2.2);sun.position.set(-3500,5500,-1400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.32,1800);
+const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=groundTexture('grass');grass.repeat.set(1,1);
+const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
+ else if(c==='#879877'){material=new THREE.MeshStandardMaterial({map:grass,color:'#c9d4c0',roughness:1,side:THREE.DoubleSide});}else material=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
+const group=new THREE.Group();scene.add(group);
+const landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(runtime.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(runtime.land.indices,1));const uv=new Float32Array(runtime.land.vertices.length/3*2);for(let i=0;i<runtime.land.vertices.length;i+=3){uv[i/3*2]=runtime.land.vertices[i]/5;uv[i/3*2+1]=runtime.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(landGeo,mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
+const {surfaceAndPaint,buildings,signals}=createAtlantaSceneBuilder(runtime.terrainAt,mat);
+surfaceAndPaint(data,group,runtime.start.x,runtime.start.z,runtime.pieces);buildings(data,group,runtime.start.x,runtime.start.z);signals(data,group,runtime.start.x,runtime.start.z);addScenery(scenery,group,runtime.terrainAt,mat,runtime.start.x,runtime.start.z);
+const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
+let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(1.84/size.x,1.43/size.y,4.45/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
+const down=new Set();addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>down.clear());
+let previous=performance.now(),acc=0;
+function updateHero(){
+ const p=runtime.pose();hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
+ const desired=new THREE.Vector3(p.x+backX*9,p.y+4.2,p.z+backZ*9);camera.position.lerp(desired,.16);camera.lookAt(p.x-backX*13,p.y+1.15,p.z-backZ*13);sky.position.copy(camera.position);sun.target.position.set(p.x,p.y,p.z);sun.position.set(p.x-22,p.y+40,p.z-15);document.querySelector('#speed').textContent=String(Math.round(p.speed*2.23694));
+ return p;
+}
+const start=runtime.pose();camera.position.set(start.x+Math.sin(start.yaw)*9,start.y+4,start.z+Math.cos(start.yaw)*9);
+const key=(...v)=>v.some(k=>down.has(k));
+function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;acc+=dt;
+ while(acc>=1/60){const p=runtime.pose(),atEdge=Math.hypot(p.x-runtime.start.x,p.z-runtime.start.z)>640;
+  const throttle=!atEdge&&key('w','ArrowUp')?1:0,brake=atEdge||key('s','ArrowDown')?1:0,steer=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0);
+  runtime.step({throttle,brake,steer,preventReverse:atEdge},1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent='End of local pilot area · press R to reset';
+ }
+ updateHero();renderer.render(scene,camera);requestAnimationFrame(frame);
+}
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
+document.querySelector('#status').textContent='I-75 / I-85 Downtown Connector · manual driving';
+window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,datasets:[store.manifest.version,sceneryStore.manifest.version]};
+requestAnimationFrame(frame);

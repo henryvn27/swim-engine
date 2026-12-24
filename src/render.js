@@ -16,7 +16,8 @@ import {attachFixedTunnelLight,tunnelAmbient} from './tunnel-lighting.js';
 import {addRetainingWall,addConnectorOverpass,addTunnelInterior,addTunnelPortal,addSkylineLandmark,skylineLotReserved} from './connector-art.js';
 import {rampWidth,connectorSection,tunnelBlend,tunnelHeadlights,TUNNEL,MERGE} from './connector.js';
 import {arrivalBlend} from './camera-shots.js';
-import {pavementMaps,pavementShade} from './pavement.js';
+import {pavementShade} from './pavement.js';
+import {asphaltTextures,groundTexture} from './world-textures.js';
 import {makeWorkshop,showWorkshopWalls} from './garage-stage.js';
 import {makeSky} from './sky.js';
 import {makeWetReflection} from './wet-reflection.js';
@@ -207,21 +208,6 @@ function buildingWalls(w,h,d,style,offset=0,profile=0){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;
 }
 function buildingRoof(w,d,profile){const points=FOOTPRINTS[profile%FOOTPRINTS.length].map(([x,z])=>new T.Vector2(x*w,-z*d));const q=new T.ShapeGeometry(new T.Shape(points));q.rotateX(-Math.PI/2);return q;}
-function asphaltTextures(anisotropy){
- const size=256;
- return Object.fromEntries(Object.entries(pavementMaps(size)).map(([name,data])=>{
-  const t=new T.DataTexture(data,size,size);t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
-  t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=Math.min(8,anisotropy);
-  if(name==='color')t.colorSpace=T.SRGBColorSpace;
-  t.needsUpdate=true;return[name,t];
- }));
-}
-function groundTexture(kind){
- const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),r=rng(kind==='grass'?28281:39289),im=g.createImageData(256,256);
- const base=kind==='snow'?[209,214,218]:kind==='grass'?[69,75,49]:[120,115,105];
- for(let y=0;y<256;y++)for(let x=0;x<256;x++){let idx=(y*256+x)*4,wide=5*Math.sin(x*.052)+6*Math.cos(y*.061)+5*Math.sin((x+y)*.082),grain=(r()-.5)*(kind==='grass'?29:46),dry=kind==='grass'&&r()<.033?18:0;for(let k=0;k<3;k++)im.data[idx+k]=Math.max(0,Math.min(255,base[k]+wide+grain+dry));im.data[idx+3]=255}
- g.putImageData(im,0,0);const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(kind==='grass'?5:3,1);return tx;
-}
 function snowEdgeTexture(){
  const c=document.createElement('canvas');c.width=64;c.height=128;
  const g=c.getContext('2d'),im=g.createImageData(64,128),rand=rng(772);
