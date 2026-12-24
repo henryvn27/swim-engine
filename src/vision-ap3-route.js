@@ -43,6 +43,12 @@ export function manualDistrictState(graph,fix,now){
  const local=!!segment?.manualOnly&&Number.isFinite(now)&&Number.isFinite(fix.time)&&fix.time<=now&&now-fix.time<=1&&Number.isFinite(fix.confidence)&&fix.confidence>=.6&&fix.confidence<=1&&Number.isFinite(fix.progressM)&&fix.progressM>=0&&fix.progressM<=segment.lengthM;
  return {local,parkingAvailable:local&&segment.id==='mall'};
 }
+// Coarse route guidance only: announce that the current controlled-access
+// segment ends before manual surface-road driving. Never actuate from this.
+export function navigationManualHandoff(graph,navigation,destination){
+ const m=navigation?.maneuver,next=graph?.segment(m?.to);
+ return !!graph?.segment(destination)?.manualOnly&&!!next&&!next.controlledAccess&&Number.isFinite(m.distanceM)&&m.distanceM>=0&&m.distanceM<=150;
+}
 export function observeNavigation(graph,reading,planned,destination,now){
  const unavailable=()=>({status:'unavailable'});
  const seg=graph?.segment(reading?.segmentId);

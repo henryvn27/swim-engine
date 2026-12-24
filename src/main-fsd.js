@@ -145,13 +145,13 @@ if(visionMode){
   $('#vision-lane-left').onclick=()=>requestLaneChange('left');$('#vision-lane-right').onclick=()=>requestLaneChange('right');
  }
  if(ap3){
-  const {createRouteGraph,manualDistrictState}=await import('./vision-ap3-route.js');
+  const {createRouteGraph,manualDistrictState,navigationManualHandoff}=await import('./vision-ap3-route.js');
   const {navMapSegments}=await import('./vision-ap3-road.js');
   const {createNavigationGnss}=await import('./vision-ap3-gnss.js');
   const {createNavigationSession}=await import('./vision-ap3-session.js');
   const {createNavigationMap}=await import('./vision-ap3-map.js');
   const graph=createRouteGraph(navMapSegments());
-  visionNav={graph,manualDistrictState,localManual:false,mallAvailable:false,session:createNavigationSession(graph),gnss:createNavigationGnss({seed:initialSeed}),adjacent:{},adjacentTime:-Infinity,startId:null,fix:null};
+  visionNav={graph,manualDistrictState,navigationManualHandoff,localManual:false,mallAvailable:false,session:createNavigationSession(graph),gnss:createNavigationGnss({seed:initialSeed}),adjacent:{},adjacentTime:-Infinity,startId:null,fix:null};
   document.body.dataset.visionNavigation='true';
   document.body.dataset.compactDriveSettings='closed';
   document.body.dataset.compactSensors='closed';const compactSensors=$('#vision-compact-sensors');compactSensors.hidden=false;compactSensors.onclick=()=>{const open=document.body.dataset.compactSensors!=='open';document.body.dataset.compactSensors=open?'open':'closed';compactSensors.setAttribute('aria-expanded',String(open));compactSensors.textContent=open?'Hide sensors':'Sensors';};
@@ -332,12 +332,12 @@ function applyNavigationResult(result){
  const ready=!!vision.active&&!!cruise.active;$('#vision-mall-park').hidden=!visionNav.mallAvailable;
  document.body.dataset.visionLocal=String(visionNav.localManual);
  visionNav.map?.update({fix:visionNav.fix,route:n.route,destination:result.destination,assistActive:ready,navigationEnabled:result.enabled});
- const valid=['available','rerouted'].includes(n.status);
+ const valid=['available','rerouted'].includes(n.status),handoff=valid&&visionNav.navigationManualHandoff(visionNav.graph,n,result.destination);
  button.disabled=!(result.enabled||valid&&ready);button.setAttribute('aria-pressed',String(result.enabled));button.textContent=result.enabled?'Navigating':'Start navigation';
  const put=(selector,value)=>{const el=$(selector);if(el.textContent!==value)el.textContent=value;};
- put('#vision-nav-maneuver',n.arrived?'Route complete':n.manual?'Drive local streets manually':n.status==='off-highway'?'Navigation ended':!valid?'Map position unavailable':m?.kind==='interchange'?'Take the east interchange':m?.kind==='exit'?(m.to==='west-ramp'?'Take downtown west exit':'Take downtown exit'):'Continue on highway');
+ put('#vision-nav-maneuver',n.arrived?'Route complete':n.manual?'Drive local streets manually':handoff?'Take over at exit':n.status==='off-highway'?'Navigation ended':!valid?'Map position unavailable':m?.kind==='interchange'?'Take the east interchange':m?.kind==='exit'?(m.to==='west-ramp'?'Take downtown west exit':'Take downtown exit'):'Continue on highway');
  put('#vision-nav-distance',m?m.distanceM+' m':valid?n.remainingM+' m':'');
- put('#vision-nav-status',n.arrived?'Destination reached · monitor Autosteer':n.manual?'Follow the map · Autopilot off':n.status==='off-highway'?'Navigation ended · monitor Autosteer':!valid?'Waiting for a valid route':!ready?'Start Autopilot to navigate':!result.enabled?'Select Start navigation to follow your route':suggestion?!suggestion.ready?'Waiting for target lane visibility':'Confirm '+suggestion.direction+' lane change':n.status==='rerouted'?'Route recalculated':visionLaneChange?.pilot.active?'Changing lanes':visionLaneChange?.queue.direction?'Waiting for a sensor-confirmed gap':'Following route');
+ put('#vision-nav-status',n.arrived?(visionNav.mallAvailable?'Destination reached · parking available':n.manual?'Destination reached · drive manually':'Destination reached · monitor Autosteer'):n.manual?'Follow the map · Autopilot off':handoff?'Local streets ahead · prepare to drive':n.status==='off-highway'?'Navigation ended · monitor Autosteer':!valid?'Waiting for a valid route':!ready?'Start Autopilot to navigate':!result.enabled?'Select Start navigation to follow your route':suggestion?!suggestion.ready?'Waiting for target lane visibility':'Confirm '+suggestion.direction+' lane change':n.status==='rerouted'?'Route recalculated':visionLaneChange?.pilot.active?'Changing lanes':visionLaneChange?.queue.direction?'Waiting for a sensor-confirmed gap':'Following route');
  $('#vision-nav-suggestion').hidden=!suggestion;$('#vision-nav-accept').dataset.suggestion=suggestion?.id||'';$('#vision-nav-accept').disabled=!!suggestion&&!suggestion.ready;if(suggestion)$('#vision-nav-accept').textContent=suggestion.ready?'Change '+suggestion.direction:'Waiting for lane';
  if(suggestion)put('#vision-nav-reason',(suggestion.direction==='right'?'Right':'Left')+' lane change · '+(suggestion.reason==='route'?'follow route':'pass slower traffic'));
 }

@@ -103,3 +103,12 @@ test('commercial district adds two additional continuous cross-street links and 
  for(const b of DISTRICT_BUILDINGS)assert(!paved((b.left+b.right)/2,(b.south+b.north)/2));
  assert.equal(districtBoundarySegments(1800,2024).filter(b=>b.name.startsWith('district-block-')).length,24);
 });
+
+test('manual mall handoff is announced before the freeway ends, not during unrelated highway driving',async()=>{
+ const {navigationManualHandoff}=await import('../src/vision-ap3-route.js');
+ const graph=createRouteGraph(navMapSegments());
+ assert(navigationManualHandoff(graph,{maneuver:{to:'downtown',distanceM:100}},'mall'));
+ assert(!navigationManualHandoff(graph,{maneuver:{to:'downtown',distanceM:200}},'mall'));
+ assert(!navigationManualHandoff(graph,{maneuver:{to:'downtown',distanceM:100}},'downtown'));
+ assert(!navigationManualHandoff(graph,{maneuver:{to:'east-freeway',distanceM:50}},'mall'));
+});
