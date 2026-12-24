@@ -7,6 +7,7 @@ import {varsityFrontage,varsityParkingGrade,isVarsityParkingLot} from './atlanta
 import {buildingWallMesh} from './atlanta-building-colliders.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {visualBuildings} from './atlanta-tile-store.js';
+import {buildAtlantaPavements,sampleDistrictGround} from './atlanta-pavement.js';
 export function districtTerrain(elevation,cx,cz,radius,spacing=10){
  const n=Math.ceil(radius*2/spacing)+1,verts=[],idx=[];
  for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){const x=cx-radius+ix*spacing,z=cz-radius+iz*spacing,h=elevation(x,z);verts.push(x,(h??-20)-.85,z);if(ix&&iz){let i=iz*n+ix;idx.push(i-n-1,i-1,i-n,i-n,i-1,i)}}
@@ -20,13 +21,14 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  if(terrainAt(cx,cz)==null)throw Error('District outside available terrain');
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
  const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls}).nearby(cx,cz,radius);
- const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt);
+const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=mergeSurfaceTriangles(pieces),land=districtTerrain(terrainAt,cx,cz,radius,10),lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
+ const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const buildingWalls=buildingWallMesh(buildings,terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;
- const ground=[roadGround,land,lots,frontage,bridges.groundMesh].filter(m=>m?.indices.length),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
- return {cx,cz,radius,ground,obstacles,roadGround,land,lots,frontage,pieces,bridges,profiles,terrainAt,rawTerrainAt};
+const ground=[roadGround,land,lots,frontage,sidewalks.physical,bridges.groundMesh].filter(m=>m?.indices.length),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
+ return {cx,cz,radius,ground,obstacles,roadGround,land,lots,frontage,sidewalks,pieces,bridges,profiles,terrainAt,rawTerrainAt};
 }
 export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,terrain,cx,cz,radius=720}){
  const [data,scenery,canopy]=await Promise.all([worldStore.around(cx,cz,radius+350),sceneryStore.around(cx,cz,radius+200),canopyStore?.around(cx,cz,radius).catch(()=>[])??[]]);
