@@ -44,5 +44,39 @@ export function detectParkingMarkings(frame,config,side){
  // Neighbor bins are the same observed stripe. Keep the strongest support.
  lines.sort((a,b)=>b.count*b.span-a.count*a.span||a.z-b.z);
  const merged=[];for(const line of lines){if(!merged.some(v=>Math.abs(v.z-line.z)<.34))merged.push(line);}
- return{id,time,width,height,lines:merged.slice(0,6)};
+ const accepted=merged.slice(0,6);
+ return{id,time,width,height,lines:accepted,displayLines:accepted.map(line=>parkingPaintSupport(frame,line)).filter(segments=>segments.length)};
+}
+
+// Visualization-only line support. A projected bright region is a candidate,
+// not necessarily paint (white bodywork can also project onto the road).
+// Show only contiguous, thin bright RGB runs with darker pixels on both sides.
+// Do not change the parking controller's independent temporal observations.
+export function parkingPaintSupport(frame,line){
+ const {rgba,width,height}=frame||{},[a,b]=line?.points||[];
+ if(!rgba||!a||!b||rgba.length!==width*height*4)return [];
+ const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+ if(length<7)return [];
+ const nx=-dy/length,ny=dx/length,n=Math.ceil(length),segments=[];
+ const sample=(x,y)=>{x=Math.round(x);y=Math.round(y);if(x<0||x>=width||y<0||y>=height)return null;const i=(y*width+x)*4,r=rgba[i],g=rgba[i+1],b=rgba[i+2];return {lum:.2126*r+.7152*g+.0722*b,white:Math.min(r,g,b)>=145&&Math.max(r,g,b)-Math.min(r,g,b)<=45,chroma:Math.max(r,g,b)-Math.min(r,g,b)};};
+ let run=[];
+ const flush=()=>{if(run.length>=8){const start=run[0],end=run.at(-1);if(Math.hypot(end.x-start.x,end.y-start.y)>=6)segments.push([start,end]);}run=[];};
+ for(let i=0;i<=n;i++){
+  const x=a.x+dx*i/n,y=a.y+dy*i/n;let best=null;
+  for(let shift=-2;shift<=2;shift++){
+   const px=x+nx*shift,py=y+ny*shift,center=sample(px,py);
+   if(!center?.white)continue;
+   const left=sample(px-nx*4,py-ny*4),right=sample(px+nx*4,py+ny*4);
+   if(!left||!right)continue;
+   const farLeft=sample(px-nx*7,py-ny*7),farRight=sample(px+nx*7,py+ny*7);
+   // Require asphalt-like, mutually consistent background on both sides.
+   // An exposed body-panel edge commonly has bright paint on one side.
+   const ground=p=>p&&p.lum>=20&&p.lum<=160&&p.chroma<=35;
+   if(!ground(left)||!ground(right)||!ground(farLeft)||!ground(farRight)||Math.abs(left.lum-right.lum)>45||Math.abs(farLeft.lum-farRight.lum)>45)continue;
+   const contrast=center.lum-Math.max(left.lum,right.lum);
+   if(contrast>=26&&(!best||contrast>best.contrast))best={x:px,y:py,contrast};
+  }
+  if(best)run.push(best);else flush();
+ }
+ flush();return segments;
 }

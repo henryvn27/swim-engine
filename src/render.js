@@ -651,6 +651,30 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    this.renderGarage(angle());return true;
   }catch{return false;}
  }
+ // Visual-only, measured parking plan. Project the sensor-local
+ // confirmed space relative to the displayed car pose; never feed display
+ // coordinates back to parking perception or control.
+ showParkingPlan(report,yaw=0){
+  const svg=document.querySelector('#vision-parking-plan-overlay');if(!svg)return;
+  const plan=report?.plan,pose=report?.pose,active=['positioning','stopping','reverse turn','counterturn','perp align','settling','complete'].includes(report?.state);
+  if(!active||!plan?.camera||!pose||this.sensorLab?.primaryView||this.sensorLab?.externalPrimaryTile){svg.setAttribute('hidden','');return;}
+  const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);
+  if(!layout||![plan.centerX,plan.camera.left,plan.camera.right,pose.x,pose.z,pose.heading,yaw].every(Number.isFinite)){svg.setAttribute('hidden','');return;}
+  const theta=yaw-pose.heading,cos=Math.cos(theta),sin=Math.sin(theta),position=this.player.position;
+  this.parkingPlanPoint??=new T.Vector3();this.camera.updateMatrixWorld();
+  const project=(x,z)=>{const dx=x-pose.x,dz=z-pose.z,v=this.parkingPlanPoint.set(position.x+dx*cos+dz*sin,.045,position.z+dx*sin-dz*cos).project(this.camera);return v.z>-1&&v.z<1?[(v.x+1)*layout.width/2,(1-v.y)*layout.viewportHeight/2]:null;};
+  // The two z-coordinates are camera-supported paint observations. Short
+  // strokes around the measured lateral centre are indicators, not depth
+  // measurements. P is placed on the fused estimated bay centre.
+  const x=plan.centerX,z=(plan.camera.left+plan.camera.right)/2,points=[project(x-1,plan.camera.left),project(x+1,plan.camera.left),project(x-1,plan.camera.right),project(x+1,plan.camera.right),project(x,z)];
+  if(points.some(p=>!p)){svg.setAttribute('hidden','');return;}const [a,b,c,d,center]=points;
+  svg.setAttribute('viewBox','0 0 '+layout.width+' '+layout.height);
+  svg.style.clipPath='inset(0 0 '+Math.max(0,layout.height-Math.min(layout.viewportHeight,layout.strip.top-layout.full.top))+'px 0)';
+  const path='M'+a.join(' ')+'L'+b.join(' ')+' M'+c.join(' ')+'L'+d.join(' ');
+  svg.querySelector('path.parking-space-outline').setAttribute('d',path);svg.querySelector('path.parking-space-highlight').setAttribute('d',path);
+  svg.querySelector('.parking-space-marker').setAttribute('transform','translate('+center.join(' ')+')');
+  svg.removeAttribute('hidden');
+ }
  get readyTrafficCount(){return this.bootTrafficDone.size;}
  get readyVehicleCount(){return Number(!!this.player.userData.heroReady)+this.readyTrafficCount;}
  get assetsReady(){return this.readyVehicleCount===this.expectedFleetCount+1;}
