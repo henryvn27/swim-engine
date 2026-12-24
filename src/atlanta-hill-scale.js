@@ -10,6 +10,8 @@ export const HILL_APPROACH_POINTS=Object.freeze({
  '42830543':[-13.1,0], // Savant west Cherry Street entrance
  '42830610':[10.5,1.8], // Swann courtyard portico
  '42830641':[-15.7,0], // Chapin west entrance
+ '42706711':[-10.45,0], // Student Success west arched entrance
+ '177021936':[6,-16.2], // William Henry Emerson north approach
  // Tech Tower has separate street-grade stair treatment pending, since its
  // existing door geometry is high and multiple entrances face different slopes.
 });

@@ -14,7 +14,7 @@ ROOT=Path(__file__).resolve().parents[2]
 DATASET='GA_Statewide_B2_2018'
 BUCKET='https://s3-us-west-2.amazonaws.com/usgs-lidar-public'
 IDS=['42706709','42706705','42706710','42706702','42706703','42830543','42830610','42830641','42706690']
-APPROACH={'42706709':[-2.65,20.3],'42706705':[17.4,7.57],'42706710':[0,16.0],'42706702':[0,15.7],'42706703':[0,18.2],'42830543':[-13.1,0],'42830610':[10.5,1.8],'42830641':[-15.7,0],'42706690':[17.9,16.3]}
+APPROACH={'42706709':[-2.65,20.3],'42706705':[17.4,7.57],'42706710':[0,16.0],'42706702':[0,15.7],'42706703':[0,18.2],'42830543':[-13.1,0],'42830610':[10.5,1.8],'42830641':[-15.7,0],'42706690':[17.9,16.3],'42706711':[-10.45,0],'177021936':[6,-16.2],'269885907':[0,0],'269885911':[0,0]}
 class BoundedFetch:
     def __init__(self,cap):self.cap=cap;self.used=0
     def get(self,url):
@@ -72,6 +72,37 @@ def export_ground(a,bbox,origin,source,path):
     grid={'schema':1,'name':'hill-lidar-ground','source':source,'sourceMetadata':'https://www.fisheries.noaa.gov/inport/item/67264/full-list','acquisition':'Winter 2018/Spring 2019 statewide USGS 3DEP','sourceHorizontal':'EPSG:3857 (EPT), reprojected to EPSG:26916','verticalDatum':'NAVD88 (GEOID12B), EPSG:5703, absolute orthometric metres','originProjectedMetres':origin,'worldAxes':'x=east,z=south','classification':2,'sourcePointCount':len(ground),'supportRadiusMetres':2,'minPoints':4,'x0':float(x0),'z0':float(z0),'spacing':step,'width':w,'height':h,'nodata':-9999,'elevations':elevations,'sampleCounts':counts,'p10p90SpreadMetres':spreads,'coverage':sum(v!=-9999 for r in elevations for v in r)/(w*h)}
     path.write_text(json.dumps(grid,separators=(',',':'))+'\n')
 
+def summarize(a,buildings,ids):
+    results={}
+    for id in ids:
+        b=buildings[id];inside,edge=poly_distance(a[:,:2],b['ring']);isRoof=(a[:,3]==6)&inside
+        item={'name':b['tags'].get('name',id),'roofCore':{},'approachGround':{},'interiorClassCounts':{str(k):int(((a[:,3]==k)&inside&(edge>.3)).sum()) for k in [1,2,6]}}
+        for inset in [.4,1,2,3,4]:
+            q=a[isRoof&(edge>inset)]
+            item['roofCore'][str(inset)]={'count':len(q),'p50p90p95p99p995p999max':quantile(q[:,2],[50,90,95,99,99.5,99.9,100])}
+        ground=a[(a[:,3]==2)&(~inside)&(edge<3)]
+        item['nearGround']={'count':len(ground),'minP10P50P90Max':quantile(ground[:,2],[0,10,50,90,100])}
+        if id in APPROACH:
+            fx,fz,ang=frame(b['ring']);x,z=APPROACH[id];cx=fx+math.cos(ang)*x-math.sin(ang)*z;cz=fz+math.sin(ang)*x+math.cos(ang)*z
+            item['approachPointXZ']=[round(cx,3),round(cz,3)]
+            for rr in [1.8,3,5,8]:
+                q=a[(a[:,3]==2)&(np.hypot(a[:,0]-cx,a[:,1]-cz)<rr)]
+                item['approachGround'][str(rr)]={'count':len(q),'p10P50P90':quantile(q[:,2],[10,50,90])}
+        # Specialized front-central Carnegie roof, original Holland east/west, Tech Tower top:
+        fx,fz,ang=frame(b['ring']);q=a[isRoof&(edge>1)];c,s=math.cos(ang),math.sin(ang)
+        x=c*(q[:,0]-fx)+s*(q[:,1]-fz);z=-s*(q[:,0]-fx)+c*(q[:,1]-fz)
+        sub={'42706710':{'frontCenter':(np.abs(x)<4)&(z>9)},'42706690':{'westExtension':x<6.8,'eastHistoric':x>8},'42706709':{'tower':(np.abs(x+2.65)<4.2)&(np.abs(z-15.68)<4.45),'westWing':x<-9,'eastWing':x>7,'northWing':z<-8},'42830641':{'westMain':x<-5,'eastWing':x>0},'42830543':{'centerRoof':(np.abs(x)<5)&(np.abs(z)<5)}}.get(id,{})
+        item['roofSubregions']={k:{'count':int(mask.sum()),'p50p90p95p99max':quantile(q[mask,2],[50,90,95,99,100])} for k,mask in sub.items()}
+        results[id]=item
+    # Separate public Holland stack: high, isolated class-6 cluster outside
+    # the L-shaped building footprint. Confirm measured top and near ground.
+    if '42706690' in results:
+        q=a[(a[:,3]==6)&(a[:,2]>335)&(np.hypot(a[:,0]+690.35,a[:,1]+2667.2)<8)]
+        if len(q)>10:
+            top=q[q[:,2]>=np.percentile(q[:,2],50)];cx,cz=np.median(top[:,:2],axis=0);g=a[(a[:,3]==2)&(np.hypot(a[:,0]-cx,a[:,1]-cz)<5)]
+            results['hollandPublicStack']={'count':len(q),'topCenterXZ':[round(cx,3),round(cz,3)],'topP50P90P95Max':quantile(top[:,2],[50,90,95,100]),'topBoundsXZ':np.stack([top[:,:2].min(axis=0),top[:,:2].max(axis=0)]).round(3).tolist(),'groundWithin5m':{'count':len(g),'p10P50P90':quantile(g[:,2],[10,50,90])}}
+    return results
+
 def main():
     ap=argparse.ArgumentParser(__doc__)
     ap.add_argument('--dataset',default=DATASET)
@@ -113,34 +144,7 @@ def main():
     a=np.concatenate(arrays)
     if args.ground_output:export_ground(a,args.bbox,[ex,ny],base+'/ept.json',args.ground_output)
     buildings={b['id']:b for b in json.loads(args.buildings.read_text())}
-    results={}
-    for id in args.ids:
-        b=buildings[id];inside,edge=poly_distance(a[:,:2],b['ring']);isRoof=(a[:,3]==6)&inside
-        item={'name':b['tags'].get('name',id),'roofCore':{},'approachGround':{}}
-        for inset in [.4,1,2,3,4]:
-            q=a[isRoof&(edge>inset)]
-            item['roofCore'][str(inset)]={'count':len(q),'p50p90p95p99p995p999max':quantile(q[:,2],[50,90,95,99,99.5,99.9,100])}
-        ground=a[(a[:,3]==2)&(~inside)&(edge<3)]
-        item['nearGround']={'count':len(ground),'minP10P50P90Max':quantile(ground[:,2],[0,10,50,90,100])}
-        if id in APPROACH:
-            fx,fz,ang=frame(b['ring']);x,z=APPROACH[id];cx=fx+math.cos(ang)*x-math.sin(ang)*z;cz=fz+math.sin(ang)*x+math.cos(ang)*z
-            item['approachPointXZ']=[round(cx,3),round(cz,3)]
-            for rr in [1.8,3,5,8]:
-                q=a[(a[:,3]==2)&(np.hypot(a[:,0]-cx,a[:,1]-cz)<rr)]
-                item['approachGround'][str(rr)]={'count':len(q),'p10P50P90':quantile(q[:,2],[10,50,90])}
-        # Specialized front-central Carnegie roof, original Holland east/west, Tech Tower top:
-        fx,fz,ang=frame(b['ring']);q=a[isRoof&(edge>1)];c,s=math.cos(ang),math.sin(ang)
-        x=c*(q[:,0]-fx)+s*(q[:,1]-fz);z=-s*(q[:,0]-fx)+c*(q[:,1]-fz)
-        sub={'42706710':{'frontCenter':(np.abs(x)<4)&(z>9)},'42706690':{'westExtension':x<6.8,'eastHistoric':x>8},'42706709':{'tower':(np.abs(x+2.65)<4.2)&(np.abs(z-15.68)<4.45),'westWing':x<-9,'eastWing':x>7,'northWing':z<-8},'42830641':{'westMain':x<-5,'eastWing':x>0},'42830543':{'centerRoof':(np.abs(x)<5)&(np.abs(z)<5)}}.get(id,{})
-        item['roofSubregions']={k:{'count':int(mask.sum()),'p50p90p95p99max':quantile(q[mask,2],[50,90,95,99,100])} for k,mask in sub.items()}
-        results[id]=item
-    # Separate public Holland stack: high, isolated class-6 cluster outside
-    # the L-shaped building footprint. Confirm measured top and near ground.
-    if '42706690' in results:
-        q=a[(a[:,3]==6)&(a[:,2]>335)&(np.hypot(a[:,0]+690.35,a[:,1]+2667.2)<8)]
-        if len(q)>10:
-            top=q[q[:,2]>=np.percentile(q[:,2],50)];cx,cz=np.median(top[:,:2],axis=0);g=a[(a[:,3]==2)&(np.hypot(a[:,0]-cx,a[:,1]-cz)<5)]
-            results['hollandPublicStack']={'count':len(q),'topCenterXZ':[round(cx,3),round(cz,3)],'topP50P90P95Max':quantile(top[:,2],[50,90,95,100]),'topBoundsXZ':np.stack([top[:,:2].min(axis=0),top[:,:2].max(axis=0)]).round(3).tolist(),'groundWithin5m':{'count':len(g),'p10P50P90':quantile(g[:,2],[10,50,90])}}
+    results=summarize(a,buildings,args.ids)
     args.output.write_text(json.dumps({'dataset':args.dataset,'source':base+'/ept.json','area':args.bbox,'pointCount':len(a),'classCounts':{str(int(k)):int(v) for k,v in zip(*np.unique(a[:,3],return_counts=True))},'downloadedBytes':fetch.used,'selectedNodes':len(select),'originProjectedMetres':[ex,ny],'results':results},indent=2)+'\n')
     print(f'{len(a):,} crop points, {fetch.used:,} downloaded bytes, {len(select)} local nodes')
 

@@ -77,7 +77,7 @@ test('Historic Hill audit accounts for every mapped building in the first block'
  const x=pts.reduce((s,p)=>s+p[0],0)/pts.length,z=pts.reduce((s,p)=>s+p[1],0)/pts.length;return Math.hypot(x+684,z+2591)<170;}).map(b=>b.id);
  assert.equal(ids.length,21);for(const id of ids)assert(ledger.includes('| '+id+' |'),'queued or modeled '+id);
  for(const id of ['42706705','42706710','42706702','42706703'])assert(ATLANTA_LANDMARKS[id]);
- assert.equal(ATLANTA_LANDMARKS['269885907'],undefined,'unnamed structure must not be falsely identified');
+ assert(ATLANTA_LANDMARKS['269885907'].name.includes('identity uncertain'),'unnamed structure must not be falsely identified');assert(ATLANTA_LANDMARKS['269885907'].height<.3,'no invented raised building where lidar indicates ground');
 });
 
 test('historic public entrance and portico are exposed, not occluded by the footprint mass',()=>{
@@ -106,4 +106,16 @@ test('second Historic Hill cohort has individually visible public entrance and f
  for(const z of [-1.875,5.475])assert.equal(visible('42830610','x',1,z,5),0xd2c5ae,'Swann portico outer columns');
  assert.equal(visible('42830641','x',-1,.2,2.15),0x506364,'Chapin west entrance');
  assert.equal(visible('42706690','z',1,17.8,4.4),0x9ba59b,'Holland glass-block opening');
+});
+
+test('third cohort photographed west/north main entry and historic/modern facade surfaces are exposed',()=>{
+ const ray=(id,p,d)=>{
+  const m=createAtlantaLandmark(buildings.get(id),()=>0,{detail:'near'});
+  m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
+  return new THREE.Raycaster(new THREE.Vector3(...p),new THREE.Vector3(...d)).intersectObject(m,true)[0]?.object.material.color.getHex();
+ };
+ assert.equal(ray('42706711',[-100,2.2,.3],[1,0,0]),0x506364);
+ assert.equal(ray('42706711',[-100,5,1.2],[1,0,0]),0x506364);
+ assert.equal(ray('177021936',[6.3,5.8,-100],[0,0,1]),0x506364);
+ assert.equal(ray('177021936',[-8.3,5,-100],[0,0,1]),0x889095);
 });

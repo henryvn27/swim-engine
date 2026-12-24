@@ -12,6 +12,10 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
+ '42706711':{name:'Bill Moore Student Success Center',height:16.02,model:'studentSuccess',heightSource:'USGS lidar plateau 310.26m and max 313.22m; measured west entrance 297.21m'},
+ '177021936':{name:'William Henry Emerson Building',height:18.34,model:'emerson',heightSource:'USGS classified roof max 310.22m, measured north approach 291.88m'},
+ '269885907':{name:'Unverified mapped utility pad (identity uncertain)',height:.22,model:'unresolvedUtilityPad',heightSource:'2018-19 lidar zero class6; ground returns ~297.7m; 2024 aerial dark surface, not verified raised building'},
+ '269885911':{name:'Public utility roof (identity uncertain)',height:9.99,model:'utilityCoolingExterior',heightSource:'USGS lidar roof core 296.5–297.5m, max299.52m; game center DEM289.53m'},
  '42830543':{name:'Savant Building',height:16.78,model:'savant',heightSource:'USGS lidar center roof 315.4m, robust equipment ~316.31m, entrance ground 299.53m; sparse higher outliers excluded'},
  '42830610':{name:'Swann Building',height:16.02,model:'swann',heightSource:'USGS lidar roof apex 315.49m, entrance ground 299.47m'},
  '42830641':{name:'Lloyd W. Chapin Building',height:13.21,model:'chapin',heightSource:'USGS lidar roof apex 312.36m, entrance 3m ground median 299.15m'},
@@ -858,7 +862,79 @@ function calibratedHeight(group,model){
  group.traverse(o=>{if(!o.isMesh)return;const positions=o.geometry.attributes.position;
  for(let i=0;i<positions.count;i++){const y=positions.getY(i);let j=1;while(j<anchors.length-1&&y>anchors[j][0])j++;let [a,b]=anchors[j-1],[c,d]=anchors[j];positions.setY(i,b+(y-a)*(d-b)/(c-a));}positions.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere();});
 }
-const models={savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Public Bill Moore Student Success Center, two exterior angles and measured
+// roof plateau. The official December 2026 closure notice documents renovation,
+// so details depict documented extant exterior, not future construction.
+function studentSuccess(m,f){
+ const r=f.ring,brick=0xa26952,stone=0xcac2b2,glass=0x465250,roof=0x8b8b82;
+ m.prism(r,0,13.0,brick);m.prism(r,13.0,.22,roof);
+ for(const y of [3.4,7.12,12.65])band(m,r,y,stone,y>12?.40:.36);
+ edges(r,(a,b,len,n)=>{if(len<2.6)return;
+ const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,rot=Math.atan2(n[0],n[1]),count=Math.max(1,Math.round(len/(m.near?4.0:5.65)));
+ for(let i=0;i<count;i++){const q=(i+.5)/count,x=a[0]+(b[0]-a[0])*q,z=a[1]+(b[1]-a[1])*q;
+  if(n[0]<-.8&&Math.abs(z)<4.4&&x<-9)continue;
+  for(let j=0;j<4;j++)hillWindow(m,x+n[0]*.07,z+n[1]*.07,.46+j*3.05,Math.min(2.2,len/count*.68),2.10,rot,false,0x817e72);
+  if(n[0]<-.8){m.box(x+n[0]*.08,.22,z+n[1]*.08,.32,12.33,.25,brick,rot);if(m.near)m.box(x+n[0]*.15,11.77,z+n[1]*.15,.65,.70,.28,stone,rot);}
+ }
+ });
+ // Pale masonry arched central main entrance on the west projection.
+ const x=-10.18,z=0;
+ m.box(x-.06,.15,z,.15,8.05,7.7,stone);hillWindow(m,x-.19,z,.22,3.74,6.28,-Math.PI/2,true,stone);
+ for(const zz of [-2.85,2.85])m.box(x-.22,.16,zz,.32,7.6,.80,stone);
+ if(m.near){for(let j=0;j<12;j++){let a=j*Math.PI/12,b=(j+1)*Math.PI/12;const point=t=>[x-.34,4.45+Math.sin(t)*1.88,z+Math.cos(t)*1.88];m.beam(point(a),point(b),.10,stone);}
+ for(let j=0;j<4;j++)m.box(x-.34,1.85+j*1.06,z,.06,.06,3.25,stone);for(let j=-3;j<=3;j++)m.box(x-.34,.5,z+j*.46,.06,3.1,.065,stone);
+ varsityLetters(m,'BILL MOORE STUDENT SUCCESS CENTER',{x:x-.21,y:7.4,z,h:.27,span:6.9,axis:'z',direction:1},0x66665e);
+ hillMortar(m,r,.22,12.45,0xb38b73,.22);}
+ // Current aerial + classified point clusters show two higher roof modules.
+ for(const [xx,zz,w,d,h] of [[6.4,-24.4,3.8,6.2,2.80],[7.25,.3,3.25,4.9,2.79]])m.box(xx,13.22,zz,w,h,d,0x9b9d96);
+}
+function emerson(m,f){
+ const r=f.ring,brick=0x955c4a,stone=0xbfb7a7,roof=0x767872,glass=0x4d6066;
+ m.prism(r,0,13.76,brick);band(m,r,.55,stone,.19);band(m,r,13.61,stone,.23);
+ // Original Academic Gothic historic roof pieces follow the actual
+ // L-shaped footprint; light modern northwestern addition is a separate volume.
+ hillHip(m,6.0,.35,10.35,30.75,13.78,4.35,roof);
+ hillHip(m,-4.7,-7.4,15.0,9.45,13.78,3.75,roof);
+ // North-facing projecting original gable at the photographed bay.
+ const z=-15.96;const a=[1.1,13.76,z],b=[11.0,13.76,z],c=[6.05,18.34,z];m.faces([a,b,c],brick);for(const [u,v] of [[a,c],[b,c]])m.beam(u,v,.18,stone);
+ hillMasonry(m,r,.7,13.5,{levels:4,step:3.25,front:(a,b,n)=>n[1]<-.85&&a[1]<-12&&b[1]<-12});
+ for(let j=0;j<4;j++)for(let xx of [3.65,6.0,8.35])hillWindow(m,xx,z-.03,.66+j*3.23,1.52,2.35,Math.PI,false,stone);
+ hillWindow(m,6.05,z-.04,14.13,1.45,1.75,Math.PI,true,stone);
+ // Lighter west addition, gray louver bands and blue-gray glass tower
+ // distinguished in both 2023 preservation exterior views.
+ const wx=-7.15,w=10.2,wz=-7.35,d=9.38,modern=0xc0b8aa;
+ m.box(wx,0,wz,w,17.82,d,modern);m.box(wx-.1,.25,wz-d/2-.07,w*.60,16.8,.13,glass);
+ for(let j=0;j<4;j++){const yy=.46+j*4.20;m.box(wx+.4,yy,wz-d/2-.16,w*.68,1.80,.12,0x889095);if(m.near)for(let k=0;k<15;k++)m.box(wx+.4,yy+k*.12,wz-d/2-.23,w*.66,.045,.06,0xc3c4bd);}
+ m.box(wx-w/2+.70,.19,wz-d/2-.12,1.31,17.40,.18,0xd0c8b8);
+ for(let j=0;j<4;j++)m.box(wx-w/2+2.0,.67+j*4.18,wz-d/2-.14,1.75,3.18,.12,glass);
+ if(m.near)hillMortar(m,r,.2,13.48,0xb28b74,.17);
+}
+function unresolvedUtilityPad(m,f){
+ // The 2018-19 lidar inside this current OSM polygon has 95 class-2
+ // ground returns, 57 unclassified ground-height returns, ZERO class-6.
+ // 2024 aerial shows a dark rectangular surface in shadow, not demonstrable
+ // raised roof. An honestly low unverified pad replaces the generic tall box.
+ m.prism(f.ring,0,.12,0x555956);band(m,f.ring,.13,0x777872,.13);
+ if(m.near){m.box(0,.14,0,f.w*.94,.025,.065,0x666a65);m.box(0,.14,0,.065,.025,f.d*.94,0x666a65);}
+}
+function utilityCoolingExterior(m,f){
+ // Actual 2024 public overhead shows three large circular exterior roof
+ // forms on this mapped ordinary utility volume. Original static silhouettes
+ // only: no inferred machinery functionality or interior/equipment internals.
+ const r=f.ring,wall=0x777a75,roof=0x555d5c,trim=0xa6aba6;
+ m.prism(r,0,6.86,wall);m.prism(r,6.86,.18,roof);band(m,r,7.02,trim,.14);
+ for(let j=0;j<3;j++){const x=(j-1)*9.0;
+ const disk=new THREE.CylinderGeometry(4.11,4.11,.16,m.near?32:16);disk.translate(x,7.11,0);m.add(disk,0x343a3b);
+ const ring=new THREE.TorusGeometry(3.99,.16,6,m.near?32:18);ring.rotateX(Math.PI/2);ring.translate(x,7.9,0);m.add(ring,trim);
+ for(let i=0;i<(m.near?8:4);i++){const a=i*2*Math.PI/(m.near?8:4),cx=x+Math.cos(a)*2.2,cz=Math.sin(a)*2.2;m.box(cx,7.42,cz,3.65,.13,.50,0xb4b6b0,-a);}
+ m.cylinder(x,7.40,0,.65,.72,.40,0xb9bcb5,m.near?14:8);
+ }
+ // Small roof edge raised envelopes from classified high cluster.
+ for(const x of [2.5,10.3])m.box(x,7.04,3.4,1.65,2.95,.92,0x8b918b);
+ if(m.near)for(let j=0;j<9;j++)m.box(-12+j*3.0,.65,f.d*.5+.06,2.45,1.15,.08,0x666e6b);
+}
+
+const models={studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
