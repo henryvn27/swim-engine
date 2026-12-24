@@ -21,7 +21,7 @@ export function visionSteeringRequest(lane,speed){
 // Steering-only closed-course lane assist. Camera RGB and timestamps are
 // the only perception input; the driver's pedals remain independent.
 export function createVisionAssist({maxAge=.52,detector,onCancel,reacquireConflict=false}={}){
- const gate=createLaneEvidenceGate({maxAge,detector,...(reacquireConflict?{retainPriorReasons:['Forward cameras disagree','Both lane boundaries not visible','Low confidence','Lane markings have low confidence'],retainPriorSeconds:.22}:{})});
+ const gate=createLaneEvidenceGate({maxAge,detector,...(reacquireConflict?{retainPriorReasons:['Forward cameras disagree','Both lane boundaries not visible','Low confidence','Lane markings have low confidence'],retainPriorSeconds:.22,intermittentSeconds:.18}:{})});
  let status='Manual',active=false,evidence=null,reacquireSince=null,handoff=false,diagnosticBundle=null;
  function engage(){
   if(evidence?.status!=='visible'||evidence.lane.partial||Math.abs(evidence.lane.crossTrackNormalized)>.50)return false;

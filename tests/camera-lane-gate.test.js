@@ -59,3 +59,17 @@ test('AP2 prior is retained briefly only as an observed search hint through disa
  gate.inspect({time:1.3,conflict:true},1.3);
  assert.equal(gate.inspect({time:1.6},1.6).status,'acquiring');assert.equal(priors.at(-1),null);
 });
+
+test('AP2 may reacquire from two fresh geometrically consistent observations separated by one noisy frame, never steer stale',()=>{
+ const lane={valid:true,confidence:.5,crossTrackNormalized:.02,headingNormalized:.01,left:{x:22,y:175},right:{x:298,y:175},farLeft:{x:136,y:83},farRight:{x:181,y:83}};
+ const gate=createLaneEvidenceGate({intermittentSeconds:.18,detector:b=>b.noisy?{valid:false,reason:'Both lane boundaries not visible'}:b.lane||lane});
+ assert.equal(gate.inspect({time:1},1).status,'acquiring');
+ assert.equal(gate.inspect({time:1.05,noisy:true},1.05).status,'unavailable');
+ const recovered=gate.inspect({time:1.1},1.1);
+ assert.equal(recovered.status,'visible');assert.equal(recovered.sourceTime,1.1);
+ assert.equal(gate.inspect({time:1.15,noisy:true},1.15).status,'unavailable');
+ assert.equal(gate.inspect({time:1.2,lane:{...lane,crossTrackNormalized:.4}},1.2).status,'acquiring');
+ assert.equal(gate.inspect({time:1.25,noisy:true},1.25).status,'unavailable');
+ assert.equal(gate.inspect({time:1.5,lane:{...lane,crossTrackNormalized:.4}},1.5).status,'acquiring');
+ assert.equal(gate.inspect({time:1.5},2.5).status,'unavailable');
+});

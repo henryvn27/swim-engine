@@ -128,6 +128,30 @@ export function includeNarrowLane(primary,narrow,prior=null){
  if(!['Both lane boundaries not visible','Low confidence','Main camera lane unavailable'].includes(primary?.reason)||!consistent(narrow,prior?.narrowMeasurement??prior,.42))return primary;
  return {...narrow,sensorIds:['front-narrow'],narrowMeasurement:narrow,fusionStatus:'Narrow observed corridor',leftSamples:[],rightSamples:[]};
 }
+// When resampling a narrow image into a wide raster, fine paint and glare
+// can become aliasing artefacts. Fit the original narrow RGB pixels, project
+// their measured line geometry through the known simulated camera optics,
+// and only replace a low-confidence, implausibly narrow main corridor.
+function nativeNarrowRecovery(primary,frame,prior){
+ if(!frame?.rgba||!primary?.valid||primary.partial||primary.sensorIds?.includes('front-wide')||primary.confidence>=.42||width(primary)>235)return null;
+ const native=detectLanePair(frame);
+ if(!native.valid||native.confidence<.35||native.leftSamples.length<6||native.rightSamples.length<6)return null;
+ const project=p=>{const g=pixelGround(p,AP2_NARROW);return g&&groundPixel(g,AP2_MAIN);};
+ const line=(a,b)=>{
+  const f=project(a),n=project(b);if(!f||!n||n.y-f.y<18)return null;
+  const m=(n.x-f.x)/(n.y-f.y),c=f.x-m*f.y;return {m,c,at:y=>({x:m*y+c,y})};
+ };
+ const l=line(native.farLeft,native.left),r=line(native.farRight,native.right);
+ if(!l||!r||l.m>-.1||r.m<.1)return null;
+ const farLeft=l.at(83),farRight=r.at(83),left=l.at(175),right=r.at(175),w=right.x-left.x,fw=farRight.x-farLeft.x;
+ if(w<240||w>310||fw<32||fw>65||w-width(primary)<30)return null;
+ const y=(l.c-r.c)/(r.m-l.m),vx=l.m*y+l.c,center=(left.x+right.x)/2;
+ if(y<60||y>85)return null;
+ const crossTrackNormalized=(center-vx)/(w/2),headingNormalized=(vx-160)/160;
+ if(Math.abs(crossTrackNormalized)>.45||Math.abs(crossTrackNormalized-primary.crossTrackNormalized)<.18||native.confidence<primary.confidence+.035)return null;
+ if(prior?.valid&&prior.confidence>=.40&&Math.abs(crossTrackNormalized-prior.crossTrackNormalized)>.20)return null;
+ return {valid:true,sensorIds:['front-narrow'],fusionStatus:'Native narrow observed corridor',confidence:native.confidence,crossTrackNormalized,headingNormalized,offsetNormalized:(center-160)/(w/2),centerX:center,left,right,farLeft,farRight,leftSamples:[],rightSamples:[],narrowSamples:{left:native.leftSamples,right:native.rightSamples}};
+}
 export function createAP2Detector({onInvalid,useNarrow=false,usePartial=false}={}){
  const rectify=createWideRectifier(),rectifyNarrow=useNarrow?createWideRectifier(AP2_MAIN,AP2_NARROW):null;let lastFull=null;
  return (bundle,prior)=>{
@@ -136,9 +160,11 @@ export function createAP2Detector({onInvalid,useNarrow=false,usePartial=false}={
   const b=detectLanePair(wideFrame,prior?.wideMeasurement??(prior?.sensorIds?.includes('front-wide')?prior:null));
   let result=fuseLaneMeasurements(a,b,prior);
   if(rectifyNarrow){
-   const n=detectLanePair(rectifyNarrow(bundle.frames?.find(f=>f.id==='front-narrow'))??{},prior?.narrowMeasurement??prior);
-   result=includeNarrowLane(result,n,prior);
-   if(result.sensorIds?.includes('front-narrow')){
+   const narrowFrame=bundle.frames?.find(f=>f.id==='front-narrow');
+   const restored=nativeNarrowRecovery(result,narrowFrame,prior);
+   const n=restored?null:detectLanePair(rectifyNarrow(narrowFrame)??{},prior?.narrowMeasurement??prior);
+   result=restored??includeNarrowLane(result,n,prior);
+   if(!restored&&result.sensorIds?.includes('front-narrow')){
     const raw=pts=>pts.map(p=>{const g=pixelGround(p,AP2_MAIN);return g&&groundPixel(g,AP2_NARROW);}).filter(p=>p&&p.x>=0&&p.y>=0&&p.x<AP2_NARROW.width&&p.y<AP2_NARROW.rows);
     result.narrowSamples={left:raw(n.leftSamples),right:raw(n.rightSamples)};
    }
