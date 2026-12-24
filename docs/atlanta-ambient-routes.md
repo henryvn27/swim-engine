@@ -58,3 +58,45 @@ full local tile test. Both fixture and source database are ODbL 1.0; preserve
 [OpenStreetMap contributor attribution](https://www.openstreetmap.org/copyright)
 and [ODbL license](https://opendatacommons.org/licenses/odbl/1-0/). The original
 software remains MIT; the geographic fixture is explicitly not MIT.
+
+## Lane poses and conservative actor movement
+
+The optional second-stage adapter converts each route to rightmost driving
+lane samples along the actual shared roadway piece cross-sections. It joins
+actual mesh mouths with bounded cubic curves over connected paved polygons,
+and rejects a route if either side of its body corridor lacks pavement near
+the expected grade. It does not use a generic flat centerline or sample
+whichever deck happens to lie under a projected XY pixel. Yaw/pitch and
+speed limit samples follow the actual paved lane, with a simple
+curvature-based speed and backward braking envelope. Two of the four
+earlier real route attempts were rejected by this stricter check; this
+is expected, and means route coverage, rather than a forced maneuver,
+is a remaining beta gate.
+
+CPU verification for the accepted routes:
+
+- North Avenue / Fowler: 448.6m, 563 lane poses, maximum grade 9.0%,
+  independent road-mesh height error at 2m steps ≤0.019m.
+- Downtown Connector: 466.8m, 584 lane poses, maximum grade 2.3%,
+  independent road-mesh height error at 2m steps <0.001m.
+
+`AtlantaAmbientTraffic` seeds stable paths/positions, avoids overlapping
+spawns, predicts a braking corridor along the curved path and reserves
+oriented vehicle envelopes in stable order with short swept steps. Grade
+separation matters. A stopped actor is a blocker; no resetting or
+teleporting at the end of a route. Stationary obstacle tests prove actual
+stop and reacceleration after removal, and crossing actor tests prove
+both actors continue without envelope collision. It is intentionally a
+conservative low-level traffic policy, not yet traffic-light timing,
+four-way priority, multi-lane passing, emergency evasive behavior, or a
+citywide route-recycling system.
+
+`AtlantaAmbientPhysics` installs optional kinematic convex colliders in
+the actual Rapier scene. `stepAtlantaAmbient` synchronizes one 120Hz
+ambient step with one Rapier player step and requires an actual renderer
+pose consumer. A stationary player test proves actor braking and zero
+player contact before the occupied lane. NPCs are kinematic, not
+finite-mass autonomous tire/vehicle simulations; do not claim the latter.
+These APIs remain opt-in/unwired to the regular game or FSD. No invisible
+NPC colliders are enabled without a renderer consumer. No ranked/Daily
+changes, no ground-truth control inputs, no browser verification yet.

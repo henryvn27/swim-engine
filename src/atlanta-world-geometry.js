@@ -61,22 +61,24 @@ export function publicMotorRoad(r){
 }
 export function directedGraph(roads,{publicMotor=false,geometry=false}={}) {
   const graph=new Map(),seen=new Set();
-  const edge=(a,b,r,i,j)=>{
+  const edge=(a,b,r,i,j,stationStart,stationEnd)=>{
     const way=String(r.osmWay??r.id),from=String(a),to=String(b);
     if(geometry){
       const start=r.points?.[i],end=r.points?.[j];if(!Array.isArray(start)||!Array.isArray(end)||!start.every(Number.isFinite)||!end.every(Number.isFinite)||from===to)return;
       const distance=Math.hypot(end[0]-start[0],end[1]-start[1]);if(distance<.01)return;
       const id=way+':'+from+':'+to;if(seen.has(id))return;seen.add(id);
-      if(!graph.has(from))graph.set(from,[]);graph.get(from).push({id,from,to,way,start,end,distance,forward:j>i,tags:r.tags});
+      if(!graph.has(from))graph.set(from,[]);graph.get(from).push({id,from,to,way,start,end,distance,forward:j>i,tags:r.tags,roadId:String(r.id??r.osmWay),stationStart,stationEnd});
     }else{if(!graph.has(a))graph.set(a,[]);graph.get(a).push({to:b,way:r.osmWay});}
   };
   for(const r of roads){const t=r.tags??{};
     if(publicMotor?!publicMotorRoad(r):['no','private'].includes(t.access)||t.motor_vehicle==='no')continue;
     const override=publicMotor?(t['oneway:motorcar']??t['oneway:motor_vehicle']??t.oneway):undefined;
     const {oneWay}=laneSpec(override===undefined?t:{...t,oneway:/^(0|false)$/.test(override)?'no':override});
-    for(let i=1;i<r.nodes.length;i++){
-      if(oneWay!==-1)edge(r.nodes[i-1],r.nodes[i],r,i-1,i);
-      if(oneWay!==1)edge(r.nodes[i],r.nodes[i-1],r,i,i-1);
+    let station=0;for(let i=1;i<r.nodes.length;i++){
+      const end=station+(geometry?Math.hypot(r.points[i][0]-r.points[i-1][0],r.points[i][1]-r.points[i-1][1]):0);
+      if(oneWay!==-1)edge(r.nodes[i-1],r.nodes[i],r,i-1,i,station,end);
+      if(oneWay!==1)edge(r.nodes[i],r.nodes[i-1],r,i,i-1,end,station);
+      station=end;
     }
   }
   return graph;
