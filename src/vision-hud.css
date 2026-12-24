@@ -569,19 +569,13 @@ body[data-vision-generation=ap2] #vision-drive-inputs{bottom:calc(14px + var(--a
 .parking-sheet button{border:1px solid #ffffff32;border-radius:4px;background:#181d22;color:#e8edf3;min-height:38px;font-size:12px;font-weight:600;font-family:inherit;padding:6px 8px;touch-action:none}
 .parking-sheet button[aria-pressed=true]{background:#12324d;border-color:#469fee;color:#91caff}
 #vision-parking-status{font-size:13px;color:#e8edf3;min-height:20px;font-weight:650}
-body[data-vision-parking=true] #touch{display:none!important}
+
 @media(max-width:700px) and (orientation:portrait){#vision-parking-shelf{width:calc(100vw - 24px);left:12px;top:60px}}
 
 .parking-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.parking-modes button{font-size:10px;padding:5px 3px;min-height:30px}.parking-sheet button[hidden],.parking-buttons[hidden]{display:none!important}
 
 .vision-side-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.vision-side-overlay rect{fill:none;stroke:#f1b75d;stroke-width:.65;vector-effect:non-scaling-stroke;visibility:hidden}#vision-primary-overlay .vision-side-overlay{width:100%;height:100%}
 .vision-side-overlay rect[visibility="visible"]{visibility:visible;stroke-width:1.4}.vision-side-overlay rect[visibility="hidden"]{visibility:hidden}
-@media(pointer:coarse),(max-width:700px){
- body[data-vision-generation=ap2][data-vision-parking=true] #vision-sensors[data-floating=true],body[data-vision-generation=ap2][data-vision-parking=true] #vision-radar,body[data-vision-generation=ap2][data-vision-parking=true] #vision-ultrasonic{bottom:max(12px,env(safe-area-inset-bottom))}
-}
-@media(max-width:700px) and (min-height:451px){
- body[data-vision-generation=ap2][data-vision-parking=true] #vision-drive-inputs{bottom:calc(12px + 2 * (var(--ap2-tile)*.5625 + 36px) + 14px)}
-}
 @media(max-height:450px){
  #vision-parking-shelf{top:48px;width:min(243px,31vw)}
  .parking-sheet{padding:8px;gap:5px}
@@ -620,3 +614,5 @@ body[data-vision-parking=true] #touch{display:none!important}
 @media(pointer:coarse) and (orientation:landscape) and (max-height:450px) and (min-width:620px) and (max-width:739px){
  body[data-vision-generation=ap2] #touch .steer{margin-left:202px}
 }
+
+@media(pointer:coarse) and (orientation:landscape) and (max-height:450px) and (min-width:620px){body[data-vision-parking=true] #touch .steer{margin-left:calc(min(243px,31vw) + 8px)}}

@@ -831,7 +831,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   this.camera.setViewOffset(w,h,projectedX-targetX,projectedY-targetY,w,h);
   el.dataset.previewCarBox=JSON.stringify([targetX-(right-left)*zoom/2,targetY-(bottom-top)*zoom/2,(right-left)*zoom,(bottom-top)*zoom]);
  }
- frame(s,dt,{sensorOnly=false,sensorTime=null}={}){
+ frame(s,dt,{sensorOnly=false,sensorTime=null,sensorEgoSpeed=null}={}){
   this.setRoute(s.route);
   if(s.workZone&&s.z>=s.workZone.warn-190&&!this.workZoneView)this.workZoneView=new WorkZoneView(this.scene);
   const cones=this.workZoneView?.update(s.workZone,s.z)||0;
@@ -1091,7 +1091,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   this.sky.position.copy(this.camera.position);this.renderer.domElement.dataset.activePursuitSirens=String(s.pursuit?.sirens?.filter(v=>v.distance<130).length||0);this.renderer.domElement.dataset.emergencyLightSpill=String(this.emergencyGlow.filter(l=>l.intensity>0).length);this.renderer.domElement.dataset.rearView=String(!!this.rearView);this.renderer.domElement.dataset.headlamps=String(beamCount);this.renderer.domElement.dataset.renderedInput=String(s.throttle||0);
   if(!sensorOnly)this.wetReflection.render(this.scene,this.camera,dt,this.quality,this.weather,this.dayNight,[this.rainMesh,this.wetLights,this.sprayMesh,this.trafficBeams,...(this.dailyGhostAccent?[this.dailyGhostAccent]:[])]);
   const captureTime=sensorTime??performance.now()/1000;
-  this.sensorLab?.capture(this.renderer,this.scene,this.player,this.sky,captureTime,s.speed,{sensorOnly,frameEMA:this.frameEMA});
+  this.sensorLab?.capture(this.renderer,this.scene,this.player,this.sky,captureTime,sensorEgoSpeed??s.speed,{sensorOnly,frameEMA:this.frameEMA});
   if(!this.sensorLab?.pilotOnly)this.sensorLab?.showEvidence(captureTime);
   if(!sensorOnly){
    const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);

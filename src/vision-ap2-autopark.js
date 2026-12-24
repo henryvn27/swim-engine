@@ -13,7 +13,7 @@ export function createParkingGapScanner({side=-1,kind='parallel'}={}){
   if(startHeading===null)startHeading=heading;
   const angle=wrap(heading-startHeading),motion=wrap(motionHeading-startHeading);
   x+=Math.sin(motion)*speed*dt;z+=Math.cos(motion)*speed*dt;
-  lastHeading=angle;const current={x,z,heading:angle};
+  lastHeading=angle;const current={x,z,heading:angle,motionHeading:motion};
   if(!Number.isFinite(packet?.time)||packet.time>now||now-packet.time>.25||packet.sensors?.length!==12)return{state:'sensor unavailable',gap:null,pose:current};
   if(packet.time!==lastPacket){
    lastPacket=packet.time;
@@ -68,7 +68,7 @@ export function createParkingCameraMap({side=-1,kind='parallel'}={}){
   for(const f of observations){
    if(!Number.isFinite(f.time)||f.time>now||now-f.time>.5||!Array.isArray(f.lines))continue;
    const id=f.id+':'+f.time;if(seen.has(id))continue;seen.add(id);
-   const age=now-f.time,x=pose.x-(Number.isFinite(motionHeading)?Math.sin(motionHeading)*speed*age:0),z=pose.z-Math.cos(pose.heading)*speed*age;
+   const age=now-f.time,motion=Number.isFinite(pose.motionHeading)?pose.motionHeading:pose.heading,x=pose.x-Math.sin(motion)*speed*age,z=pose.z-Math.cos(motion)*speed*age;
    for(const line of f.lines){
     if(![line.x,line.z,line.span,line.count].every(Number.isFinite)||line.x*side<1.65||line.x*side>8.6||line.span<1.3||line.count<10)continue;
     const wz=z-line.x*Math.sin(pose.heading)+line.z*Math.cos(pose.heading);
