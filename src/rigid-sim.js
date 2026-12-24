@@ -11,7 +11,7 @@ import {ScoreBank} from './score-bank.js';
 import {RigidCar} from './rigid-vehicle.js';
 import {tunedCar} from './garage-tuning.js';
 import {LANE,LANES,heading,center,DT,PAVED_WIDTH,SHOULDER} from './sim.js';
-import {seeded,initialTraffic,stepTraffic,extendTraffic,vehicle} from './traffic.js';
+import {seeded,initialTraffic,stepTraffic,extendTraffic,vehicle,safeGap} from './traffic.js';
 import {RURAL_ROUTE} from './rural-route.js';
 // Open the average future civilian gap by 6.5% in casual Connector runs.
 const CONNECTOR_CASUAL_GAP=1.065;
@@ -45,27 +45,64 @@ export class RigidSimulation{
  togglePlayerEmergency(){this.playerEmergency=this.spec.id==='police'&&!this.playerEmergency;return this.playerEmergency;}
  requestVisionEvent(kind){
   if(!this.visionCourse||!['normal','stopgo','cutin','side'].includes(kind))return false;
-  this.finishVisionEvent();this.visionEvent=kind==='normal'?null:{kind,status:'waiting',actorId:null,startedAt:null,original:null};return true;
+  this.finishVisionEvent();this.visionEvent=kind==='normal'?null:{kind,status:'waiting',actorId:null,startedAt:null,original:null,requestedAt:this.time,attempted:[]};return true;
  }
  finishVisionEvent(){const e=this.visionEvent;if(!e||!e.original)return;const c=this.traffic.find(v=>v.id===e.actorId);if(c){c.desired=e.original.desired;c.cooldown=Math.min(c.cooldown,e.original.cooldown);c.decisionTimer=Math.min(c.decisionTimer,e.original.decisionTimer);if(e.kind==='stopgo')c.emergency=0;if(e.kind==='cutin'&&c.change?.t<0)c.change=null;}e.original=null;}
+ // Scenario traffic is a game-only actor selection. The driving-assist
+ // sensors still receive the ordinary rendered scene and simulated measurements.
+ retryVisionCutIn(e){
+  if(e.actorId!==null)e.attempted.push(e.actorId);
+  this.finishVisionEvent();e.actorId=null;e.startedAt=null;e.status='waiting';
+ }
+ selectVisionCutIn(e,playerLane){
+  const ego={id:-1,x:this.x,z:this.z,lane:playerLane,speed:this.speed,length:this.spec.length,width:this.spec.width,headway:.8,desired:Math.max(1,this.speed)};
+  const surroundings=[...this.traffic,ego],near=Math.max(22,this.speed*1.45),far=Math.min(125,Math.max(68,this.speed*2.7));
+  const canMerge=c=>safeGap(c,surroundings,playerLane).safe;
+  const existing=this.traffic.filter(c=>!c.police&&!c.hazards&&!c.panic&&!c.emergency&&!c.change&&!e.attempted.includes(c.id)&&Math.abs(c.lane-playerLane)===1&&Math.abs(c.x-(playerLane-2)*LANE)>2.5&&c.z-this.z>near&&c.z-this.z<far&&Math.abs(c.speed-this.speed)<18&&canMerge(c));
+  existing.sort((a,b)=>Math.abs(a.z-this.z-near-10)-Math.abs(b.z-this.z-near-10));
+  if(existing.length)return existing[0];
+  if(this.time-e.requestedAt<1.25)return null;
+  // Prefer an existing nearby car; when the natural flow cannot provide one,
+  // introduce a normal physical vehicle into a checked open slot, never on top
+  // of an existing vehicle or by teleporting it through an occupied lane.
+  const lanes=[playerLane+1,playerLane-1].filter(l=>l>=this.route.minLane&&l<=this.route.maxLane);
+  const nextId=this.seq+1;
+  for(let distance=Math.max(near+7,32);distance<=far;distance+=4){
+   for(const lane of lanes){
+    const c=vehicle(nextId,this.z+distance,lane,seeded(this.seed*811+nextId*131));
+    c.speed=c.desired=Math.max(7,Math.min(30,this.speed-1.5));c.cooldown=12;c.decisionTimer=12;
+    if(!safeGap(c,surroundings,lane).safe||!canMerge(c))continue;
+    this.seq=nextId;this.traffic.push(c);e.spawned=true;return c;
+   }
+  }
+  return null;
+ }
  tickVisionEvent(dt){
   const e=this.visionEvent;if(!e||e.status==='complete'||e.status==='canceled')return;
   const playerLane=Math.max(this.route.minLane,Math.min(this.route.maxLane,Math.round(this.x/LANE)+2));
   if(e.status==='waiting'){
    const ahead=c=>c.z-this.z,near=c=>Math.abs(c.lane-playerLane)===1&&!c.change&&!c.police&&!c.hazards;
-   const suitable=this.traffic.filter(c=>{if(c.police||c.hazards||c.change)return false;const gap=ahead(c);if(e.kind==='stopgo')return Math.abs(c.x-this.x)<1.8&&gap>Math.max(12,this.speed*1.2)&&gap<130;if(e.kind==='cutin')return near(c)&&gap>Math.max(20,this.speed*1.5)&&gap<130;return near(c)&&Math.abs(gap)<26;});
-   suitable.sort((a,b)=>Math.abs(ahead(a))-Math.abs(ahead(b)));const c=suitable[0];if(!c)return;
+   let c;
+   if(e.kind==='cutin')c=this.selectVisionCutIn(e,playerLane);
+   else{
+    const suitable=this.traffic.filter(c=>{if(c.police||c.hazards||c.change)return false;const gap=ahead(c);if(e.kind==='stopgo')return Math.abs(c.x-this.x)<1.8&&gap>Math.max(12,this.speed*1.2)&&gap<130;return near(c)&&Math.abs(gap)<26;});
+    suitable.sort((a,b)=>Math.abs(ahead(a))-Math.abs(ahead(b)));c=suitable[0];
+   }
+   if(!c)return;
    e.actorId=c.id;e.startedAt=this.time;e.status='active';e.original={desired:c.desired,cooldown:c.cooldown||0,decisionTimer:c.decisionTimer||0};e.targetLane=playerLane;
-   if(e.kind==='cutin')c.change={from:c.lane,to:playerLane,t:-.5,duration:2.4,startX:c.x};
+   if(e.kind==='cutin'){e.initialSide=Math.abs(c.x-(playerLane-2)*LANE);c.cooldown=12;c.decisionTimer=12;c.change={from:c.lane,to:playerLane,t:-.5,duration:2.4,startX:c.x};}
   }
   const c=this.traffic.find(v=>v.id===e.actorId),elapsed=this.time-e.startedAt;
-  if(!c){this.finishVisionEvent();e.status='complete';return;}
+  if(!c){if(e.kind==='cutin'){this.retryVisionCutIn(e);}else{this.finishVisionEvent();e.status='canceled';}return;}
   if(e.kind==='stopgo'){
    if(elapsed<10){c.emergency=Math.max(c.emergency||0,dt*2);c.cooldown=20;c.decisionTimer=20;}
    else{this.finishVisionEvent();e.status='complete';}
   }else if(e.kind==='cutin'){
-   if(c.lane===e.targetLane&&!c.change){this.finishVisionEvent();e.status='complete';}
-   else if(elapsed>4&&!c.change){this.finishVisionEvent();e.status='canceled';}
+   const gap=c.z-this.z,targetX=(e.targetLane-2)*LANE;
+   // The AI's planned lane index is not the actual Rapier body pose.
+   // Confirm a physical merge into the player's present lane and ahead of it.
+   if(playerLane===e.targetLane&&e.initialSide>2.5&&c.lane===e.targetLane&&!c.change&&Math.abs(c.x-targetX)<.55&&gap>(c.length+this.spec.length)*.5&&gap<125){this.finishVisionEvent();c.cooldown=Math.max(c.cooldown,4);e.status='complete';}
+   else if(playerLane!==e.targetLane||gap<5||gap>135||(!c.change&&elapsed>.65&&c.lane!==e.targetLane)||elapsed>7)this.retryVisionCutIn(e);
   }else if(elapsed<10){const gap=c.z-this.z;c.desired=Math.max(4,Math.min(35,this.speed-Math.max(-3,Math.min(3,gap*.25))));c.cooldown=20;c.decisionTimer=20;}
   else{this.finishVisionEvent();e.status='complete';}
  }
