@@ -9,7 +9,7 @@ const unresolved=()=>({status:'unresolved',reason:'in-lane return uncertain'});
 export function associateAP3RampRadar(packet,evidence,bundle,speed,now){
  const lane=evidence?.lane;
  if(!lane?.valid||lane.partial||evidence.status!=='visible'||![packet?.time,bundle?.time,evidence.sourceTime,now,speed].every(Number.isFinite)||speed<0||[packet.time,bundle.time,evidence.sourceTime].some(t=>now-t>.25||t>now+.02)||Math.abs(packet.time-bundle.time)>.15||Math.abs(packet.time-evidence.sourceTime)>.15)return unresolved();
- const paint=observeDistantCorridor(bundle.frames?.find(f=>f.id==='front-narrow'),lane);if(!paint||paint.far<30)return unresolved();
+ const paint=observeDistantCorridor(bundle.frames?.find(f=>f.id==='front-narrow'),lane,{oneSideCaution:true});if(!paint||paint.far<30)return unresolved();
  const rows=[...(packet.returns??[])].sort((a,b)=>a.bearingDeg-b.bearingDeg);
  if(rows.some((r,i)=>![r.rangeM,r.rangeRateMps,r.bearingDeg].every(Number.isFinite)||r.rangeM<=0||i&&r.bearingDeg<=rows[i-1].bearingDeg))return unresolved();
  const stationary=r=>Math.abs(r.rangeRateMps+speed*Math.cos(r.bearingDeg*rad))<1.5;

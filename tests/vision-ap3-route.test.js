@@ -22,7 +22,7 @@ test('map-matched observation produces only conservative quantized guidance and 
  const r=routeFrom(g,'connector-north',dest);
  const here=observeNavigation(g,{segmentId:'connector-north',progressM:413,confidence:.9,time:1},r,dest,1.05);
  assert.equal(here.status,'available');assert.deepEqual(here.maneuver,{kind:'interchange',side:'right',distanceM:300,to:'interchange-east'});
- assert.equal(here.remainingM,1100);
+ assert.equal(here.remainingM,950);
  assert(!('x' in here));assert(!('lane' in here));
  const missed=observeNavigation(g,{segmentId:'connector-through',progressM:311,confidence:.9,time:2},r,dest,2.05);
  assert.equal(missed.status,'rerouted');assert.deepEqual(missed.route,['connector-through','east-return','east-freeway','downtown-exit']);
@@ -52,4 +52,12 @@ test('real road graph reroutes to a second physical approach only after missing 
  const arrived=observeNavigation(g,{segmentId:'downtown-west',progressM:20,confidence:.85,time:2},reroute.route,'downtown',2);
  assert.equal(arrived.status,'off-highway');assert.equal(arrived.arrived,true);
  assert.equal(observeNavigation(g,{segmentId:'downtown-west',progressM:20,confidence:.85,time:2},null,'connector-north',2).arrived,false);
+});
+
+test('arrival on a selected controlled-access destination is not an unavailable route',()=>{
+ const g=graph(),dest='east-freeway',r=routeFrom(g,'connector-north',dest);
+ const arrived=observeNavigation(g,{segmentId:dest,progressM:10,confidence:.85,time:1},r,dest,1);
+ assert.deepEqual(arrived,{status:'arrived',arrived:true});
+ const other=observeNavigation(g,{segmentId:'interchange-east',progressM:10,confidence:.85,time:1},r,dest,1);
+ assert.notEqual(other.status,'arrived');
 });

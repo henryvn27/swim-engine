@@ -27,11 +27,14 @@ export function canResumeCurrentLane(failure,evidence,now,direction,{allowPreCro
  // A low-speed AP3 request can encounter a distant caution immediately
  // after admission. Requeue only while the original lane is independently
  // centered and the target still measures essentially a whole lane away.
- if(cautious)return failure.elapsed<=.75&&!lane.partial&&Math.abs(lane.crossTrackNormalized)<.27&&Math.abs(lane.headingNormalized)<.10&&Number.isFinite(failure.pose?.offset)&&sign*failure.pose.offset>=2.9&&Math.abs(failure.pose.heading)<.10;
+ if(cautious){
+  const tightCenter=Math.abs(lane.crossTrackNormalized)<.20&&Math.abs(lane.headingNormalized)<.16&&sign*failure.pose?.offset>=3.2&&Math.sign(lane.headingNormalized)===Math.sign(failure.pose?.heading);
+  return failure.elapsed<=.75&&!lane.partial&&(Math.abs(lane.crossTrackNormalized)<.27&&Math.abs(lane.headingNormalized)<.10||tightCenter)&&Number.isFinite(failure.pose?.offset)&&sign*failure.pose.offset>=2.9&&Math.abs(failure.pose.heading)<.10;
+ }
  if(failure.pose)return failure.elapsed<=1.8&&Number.isFinite(failure.pose.offset)&&sign*failure.pose.offset>=2.7&&Math.abs(failure.pose.heading)<.14&&Math.abs(lane.crossTrackNormalized)<.52;
  // A dashed outside marking can disappear immediately after the signal was
  // admitted, before any meaningful crossing. Only a freshly confirmed
  // original lane and a recent measured target one lane away can requeue it.
  // Loss while crossing or absent current lane evidence still hands off.
- return failure.elapsed<=.75&&(failure.targetReason?.includes('Target marking lacks fresh support')||allowPreCrossCaution&&failure.targetReason==='Outer: Competing target marking tracks are ambiguous')&&Number.isFinite(failure.lastPoseAge)&&failure.lastPoseAge<=.45&&failure.lastPoseAge>=0&&Number.isFinite(failure.lastPose?.offset)&&sign*failure.lastPose.offset>=2.9&&Math.abs(failure.lastPose.heading)<.10&&Math.abs(lane.crossTrackNormalized)<.27;
+ return failure.elapsed<=.75&&(failure.targetReason?.includes('Target marking lacks fresh support')||allowPreCrossCaution&&['Outer: Competing target marking tracks are ambiguous','Inner: Competing target marking tracks are ambiguous','Target boundaries crossed or separated implausibly'].includes(failure.targetReason))&&Number.isFinite(failure.lastPoseAge)&&failure.lastPoseAge<=.45&&failure.lastPoseAge>=0&&Number.isFinite(failure.lastPose?.offset)&&sign*failure.lastPose.offset>=2.9&&Math.abs(failure.lastPose.heading)<.10&&Math.abs(lane.crossTrackNormalized)<.27;
 }

@@ -9,9 +9,9 @@ export function createNavigationSession(graph,{destination='downtown'}={}){
  function setDestination(value){if(!graph.segment(value))return false;enabled=false;route=null;navigation={status:'unavailable'};suggestion=null;state=null;intent.reset();destination=value;return true;}
  function setEnabled(next){enabled=!!next;if(!enabled){suggestion=null;intent.reset();}}
  function update(input){
-  navigation=observeNavigation(graph,input.fix,route,destination,input.time);
+  if(navigation.status!=='arrived'&&!navigation.arrived)navigation=observeNavigation(graph,input.fix,route,destination,input.time);
   if(navigation.route)route=navigation.route;
-  if(navigation.status==='off-highway'){enabled=false;intent.reset();}
+  if(navigation.status==='off-highway'||navigation.status==='arrived'){enabled=false;intent.reset();}
   const activeRoute=['available','rerouted'].includes(navigation.status);
   let cancelQueue=false;
   // Only cancel a queued request that this session created. Never tear down

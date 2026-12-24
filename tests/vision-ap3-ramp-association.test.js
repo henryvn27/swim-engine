@@ -43,3 +43,15 @@ test('a separately bounded distant stationary echo does not prevent measured-cor
  assert.equal(run(replace(-2,{rangeM:55})).status,'unresolved');
  assert.equal(run(replace(-2,{rangeRateMps:-10})).status,'unresolved');
 });
+test('actual wet-night stop can cautiously proceed on independently measured stationary exterior on the supported side only',async()=>{
+ const {readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib'),{observeDistantCorridor}=await import('../src/vision-ap2-distant-corridor.js');
+ const d=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-one-side-caution.json.gz',import.meta.url))));
+ const bundle={time:d.bundle.time,frames:d.bundle.frames.map(f=>({...f,rgba:Buffer.from(f.rgba,'base64')}))};
+ const raw=bundle.frames[0];assert.equal(observeDistantCorridor(raw,d.evidence.lane),null,'AP2 original distant pair still requires both sides');
+ const p=observeDistantCorridor(raw,d.evidence.lane,{oneSideCaution:true});assert.equal(p.supportedSide,'left');assert.equal(p.position(6,35),null,'unobserved right exterior is never certified');
+ const run=(packet=d.packet,evidence=d.evidence,now=d.now)=>associateAP3RampRadar(packet,evidence,bundle,d.speed,now);
+ const result=run();assert.equal(result.status,'caution');assert(result.speedLimitMph<=25&&result.speedLimitMph>0);
+ const hazard={...d.packet,returns:[...d.packet.returns,{bearingDeg:0,rangeM:12,rangeRateMps:0}].sort((a,b)=>a.bearingDeg-b.bearingDeg)};
+ assert.equal(run(hazard).status,'unresolved');assert.equal(run(d.packet,d.evidence,d.now+1).status,'unresolved');
+ assert.equal(run(d.packet,{...d.evidence,lane:{...d.evidence.lane,partial:true}}).status,'unresolved');
+});

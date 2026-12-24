@@ -198,7 +198,7 @@ function refitTrackedPaint(paint,previous,span,width,height){
 // Fresh RGB only. Pass one previously available detectAdjacentLanes result
 // (left or right) or the previous available tracking result. No fallback to
 // held geometry: the caller must handle unavailable (including stale data).
-export function trackTargetLane(frame={},prior=null,{allowInnerGap=false}={}){
+export function trackTargetLane(frame={},prior=null,{allowInnerGap=false,allowInnerAmbiguity=false,preferObservedOuter=false}={}){
  const {rgba,width,height}=frame??{};
  if(!rgba||width<80||height<60||rgba.length!==width*height*4)return unavailable('Invalid image');
  if(!prior?.available||![prior.inner,prior.outer].every(l=>validPoint(l?.far)&&validPoint(l?.near)&&l.near.y-l.far.y>=height*.06))return unavailable('No prior observed target lane');
@@ -227,10 +227,11 @@ export function trackTargetLane(frame={},prior=null,{allowInnerGap=false}={}){
   const r=outer.line,estimate=y=>at(r.far,r.near,y)-signedSpan(y),lo=r.far.y,hi=r.near.y;
   const confidence=Math.min(outer.confidence,prior.confidence);
   if(confidence<.30||[lo,hi].some(y=>span(y)<width*.035))return unavailable('Inner: prior measured width unavailable');
-  return {available:true,partial:'inner',confidence,inner:{far:{x:estimate(lo),y:lo},near:{x:estimate(hi),y:hi},samples:[],estimated:true},outer:r};
+  return {available:true,partial:'inner',confidence,observedOuterConfidence:outer.confidence,inner:{far:{x:estimate(lo),y:lo},near:{x:estimate(hi),y:hi},samples:[],estimated:true},outer:r};
  };
+ if(preferObservedOuter&&allowInnerGap)return outsidePartial();
  if(!inner.available){
-  if(!allowInnerGap||!inner.reason.includes('lacks fresh support'))return unavailable('Inner: '+inner.reason);
+  if(!allowInnerGap||!inner.reason.includes('lacks fresh support')&&!(allowInnerAmbiguity&&inner.reason==='Competing target marking tracks are ambiguous'))return unavailable('Inner: '+inner.reason);
   return outsidePartial();
  }
  const l=inner.line,r=outer.line;

@@ -72,3 +72,7 @@ test('separated connector lanes have a paved usable shoulder and rail edges outs
   assert(main.rightShoulder>2.4);assert(rail.x-main.right>2.5);
  }
 });
+test('urban navigation fixtures stay outside all actual travel lanes',async()=>{
+ const {navigationLampSites}=await import('../src/vision-ap3-road.js');
+ for(let z=12;z<1800;z+=48){const roads=navRoadGeometry(z).roads,sites=navigationLampSites(z);assert(sites.length);for(const s of sites)assert(!roads.some(r=>s.poleX>=r.left&&s.poleX<=r.right));}
+});

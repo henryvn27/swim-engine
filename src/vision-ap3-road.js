@@ -103,3 +103,15 @@ export function navRailSegments(from,to){
  }
  return segments;
 }
+
+// Roadside lighting is shared scene geometry, not a perception input.
+// Only mount a pole where there is a real clear verge beside the ribbon.
+export function navigationLampSites(z){
+ const {roads}=navRoadGeometry(z);
+ return roads.flatMap((road,i)=>{
+  const next=roads[i+1],shoulder=road.rightShoulder??(next?.left>road.right+5?2.6:.68);
+  const pole=road.right+shoulder+.55;
+  if(next&&pole>next.left-.8)return [];
+  return [{road:road.id,poleX:pole,lightX:pole-2.9,poolX:(road.left+road.right)*.5,poolWidth:Math.min(30,road.right-road.left+9),z}];
+ });
+}

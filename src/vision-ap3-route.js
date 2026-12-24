@@ -43,12 +43,13 @@ export function observeNavigation(graph,reading,planned,destination,now){
  const seg=graph?.segment(reading?.segmentId);
  if(!seg||!graph.segment(destination)||!Number.isFinite(now)||!Number.isFinite(reading?.time)||reading.time>now||now-reading.time>1||!Number.isFinite(reading.confidence)||reading.confidence<.6||reading.confidence>1||!Number.isFinite(reading.progressM)||reading.progressM<0||reading.progressM>seg.lengthM)return unavailable();
  if(!seg.controlledAccess)return {status:'off-highway',arrived:arrives(graph,seg.id,destination)};
+ if(arrives(graph,seg.id,destination))return {status:'arrived',arrived:true};
  let route=Array.isArray(planned)&&arrives(graph,planned.at(-1),destination)&&planned.includes(seg.id)?planned.slice(planned.indexOf(seg.id)):null;
  if(route&&!route.every((id,i)=>graph.segment(id)&&(i===route.length-1||graph.segment(id).next.some(e=>e.to===route[i+1]))))route=null;
  const rerouted=!route;route??=routeFrom(graph,seg.id,destination);
  if(!route)return unavailable();
  const quantize=m=>Math.max(0,Math.round(m/50)*50);
- const remainingM=quantize(seg.lengthM-reading.progressM+route.slice(1).reduce((n,id)=>n+graph.segment(id).lengthM,0));
+ const remainingM=quantize(seg.lengthM-reading.progressM+route.slice(1,-1).reduce((n,id)=>n+graph.segment(id).lengthM,0));
  const edge=seg.next.find(e=>e.to===route[1]);
  const maneuver=edge?{kind:edge.kind,...(edge.side?{side:edge.side}:{}),distanceM:quantize(seg.lengthM-reading.progressM),to:edge.to}:undefined;
  return {status:rerouted?'rerouted':'available',route,remainingM,...(maneuver?{maneuver}:{})};

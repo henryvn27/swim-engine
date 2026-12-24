@@ -67,3 +67,17 @@ test('AP3 may wait on an ambiguous outer target immediately after admission, but
  for(const p of [{elapsed:1.1},{side:'occupied'},{lastPose:{offset:1.5,heading:0}},{lastPoseAge:.7}])assert(!canResumeCurrentLane({...d.failure,...p},d.evidence,d.now,d.direction,{allowPreCrossCaution:true}));
  assert(!canResumeCurrentLane(d.failure,{...d.evidence,lane:{...d.evidence.lane,crossTrackNormalized:.5}},d.now,d.direction,{allowPreCrossCaution:true}));
 });
+test('AP3 requeues an initially ambiguous inner or impossible pair only before meaningful crossing',async()=>{
+ const {readFileSync}=await import('node:fs');const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-inner-ambiguity.json',import.meta.url)));
+ const run=(f=d.failure,e=d.evidence)=>canResumeCurrentLane(f,e,d.now,d.direction,{allowPreCrossCaution:true});assert(run());assert(!canResumeCurrentLane(d.failure,d.evidence,d.now,d.direction));
+ assert(run({...d.failure,targetReason:'Target boundaries crossed or separated implausibly'}));
+ assert(!run({...d.failure,elapsed:1.1}));assert(!run({...d.failure,lastPose:{...d.failure.lastPose,offset:2}}));
+ assert(!run(d.failure,{...d.evidence,lane:{...d.evidence.lane,crossTrackNormalized:.5}}));
+});
+test('AP3 day-rain early slowing can requeue only before meaningful lateral crossing',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-day-rain-early-caution.json',import.meta.url)));
+ const go=(failure=d.failure,evidence=d.evidence,ap3=true)=>canResumeCurrentLane(failure,evidence,d.now,d.direction,{allowPreCrossCaution:ap3});
+ assert(go());assert(!go(d.failure,d.evidence,false));assert(!go({...d.failure,elapsed:1.1}));assert(!go({...d.failure,pose:{...d.failure.pose,offset:2.8}}));
+ assert(!go(d.failure,{...d.evidence,lane:{...d.evidence.lane,crossTrackNormalized:.31}}));assert(!go(d.failure,{...d.evidence,sourceTime:d.evidence.sourceTime-1}));assert(!go({...d.failure,side:'occupied'}));
+});

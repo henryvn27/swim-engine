@@ -21,3 +21,13 @@ test('off-highway and destination selection disarm navigation; decline never iss
  assert.equal(s.update(sample(3,{fix:{segmentId:'downtown',time:3,confidence:.85,progressM:0}})).enabled,false);
  assert(s.setDestination('east-through'));assert.equal(s.enabled,false);
 });
+
+test('arriving on the selected freeway disarms navigation and preserves explicit arrival state after driving past it',()=>{
+ const s=createNavigationSession(graph,{destination:'connector-through'});s.setEnabled(true);s.update(sample(1));
+ const arrival=s.update(sample(2,{fix:{segmentId:'connector-through',time:2,confidence:.85,progressM:20}}));
+ assert.equal(arrival.enabled,false);assert.equal(arrival.navigation.status,'arrived');assert.equal(arrival.suggestion,null);
+ s.setEnabled(true);
+ const beyond=s.update(sample(3,{fix:{segmentId:'connector-north',time:3,confidence:.85,progressM:20}}));
+ assert.equal(beyond.enabled,false);assert.equal(beyond.navigation.status,'arrived');
+ assert(s.setDestination('downtown'));assert.notEqual(s.update(sample(4)).navigation.status,'arrived');
+});

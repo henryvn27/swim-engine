@@ -1,4 +1,4 @@
-import {navRoadGeometry,navRailSegments,NAV_JUNCTIONS} from './vision-ap3-road.js';
+import {navRoadGeometry,navRailSegments,NAV_JUNCTIONS,navigationLampSites} from './vision-ap3-road.js';
 import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARALLEL_BAY_WIDTH} from './vision-ap2-parking-route.js';
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
@@ -735,6 +735,14 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
     g.add(roadRibbon(s.from,s.to,z=>pos(z)-.11,z=>pos(z)+.11,railmat,.74,flat));
     g.add(roadRibbon(s.from,s.to,z=>pos(z)-.11,z=>pos(z)+.11,railmat,[.10,.74],flat));
    }
+   // Urban interchanges have ordinary roadside light fixtures and
+   // pools, just like the shared Connector. Mount only on real verges.
+   for(const site of navigationLampSites(a+12)){
+    g.add(mesh(box(.105,8.5,.105),railmat,site.poleX,4.25,-site.z));
+    g.add(mesh(box(3.1,.09,.09),railmat,site.poleX-1.45,8.5,-site.z));
+    g.add(mesh(lampGeometry,lampMaterial,site.lightX,8.46,-site.z));
+    const pool=mesh(new T.PlaneGeometry(site.poolWidth,44),this.poolMat,site.poolX,.008,-site.z);pool.rotation.x=-Math.PI/2;g.add(pool);
+   }
    // Reuse the shared Connector's facade palette and genuine scaled wall
    // geometry. Seed the landscaping and building profiles independently per
    // chunk; keep every visual object outside the highway and gore ribbons.
@@ -948,8 +956,13 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   if(values){this.hemisphere.intensity=values.hemisphere;this.sun.intensity=values.sun;this.fill.intensity=values.fill;}
   for(let i=0;i<this.streetLights.length;i++){
    const z=base+(i-1)*CHUNK,underCover=z>=TUNNEL.start&&z<=TUNNEL.end;
-   this.streetLights[i].position.set(routeCenter(z)+OUTER-3.0+rampWidth(z),8.2,-z);
-   if(values)this.streetLights[i].intensity=rural||underCover?0:values.street;
+   if(navigation){const sites=navigationLampSites(z).sort((a,b)=>Math.abs(a.lightX-px)-Math.abs(b.lightX-px)),site=sites[0];
+    if(site)this.streetLights[i].position.set(site.lightX,8.2,-site.z);
+    if(values)this.streetLights[i].intensity=site?values.street:0;
+   }else{
+    this.streetLights[i].position.set(routeCenter(z)+OUTER-3.0+rampWidth(z),8.2,-z);
+    if(values)this.streetLights[i].intensity=rural||underCover?0:values.street;
+   }
   }
   this.renderer.domElement.dataset.tunnelLight='fixed';
   const daylightTunnel=!rural&&!parking&&!navigation&&this.dayNight==='day'&&this.weather==='dry';
@@ -998,6 +1011,10 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    const sin=Math.sin(angle),cos=Math.cos(angle);
    rotation.setFromAxisAngle(axis,angle+(forward?Math.PI:0));
    wetColor.setHex(info.color);
+   // The navigation course uses an urban aggregate surface; the projected
+   // headlamp reflection is an added visual glint on top of the actual
+   // beam illumination and wet material, not a second light source.
+   if(navigation&&kind==='beam')wetColor.multiplyScalar(.45);
    for(const side of [-1,1]){
     const lateral=side*width*.32;
     position.set(x+lateral*cos+shift*sin,.023,z-lateral*sin+shift*cos);
