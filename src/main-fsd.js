@@ -1,5 +1,5 @@
 import {createEgoMotionSensor} from './vision-ego-sensor.js';
-import {parkingAuthority} from './vision-ap2-parking-authority.js';
+import {parkingAuthority,parkingSignal} from './vision-ap2-parking-authority.js';
 import {mountTouchControls} from './touch-controls.js';
 import sonarCarURL from './assets/vision-sonar-car.png?url';
 import {impactLight,scrapeMetal,rainRoof,rainGlass,ambientSiren,hornURL,shortHornURL,turboRecordings} from './audio-assets.js';
@@ -410,12 +410,13 @@ function syncVision(){
   $('#vision-parking-help').textContent=summon?'Drive manually, or hold a Summon direction.':'Drive manually, or find a space and park.';
   $('#vision-summon-buttons').hidden=!summon;const parkButton=$('#vision-autopark-start');parkButton.hidden=summon;
   if(summon){world.sensorLab.setSummonDirection(visionSummonDirection);$('#vision-parking-status').textContent=status==='obstacle'?(visionSummonReport?.cameraStop?'Camera + sensor · stopped':'Obstacle detected · stopped'):status==='sensor unavailable'?'Waiting for sensors':status==='crawling'?'Moving '+(visionSummonDirection||''):status==='changing direction'?'Changing direction':status==='manual'?'Manual driving':'Ready';}
-  else{const states={scanning:'Scanning for a space',confirming:'Checking painted space',positioning:'Space confirmed · positioning',stopping:'Preparing to reverse','reverse turn':'Reversing into space',counterturn:'Straightening','perp align':'Backing into space',settling:'Finishing',complete:'Parked',blocked:'Obstacle detected · stopped','sensor unavailable':'Waiting for sensors',cancelled:'Cancelled','not centered':'Stopped · not centered','no space':'No suitable space',manual:'Manual driving'};$('#vision-parking-status').textContent=states[status]||'Ready';parkButton.textContent=['complete','blocked','cancelled','not centered','no space'].includes(status)?'Try again':!status||status==='ready'||status==='manual'?'Find space & park':'Cancel parking';}
+  else{const states={scanning:'Scanning for a space',confirming:'Checking painted space','adjusting approach':'Adjusting parking clearance','reposition reverse':'Repositioning alongside space',positioning:'Space confirmed · positioning',stopping:'Preparing to reverse','reverse turn':'Reversing into space',counterturn:'Straightening','perp align':'Backing into space',settling:'Finishing',complete:'Parked',blocked:'Obstacle detected · stopped','sensor unavailable':'Waiting for sensors',cancelled:'Cancelled','not centered':'Stopped · not centered','no space':'No suitable space',manual:'Manual driving'};$('#vision-parking-status').textContent=states[status]||'Ready';parkButton.textContent=['complete','blocked','cancelled','not centered','no space'].includes(status)?'Try again':!status||status==='ready'||status==='manual'?'Find space & park':'Cancel parking';}
   const evidence=$('#vision-parking-evidence'),plan=visionAutoparkReport?.plan;
   let detail='';
   if(summon&&visionSummonCameraObservation&&Number.isFinite(visionSummonCameraObservation.rangeM))detail='Camera obstacle · '+(visionSummonCameraObservation.rangeM*3.28084).toFixed(1)+' ft';
   else if(!summon&&plan?.camera&&Number.isFinite(plan.camera.width)&&!['manual','cancelled','no space'].includes(status))detail='Camera + ultrasonic confirmed · '+(plan.camera.width*3.28084).toFixed(1)+' ft space';
   else if(!summon&&['scanning','confirming'].includes(status))detail='Matching paint candidates with ultrasonic echoes';
+  if(!summon&&visionAutoparkReport?.advice)detail=visionAutoparkReport.advice;
   if(evidence.textContent!==detail)evidence.textContent=detail;evidence.hidden=!detail;
   for(const b of document.querySelectorAll('[data-summon]'))b.setAttribute('aria-pressed',String(b.dataset.summon===visionSummonDirection));
  }
@@ -441,7 +442,7 @@ function syncVision(){
  if(shelf.dataset.state!==kind)shelf.dataset.state=kind;
  const readout=$('#vision-status');
  const laneStatus=visionSafetyResult?.emergency||visionSafetyResult?.departure?status:visionLaneChange?.pilot.active?visionLaneChange.pilot.status:visionLaneChange?.queue.direction?'Waiting for gap · '+visionLaneChange.queue.direction:visionLaneNotice&&visionTime<visionLaneNotice.until?visionLaneNotice.text:status;if(readout.textContent!==laneStatus)readout.textContent=laneStatus;if(visionLaneChange){for(const side of ['left','right']){const b=$('#vision-lane-'+side);b.disabled=!ready||!active||!cruise.active||(!visionLaneChange.queue.direction&&(visionEgo.speed*2.23694<30||visionEgo.speed*2.23694>90));b.title=(!active||!cruise.active)?'Engage Autosteer and cruise first':visionEgo.speed*2.23694<30?'Lane changes available from 30 mph':visionEgo.speed*2.23694>90?'Reduce speed before changing lanes':'Signal '+side+' and wait for an observed gap';b.setAttribute('aria-pressed',String(visionLaneChange.queue.direction===side));}}
- const signal=visionLaneChange?.queue.direction;world.sensorLab.setSideDirection(!visionParking&&vision.active&&cruise.active&&!visionLaneChange?.pilot.active?signal:null);world.visionTurnSignal=signal==='left'?-1:signal==='right'?1:0;document.body.dataset.visionSignal=signal||'off';
+ const highwaySignal=visionLaneChange?.queue.direction;world.sensorLab.setSideDirection(!visionParking&&vision.active&&cruise.active&&!visionLaneChange?.pilot.active?highwaySignal:null);const signal=visionParking?(visionParkingManual||!visionParkingHold?null:parkingSignal(visionAutoparkReport,visionAutopark?.state)):highwaySignal;world.visionTurnSignal=signal==='left'?-1:signal==='right'?1:0;document.body.dataset.visionSignal=signal||'off';
  if(readout.title!==(state?.reason||''))readout.title=state?.reason||'';
  $('#vision-map').dataset.subsystem=active?'assisting':centered?'observing':'unavailable';
 

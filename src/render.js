@@ -658,7 +658,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
  // coordinates back to parking perception or control.
  showParkingPlan(report,yaw=0,kind='perpendicular'){
   const svg=document.querySelector('#vision-parking-plan-overlay');if(!svg)return;
-  const plan=report?.plan,pose=report?.pose,active=['positioning','stopping','reverse turn','counterturn','perp align','settling','complete'].includes(report?.state);
+  const plan=report?.plan,pose=report?.pose,active=['positioning','reposition reverse','stopping','reverse turn','counterturn','perp align','settling','complete'].includes(report?.state);
   if(!active||!plan?.camera||!pose||this.sensorLab?.primaryView||this.sensorLab?.externalPrimaryTile){svg.setAttribute('hidden','');return;}
   const layout=this.sensorLab?.atlas?.layout(this.renderer.domElement,this.sensorLab.panel);
   if(!layout||![plan.centerX,plan.camera.left,plan.camera.right,pose.x,pose.z,pose.heading,yaw].every(Number.isFinite)){svg.setAttribute('hidden','');return;}

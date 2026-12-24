@@ -25,25 +25,28 @@ function image(v,time,view){
  return detectParkingMarkings({rgba,width,height,time,id:rig[view].id},rig[view],-1);
 }
 await initRigidPhysics();
-for(const yaw of [0,-.14,.14]){
- test('camera-required parking from '+Math.round(yaw*180/Math.PI)+' degrees aligns and parks in observed bay',()=>{
-  const c=new RigidCar({x:-4.1,z:19,yaw,carId:'tesla'});
+for(const [x,z,yaw,expected="complete"] of [[-4.1,19,0],[-4.1,19,-.14],[-4.1,19,.14],[-1.5,19,0],[-5.7,19,0],[-4.1,3,0],[-4.1,-5,0,"no space"]]){
+ test('camera-required parking from '+Math.round(yaw*180/Math.PI)+' degrees from x='+x+', z='+z+' in observed bay',()=>{
+  const c=new RigidCar({x,z,yaw,carId:'tesla'});
   try{
    const ego=createEgoMotionSensor(),frames=new Map();
    const cars=[-21,-14,-7,7,14,21].map((z,i)=>({id:i+1,type:'sedan',x:-8,z,length:4.45,width:1.84,speed:0,parkYaw:0}));
    c.syncTraffic(cars,()=>0,()=>0);
-   const ctl=createAutoparkController({side:-1,kind:'parallel',cameraRequired:true});ctl.start();let report,contacts=0,trace=[],end=0,reverseAt=null;
+   const ctl=createAutoparkController({side:-1,kind:'parallel',cameraRequired:true});ctl.start();let report,contacts=0,trace=[],end=0,reverseAt=null,adjusted=false;
    for(let i=0;i<60*55;i++){
     const v=c.pose(),time=i/60,packet=sampleUltrasonic(c.world,c.chassis,{time});
     if(i%12===0){const view=i/12%2,ob=image(v,time,view);frames.set(view,ob);}
     report=ctl.update({packet,now:time,dt:i?1/60:0,...ego.sample(c.chassis,c.direction<0,i?1/60:0),cameraEvidence:[...frames.values()]});
     c.step(report.control,1/60);contacts+=c.contacts().length;
-    end=time;if(reverseAt===null&&report.state==='reverse turn')reverseAt=time;if(i%240===0)trace.push({t:time,state:report.state,x:v.x,z:-v.z,h:-v.yaw,pose:report.pose,echoBins:report.echoBins,angle:[...frames.values()].map(f=>[f.rowAngle,f.rowPaintCount])});
+    end=time;if(report.state==='adjusting approach')adjusted=true;if(reverseAt===null&&report.state==='reverse turn')reverseAt=time;if(i%240===0)trace.push({t:time,state:report.state,x:v.x,z:-v.z,h:-v.yaw,pose:report.pose,echoBins:report.echoBins,angle:[...frames.values()].map(f=>[f.rowAngle,f.rowPaintCount])});
     if(['complete','blocked','cancelled','not centered','no space'].includes(report.state))break;
    }
    const v=c.pose();
-   console.log(JSON.stringify({yaw,end,reverseAt,reverseDuration:end-reverseAt,x:v.x,z:v.z,yawEnd:v.yaw,contacts,state:report.state}));
-   assert.equal(report.state,'complete',JSON.stringify({trace,report,world:{x:v.x,z:v.z,yaw:v.yaw}}));assert(Math.abs(v.x+8)<.65&&Math.abs(v.z)<1.1);assert.equal(contacts,0);
+   console.log(JSON.stringify({start:[x,z],yaw,end,reverseAt,reverseDuration:end-reverseAt,x:v.x,z:v.z,yawEnd:v.yaw,contacts,state:report.state}));
+   assert.equal(report.state,expected,JSON.stringify({trace,report,world:{x:v.x,z:v.z,yaw:v.yaw}}));assert.equal(contacts,0);
+   if(expected!=='complete'){assert(report.advice);assert(!report.plan);assert.equal(report.signal,null);assert.equal(reverseAt,null);return;}
+   if((Math.abs(x)===0||Math.abs(x)===1.1||Math.abs(x)===3.6||Math.abs(x)===4.3||Math.abs(x)===1.5||Math.abs(x)===5.7))assert(adjusted,'must achieve distance recovery by physically moving');
+   assert(Math.abs(v.x+8)<.65&&Math.abs(v.z)<1.1);assert.equal(contacts,0);
   }finally{c.dispose();}
  });
 }
