@@ -619,8 +619,8 @@ body[data-vision-generation=ap2] #vision-drive-inputs{bottom:calc(14px + var(--a
 
 /* Parking marks are actual observed paint, not projected paths. A dark
    underlay keeps the blue marking readable on white paint or bright asphalt. */
-.vision-parking-overlay .parking-line-outline{stroke:#111820;stroke-width:4;stroke-opacity:.85;vector-effect:non-scaling-stroke}
-.vision-parking-overlay .parking-line-measured{stroke:#65c2ff;stroke-width:2.2;vector-effect:non-scaling-stroke}
+.vision-parking-overlay .parking-line-outline{stroke:#111820;stroke-width:2.5;stroke-opacity:.70}
+.vision-parking-overlay .parking-line-measured{stroke:#429cff;stroke-width:1.7}
 .parking-detection-label{display:none;font-size:5.5px;font-weight:650;fill:#d6edff;paint-order:stroke;stroke:#111820;stroke-width:1.5;stroke-linejoin:round}
 #vision-primary-overlay .parking-detection-label{display:block}
 #vision-primary-overlay .vision-parking-overlay,#vision-primary-overlay .vision-summon-overlay,#vision-primary-overlay .vision-side-overlay{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100%,calc((100dvh - var(--vision-strip-px,0px)) * 16 / 9));height:auto;aspect-ratio:16/9}
@@ -645,8 +645,6 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
 #vision-parking-plan-overlay .parking-space-highlight{stroke:#58b8ff;stroke-width:5}
 .parking-space-marker rect{fill:#21354a;stroke:#76c8ff;stroke-width:2.5}
 .parking-space-marker text{font:700 22px Arial,sans-serif;fill:#eaf6ff}
-.vision-parking-overlay .parking-line-outline{stroke-width:6}
-.vision-parking-overlay .parking-line-measured{stroke-width:3.5}
 
 #vision-parking-plan-overlay .parking-space-area{fill:#369dff24;stroke:#8dccff;stroke-width:2;stroke-dasharray:5 5}
 #vision-parking-plan-overlay[data-parked=true] .parking-space-area{fill:none;stroke-opacity:.35}

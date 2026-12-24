@@ -111,18 +111,18 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
     plan={...g,angle,launchZ:g.centerZ+travel,launchX:pose.x};
     state='positioning';
    }else if(pose.z>45){state='no space';return respond();}
-   else return respond(move(speed,reverse,1,0,1.1));
+   else return respond(move(speed,reverse,1,0,1.65));
   }
   if(state==='positioning'){
    if(pose.z>=plan.launchZ-.12){state='stopping';return respond();}
-   return respond(move(speed,reverse,1,0,Math.min(1.0,Math.max(.3,(plan.launchZ-pose.z)*.8))));
+   return respond(move(speed,reverse,1,0,Math.min(1.55,Math.max(.3,(plan.launchZ-pose.z)*.8))));
   }
   if(state==='stopping'){
    if(speed>.07)return respond();state='reverse turn';
   }
   if(state==='reverse turn'){
    if(pose.heading*(-side)>=plan.angle-(kind==='perpendicular'?.045:0)){state=kind==='perpendicular'?'perp align':'counterturn';}
-   else return respond(move(speed,reverse,-1,side,.95));
+   else return respond(move(speed,reverse,-1,side,1.3));
   }
   if(state==='perp align'){
    if(Math.abs(pose.x-plan.centerX)<.3||pose.x*side>plan.centerX*side){state='settling';return respond();}
@@ -130,7 +130,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
   }
   if(state==='counterturn'){
    if(pose.heading*(-side)<=.035){state='settling';return respond();}
-   return respond(move(speed,reverse,-1,-side,.95));
+   return respond(move(speed,reverse,-1,-side,1.3));
   }
   if(state==='settling'){
    if(speed>.06)return respond();

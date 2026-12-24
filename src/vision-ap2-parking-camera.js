@@ -60,21 +60,34 @@ export function parkingPaintSupport(frame,line){
  const nx=-dy/length,ny=dx/length,n=Math.ceil(length),segments=[];
  const sample=(x,y)=>{x=Math.round(x);y=Math.round(y);if(x<0||x>=width||y<0||y>=height)return null;const i=(y*width+x)*4,r=rgba[i],g=rgba[i+1],b=rgba[i+2];return {lum:.2126*r+.7152*g+.0722*b,white:Math.min(r,g,b)>=145&&Math.max(r,g,b)-Math.min(r,g,b)<=45,chroma:Math.max(r,g,b)-Math.min(r,g,b)};};
  let run=[];
- const flush=()=>{if(run.length>=8){const start=run[0],end=run.at(-1);if(Math.hypot(end.x-start.x,end.y-start.y)>=6)segments.push([start,end]);}run=[];};
+ // Fit the observed stripe centers, just as the road lane overlay follows
+ // measured paint samples. Leave gaps where paint is not visible.
+ const flush=()=>{
+  if(run.length>=8){
+   let st=0,ss=0,stt=0,sts=0;
+   for(const {t,shift} of run){st+=t;ss+=shift;stt+=t*t;sts+=t*shift;}
+   const count=run.length,den=count*stt-st*st,slope=den>0?(count*sts-st*ss)/den:0,offset=(ss-slope*st)/count;
+   const point=t=>({x:a.x+dx*t/n+nx*(offset+slope*t),y:a.y+dy*t/n+ny*(offset+slope*t)});
+   const start=point(run[0].t),end=point(run.at(-1).t);
+   if(Math.hypot(end.x-start.x,end.y-start.y)>=6)segments.push([start,end]);
+  }run=[];
+ };
+ const ground=p=>p&&p.lum>=20&&p.lum<=160&&p.chroma<=35;
  for(let i=0;i<=n;i++){
   const x=a.x+dx*i/n,y=a.y+dy*i/n;let best=null;
-  for(let shift=-2;shift<=2;shift++){
-   const px=x+nx*shift,py=y+ny*shift,center=sample(px,py);
-   if(!center?.white)continue;
-   const left=sample(px-nx*4,py-ny*4),right=sample(px+nx*4,py+ny*4);
-   if(!left||!right)continue;
-   const farLeft=sample(px-nx*7,py-ny*7),farRight=sample(px+nx*7,py+ny*7);
-   // Require asphalt-like, mutually consistent background on both sides.
-   // An exposed body-panel edge commonly has bright paint on one side.
-   const ground=p=>p&&p.lum>=20&&p.lum<=160&&p.chroma<=35;
-   if(!ground(left)||!ground(right)||!ground(farLeft)||!ground(farRight)||Math.abs(left.lum-right.lum)>45||Math.abs(farLeft.lum-farRight.lum)>45)continue;
-   const contrast=center.lum-Math.max(left.lum,right.lum);
-   if(contrast>=26&&(!best||contrast>best.contrast))best={x:px,y:py,contrast};
+  // Cross-section through the projected candidate. Find an entire bright
+  // run and both darker road shoulders, then take the actual stripe center.
+  const samples=[];for(let k=-10;k<=10;k++)samples.push(sample(x+nx*k,y+ny*k));
+  for(let k=1;k<samples.length-1;){
+   if(!samples[k]?.white){k++;continue;}
+   const first=k;while(k<samples.length&&samples[k]?.white)k++;
+   const last=k-1,width=last-first+1,shift=(first+last)/2-10;
+   if(width>10||Math.abs(shift)>4||first<3||k+2>=samples.length)continue;
+   const l=samples[first-2],r=samples[k+1],fl=samples[first-3],fr=samples[k+2];
+   if(!ground(l)||!ground(r)||!ground(fl)||!ground(fr)||Math.abs(l.lum-r.lum)>50||Math.abs(fl.lum-fr.lum)>50)continue;
+   const center=samples[Math.round((first+last)/2)],contrast=center.lum-Math.max(l.lum,r.lum);
+   const score=contrast-Math.abs(shift)*5;
+   if(contrast>=26&&(!best||score>best.score))best={t:i,shift,score};
   }
   if(best)run.push(best);else flush();
  }

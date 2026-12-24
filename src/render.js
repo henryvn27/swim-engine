@@ -716,7 +716,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    for(const x of [-13,13]){g.add(mesh(box(.24,.14,CHUNK),concrete,x,.07,-mid));g.add(mesh(box(2.0,.07,CHUNK),concrete,x+Math.sign(x)*1.2,.01,-mid));}
    for(let z=Math.ceil((a-PERPENDICULAR_BAY_WIDTH/2)/PERPENDICULAR_BAY_WIDTH)*PERPENDICULAR_BAY_WIDTH+PERPENDICULAR_BAY_WIDTH/2;z<b;z+=PERPENDICULAR_BAY_WIDTH)g.add(mesh(box(PERPENDICULAR_BAY_DEPTH,.014,.055),stripe,8.1,.014,-z));
    for(let z=Math.ceil((a-PARALLEL_BAY_LENGTH/2)/PARALLEL_BAY_LENGTH)*PARALLEL_BAY_LENGTH+PARALLEL_BAY_LENGTH/2;z<b;z+=PARALLEL_BAY_LENGTH)g.add(mesh(box(PARALLEL_BAY_WIDTH,.014,.055),stripe,-8.1,.014,-z));
-   for(const x of [-6.6,-9.6,5.2,11.0])g.add(mesh(box(.055,.014,CHUNK),stripe,x,.014,-mid));
+   for(const x of [-6.6,-9.6,11.0])g.add(mesh(box(.055,.014,CHUNK),stripe,x,.014,-mid));
    for(let z=a+10;z<b;z+=24){for(const side of [-1,1]){const x=side*12;g.add(mesh(box(.12,5.6,.12),railmat,x,2.8,-z));g.add(mesh(box(.50,.16,.22),lampMaterial,x,5.6,-z));}}
    // Landscape and low retail facades enclose the practice lot; no floating
    // scenic highway traffic or sky void beyond its asphalt perimeter.
