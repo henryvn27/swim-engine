@@ -869,3 +869,32 @@ export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}
  model.name=profile.name;model.userData={osmId:String(building.id),landmark:true,...profile,footprint:building.ring,frame:{x:f.x,z:f.z,angle:f.angle,w:f.w,d:f.d}};
  return model;
 }
+
+// Independently traced simple public roof envelopes from current 2024 Fulton
+// county orthophoto (georeferenced crop 741237..741272 / 3740071..3740136).
+// Neither record claims an OSM ID, owner, or current operational identity.
+export const ATLANTA_HILL_SUPPLEMENTAL=Object.freeze([
+ Object.freeze({id:'public-hill-utility-north',name:'Historic Hill north utility roof (identity uncertain)',source:'2024 Fulton orthophoto + 2018-19 USGS classified lidar',ring:rectangle(16.65,28.15,-697.15,-2722.71),groundM:289.7,roofM:294.8,maxM:299.37,model:'utilityNorth'}),
+ Object.freeze({id:'public-hill-utility-middle',name:'Historic Hill utility enclosure (identity uncertain)',source:'2024 Fulton orthophoto + 2018-19 USGS classified lidar',ring:rectangle(8.2,6.2,-698.95,-2696.35),groundM:287.25,roofM:291.35,maxM:291.72,model:'utilityMiddle'})
+]);
+function utilityNorth(m,f){
+ const {w,d}=f,r=f.ring,wall=0x85847a,roof=0x777871,vent=0xb7b8b1;
+ m.prism(r,0,4.96,wall);m.prism(r,4.96,.14,roof);band(m,r,5.12,0xb5b3a8,.18);
+ // Six raised rectangular roof shapes and two broader east-side forms are
+ // visible in the present aerial. No equipment operation or infrastructure
+ // details are inferred from these simple exterior silhouettes.
+ for(let j=0;j<6;j++){const z=-11.6+j*4.64;m.box(-1.7,5.10,z,3.6,3.46+(j===2?.45:0),1.65,vent);m.box(-1.7,8.56+(j===2?.45:0),z,3.75,.11,1.78,0xd2d2c8);}
+ for(const z of [-5.6,4.25])m.box(6.05,5.10,z,2.45,4.57,4.16,0xa6aaa2);
+ if(m.near){for(let j=0;j<3;j++)m.box(0,5.14,-9+j*9,w*.98,.025,.045,0x666860);for(let i=0;i<4;i++)m.box(-w/2+.016,.20,-11+i*7.4,.055,1.8,3.0,0x6b6b62);}
+}
+function utilityMiddle(m,f){
+ const r=f.ring; m.prism(r,0,3.90,0x6a706d);m.prism(r,3.90,.2,0x4c565c);
+ // Low metal ribbed roof seen in current county aerial, no fictional labels.
+ for(let j=0;j<(m.near?11:4);j++){const x=-f.w*.45+j*f.w*.90/(m.near?10:3);m.box(x,4.10,0,.095,.37,f.d*.96,0x707b7e);}
+}
+export function createAtlantaSupplementalBuildings({cx,cz,radius=760,verticalOrigin=300,detail='near'}={}){
+ const out=[];
+ for(const profile of ATLANTA_HILL_SUPPLEMENTAL){const f=landmarkFrame(profile.ring);if(Number.isFinite(cx)&&Number.isFinite(cz)&&Math.hypot(f.x-cx,f.z-cz)>radius)continue;
+ const m=new MeshBatch(detail==='near');(profile.model==='utilityNorth'?utilityNorth:utilityMiddle)(m,f);const object=m.finish();object.position.set(f.x,profile.groundM-verticalOrigin,f.z);object.rotation.y=-f.angle;object.name=profile.name;object.userData={...profile,supplemental:true,identityVerified:false,footprint:profile.ring};out.push(object);}
+ return out;
+}

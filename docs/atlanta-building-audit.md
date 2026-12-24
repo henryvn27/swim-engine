@@ -37,3 +37,14 @@ First-cohort detail follow-up (CPU tested, render pending): original masonry rel
 Second-cohort roof/placement audit: [Fulton 2024 aerial covering Savant, Swann, Chapin and Holland](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer/export?bbox=741182,3739841,741332,3740111&bboxSR=26916&imageSR=26916&size=600,1080&layers=show:3&format=jpg&f=image). Public OSM polygons were projected over this aerial to establish the individual masses and roof orientation; current actual browser comparisons are pending.
 
 Next audit the adjacent paths and campus block from both street and overhead viewpoints, and complete the queued footprints one at a time. Do not silently skip smaller unnamed or background structures.
+
+## Supplemental public utility roofs, not inferred OSM identities
+
+Independent current [Fulton 2024 orthophoto crop](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer/export?bbox=741237,3740071,741272,3740136&bboxSR=26916&imageSR=26916&size=350,650&layers=show:3&format=jpg&f=image) confirms two separate exterior roof shapes missing in the current OSM building snapshot. The envelopes below are independently picked from its visible roof pixels, converted to the game's local UTM coordinates. They are not copied from historical municipal GIS footprints.
+
+| Source-picked identity | Local center x,z | Roof size | Public lidar evidence | Geometry/status |
+|---|---|---|---|---|
+| public-hill-utility-north (identity uncertain) | −697.15, −2722.71 | 16.65 × 28.15m | 1,058 classified roof points, flat plane ~294.7–294.8m, upper visible raised forms to 299.37m NAVD88; ground variable ~289.9–296.1m | Original gray flat roof with six visible transverse raised forms and two larger eastern roof envelopes. Base 289.7m to allow terrain slope/retaining wall, roof absolute294.8m. CPU-tested, visual integration pending. |
+| public-hill-utility-middle (identity uncertain) | −698.95, −2696.35 | 8.2 × 6.2m | 371 class6 points, median roof291.35, max291.72m; nearby class2 ground median287.25m | Original low dark ribbed roof with neutral walls. CPU-tested, visual integration pending. |
+
+These are supplemental **public exterior** meshes with no unsupported building name, ownership, infrastructure operations or interior details. The nearby independently measured Holland brick stack is a different structure. A dedicated distance-filtered renderer prevents duplicate generic OSM structures; terrain fitting and multi-angle street QA remain necessary before claiming fidelity.
