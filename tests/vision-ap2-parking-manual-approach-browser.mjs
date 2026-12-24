@@ -9,17 +9,17 @@ try{
  const p=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  const begin=async(mode)=>{
-  await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4389/fsd.html')+'?vision=1&ap='+(process.env.SWIM_AP||'2')+'&traffic=empty&inspect=1&seed=43');
+  await p.goto((process.env.SWIM_URL||'http://127.0.0.1:4389/fsd.html')+'?vision=1&ap='+(process.env.SWIM_AP_VERSION||process.env.SWIM_AP||2)+'&traffic=empty&inspect=1&seed=43');
   await p.locator('#vision-drive-inputs').waitFor({timeout:90000});
   await p.locator('#vision-scenario-button').click();await p.locator('[data-scenario=parking]').click();await p.locator('[data-park-mode='+mode+']').click();
   await p.locator('#vision-parking-shelf').waitFor();
  };
- const snap=()=>p.evaluate(()=>{const q=window.__swimQA,s=q.snapshot(),r=q.autoparkReport();return {x:s.x,z:s.z,yaw:s.yaw,t:s.time,speed:s.speed,reverse:s.reverse,impacts:s.impacts,state:r?.state,plan:r?.plan,pose:r?.pose,echoBins:r?.echoBins,command:q.visionCommand(),camera:(q.parkingCameraEvidence()??[]).map(f=>({id:f.id,time:f.time,rowAngle:f.rowAngle,rowPaintCount:f.rowPaintCount})),visibleStatus:document.querySelector('#vision-parking-status').textContent};});
+ const snap=()=>p.evaluate(()=>{const q=window.__swimQA,s=q.snapshot(),r=q.autoparkReport();return {x:s.x,z:s.z,yaw:s.yaw,t:s.time,speed:s.speed,reverse:s.reverse,impacts:s.impacts,state:r?.state,plan:r?.plan,pose:r?.pose,echoBins:r?.echoBins,command:q.visionCommand(),camera:(q.parkingCameraEvidence()??[]).map(f=>({id:f.id,time:f.time,rowAngle:f.rowAngle,rowPaintCount:f.rowPaintCount})),visibleStatus:document.querySelector('#vision-parking-status').textContent,requestedSignal:document.body.dataset.visionSignal,renderSignal:document.querySelector('#world').dataset.heroSignal};});
  const manuallyDrive=async(steer,handoff="stopped")=>{
-  const before=await snap();
+  const before=await snap(),yawThreshold=Number(process.env.SWIM_MANUAL_PARK_YAW||.12);
   await p.keyboard.down('w');await p.keyboard.down(steer);
   try{
-   await p.waitForFunction(yaw=>{const s=window.__swimQA.snapshot();return Math.abs(s.yaw-yaw)>=.12&&s.speed>.4;},before.yaw,{timeout:10000,polling:'raf'});
+   await p.waitForFunction(({yaw,yawThreshold})=>{const s=window.__swimQA.snapshot();return Math.abs(s.yaw-yaw)>=yawThreshold&&s.speed>.4;},{yaw:before.yaw,yawThreshold},{timeout:10000,polling:'raf'});
   }finally{await p.keyboard.up(steer);await p.keyboard.up('w');}
   // Let the real manual brake bring the car to a stop without holding the
   // reverse gear gesture. Input is identical to a user tapping the brake.
@@ -60,6 +60,12 @@ try{
   assert(result.plan?.camera?.observations>=3,'must confirm actual camera paint evidence');
   assert(trace.some(s=>s.state==='reverse turn'&&s.reverse),'must actually reverse');
   assert(durations.reverseElapsed>0);assert.deepEqual(errors,[]);
+  const signal=mode==='parallel'?'left':'right',phase=mode==='parallel'?'-1':'1';
+  assert.equal(lead.after.requestedSignal,'off');
+  assert(trace.some(s=>s.requestedSignal===signal&&s.renderSignal===phase),'matching physical lamp phase must blink during park');
+  assert(trace.some(s=>s.requestedSignal===signal&&s.renderSignal==='0'),'turn signal must include off blink phase');
+  assert(!trace.some(s=>s.requestedSignal!==undefined&&s.requestedSignal!=='off'&&s.requestedSignal!==signal),'must never signal the wrong way');
+  await p.waitForFunction(()=>document.body.dataset.visionSignal==='off'&&document.querySelector('#world').dataset.heroSignal==='0',{},{timeout:2000});
  }
  if(process.env.SWIM_MANUAL_PARK_STALE==='true'){
   await begin('perpendicular');const lead=await manuallyDrive('a');
@@ -70,6 +76,6 @@ try{
   const {result,timing:durations,trace}=await attempt();
   console.log(JSON.stringify({stale:true,lead,result,durations,states:[...new Set(trace.map(s=>s.state))],errors}));
   assert(!trace.some(s=>s.reverse||s.state==='reverse turn'||s.plan),'stale camera cannot authorize reversing');
-  assert(['no space','blocked','sensor unavailable'].includes(result.state));assert.equal(result.impacts,0);assert.deepEqual(errors,[]);
+  assert(['no space','blocked','sensor unavailable'].includes(result.state));assert.equal(result.impacts,0);assert(!trace.some(s=>s.requestedSignal==='left'||s.requestedSignal==='right'));assert.deepEqual(errors,[]);
  }
 }finally{await browser.close();}
