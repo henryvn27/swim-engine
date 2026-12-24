@@ -203,3 +203,18 @@ test('both stadium end zones have upright original lettering rather than reflect
   assert.equal(sample(dir,0,.72,.43),gold);
  }
 });
+
+test('public Druid Hills exterior roof ranges preserve measured scale, notches and distinct roof colors',()=>{
+ const g=buildings.get('51305117'),joint=buildings.get('r7192095:0');
+ for(const detail of ['near','far']){
+  const ray=(b,x,z)=>{const m=createAtlantaLandmark(b,()=>0,{detail});m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);return new THREE.Raycaster(new THREE.Vector3(x,60,z),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0];};
+  const ridge=ray(g,0,-3.955),eave=ray(g,0,-7),annex=ray(g,0,2);
+  assert(Math.abs(ridge.point.y+293.845313-309.75)<.25);assert(Math.abs(eave.point.y+293.845313-306.95)<.25);
+  assert(Math.abs(annex.point.y+293.845313-308.22)<.1);assert.equal(ray(g,8,5),undefined,'small mapped notch stays unfilled');
+  for(const [x,z,min,max,col] of [[-46,1,305.4,306.8,0x82847a],[-14,5,305.8,306.8,0x88897e],[17,7,305.8,307.6,0x74766e],[45,8,305.2,306.4,0x85867a]]){
+   const h=ray(joint,x,z);assert(h.point.y+293.518933>=min&&h.point.y+293.518933<=max);assert.equal(h.object.material.color.getHex(),col);
+  }
+  assert.equal(ray(joint,5,-15),undefined,'composite notch stays empty');
+  assert(Math.abs(ray(joint,-3.65,4.7).point.y+293.518933-307.9)<.05);
+ }
+});

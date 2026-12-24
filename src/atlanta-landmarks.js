@@ -8,6 +8,8 @@ import {landmarkBaseHeight} from './atlanta-site-grades.js';
 export const ATLANTA_LANDMARKS=Object.freeze({
  '25559294':{name:'Historic DeKalb Courthouse',height:16.2,model:'decaturCourthouse',heightSource:'estimated from NPS architectural description and public exterior photographs'},
  '184803195':{name:'Ponce City Market',height:50,model:'ponceCityMarket',heightSource:'OSM 50 m; roof sign height 16 feet from sign designer'},
+ '51305117':{name:'Druid Hills • public campus pitched roof building',height:15.91,model:'paideiaSmallRoof',heightSource:'USGS B3 2018 roof zone north p95=309.34m, p99=309.75m; south annex median308.11m; coarse base293.85m; exterior identity unresolved'},
+ 'r7192095:0':{name:'Druid Hills • public campus connected roof ranges',height:14.38,model:'paideiaRoofRanges',heightSource:'USGS B3 2018 zone roof maxima west306.65m, middle307.9m, linked roof307.58m, east306.31m; coarse base293.52m; exterior uses not inferred'},
  '51290125':{name:'Paideia • historic Tudor building',height:13.5,model:'paideiaTudor',heightSource:'USGS B3 2018 classified continuous main ridge 304.4m above 291.7m game ground; chimneys visually estimated; high north edge returns unresolved'},
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
@@ -200,6 +202,71 @@ function varsityParking(m,f){
  // Yellow angled parking bays visible on the public 2024 overhead image.
  edges(ring,(a,b,len,n)=>{if(len<24)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;for(let t=3;t<len-3;t+=3.25){const x=a[0]+dx*t-n[0]*.6,z=a[1]+dz*t-n[1]*.6;m.beam([x,4.27,z],[x-n[0]*4.3+dx*1.6,4.27,z-n[1]*4.3+dz*1.6],.12,0xb79232);}});
  }
+}
+// Paideia public architectural envelopes only: 2025 DeKalb county overhead
+// confirms the old mapped roof ranges. 2018-19 classified roof heights anchor
+// proportions, not room layout, building use, access features or reconstruction.
+function campusClipX(ring,min,max){
+ const clip=(points,x,sign)=>{let out=[];for(let j=0;j<points.length;j++){const a=points[j],b=points[(j+1)%points.length],aa=(a[0]-x)*sign>=-1e-8,bb=(b[0]-x)*sign>=-1e-8;if(aa)out.push(a);if(aa!==bb){const t=(x-a[0])/(b[0]-a[0]);out.push([x,a[1]+(b[1]-a[1])*t]);}}return out;};
+ return clip(clip(ring,min,1),max,-1).filter((p,i,a)=>!i||Math.hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>.0001);
+}
+function campusBody(m,r,eave,col){
+ // Only exterior walls; no coplanar roof cap below a pitched surface.
+ for(let j=0;j<r.length;j++){const a=r[j],b=r[(j+1)%r.length],v=[a[0],0,a[1]],w=[b[0],0,b[1]],x=[b[0],eave,b[1]],y=[a[0],eave,a[1]];m.faces([v,w,x,v,x,y],col);}
+}
+function campusHipped(m,r,eave,top,col){
+ // Triangulate the actual source roof sub-envelope. Shared barycentric edges
+ // have equal elevation and normalization; bays/notches remain unfilled.
+ const tris=THREE.ShapeUtils.triangulateShape(r.map(p=>new THREE.Vector2(...p)),[]),n=m.near?6:3,faces=[],samples=[];
+ const dist=p=>Math.min(...r.map((a,i)=>{const b=r[(i+1)%r.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t);}));
+ for(const tri of tris){const [a,b,c]=tri.map(i=>r[i]),grid=[];
+  for(let j=0;j<=n;j++){grid[j]=[];for(let i=0;i<=n-j;i++){const p=[a[0]+(b[0]-a[0])*i/n+(c[0]-a[0])*j/n,a[1]+(b[1]-a[1])*i/n+(c[1]-a[1])*j/n];grid[j][i]=samples.length;samples.push({p,d:dist(p)});}}
+  for(let j=0;j<n;j++)for(let i=0;i<n-j;i++){faces.push([grid[j][i],grid[j][i+1],grid[j+1][i]]);if(i<n-j-1)faces.push([grid[j][i+1],grid[j+1][i+1],grid[j+1][i]]);}
+ }
+ const max=Math.max(...samples.map(v=>v.d));if(!(max>.15))return;
+ const xyz=i=>{const {p,d}=samples[i];return[p[0],eave+(top-eave)*d/max,p[1]];};
+ m.faces(faces.flatMap(f=>f.map(xyz)),col);
+}
+function paideiaSmallRoof(m,f){
+ const base=293.845313,brick=0x986d58,stone=0xb8b0a1,roof=0x686c68,flat=0xb4b1a5,glass=0x82918b,r=f.ring;
+ // Visible original long northern pitch and stepped lower flat-roof annex
+ // are distinct in the current overhead. Absolute roof levels from scan.
+ const eave=306.65-base,peak=309.35-base,z=-3.955,w=18.95,d=6.85;
+ campusBody(m,r,eave,brick);
+ const a=[-w/2,eave,z-d/2],b=[w/2,eave,z-d/2],c=[w/2,eave,z+d/2],q=[-w/2,eave,z+d/2],u=[-w/2,peak,z],v=[w/2,peak,z];
+ m.faces([a,b,v,a,v,u,q,u,v,q,v,c],roof);m.faces([a,u,q,b,c,v],brick);
+ // Annex roof fills its true notches, not the whole bounding rectangle.
+ const cut=(points,z0)=>{const out=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],aa=a[1]>=z0,bb=b[1]>=z0;if(aa)out.push(a);if(aa!==bb){const t=(z0-a[1])/(b[1]-a[1]);out.push([a[0]+(b[0]-a[0])*t,z0]);}}return out;};
+ const annex=cut(r,-.55);m.prism(annex,eave,308.11-base-eave,brick);m.prism(annex,308.11-base,.11,flat);
+ // Three raised pale rooftop envelopes appear in 2025 imagery; simple
+ // roof silhouettes only, no mechanical or access details inferred.
+ for(const x of [-5.5,0,5.5]){m.box(x,309.30-base,z,1.12,.45,1.65,stone);if(m.near)m.box(x,309.67-base,z,1.02,.12,1.45,0xdddcd1);}
+ // Restrained generic masonry rhythm, not an asserted window-by-window
+ // facade. No exact entrances, interiors, signs or operational detail.
+ edges(r,(a,b,l,n)=>{if(l<4)return;const rot=Math.atan2(n[0],n[1]),count=Math.max(1,Math.floor(l/(m.near?4.3:7)));
+  for(let j=0;j<count;j++){const t=(j+.5)/count,x=a[0]+(b[0]-a[0])*t+n[0]*.08,z=a[1]+(b[1]-a[1])*t+n[1]*.08;
+   for(const y of [4.2,8.5])m.box(x,y,z,Math.min(1.58,l/count*.54),1.8,.10,glass,rot);
+  }
+ });band(m,r,3.15,stone,.15);band(m,r,eave,0x8c8d80,.15);
+}
+function paideiaRoofRanges(m,f){
+ const base=293.518933,r=f.ring,wall=0x956b57,trim=0xb5a999,glass=0x71847c;
+ // Four independent visible roof silhouettes identified in the overhead,
+ // without attaching unsupported individual room/building use labels.
+ const zones=[[-66,-25.85,302.35,306.65,0x82847a],[-25.85,10.23,303.15,306.80,0x88897e],[10.23,24.65,300.40,307.58,0x74766e],[24.65,66,300.80,306.31,0x85867a]];
+ for(const [min,max,eaveAbs,topAbs,col] of zones){const part=campusClipX(r,min,max);if(part.length<3)continue;campusBody(m,part,eaveAbs-base,wall);campusHipped(m,part,eaveAbs-base,topAbs-base,col);}
+ // Two modest raised roof envelopes on the middle broad range, visible as
+ // pale simple forms in current overhead; high isolated returns are excluded.
+ for(const x of [-15.7,-3.65]){m.box(x,306.35-base,4.7,2.25,1.55,2.20,0xc0bfb0);if(m.near)m.box(x,307.76-base,4.7,2.36,.14,2.30,0xd0cfc5);}
+ // Broad exterior architectural texture only: old public facade photographs
+ // show muted red masonry, pale trim and low hipped roofs; exact current
+ // window orientation is unresolved and is intentionally not replicated.
+ edges(r,(a,b,len,n)=>{if(len<4.5)return;const rot=Math.atan2(n[0],n[1]),count=Math.max(1,Math.floor(len/(m.near?6:10)));const mid=(a[0]+b[0])/2;
+  const eave=zones.find(z=>mid>=z[0]&&mid<=z[1])?.[2]??302.0,top=eave-base;
+  for(let j=0;j<count;j++){const t=(j+.5)/count,x=a[0]+(b[0]-a[0])*t+n[0]*.07,z=a[1]+(b[1]-a[1])*t+n[1]*.07;
+   for(const y of [2.6,Math.max(4.2,top-3.5)]){if(y+1.7>=top)continue;m.box(x,y,z,Math.min(2.2,len/count*.46),1.7,.11,glass,rot);if(m.near)m.box(x,y-.12,z,Math.min(2.35,len/count*.52),.12,.13,trim,rot);}
+  }
+ });
 }
 // Original Tudor/Arts-and-Crafts landmark exterior only. Public photograph,
 // Atlanta historic district description, and 2025 county overhead imagery.
@@ -1352,7 +1419,7 @@ function guggenheim(m,f){
  for(let j=0;j<31;j++)m.box(-10.8+j*.72,12.59,z+.12,.25,.17,.22,stone);hillMortar(m,r,.15,10.65,0xb38d77,.19);}
 }
 
-const models={bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+const models={bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

@@ -119,6 +119,11 @@ def summarize(a,buildings,ids):
         if id=='42706714':
             p=a[inside];x=c*(p[:,0]-fx)+s*(p[:,1]-fz);z=-s*(p[:,0]-fx)+c*(p[:,1]-fz)
             item['southRoofCrossSection']={str(lo):{'count':int(((z>=lo)&(z<lo+3)&(np.abs(x)<25)&(p[:,3]==6)).sum()),'p10P50P90P99Max':quantile(p[(z>=lo)&(z<lo+3)&(np.abs(x)<25)&(p[:,3]==6),2],[10,50,90,99,100])} for lo in range(-13,14,3)}
+        if id in ('51305117','r7192095:0'):
+            # Coarse public-facing roof zones only. These older scan levels
+            # calibrate the broad exterior silhouette, not interior layout.
+            zones={'51305117':{'northPitched':z<-0.75,'southAnnex':z>0.5},'r7192095:0':{'westernRange':x<-26,'middleRange':(x>=-26)&(x<10),'roofConnector':(x>=10)&(x<24),'easternRange':x>=24}}[id]
+            item['publicRoofZones']={k:{'count':int(mask.sum()),'p10p50p90p95p99max':quantile(q[mask,2],[10,50,90,95,99,100])} for k,mask in zones.items()}
         results[id]=item
     # Separate public Holland stack: high, isolated class-6 cluster outside
     # the L-shaped building footprint. Confirm measured top and near ground.
