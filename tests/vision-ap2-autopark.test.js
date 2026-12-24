@@ -98,3 +98,15 @@ test('camera-required simulated Autopark never begins reversing with only ultras
   assert(confirmed);assert.equal(r.state,'no space');assert.equal(r.plan,null);
  }finally{c.dispose();}
 });
+
+test('AP3 mall parking holds when actual rendered-camera observations are missing or stale',async()=>{
+ await initRigidPhysics();const c=new RigidCar({x:0,z:0,yaw:0,carId:'tesla'});
+ try{
+  const ego=createEgoMotionSensor(),ctl=createAutoparkController({side:1,kind:'perpendicular',cameraRequired:true,district:true});ctl.start();
+  const now=1,packet=sampleUltrasonic(c.world,c.chassis,{time:now}),input={packet,now,dt:0,...ego.sample(c.chassis,false,0)};
+  for(const cameraEvidence of [[],[{time:.4,lines:[]}],[{time:1.1,lines:[]}]]){
+   const r=ctl.update({...input,cameraEvidence});assert.equal(r.state,'sensor unavailable');assert.equal(r.control.throttle,0);assert(r.control.brake>.5);
+  }
+  const fresh=ctl.update({...input,cameraEvidence:[{time:1,lines:[]} ]});assert.equal(fresh.state,'scanning');assert(fresh.control.throttle>0);
+ }finally{c.dispose();}
+});
