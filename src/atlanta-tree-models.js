@@ -14,29 +14,25 @@ export function treeCrownGeometry(kind,near=true){
  if(kind==='conifer'){
   const levels=near?7:4;
   for(let i=0;i<levels;i++){const f=i/(levels-1),r=1-f*.70,y=-.70+f*1.3;geos.push(unit(new THREE.ConeGeometry(1,2,near?12:6,1),[0,y,0],[r,.31,r],i*17));}
- }else if(near){
+ }else{
   // Crossed foliage cards grouped into boughs. Alpha-tested leaf silhouettes
   // avoid solid spherical crowns and preserve a view of individual branches.
   const tall=kind==='magnolia'?1.28:1,positions=[],uvs=[],golden=2.399963;
-  const n=24;
+  const n=near?24:9,cardCount=near?13:5;
   for(let i=0;i<n;i++){
    const t=(i+.5)/n,y=1-2*t,a=i*golden,rad=Math.sqrt(1-y*y)*(.62+.075*Math.sin(i*5));
    const c=new THREE.Vector3(Math.cos(a)*rad,y*.69*tall,Math.sin(a)*rad);
-   for(let j=0;j<13;j++){
-    const k=i*13+j,d=(j+.5)/13,sy=1-2*d,theta=j*golden+i*.27,rr=Math.sqrt(1-sy*sy)*.21;
+   for(let j=0;j<cardCount;j++){
+    const k=i*cardCount+j,d=(j+.5)/cardCount,sy=1-2*d,theta=j*golden+i*.27,rr=Math.sqrt(1-sy*sy)*.21;
     const center=c.clone().add(new THREE.Vector3(Math.cos(theta)*rr,sy*.22*tall,Math.sin(theta)*rr));
     const axis=new THREE.Vector3(Math.cos(theta),.42*Math.sin(k*2.7),Math.sin(theta)).normalize();
     const vertical=new THREE.Vector3(-axis.z*.45,1,axis.x*.45).normalize();
-    const size=.18+.065*(.5+.5*Math.sin(k*11.7)),v=vertical.multiplyScalar(size*tall),u=axis.multiplyScalar(size);
+    const size=(near?.18:.32)+.065*(.5+.5*Math.sin(k*11.7)),v=vertical.multiplyScalar(size*tall),u=axis.multiplyScalar(size);
     const p=center.clone().sub(u).sub(v),q=center.clone().add(u).sub(v),r=center.clone().add(u).add(v),w=center.clone().sub(u).add(v);
     for(const [point,x,z] of [[p,0,0],[q,1,0],[r,1,1],[p,0,0],[r,1,1],[w,0,1]]){positions.push(point.x,point.y,point.z);uvs.push(x,z);}
    }
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();geos.push(g);
- }else{
-  const tall=kind==='magnolia'?1.2:1;
-  ico([0,.25,0],[.64,.72*tall,.68],3);
-  for(let i=0;i<5;i++){const a=i*2*Math.PI/5,rad=.48+Math.sin(i*2.9)*.07;ico([Math.cos(a)*rad,(Math.sin(i*1.9)*.20-.08)*tall,Math.sin(a)*rad],[.40,.53*tall,.42],i*7+1);}
  }
  const merged=mergeGeometries(geos,false);geos.forEach(g=>g.dispose());const result=normalize(merged),count=result.attributes.position.count,colors=[];for(let i=0;i<count;i+=3){const f=.84+.16*(.5+.5*Math.sin(i*12.9898));for(let j=0;j<3&&i+j<count;j++)colors.push(f,f,f);}result.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));return result;
 }
@@ -45,7 +41,9 @@ function branchGeometry(){
  for(let i=0;i<5;i++){const a=i*2*Math.PI/5,from=new THREE.Vector3(0,-.5,0),to=new THREE.Vector3(Math.cos(a)*.66,.2+Math.sin(i)*.1,Math.sin(a)*.66),dir=to.clone().sub(from);const g=new THREE.CylinderGeometry(.015,.045,dir.length(),5);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize()));g.translate(...from.add(to).multiplyScalar(.5));parts.push(g)}
  const merged=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());return merged;
 }
+const leafTextures=new Map();
 function leafTexture(kind){
+ if(leafTextures.has(kind))return leafTextures.get(kind);
  const n=128,rgba=new Uint8Array(n*n*4),seed=i=>{const k=Math.sin(i*127.1+19.7)*43758.5453123;return k-Math.floor(k)};
  for(let i=0;i<150;i++){
   const a=seed(i*8)*Math.PI*2,d=Math.sqrt(seed(i*8+1))*.44,cx=(.5+Math.cos(a)*d)*n,cy=(.5+Math.sin(a)*d)*n,angle=seed(i*8+2)*Math.PI*2,sin=Math.sin(angle),cos=Math.cos(angle);
@@ -57,7 +55,7 @@ function leafTexture(kind){
    rgba[k]=rgba[k+1]=rgba[k+2]=Math.round(shade*gain);rgba[k+3]=255;
   }
  }
- const t=new THREE.DataTexture(rgba,n,n);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
+ const t=new THREE.DataTexture(rgba,n,n);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;leafTextures.set(kind,t);return t;
 }
 const palette={broadleaf:['#4a703d','#5e8248','#3b6538','#72964f'],magnolia:['#365f37','#4b703b','#41613b'],conifer:['#3d6345','#53764a','#385b3d']};
 const rand=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453123;return v-Math.floor(v)};
@@ -66,7 +64,7 @@ export function addTreeMeshes(trees,group,elev,mat,cx,cz){
  for(const t of trees){const near=Math.hypot(t.x-cx,t.z-cz)<185,kind=treeKind(t.species),key=kind+':'+near;if(!bins.has(key))bins.set(key,{kind,near,trees:[]});bins.get(key).trees.push(t);}
  const trunkGeo=new THREE.CylinderGeometry(.12,.30,1,7);
  for(const {kind,near,trees:rows} of bins.values()){
-  const leafMat=mat("#ffffff").clone();leafMat.vertexColors=true;if(near&&kind!=="conifer"){leafMat.map=leafTexture(kind);leafMat.alphaTest=.39;leafMat.side=THREE.DoubleSide;}const trunks=new THREE.InstancedMesh(trunkGeo,mat("#806b53"),rows.length),crowns=new THREE.InstancedMesh(treeCrownGeometry(kind,near),leafMat,rows.length);
+  const leafMat=mat("#ffffff").clone();leafMat.vertexColors=true;if(kind!=="conifer"){leafMat.map=leafTexture(kind);leafMat.alphaTest=.39;leafMat.side=THREE.DoubleSide;}const trunks=new THREE.InstancedMesh(trunkGeo,mat("#806b53"),rows.length),crowns=new THREE.InstancedMesh(treeCrownGeometry(kind,near),leafMat,rows.length);
   const branches=near?new THREE.InstancedMesh(branchGeometry(),mat('#806b53'),rows.length):null;
   for(let i=0;i<rows.length;i++){const t=rows[i],ground=elev(t.x,t.z)??0,base=Math.max(1,Math.min(t.height-.8,t.crownBase??t.height*(kind==='conifer'?.36:.33))),h=t.height;
    const crownH=Math.max(.6,h-base),centreY=ground+base+crownH*.5,r=t.crownRadius,seed=t.x*19+t.z*31,stem=Math.max(.25,Math.min(1.5,h*.075,(t.trunkClearance-.10)/.30));
