@@ -20,6 +20,10 @@ No photographs, downloaded models, map imagery, or logo textures are bundled.
 | George Tower / Scheller Tower | 1355836113 | Shared OSM podium footprint; estimated unequal 78 / 62 m tower massing, glazed facade and silver vertical fins | [Georgia Tech Facilities 18/14-story tower information](https://facilities.gatech.edu/projects/george-tower-scheller-tower), [Scheller official exterior photographs](https://www.scheller.gatech.edu/about-scheller/tech-square/tech-square-phase-3.html) |
 | Crum and Forster Building | 42792936 | Mapped historic remnant, estimated brick 13.5 m stone-trimmed classical facade and tiled roof | [GT Foundation explains preserved historic Coda-side building](https://www.gtf.gatech.edu/coda-groundbreaking/), [GT archive historic photograph](https://repository.gatech.edu/bitstreams/fe7a5926-8cf8-493f-9178-e3ef863d3e5d/download#page=4) |
 | Fox Theatre | 208355446 | Mapped footprint, estimated 27 m minarets with sandstone-style massing, dome and plain red theater sign | [Fox official history and architecture](https://www.foxtheatre.org/about-us/fox-history), [Fox brochure exterior](https://www.foxtheatre.org/assets/doc/2022_FoxTheatre_PrivateEvents_DigitalBrochure-779760ef76.pdf#page=1) |
+| Westin Peachtree Plaza | 42904130 | Architect-reported 754 ft / 230 m, original cylindrical dark glass tower, dark rooftop restaurant ring, slender antenna, approximate podium/tower placement inside the mapped polygon | [Portman architect's exterior photos and dimensions](https://portmanarchitects.com/project/the-westin-peachtree-plaza/) |
+| Atlanta Marriott Marquis | 39448231 | Architect-reported 554 ft converted to 168.86 m (metric typo on site), parabolic concrete sides and dark window grid rising from articulated OSM podium | [Portman architect photos and dimension](https://portmanarchitects.com/project/atlanta-marriott-marquis-hotel/), [parabolic concrete description](https://portmanarchitects.com/atlanta-marriott-marquis-named-marriotts-hotel-of-the-year-2/) |
+| Hyatt Regency Atlanta | 40808010 | Architect-reported 95 m, linked mass and horizontal windows, distinctive blue-domed rooftop saucer | [Portman architect exterior photographs and dimensions](https://portmanarchitects.com/project/hyatt-regency-atlanta/) |
+| Georgia State Capitol | 113041732 | Capitol Museum-reported 237 ft / 72.24 m to the statue torch; OSM limestone classical mass, columned pediment, gold dome and cupola | [UGA Georgia Capitol Museum building facts](https://www.libs.uga.edu/capitolmuseum/about), [Georgia Building Authority exterior photograph](https://gba.georgia.gov/document/document/gba-film-licensing-guide-4424pdf/download#page=4) |
 
 The public Paideia campus map is available from [the school](https://www.paideiaschool.org/our-school/campus/campus-map).
 Its campus sits beyond the existing downtown building extract's eastern
@@ -41,6 +45,6 @@ data, material and triangle limits, and actual near/far visibility selection.
 This is visual scenery only; it does not alter traffic, road graph, AP sensor
 logic, collision authority or player physics.
 
-Current CPU-audited 11-landmark total: 62,356 near triangles / 22,900 far
+Current CPU-audited 15-landmark total: 96,808 near triangles / 33,548 far
 triangles, 18 meshes or fewer per landmark, no texture assets or font loads.
 GPU rendering still needs visual validation on the actual preview.

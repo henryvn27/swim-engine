@@ -16,6 +16,10 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
  '208355446':{name:'Fox Theatre',height:27,model:'fox',heightSource:'estimated main mass and minarets'},
+ '42904130':{name:'The Westin Peachtree Plaza',height:230,model:'westin',heightSource:'architect-reported 754 ft'},
+ '39448231':{name:'Atlanta Marriott Marquis',height:168.86,model:'marriott',heightSource:'architect-reported 554 ft converted to metres'},
+ '40808010':{name:'Hyatt Regency Atlanta',height:95,model:'hyatt',heightSource:'architect-reported 312 ft'},
+ '113041732':{name:'Georgia State Capitol',height:72.24,model:'capitol',heightSource:'Georgia Capitol Museum reported 237 ft'},
 });
 // OSM x=east, z=south. Determine the dominant facade orientation (modulo
 // 90 degrees); preserve the actual polygon rather than rotating a generic box.
@@ -48,7 +52,7 @@ function glazing(m,r,y,h,{spacing=3.5,floor=4.1,trim=0x909fa5,bands=0x344b59,wid
  edges(r,(a,b,len,n)=>{if(len<1.5)return;for(let s=step;s<len-.6;s+=step){const t=s/len,x=a[0]+(b[0]-a[0])*t+n[0]*.09,z=a[1]+(b[1]-a[1])*t+n[1]*.09;m.beam([x,y,z],[x,y+h,z],width,trim);}});
  for(let dy=level;dy<h-.3;dy+=level)band(m,r,y+dy,bands,width);
 }
-function masonryWindows(m,r,y,h,levels,color=0x283c44){const floor=h/levels;edges(r,(a,b,len,n)=>{if(len<3.2)return;const count=Math.max(1,Math.floor(len/(m.near?3.1:6)));for(let i=0;i<count;i++){const t=(i+.5)/count,x=a[0]+(b[0]-a[0])*t+n[0]*.15,z=a[1]+(b[1]-a[1])*t+n[1]*.15,angle=-Math.atan2(b[1]-a[1],b[0]-a[0]);for(let f=0;f<levels;f++){m.box(x,y+f*floor+floor*.18,z,Math.min(1.3,len/count*.47),floor*.58,.16,color,angle);if(m.near)m.box(x,y+f*floor+floor*.13,z,Math.min(1.65,len/count*.58),.18,.27,0xc8b39a,angle);}}});}
+function masonryWindows(m,r,y,h,levels,color=0x283c44,spacing=3.1,sills=true){const floor=h/levels;edges(r,(a,b,len,n)=>{if(len<3.2)return;const count=Math.max(1,Math.floor(len/(m.near?spacing:spacing*1.95)));for(let i=0;i<count;i++){const t=(i+.5)/count,x=a[0]+(b[0]-a[0])*t+n[0]*.15,z=a[1]+(b[1]-a[1])*t+n[1]*.15,angle=-Math.atan2(b[1]-a[1],b[0]-a[0]);for(let f=0;f<levels;f++){m.box(x,y+f*floor+floor*.18,z,Math.min(1.3,len/count*.47),floor*.58,.16,color,angle);if(m.near&&sills)m.box(x,y+f*floor+floor*.13,z,Math.min(1.65,len/count*.58),.18,.27,0xc8b39a,angle);}}});}
 // Plain custom stroke lettering, not a downloaded font or logo image.
 const glyph={T:[[0,1,1,1],[.5,1,.5,0]],E:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5],[0,0,1,0]],C:[[1,1,0,1],[0,1,0,0],[0,0,1,0]],H:[[0,0,0,1],[1,0,1,1],[0,.5,1,.5]],V:[[0,1,.5,0],[.5,0,1,1]],Y:[[0,1,.5,.5],[1,1,.5,.5],[.5,.5,.5,0]],F:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5]],O:[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]],X:[[0,0,1,1],[0,1,1,0]]};
 function letters(m,word,x,y,z,h,axis,color,emissive=0){const w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const point=(u,v)=>axis==='x'?[x+start+i*step+u*w,y+v*h,z]:[x,y+v*h,z+start+i*step+u*w];m.beam(point(a,b),point(c,d),h*.12,color,emissive);}}
@@ -153,7 +157,54 @@ function fox(m,f){const {ring,w,d}=f,sand=0xc0a578,stone=0xe0c59d;
  for(let i=0;i<3;i++)letters(m,'FOX'[i],-w*.49-.27,13.1-i*2.7,z,2.2,'z',0xf4df9e,0x6e3812);
  m.box(-w*.49,3.1,z,2.5,.52,8,0xa62b32);m.box(-w*.49,3.63,z,2.55,.35,8.1,0xd1b278);
 }
-const models={varsity,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox};
+function westin(m,f){
+ const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
+ m.prism(ring,0,19,0x737b80);glazing(m,ring,1,17,{spacing:3.5,floor:4,trim:0x87959a,width:.23});
+ const sides=m.near?36:20; m.cylinder(x,19,z,r,r,193,blue,sides);m.cylinder(x,212,z,r,r,8,0x263742,sides);
+ for(let i=0;i<(m.near?36:12);i++){const t=i*Math.PI*2/(m.near?36:12),xx=x+Math.cos(t)*(r+.06),zz=z+Math.sin(t)*(r+.06);m.beam([xx,19,zz],[xx,220,zz],.14,0x8b9ca5);}
+ for(let y=23;y<220;y+=m.near?7:22){const g=new THREE.TorusGeometry(r+.04,.10,4,sides);g.rotateX(Math.PI/2);g.translate(x,y,z);m.add(g,0x465a67);}
+ m.cylinder(x,220,z,.06,.28,10,0xaeb7b9,6);
+}
+function marriott(m,f){
+ const {ring,w,d}=f;const pale=0xaaa9a2,glass=0x2e4657;const base=12,h=168.86-base,tx=w*.19,tz=0;
+ m.prism(ring,0,base,0x817f79);glazing(m,ring,1,10,{spacing:4,floor:4,trim:0xaaa89f});
+ const w0=w*.47,d0=d*.58,levels=m.near?16:7;
+ const shape=t=>rectangle(w0*(.64+.36*(1-t)**2),d0,tx,tz);
+ for(let i=0;i<levels;i++){const t=i/levels,u=(i+1)/levels,a=shape(t),b=shape(u),y0=base+t*h,y1=base+u*h;
+  for(let k=0;k<4;k++){const j=(k+1)%4,p=[a[k][0],y0,a[k][1]],q=[a[j][0],y0,a[j][1]],r=[b[k][0],y1,b[k][1]],s=[b[j][0],y1,b[j][1]];m.faces([p,q,r,q,s,r],k%2===0?glass:pale);m.beam(p,r,.32,pale);m.beam(r,s,.20,pale);
+   if(k%2===0){const count=m.near?14:5;for(let n=1;n<count;n++){const p1=n/count;const interp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);m.beam(interp(p,q,p1),interp(r,s,p1),.15,pale);}}
+  }
+ }
+ m.prism(shape(1),168.46,.4,pale);
+ // Strong pale paired edge piers beside central atrium facade.
+ for(const sign of [-1,1])m.box(tx+sign*w0*.11,base,tz+d0*.5+.04,w0*.09,h,.45,pale);
+}
+function hyatt(m,f){
+ const {ring,w,d}=f,pale=0xa39c90,dark=0x41525d;
+ m.prism(ring,0,8,0x777c7c);glazing(m,ring,1,6,{spacing:4,floor:3.2,trim:0xaeb0ab});
+ const tw=w*.68,td=d*.66,x=w*.08,z=-d*.05,r=glassRect(m,x,z,tw,td,8,68,dark,pale,3.6);
+ for(let y=12;y<76;y+=m.near?4:12)band(m,r,y,pale,.38);
+ m.box(-w*.30,8,d*.17,w*.25,55,d*.38,pale);m.box(w*.28,8,d*.27,w*.28,52,d*.30,0x96938b);
+ // Blue-domed rotating rooftop restaurant, signature saucer silhouette.
+ const rr=Math.min(w,d)*.13;m.cylinder(x,76,z,rr*.45,rr*.45,5,pale,20);m.cylinder(x,81,z,rr,rr*.67,2.2,pale,24);m.cylinder(x,83.2,z,rr,rr,2.3,0x586f79,26);m.cylinder(x,85.5,z,rr*.95,rr,1.5,0xe3d8bd,24);
+ const points=[];for(let i=0;i<=8;i++){const a=i*Math.PI/16;points.push(new THREE.Vector2(rr*.85*Math.cos(a),Math.sin(a)*8));}const g=new THREE.LatheGeometry(points,m.near?28:16);g.translate(x,87,z);m.add(g,0x287b9c);
+}
+function capitol(m,f){
+ const {ring,w,d}=f,stone=0xd0c7b6,shadow=0x6c7474,gold=0xcaa646,trim=0xebe0c1;
+ m.prism(ring,0,2,0xa7a394);m.prism(ring,2,20,stone);masonryWindows(m,ring,2.5,17.5,m.near?4:2,shadow,5.4,false);
+ for(const y of (m.near?[2.1,7,19,21.8]:[21.8]))band(m,ring,y,trim,.36);
+ // Public neoclassical columned facade and pediment.
+ const portW=w*.29,portZ=d*.40;for(let i=0;i<6;i++){const x=(i-2.5)*portW/6;m.cylinder(x,1.9,portZ,.62,.72,14.7,stone,12);m.cylinder(x,16.6,portZ,.85,.72,.62,trim,12);}
+ m.box(0,17.2,portZ,portW*.96,1.05,2.2,trim);m.roof(0,portZ,portW,3.0,18.25,3.6,trim);
+ const r=Math.min(w,d)*.151;m.cylinder(0,22,0,r*1.07,r*1.18,3.2,stone,24);m.cylinder(0,25.2,0,r,r,16,stone,24);
+ for(let i=0;i<(m.near?20:10);i++){const a=i*Math.PI*2/(m.near?20:10),x=Math.cos(a)*r,z=Math.sin(a)*r;m.beam([x,27,z],[x,40,z],.47,trim);}
+ const points=[];for(let i=0;i<=12;i++){const t=i*Math.PI/24;points.push(new THREE.Vector2(r*Math.cos(t),21.3*Math.sin(t)));}const g=new THREE.LatheGeometry(points,m.near?32:20);g.translate(0,41.2,0);m.add(g,gold);
+ for(let i=0;i<(m.near?16:4);i++){let last=null,a=i*Math.PI*2/(m.near?16:4);for(let j=0;j<=8;j++){const t=j*Math.PI/16,r0=r*Math.cos(t),p=[Math.cos(a)*r0,41.2+21.3*Math.sin(t),Math.sin(a)*r0];if(last)m.beam(last,p,.18,0xb38d32);last=p;}}
+ m.cylinder(0,62.5,0,1.6,2.1,2.2,stone,12);m.cylinder(0,64.7,0,.7,1.3,3.1,gold,12);
+ // Minimal original silhouette of the public statue atop the gold dome.
+ m.cylinder(0,67.8,0,.36,.7,2.9,stone,8);m.cylinder(0,70.7,0,.38,.38,.65,stone,8);m.beam([0,70.4,0],[.8,72.15,0],.20,stone);
+}
+const models={varsity,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);return m.finish();};
