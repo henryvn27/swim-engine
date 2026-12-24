@@ -17,6 +17,7 @@ import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {buildAtlantaPavements,isRoadsidePiece,sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
+import {regradeHillPromenadePieces} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null}={}){
@@ -31,16 +32,17 @@ function land(cx,cz,r=1000,spacing=12){
 function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
+ if(!prebuilt)regradeHillPromenadePieces(pieces,siteGrid,elev);
  latestPieces=pieces;
  if(!prebuilt&&siteGrid&&cx+1000>siteGrid.x0&&cx-1000<siteGrid.x0+(siteGrid.width-1)*siteGrid.spacing&&cz+1000>siteGrid.z0&&cz-1000<siteGrid.z0+(siteGrid.height-1)*siteGrid.spacing){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
-let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  const bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);yield;
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
  const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:latestGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
- latestPavement=sidewalk;add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);add('#ad8a70',sidewalk.brickWalkway??[]);add('#c2bcaf',sidewalk.concreteWalkway??[]);add('#a9a69c',sidewalk.stairWalls??[]);add('#657747',sidewalk.sitePlant??[]);add('#c2bfb5',sidewalk.siteBorder??[]);
+ latestPavement=sidewalk;add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);add('#8b8a77',sidewalk.promenadeVerge??[]);add('#ad8a70',sidewalk.brickWalkway??[]);add('#c2bcaf',sidewalk.concreteWalkway??[]);add('#a9a69c',sidewalk.stairWalls??[]);add('#657747',sidewalk.sitePlant??[]);add('#c2bfb5',sidewalk.siteBorder??[]);
  for(const [c,v] of batches){if(v.length)g.add(triangles(v,c));yield;}
  return pieces.length;
 }

@@ -25,3 +25,36 @@
 CPU tests use the actual public 140-path/37-road block fixture. Verified 13 physically represented flights and 132 risers emitted after clipping, all 34 at-grade terrace tread center points at their measured-profile heights; central paving disk and all four mapped radial entrances share the same measured ground. Original shared road/curb/parking/bridge regressions pass. Distributable code includes public OSM fixture, measured class-2 scalar heights and original modeled geometry only.
 
 Before calling the block visually approved, capture an overhead camera showing all four spokes and green beds, a north-facing eye-level view from the lawn up both stair flights into Tech Tower, and a side/approach view across the lower promenade toward Carnegie/Tech Tower. Compare each against the source aerial and the building references, check stair toes meet adjacent ground with no visible ridge, no street/sidewalk overlap, and no grass on pavement. Verify relative scale using shared metre coordinates. Repeat on the linked full Hill block, not just isolated models. Closing those checks and the remaining individual path/stair reference gaps requires the integrated latest terrain and browser renders.
+
+## Lower promenade grade correction (integrated visual review follow-up)
+
+The first integrated lawn street render exposed a dark, elevated wall across the
+lower terrace. It was not a real retaining wall: the generic 20m DEM placed
+the center of OSM service promenade 561765803 at −2.72m, whereas the public
+classified-ground 2m grid at its stair-toe crossing (−686.7,−2538.07) is
+−4.31m. The prior service-road-only vertical foundation made the discrepancy
+visually worse. The 2024 aerial (upper source link) shows a comparatively flat
+gray service/pedestrian surface directly joining the lower stair and lawn paths.
+
+The correction is limited to OSM 561765803, 561765801, 561765799 and adjoining
+west lawn parking aisle 562662574. The actual strip centerline follows a
+small-radius median of the public lidar ground grid, not an arbitrary flattened
+height, with crossfall capped at 2.5% because edge cells can contain adjacent
+stairs/planting. At the south aisle terminal the unchanged North Avenue access
+node is retained, transitioning into measured grade over the first 10m; this
+transition is an estimate until the arterial's own profile is audited. No
+North Avenue pavement, Varsity, or other road geometry is moved. The same
+regraded strip triangles feed the physics and both scene views, rendered muted
+gray rather than the prior generic dark wall. Roadside apron follows the actual
+terrain and path joins have no invented raised curb. Exact footprint clipping
+excludes only the underlying terrain/landcover which would otherwise intrude
+into this studied service pavement.
+
+Verification on the actual public Hill block and lidar grid: 31 strips selected,
+other road vertices byte-identical; corrected midpoint −4.306m, mean measured
+centerline residual 0.0048m / maximum 0.059m. Across the lower stair toe,
+promenade and lawn apron, 117 samples at 5cm intervals yielded a greatest
+consecutive elevation change of 0.022m and no overlapping higher terrain.
+Rapier traversed 27.1m with 399/399 four-wheel contact, zero impacts, no terrain
+collider beneath the road. Visual three-angle comparison of the integrated
+revision remains the release gate.

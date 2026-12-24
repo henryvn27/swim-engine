@@ -46,7 +46,7 @@ const project=(a,b,x,z)=>{const dx=b[0]-a[0],dz=b[2]-a[2],d2=dx*dx+dz*dz,t=clamp
 const isGroundPath=r=>grade(r.tags).layer===0&&(!r.tags.bridge||r.tags.bridge==='no')&&(!r.tags.tunnel||r.tags.tunnel==='no');
 const isCrossing=r=>r.tags.crossing&&r.tags.crossing!=='no'||r.tags.footway==='crossing';
 export function isRoadsidePiece(p){
- return !p.structure&&!p.tunnel&&p.layer===0&&(p.junction||!(/motorway|_link/.test(p.highway))&&!(p.highway==='trunk'&&p.spec?.oneWay!==0)&&p.highway!=='service')&&(p.terrainGap??0)<2.2;
+ return !p.structure&&!p.tunnel&&p.layer===0&&(p.hillPromenade||p.junction||!(/motorway|_link/.test(p.highway))&&!(p.highway==='trunk'&&p.spec?.oneWay!==0)&&p.highway!=='service')&&(p.terrainGap??0)<2.2;
 }
 const groundRoad=p=>!p.structure&&!p.tunnel&&p.layer===0;
 function edgeData(piece){
@@ -73,7 +73,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],sitePlant=[],siteBorder=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0};
+ const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -114,7 +114,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const incident=isEnd?nodes.get(k)??[e]:[e];
   let out=e.out;
   if(incident.length===2){const [u,w]=incident.map(x=>x.out),l=Math.hypot(u[0]+w[0],u[1]+w[1]);if(l>.35){const n=[(u[0]+w[0])/l,(u[1]+w[1])/l],d=Math.max(.7,n[0]*out[0]+n[1]*out[1]);out=[n[0]/d,n[1]/d]}}
-  const candidates=incident.map(s=>matched(v,s.out,s.tangent)).filter(Boolean).sort((a,b)=>a.score-b.score),m=candidates[0],h=m?.width? .12*rampFactor(v[0],v[2]):0;
+  const candidates=incident.map(s=>matched(v,s.out,s.tangent)).filter(Boolean).sort((a,b)=>a.score-b.score),m=candidates[0],h=m?.width&&!incident.some(q=>q.piece.hillPromenade)? .12*rampFactor(v[0],v[2]):0;
   const curbWidth=m?.width? .13:0,walkWidth=m?.width??0,pt=(d,y)=>[v[0]+out[0]*d,y,v[2]+out[1]*d];
   const c=pt(curbWidth,v[1]+h),outer=pt(walkWidth,v[1]+h-.015*(m?1:0));
   const rise=Math.abs(outer[1]-groundAt(outer[0],outer[2])),width=clamp(rise*2.3,.7,3.2);
@@ -136,7 +136,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const first=sample(e.a,e,true),last=sample(e.b,e,true),mid=sample(mix(e.a,e.b,.5),e);
   const smooth=[first,last,mid].every(v=>v.mapped===first.mapped&&Math.abs(v.h-first.h)<.004&&Math.abs(len(v.road,v.outer)-len(first.road,first.outer))<.12);
   const n=smooth?1:Math.ceil(len(e.a,e.b)/1.5),rows=[first];for(let i=1;i<n;i++)rows.push(sample(mix(e.a,e.b,i/n),e));rows.push(last);
-  for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mapped||b.mapped){stats.matchedEdges++;quad(curb,a.road,b.road,a.curb,b.curb);quad(a.material==='brick'&&b.material==='brick'?brickWalkway:sidewalk,a.curb,b.curb,a.outer,b.outer);}toeRows.push([a,b]);}
+  for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mapped||b.mapped){stats.matchedEdges++;quad(curb,a.road,b.road,a.curb,b.curb);quad(a.material==='brick'&&b.material==='brick'?brickWalkway:sidewalk,a.curb,b.curb,a.outer,b.outer);}toeRows.push([a,b,e.piece.hillPromenade]);}
  }
  // Remaining mapped paths keep their source centerline. Exact clipping
  // prevents a footway from painting over the road or sitting on top of a
@@ -144,7 +144,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  const structures=pieces.filter(p=>p.structure);
  const nearRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-4,z-4,x+4,z+4])){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
  const anchors=hillPathAnchors(paths),hill=paths.some(r=>String(r.osmWay??r.id)==='240798169');
- const liftBase=(x,z)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z);if(!q)return ground;const target=q.p[1]+.12*rampFactor(x,z),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
+ const liftBase=(x,z)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z);if(!q)return ground;const target=q.p[1]+(q.e.piece.hillPromenade?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
  const liftHill=(x,z)=>hillApproachHeight(x,z,liftBase(x,z),anchors);
  // Site polygons take priority over the centerline ribbons. Holes and the
  // four planted lobes remain off the paved radial paths.
@@ -193,10 +193,10 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  }
  // Lowest priority apron fills the artificial terrain-road offset where no
  // actual sidewalk/path is present. Shared exact endpoints eliminate cracks.
- for(const [a,b] of toeRows)quad(verge,a.outer,b.outer,a.toe,b.toe);
+ for(const [a,b,hillPromenade] of toeRows)quad(hillPromenade?promenadeVerge:verge,a.outer,b.outer,a.toe,b.toe);
  stats.sidewalkTriangles=sidewalk.length/9;
- const batches=[sidewalk,curb,verge,walkway,brickWalkway,concreteWalkway,stairWalls,sitePlant,siteBorder],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
- return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ const batches=[sidewalk,curb,verge,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,sitePlant,siteBorder],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
+ return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
 
 // Cut only the portions of the existing ground that would otherwise sit on
@@ -204,7 +204,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
 export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north=-2750,south=-2450}={}){
- const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','siteBorder','sitePlant','curb'];
+ const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge'];
  for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){const p=[Array.from(a.slice(i,i+3)),Array.from(a.slice(i+3,i+6)),Array.from(a.slice(i+6,i+9))],box=bounds(p);if(Math.abs(area(...p))<EPS||!intersects(box,site))continue;index.add({p,minY:Math.min(...p.map(q=>q[1]))},box);}}
  return function clipMesh(mesh){
   const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map();let cuts=0;
