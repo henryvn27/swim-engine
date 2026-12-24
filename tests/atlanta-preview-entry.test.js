@@ -13,6 +13,7 @@ test('both entrances share one entry, clean navigation back to strict enum',()=>
  const swim=previewEntryURL(local+'?atlanta-preview=1&seed=11','swim',opt),fsd=previewEntryURL(local+'fsd.html?atlanta-preview=1&ap=3','fsd',opt);
  assert.equal(swim.pathname,fsd.pathname);assert.equal(swim.pathname,'/atlanta-drive.html');
  assert.equal(swim.searchParams.has('seed'),false);assert.equal(fsd.searchParams.has('ap'),false);
+ assert.equal(swim.searchParams.get('place'),'tech');assert.equal(fsd.searchParams.get('place'),'tech');
  assert.equal(swim.searchParams.get('traffic'),'1');assert.equal(fsd.searchParams.get('stream'),'1');
  assert.equal(previewExitURL(swim.href,opt).href,local+'index.html?atlanta-preview=1');
  assert.equal(previewExitURL(fsd.href,opt).href,local+'fsd.html?atlanta-preview=1&vision=1');

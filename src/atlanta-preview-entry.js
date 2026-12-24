@@ -11,7 +11,7 @@ export function previewEntryURL(href,product,{dev=false,traffic=true}={}){
  if(!previewEnabled(href,{dev})||!['swim','fsd'].includes(product))return null;
  const url=new URL('atlanta-drive.html',href);
  url.searchParams.set(ATLANTA_PREVIEW_FLAG,'1');
- url.searchParams.set('from',product);url.searchParams.set('stream','1');
+ url.searchParams.set('from',product);url.searchParams.set('stream','1');url.searchParams.set('place','tech');
  if(traffic)url.searchParams.set('traffic','1');
  return url;
 }
