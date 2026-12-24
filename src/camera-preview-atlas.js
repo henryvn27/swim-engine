@@ -15,16 +15,18 @@ export class CameraPreviewAtlas{
   this.detailMesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({depthTest:false,depthWrite:false,toneMapped:false}));this.detailMesh.frustumCulled=false;this.detailMesh.visible=false;this.scene.add(this.detailMesh);
   this.tiles=rig.map((view,i)=>{
    const x=(i%this.cols)*width,y=Math.floor(i/this.cols)*height;
-   const geo=new T.PlaneGeometry(1,1),uv=geo.attributes.uv;
+   const geo=new T.PlaneGeometry(1,1),uv=geo.attributes.uv,baseUV=uv.array.slice();
    // Half-texel inset prevents sampling the neighboring tile at its boundary.
    for(let n=0;n<uv.count;n++)uv.setXY(n,(x+.5+uv.getX(n)*(width-1))/this.target.width,(y+.5+uv.getY(n)*(height-1))/this.target.height);
    const mesh=new T.Mesh(geo,this.material);mesh.frustumCulled=false;mesh.visible=false;this.scene.add(mesh);
-   return {view,x,y,mesh};
+   return {view,x,y,mesh,baseUV,sampleWidth:width,sampleHeight:height};
   });
  }
  tile(view){return this.tiles.find(t=>t.view===view);}
- renderTile(renderer,view){
-  const tile=this.tile(view);this.target.viewport.set(tile.x,tile.y,this.width,this.height);
+ renderTile(renderer,view,scale=1){
+  const tile=this.tile(view),w=Math.max(32,Math.round(this.width*scale)),h=Math.max(18,Math.round(this.height*scale));
+  if(tile.sampleWidth!==w||tile.sampleHeight!==h){const uv=tile.mesh.geometry.attributes.uv;for(let n=0;n<uv.count;n++)uv.setXY(n,(tile.x+.5+tile.baseUV[n*2]*(w-1))/this.target.width,(tile.y+.5+tile.baseUV[n*2+1]*(h-1))/this.target.height);uv.needsUpdate=true;tile.sampleWidth=w;tile.sampleHeight=h;}
+  this.target.viewport.set(tile.x,tile.y,w,h);
   this.target.scissor.copy(this.target.viewport);this.target.scissorTest=true;
   renderer.setRenderTarget(this.target);
   return tile;

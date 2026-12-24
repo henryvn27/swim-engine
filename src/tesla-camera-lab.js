@@ -22,7 +22,7 @@ export function localOrientation(config){
 export function verticalFov(horizontal,aspect){return T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(horizontal)/2)/aspect));}
 export class TeslaCameraLab{
  constructor(panel,{sensorIds=null,perceptionIds=['front-main']}={}){
-  this.perceptionIds=new Set(perceptionIds);this.roadPerceptionIds=new Set(perceptionIds);this.parkingMode=false;this.sideObserver=null;this.sideDirection=null;this.sideObservations=new Map();this.sideNext=0;this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.laneGate=createLaneEvidenceGate();
+  this.perceptionIds=new Set(perceptionIds);this.roadPerceptionIds=new Set(perceptionIds);this.summonViewDirection=null;this.summonFrame=null;this.summonNext=0;this.summonObservation=null;this.leadOverlayDetector=null;this.leadOverlayKey=null;this.leadObservations=[];this.parkingMode=false;this.parkingSide=null;this.parkingObserver=null;this.parkingObservations=new Map();this.parkingNext=0;this.parkingIndex=0;this.sideObserver=null;this.sideDirection=null;this.sideObservations=new Map();this.sideNext=0;this.panel=panel;this.primaryView=null;this.active=false;this.nextCapture=0;this.frame=0;this.frames=null;this.previewIndex=0;this.nextPreview=0;this.captureCount=0;this.legacyPerformance=import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='legacy';this.pixelReadback=new Uint8Array(CAMERA_WIDTH*CAMERA_HEIGHT*4);this.batchReadback=null;this.perfStats={draws:0,readbacks:0};this.laneGate=createLaneEvidenceGate();
   this.rig=CAMERA_RIG.filter(config=>!sensorIds||sensorIds.includes(config.id)).map(config=>{
    const canvas=document.createElement('canvas');canvas.width=CAMERA_WIDTH;canvas.height=CAMERA_HEIGHT;canvas.dataset.sensor=config.id;
    const figure=document.createElement('figure'),label=document.createElement('figcaption');figure.dataset.camera=config.id;
@@ -37,7 +37,8 @@ export class TeslaCameraLab{
     }else if(['front-wide','front-narrow'].includes(config.id)&&this.perceptionIds.has(config.id)){
      const name=config.id==='front-wide'?'wide':'narrow';image.insertAdjacentHTML('beforeend','<svg id="vision-'+name+'-overlay" viewBox="0 0 320 180" aria-hidden="true" data-state="searching"><path/><path/></svg>');
     }
-    if(config.id.includes('pillar')||config.id.includes('repeater'))image.insertAdjacentHTML('beforeend','<svg class="vision-side-overlay" viewBox="0 0 96 54" aria-hidden="true"><rect/></svg>');
+    if(config.id.includes('pillar')||config.id.includes('repeater'))image.insertAdjacentHTML('beforeend','<svg class="vision-side-overlay" viewBox="0 0 96 54" aria-hidden="true"><rect/></svg><svg class="vision-parking-overlay" viewBox="0 0 320 180" aria-hidden="true"><path/></svg>');
+    if(config.id==='front-main'||config.id==='rear')image.insertAdjacentHTML('beforeend','<svg class="vision-summon-overlay" viewBox="0 0 320 180" aria-hidden="true"><rect/></svg>');
     figure.append(image,label);
    }else{label.textContent=config.label;figure.append(canvas,label);}
    panel.querySelector('.sensor-grid').append(figure);
@@ -63,12 +64,12 @@ export class TeslaCameraLab{
    next.figure.setAttribute('aria-label','Return to chase view');
    badge.textContent=next.originalLabel;badge.hidden=false;
   }else badge.hidden=true;
-  for(const v of this.rig){if(!v.sideOverlay)v.sideOverlay=v.canvas.parentElement.querySelector('.vision-side-overlay');if(v.sideOverlay)(next===v?holder:v.canvas.parentElement).append(v.sideOverlay);}
+  for(const v of this.rig){if(!v.sideOverlay)v.sideOverlay=v.canvas.parentElement.querySelector('.vision-side-overlay');if(v.sideOverlay)(next===v?holder:v.canvas.parentElement).append(v.sideOverlay);if(!v.parkingOverlay)v.parkingOverlay=v.canvas.parentElement.querySelector('.vision-parking-overlay');if(v.parkingOverlay)(next===v?holder:v.canvas.parentElement).append(v.parkingOverlay);if(!v.summonOverlay)v.summonOverlay=v.canvas.parentElement.querySelector('.vision-summon-overlay');if(v.summonOverlay)(next===v?holder:v.canvas.parentElement).append(v.summonOverlay);}
   const front=this.rig.find(v=>v.config.id==='front-main'),wide=this.rig.find(v=>v.config.id==='front-wide'),wideOverlay=document.querySelector('#vision-wide-overlay'),narrow=this.rig.find(v=>v.config.id==='front-narrow'),narrowOverlay=document.querySelector('#vision-narrow-overlay');
   (next===front?holder:front.canvas.parentElement).append(overlay);
   if(wide&&wideOverlay)(next===wide?holder:wide.canvas.parentElement).append(wideOverlay);
   if(narrow&&narrowOverlay)(next===narrow?holder:narrow.canvas.parentElement).append(narrowOverlay);
-  holder.hidden=next!==front&&!(next===wide&&wideOverlay)&&!(next===narrow&&narrowOverlay)&&!next?.sideOverlay;
+  holder.hidden=next!==front&&!(next===wide&&wideOverlay)&&!(next===narrow&&narrowOverlay)&&!next?.sideOverlay&&!next?.summonOverlay;
   this.panel.dataset.primaryView=next?.config.id||'chase';this.updateOverlayClip();this.onViewChange?.();
  }
  updateOverlayClip(){
@@ -123,29 +124,59 @@ export class TeslaCameraLab{
   const list=[this.sideObservations.get(direction+'-pillar'),this.sideObservations.get(direction+'-repeater')].filter(v=>v&&v.time<=now&&now-v.time<=.6);
   return {status:list.some(v=>v.occupied)?'occupied':list.length===2?'observed':'pending',observations:list};
  }
- setParkingMode(active){this.setSideDirection(null);this.parkingMode=Boolean(active);this.perceptionIds=active?new Set():new Set(this.roadPerceptionIds);this.frames=null;this.nextCapture=0;this.nextPreview=0;this.annotate(null,false);}
- setActive(active){this.active=Boolean(active);this.panel.hidden=!this.active;if(!active){this.frames=null;this.laneGate.reset();this.sideObservations.clear();this.sideNext=0;}this.nextCapture=0;this.nextPreview=0;}
+ setSummonDirection(direction){direction=this.parkingMode&&['forward','reverse'].includes(direction)?direction:null;if(direction===this.summonViewDirection)return;this.summonViewDirection=direction;this.summonFrame=null;this.summonNext=0;this.showSummonObservation(null);}
+ showSummonObservation(observed){
+  this.summonObservation=observed;
+  for(const view of this.rig.filter(v=>v.config.id==='front-main'||v.config.id==='rear')){if(!view.summonOverlay)view.summonOverlay=view.canvas.parentElement.querySelector('.vision-summon-overlay');const rect=view.summonOverlay?.querySelector('rect');if(!rect)continue;const match=observed?.camera===view.config.id;rect.setAttribute('visibility',match?'visible':'hidden');if(match){rect.setAttribute('x',observed.x0);rect.setAttribute('y',observed.y0);rect.setAttribute('width',observed.x1-observed.x0);rect.setAttribute('height',observed.y1-observed.y0);}}
+ }
+ configureLeadOverlay(detector){this.leadOverlayDetector=detector;}
+ annotateLead(association,now){
+  if(!this.leadOverlayDetector)return;
+  const bundle=this.frames,key=[bundle?.time,association?.time,association?.status,this.parkingMode].join('|');
+  if(this.leadOverlayKey===key)return;this.leadOverlayKey=key;this.leadObservations=[];
+  for(const view of this.rig.filter(v=>['front-main','front-wide','front-narrow'].includes(v.config.id))){
+   const overlay=this.panel.ownerDocument.querySelector(view.config.id==='front-main'?'#vision-camera-overlay':view.config.id==='front-wide'?'#vision-wide-overlay':'#vision-narrow-overlay');if(!overlay)continue;
+   let g=overlay.querySelector('.vision-camera-lead');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','vision-camera-lead');g.innerHTML='<rect/><text class="vision-camera-lead-label"/>';overlay.append(g);}
+   const frame=bundle?.frames?.find(f=>f.id===view.config.id),observed=!this.parkingMode&&frame?this.leadOverlayDetector({...frame,time:bundle.time},view.config,association,now):null;
+   if(!observed){g.setAttribute('visibility','hidden');continue;}
+   this.leadObservations.push(observed);g.setAttribute('visibility','visible');const r=g.querySelector('rect');r.setAttribute('x',observed.x0);r.setAttribute('y',observed.y0);r.setAttribute('width',observed.x1-observed.x0);r.setAttribute('height',observed.y1-observed.y0);const label=g.querySelector('text');label.setAttribute('x',observed.x0);label.setAttribute('y',Math.max(9,observed.y0-3));label.textContent=Math.round(observed.rangeM*3.28084)+' ft';
+  }
+ }
+ configureParkingObserver(observer){this.parkingObserver=observer;}
+ parkingEvidence(now){return [...this.parkingObservations.values()].filter(o=>o.time<=now&&now-o.time<=.5);}
+ setParkingMode(active,side=null){this.setSideDirection(null);this.parkingMode=Boolean(active);this.parkingSide=active?side:null;this.setSummonDirection(null);this.parkingObservations.clear();this.leadOverlayKey=null;this.annotateLead(null,0);this.parkingNext=0;this.parkingIndex=0;for(const view of this.rig){view.parkingOverlay?.querySelector('path').setAttribute('d','');}this.perceptionIds=active?new Set():new Set(this.roadPerceptionIds);this.frames=null;this.nextCapture=0;this.nextPreview=0;this.annotate(null,false);}
+ setActive(active){this.active=Boolean(active);this.panel.hidden=!this.active;if(!active){this.frames=null;this.annotationKey=null;this.laneGate.reset();this.sideObservations.clear();this.sideNext=0;}this.nextCapture=0;this.nextPreview=0;}
  capture(renderer,scene,player,sky,time,egoSpeed,{sensorOnly=false,frameEMA=1/60}={}){
   if(!this.active||!player.userData.heroReady)return;
   const primary=time>=this.nextCapture;
   const preview=this.rig.some(camera=>!this.perceptionIds.has(camera.config.id))&&!sensorOnly&&this.pilotOnly&&this.previewAll&&time>=this.nextPreview&&(this.atlas||!primary);
-  const checkSide=this.sideObserver&&this.sideDirection&&time>=this.sideNext;
-  if(!primary&&!preview&&!checkSide)return;
+  const checkSide=this.sideObserver&&this.sideDirection&&time>=this.sideNext;const checkParking=this.parkingObserver&&this.parkingMode&&this.parkingSide&&time>=this.parkingNext;const checkSummon=this.parkingMode&&this.summonViewDirection&&time>=this.summonNext;
+  if(!primary&&!preview&&!checkSide&&!checkParking&&!checkSummon)return;
   const secondary=this.rig.filter(camera=>!this.perceptionIds.has(camera.config.id));
   const selected=primary?(this.pilotOnly?this.rig.filter(camera=>this.perceptionIds.has(camera.config.id)):[...this.rig]):[];
   if(preview){
-   const budget=this.atlas?(frameEMA<.019?4:frameEMA<.024?3:frameEMA<.033?2:1):1;
-   for(let n=0;n<budget;n++)selected.push(secondary[this.previewIndex++%secondary.length]);
-   this.nextPreview=time+(this.atlas?(frameEMA>.045?.06:0):.10);
+   const laneCapture=primary&&this.perceptionIds.size>0;
+   const budget=this.atlas?(this.legacyPerformance?(frameEMA<.019?4:frameEMA<.024?3:frameEMA<.033?2:1):(frameEMA<.021?(laneCapture?1:3):frameEMA<.029?(laneCapture?1:2):1)):1;
+   for(let n=0;n<Math.min(budget,secondary.length);n++)selected.push(secondary[this.previewIndex++%secondary.length]);
+   this.nextPreview=time+(this.atlas?(this.legacyPerformance?(frameEMA>.045?.06:0):(frameEMA>.060?.055:0)):.10);
   }
-  let sideView=null;
+  let sideView=null,parkingView=null,summonView=null;
   if(checkSide){const candidates=this.rig.filter(v=>v.config.id===this.sideDirection+'-pillar'||v.config.id===this.sideDirection+'-repeater');
     if(candidates.length){sideView=candidates[(this.sideIndex++||0)%candidates.length];if(!selected.includes(sideView))selected.push(sideView);this.sideNext=time+.10;}}
+  if(checkParking){const candidates=this.rig.filter(v=>v.config.id===(this.parkingSide<0?'left':'right')+'-pillar'||v.config.id===(this.parkingSide<0?'left':'right')+'-repeater');
+    if(candidates.length){parkingView=candidates[this.parkingIndex++%candidates.length];if(!selected.includes(parkingView))selected.push(parkingView);this.parkingNext=time+.12;}}
+  if(checkSummon){summonView=this.rig.find(v=>v.config.id===(this.summonViewDirection==='forward'?'front-main':'rear'));if(summonView&&!selected.includes(summonView))selected.push(summonView);this.summonNext=time+.12;}
   if(primary)this.nextCapture=this.single?Infinity:time+.5;
   const started=performance.now();
   const saved={target:renderer.getRenderTarget(),sky:sky.position.clone(),viewport:renderer.getViewport(new T.Vector4()),scissor:renderer.getScissor(new T.Vector4()),scissorTest:renderer.getScissorTest()};
-  const rgba=new Uint8Array(CAMERA_WIDTH*CAMERA_HEIGHT*4);
+  const rgba=this.legacyPerformance?new Uint8Array(CAMERA_WIDTH*CAMERA_HEIGHT*4):this.pixelReadback;
   const frames=[];
+  const laneViews=selected.filter(v=>this.perceptionIds.has(v.config.id));
+  const laneTiles=laneViews.map(view=>this.atlas?.tile(view)).filter(Boolean);
+  const ordered=laneTiles.slice().sort((a,b)=>a.x-b.x);
+  const batch=!this.legacyPerformance&&this.atlas&&ordered.length>=2&&ordered.length===laneViews.length&&ordered.every((tile,i)=>tile.y===ordered[0].y&&tile.x===ordered[0].x+i*CAMERA_WIDTH);
+  const laneBatchViews=new Set(batch?laneViews:[]);
+  const readTile=(target,x,y,w,h,buffer)=>{this.perfStats.readbacks++;renderer.readRenderTargetPixels(target,x,y,w,h,buffer);};
   player.updateMatrixWorld(true);
   try{
    for(const view of selected){
@@ -153,30 +184,56 @@ export class TeslaCameraLab{
     camera.position.copy(player.localToWorld(new T.Vector3(...config.position)));
     camera.quaternion.copy(player.getWorldQuaternion(new T.Quaternion())).multiply(localOrientation(config));
     camera.updateMatrixWorld(true);sky.position.copy(camera.position);
-    const tile=this.atlas?this.atlas.renderTile(renderer,view):null;
+    const needsPixels=this.perceptionIds.has(config.id)||view===sideView||view===parkingView||view===summonView;
+    // Only small preview cards use a lower fill resolution. Every consumed
+    // camera keeps its original, calibrated 320×180 pixel raster.
+    const previewScale=this.legacyPerformance||needsPixels||this.primaryView===view?1:frameEMA>.026?.5:.75;
+    const tile=this.atlas?this.atlas.renderTile(renderer,view,previewScale):null;
     if(!tile){renderer.setRenderTarget(this.target);renderer.setScissorTest(false);}
-    renderer.clear();renderer.render(scene,camera);
+    renderer.clear();renderer.render(scene,camera);this.perfStats.draws++;
     canvas.dataset.capture=String(++this.captureCount);
+    if(view===summonView){
+     readTile(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
+     const pixels=new Uint8ClampedArray(rgba.length),stride=CAMERA_WIDTH*4;for(let y=0;y<CAMERA_HEIGHT;y++)pixels.set(rgba.subarray((CAMERA_HEIGHT-y-1)*stride,(CAMERA_HEIGHT-y)*stride),y*stride);
+     this.summonFrame={id:config.id,config,time,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels};
+    }
+    if(view===parkingView){
+     readTile(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
+     const pixels=new Uint8ClampedArray(rgba.length),stride=CAMERA_WIDTH*4;
+     for(let y=0;y<CAMERA_HEIGHT;y++)pixels.set(rgba.subarray((CAMERA_HEIGHT-y-1)*stride,(CAMERA_HEIGHT-y)*stride),y*stride);
+     const observed=this.parkingObserver({id:config.id,time,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels},config,this.parkingSide);
+     if(observed){this.parkingObservations.set(config.id,observed);if(!view.parkingOverlay)view.parkingOverlay=view.canvas.parentElement.querySelector('.vision-parking-overlay');const path=view.parkingOverlay?.querySelector('path');if(path)path.setAttribute('d',observed.lines.map(l=>'M'+l.points[0].x+' '+l.points[0].y+'L'+l.points[1].x+' '+l.points[1].y).join(' '));}
+    }
     if(view===sideView){
-     renderer.readRenderTargetPixels(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
+     readTile(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
      const rgb=this.downsampleSide(rgba,CAMERA_WIDTH,CAMERA_HEIGHT,true);
      const observed=this.sideObserver({id:config.id,time,rgb},this.sideDirection==='left'?-1:1);
      if(observed){this.sideObservations.set(config.id,observed);if(this.primaryView!==view)view.label.lastChild.textContent=observed.occupied?'Traffic detected':'Traffic check';if(!view.sideOverlay)view.sideOverlay=view.canvas.parentElement.querySelector('.vision-side-overlay');const rect=view.sideOverlay?.querySelector('rect');if(rect){rect.setAttribute('visibility',observed.occupied?'visible':'hidden');if(observed.occupied){const [x0,y0,x1,y1]=observed.box;rect.setAttribute('x',x0);rect.setAttribute('y',y0);rect.setAttribute('width',x1-x0);rect.setAttribute('height',y1-y0);}}}
     }
-    if(!this.atlas||this.perceptionIds.has(config.id)){
-     renderer.readRenderTargetPixels(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
+    if(!this.atlas||this.perceptionIds.has(config.id)&&!laneBatchViews.has(view)){
+     readTile(this.atlas?.target??this.target,tile?.x??0,tile?.y??0,CAMERA_WIDTH,CAMERA_HEIGHT,rgba);
      const pixels=new Uint8ClampedArray(rgba.length),stride=CAMERA_WIDTH*4;
      for(let y=0;y<CAMERA_HEIGHT;y++)pixels.set(rgba.subarray((CAMERA_HEIGHT-y-1)*stride,(CAMERA_HEIGHT-y)*stride),y*stride);
-     context.putImageData(new ImageData(pixels,CAMERA_WIDTH,CAMERA_HEIGHT),0,0);
+     if(!this.atlas||this.legacyPerformance)context.putImageData(new ImageData(pixels,CAMERA_WIDTH,CAMERA_HEIGHT),0,0);
      frames.push({id:config.id,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels});
-     if(this.atlas&&this.primaryView===view&&this.perceptionIds.has(config.id)&&!sensorOnly)this.atlas.captureDetail(renderer,scene,camera);
+    }
+    if(this.atlas&&this.primaryView===view&&this.perceptionIds.has(config.id)&&!sensorOnly)this.atlas.captureDetail(renderer,scene,camera);
+   }
+   if(batch){
+    const rowWidth=ordered.length*CAMERA_WIDTH,needed=rowWidth*CAMERA_HEIGHT*4;
+    if(!this.batchReadback||this.batchReadback.length!==needed)this.batchReadback=new Uint8Array(needed);
+    readTile(this.atlas.target,ordered[0].x,ordered[0].y,rowWidth,CAMERA_HEIGHT,this.batchReadback);
+    for(let i=0;i<ordered.length;i++){
+     const pixels=new Uint8ClampedArray(CAMERA_WIDTH*CAMERA_HEIGHT*4),srcStride=rowWidth*4,dstStride=CAMERA_WIDTH*4;
+     for(let y=0;y<CAMERA_HEIGHT;y++){const off=(CAMERA_HEIGHT-y-1)*srcStride+i*dstStride;pixels.set(this.batchReadback.subarray(off,off+dstStride),y*dstStride);}
+     frames.push({id:ordered[i].view.config.id,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba:pixels});
     }
    }
    // Sensor boundary for later perception: RGB pixels, capture time and ego speed only.
    if(primary){
     this.frames={time,egoSpeed,frames};this.frame++;
     this.panel.dataset.frames=String(this.frame);
-    if(this.pilotOnly)this.annotate(null,false);
+    if(this.pilotOnly&&this.legacyPerformance)this.annotate(null,false);
    }
   }finally{
    renderer.setRenderTarget(saved.target);renderer.setViewport(saved.viewport);renderer.setScissor(saved.scissor);renderer.setScissorTest(saved.scissorTest);sky.position.copy(saved.sky);if(primary&&!this.single)this.nextCapture=time+(this.atlas?(frameEMA<.020?.03:frameEMA<.026?.05:egoSpeed>25?.075:.09):(performance.now()-started)/1000+(this.pilotOnly?(egoSpeed>25?.10:.19):.5));
@@ -185,8 +242,10 @@ export class TeslaCameraLab{
  // Only draw accepted features on the exact corresponding image.
  annotate(evidence,active,laneChange=null){
   const overlay=this.panel.id==='vision-sensors'?document.querySelector('#vision-camera-overlay'):this.panel.querySelector('#vision-camera-overlay');if(!overlay)return;
-  if(this.parkingMode){for(const svg of this.panel.ownerDocument.querySelectorAll('#vision-camera-overlay,#vision-wide-overlay,#vision-narrow-overlay')){svg.dataset.state='searching';for(const path of svg.querySelectorAll('path'))path.setAttribute('d','');}for(const view of this.rig)if(view!==this.primaryView)view.label.lastChild.textContent='Preview';return;}
+  if(this.parkingMode){for(const svg of this.panel.ownerDocument.querySelectorAll('#vision-camera-overlay,#vision-wide-overlay,#vision-narrow-overlay')){svg.dataset.state='searching';for(const path of svg.querySelectorAll('path'))path.setAttribute('d','');}for(const view of this.rig)if(view!==this.primaryView){const observation=this.parkingObservations.get(view.config.id);const summon=this.summonFrame?.id===view.config.id;view.label.lastChild.textContent=summon?(this.summonObservation?.camera===view.config.id?'Obstacle checked':'Path check'):observation?(observation.lines.length?'Parking lines':'Space scan'):'Preview';}return;}
   const lane=evidence?.status==='visible'&&evidence.sourceTime===this.frames?.time?evidence.lane:null;
+  const key=[this.frames?.time,evidence?.sourceTime,evidence?.status,active,laneChange?.time,laneChange?.direction,laneChange?.target?.available].join('|');
+  if(!this.legacyPerformance&&this.annotationKey===key)return;this.annotationKey=key;
   overlay.dataset.state=lane?(active?'assisting':'detected'):'searching';
   const left=overlay.querySelector('#vision-overlay-left'),right=overlay.querySelector('#vision-overlay-right');
   const wideOverlay=document.querySelector('#vision-wide-overlay');

@@ -491,8 +491,10 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    for(const model of trafficModels){
     const type=model[0];if(!this.bootTrafficTypes.has(type))continue;
     const t=tiers(model);
-    const useMobile=compact&&this.rareFleetTypes.has(type)&&type!==heroSpec.fleetType&&t.mobile;
-    const preferred=useMobile?t.mobile:t.near, backup=useMobile?t.near:compact&&t.mobile?t.mobile:t.low;
+    const fastVisionBoot=this.visionFleet&&compact&&type!==heroSpec.fleetType;
+    const useMobile=compact&&(this.rareFleetTypes.has(type)||fastVisionBoot)&&type!==heroSpec.fleetType&&t.mobile;
+    const useLow=fastVisionBoot&&!useMobile&&!!model[6];
+    const preferred=useMobile?t.mobile:useLow?t.low:t.near,backup=useMobile||useLow?t.near:compact&&t.mobile?t.mobile:t.low;
     void (async()=>{
      if(!await preferred()&&type!==heroSpec.fleetType)await backup();
      this.bootTrafficDone.add(type);
@@ -1040,8 +1042,10 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   let fov=parking&&visionChase?58:this.camType?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=this.camType!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=this.camType===2;for(const m of this.heroGlass||[])m.visible=this.camType!==2;
   if(this.homeCarStage)this.frameHomeCar(this.homeCarStage);
   this.frameEMA=this.frameEMA*.98+dt*.02;this.qualityClock+=dt;
-  if(this.qualityClock>4){this.qualityClock=0;let r=this.renderer.getPixelRatio(),target=r;
-    if(this.frameEMA>.037)target=Math.max(this.pixelFloor,r-.075);else if(this.frameEMA<.0185)target=Math.min(this.pixelCeiling,r+.075);
+  if(this.qualityClock>(this.visionFleet&&this.quality==='auto'?1.5:4)){this.qualityClock=0;let r=this.renderer.getPixelRatio(),target=r;
+    const adaptiveVision=this.visionFleet&&this.quality==='auto';
+    if(adaptiveVision){if(this.frameEMA>.034){target=Math.max(Math.min(devicePixelRatio,.78),r-.12);this.lodDistance=Math.max(30,this.lodDistance-8);}else if(this.frameEMA<.0185){target=Math.min(this.pixelCeiling,r+.05);this.lodDistance=Math.min(this.compact?48:78,this.lodDistance+4);}}
+    else if(this.frameEMA>.037)target=Math.max(this.pixelFloor,r-.075);else if(this.frameEMA<.0185)target=Math.min(this.pixelCeiling,r+.075);
     if(Math.abs(target-r)>.01){this.renderer.setPixelRatio(target);this.resize();}
     this.renderer.domElement.dataset.fps=String(Math.round(1/Math.max(.001,this.frameEMA)));
     this.renderer.domElement.dataset.brakingNPCs=String(s.traffic.filter(c=>c.braking).length);this.renderer.domElement.dataset.panicNPCs=String(s.traffic.filter(c=>c.panic).length);this.renderer.domElement.dataset.drawCalls=String(this.renderer.info.render.calls);this.renderer.domElement.dataset.triangles=String(this.renderer.info.render.triangles);this.renderer.domElement.dataset.pixelRatio=String(this.renderer.getPixelRatio());

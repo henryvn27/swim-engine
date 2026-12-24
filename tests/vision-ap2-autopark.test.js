@@ -82,3 +82,12 @@ test('simulated parking scan stops on a real blockage in the driving aisle',asyn
   assert.equal(report.state,'blocked');assert(c.pose().speed<.05);
  }finally{c.dispose();}
 });
+test('camera-required simulated Autopark never begins reversing with only ultrasonic gap data',async()=>{
+ await initRigidPhysics();const c=new RigidCar({x:-4.1,z:16,yaw:0,carId:'tesla'});
+ try{
+  c.syncTraffic([-22,-15,-7,7,15,22].map((z,i)=>({id:i+1,type:'sedan',x:-8,z,length:4.45,width:1.84,speed:0,parkYaw:0})),()=>0,()=>0);
+  const ctl=createAutoparkController({side:-1,kind:'parallel',cameraRequired:true});ctl.start();let r,confirmed=false;
+  for(let i=0;i<60*65;i++){const v=c.pose(),t=i/60;r=ctl.update({packet:sampleUltrasonic(c.world,c.chassis,{time:t}),now:t,dt:i?1/60:0,speed:v.speed,motionHeading:Math.atan2(v.vx,-v.vz),heading:-v.yaw,reverse:v.reverse,cameraEvidence:[]});c.step(r.control,1/60);if(r.state==='confirming')confirmed=true;assert(!c.pose().reverse);if(r.state==='no space')break;}
+  assert(confirmed);assert.equal(r.state,'no space');assert.equal(r.plan,null);
+ }finally{c.dispose();}
+});

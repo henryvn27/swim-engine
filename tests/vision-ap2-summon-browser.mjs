@@ -8,7 +8,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.SW
   const button=p.locator('[data-summon='+direction+']'),r=await button.boundingBox();await p.mouse.move(r.x+r.width/2,r.y+r.height/2);await p.mouse.down();
   let done=false;
   for(let i=0;i<150;i++){
-   const s=await p.evaluate(()=>{const q=window.__swimQA,v=q.snapshot(),s=q.summonReport();return {t:v.time,z:v.z,mph:v.speed*2.237,reverse:v.reverse,route:v.route,impacts:v.impacts,state:s?.state,range:s?.range,ui:document.querySelector('#vision-parking-status').textContent};});trace.push({...s,direction});
+   const s=await p.evaluate(()=>{const q=window.__swimQA,v=q.snapshot(),s=q.summonReport();return {t:v.time,z:v.z,mph:v.speed*2.237,reverse:v.reverse,route:v.route,impacts:v.impacts,state:s?.state,range:s?.range,cameraStop:s?.cameraStop,camera:q.summonCameraObservation(),ui:document.querySelector('#vision-parking-status').textContent};});trace.push({...s,direction});
    if(s.state==='obstacle'&&s.mph<.3){done=true;break;}await p.waitForTimeout(100);
   }
   await p.mouse.up();assert(done,direction+' stop not verified');await p.waitForTimeout(350);

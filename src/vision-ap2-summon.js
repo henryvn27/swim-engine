@@ -17,23 +17,25 @@ function bumperRange(packet,now,direction){
  return nearest;
 }
 export function createSummonController(){
- let obstacleLatched=false;
- function reset(){obstacleLatched=false;}
- function update({packet,now,speed,reverse,direction=null}={}){
+ let obstacleLatched=false,cameraLatched=false;
+ function reset(){obstacleLatched=false;cameraLatched=false;}
+ function update({packet,now,speed,reverse,direction=null,cameraObstacle=null}={}){
   if(!['forward','reverse'].includes(direction)){reset();return {state:'released',control:hold()};}
   if(!Number.isFinite(speed)||speed<0)return {state:'sensor unavailable',control:hold()};
   const range=bumperRange(packet,now,direction);
   if(range===null)return {state:'sensor unavailable',control:hold()};
-  if(range<1.0+speed*.28)obstacleLatched=true;
-  if(obstacleLatched)return {state:'obstacle',range,control:hold()};
+  const cameraConfirmed=cameraObstacle?.direction===direction&&Number.isFinite(cameraObstacle.time)&&now-cameraObstacle.time<=.4&&now>=cameraObstacle.time&&Number.isFinite(cameraObstacle.rangeM)&&Math.abs(cameraObstacle.rangeM-range)<.65;
+  const cameraStop=cameraConfirmed&&range<1.85+speed*.25;
+  if(range<1.0+speed*.28||cameraStop){obstacleLatched=true;cameraLatched=cameraLatched||cameraStop;}
+  if(obstacleLatched)return {state:'obstacle',range,cameraConfirmed,cameraStop:cameraLatched,control:hold()};
   const backwards=direction==='reverse';
   if(backwards!==Boolean(reverse)){
    if(speed>.35)return {state:'changing direction',range,control:hold()};
    return {state:'changing direction',range,control:{throttle:0,brake:.4,steer:0,preventReverse:true,parkingControl:true,gearRequest:backwards?-1:1}};
   }
-  if(speed>1.12)return {state:'crawling',range,control:hold()};
+  if(speed>1.12)return {state:'crawling',range,cameraConfirmed,control:hold()};
   const demand=cap((.95-speed)*.20,.025,.15);
-  return {state:'crawling',range,control:{throttle:demand,brake:0,steer:0,preventReverse:true,parkingControl:true,gearRequest:backwards?-1:1}};
+  return {state:'crawling',range,cameraConfirmed,control:{throttle:demand,brake:0,steer:0,preventReverse:true,parkingControl:true,gearRequest:backwards?-1:1}};
  }
  return {update,reset};
 }

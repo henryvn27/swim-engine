@@ -41,3 +41,27 @@ test('physical reverse Summon changes direction from rest and stops before rear 
  assert(stopped);assert(travel>1&&travel<4.5);assert.equal(contacts,0);
  }finally{car.dispose();}
 });
+
+test('rear Summon camera requires current centered bumper echoes and actual image edges',async()=>{
+ const {observeSummonObstacle}=await import('../src/vision-ap2-summon-camera.js');
+ const config={position:[0,.73,2.31],yaw:180,pitch:-9,hfov:105},sensors=[
+  {id:'rear-left-inner',mount:{x:-.23,z:2.24},rangeM:3.55,echoBearingDeg:175},
+  {id:'rear-right-inner',mount:{x:.23,z:2.24},rangeM:3.55,echoBearingDeg:-175}];
+ const packet={time:1,sensors},rgba=new Uint8Array(320*180*4).fill(50),frame={id:'rear',width:320,height:180,rgba,time:1};
+ assert.equal(observeSummonObstacle(frame,config,packet,1,'reverse'),null);
+ for(let y=50;y<92;y++)for(let x=126;x<184;x++){const i=(y*320+x)*4;rgba[i]=rgba[i+1]=rgba[i+2]=225;rgba[i+3]=255;}
+ const observed=observeSummonObstacle(frame,config,packet,1,'reverse');
+ assert(observed);assert.equal(observed.camera,'rear');assert.equal(observed.direction,'reverse');
+ assert.equal(observeSummonObstacle(frame,config,packet,1.5,'reverse'),null);
+ assert.equal(observeSummonObstacle(frame,config,{...packet,sensors:sensors.slice(0,1)},1,'reverse'),null);
+ assert.equal(observeSummonObstacle(frame,config,packet,1,'forward'),null);
+});
+
+test('camera-confirmed obstacle supplements but cannot replace the independent bumper reading',()=>{
+ const sensors=Array.from({length:12},(_,i)=>({id:`${i<6?'front':'rear'}-fixture-${i}`,rangeM:i===6?1.6:null,echoBearingDeg:i===6?180:null})),packet={time:1,sensors},input={packet,now:1,speed:.4,reverse:true,direction:'reverse'};
+ assert.equal(createSummonController().update(input).state,'crawling');
+ assert.equal(createSummonController().update({...input,cameraObstacle:{direction:'reverse',time:1,rangeM:1.6}}).cameraStop,true);
+ assert.equal(createSummonController().update({...input,cameraObstacle:{direction:'forward',time:1,rangeM:1.6}}).state,'crawling');
+ assert.equal(createSummonController().update({...input,cameraObstacle:{direction:'reverse',time:.4,rangeM:1.6}}).state,'crawling');
+ assert.equal(createSummonController().update({...input,packet:null,cameraObstacle:{direction:'reverse',time:1,rangeM:1.6}}).state,'sensor unavailable');
+});

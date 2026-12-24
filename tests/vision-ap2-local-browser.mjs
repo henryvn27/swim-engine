@@ -6,8 +6,12 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:720},...(process.env.SWIM_VIDEO_DIR?{recordVideo:{dir:process.env.SWIM_VIDEO_DIR,size:{width:1280,height:720}}}:{})});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const traffic=process.env.SWIM_TRAFFIC||'empty',seed=process.env.SWIM_SEED||'43';await page.goto((process.env.SWIM_URL||'http://127.0.0.1:4333/fsd.html')+'?vision=1&ap=2&traffic='+traffic+'&markings=dashed&laneChange=1&inspect=1&seed='+seed+(process.env.SWIM_NARROW==='0'?'&ap2narrow=0':'')+(process.env.SWIM_PARTIAL==='0'?'&ap2partial=0':''));
  await page.locator('#vision-drive-inputs').waitFor({timeout:90000});
+ if(process.env.SWIM_WEATHER||process.env.SWIM_TIME){
+  const env=await page.evaluate(({time,weather})=>{const q=window.__swimQA;q.visionSetEnvironment({time,weather});return q.visionEnvironment();},{time:process.env.SWIM_TIME||'day',weather:process.env.SWIM_WEATHER||'dry'});if(process.env.SWIM_WEATHER)assert.equal(env.weather,process.env.SWIM_WEATHER);if(process.env.SWIM_TIME)assert.equal(env.time,process.env.SWIM_TIME);await page.waitForTimeout(500);
+ }
+
  await page.waitForFunction(n=>window.__swimQA.visionCameraBundle()?.frames.length===n,process.env.SWIM_NARROW==='0'?2:3,{timeout:30000});
- const measure=()=>page.evaluate(()=>{const q=window.__swimQA,b=q.visionCameraBundle(),e=q.visionEvidence(),s=q.snapshot();return {t:b.time,frames:b.frames.map(f=>({id:f.id,hash:f.rgba.reduce((h,v)=>(Math.imul(h,31)+v)|0,0)})),status:e?.status,reason:e?.reason,ids:e?.lane?.sensorIds,confidence:e?.lane?.confidence,x:s.x,z:s.z,mph:s.speed*2.237,impact:s.impacts,active:document.querySelector('#vision-engage').getAttribute('aria-pressed')};});
+ const measure=()=>page.evaluate(()=>{const q=window.__swimQA,b=q.visionCameraBundle(),e=q.visionEvidence(),s=q.snapshot();return {t:b.time,frames:b.frames.map(f=>({id:f.id,hash:f.rgba.reduce((h,v)=>(Math.imul(h,31)+v)|0,0)})),status:e?.status,reason:e?.reason,ids:e?.lane?.sensorIds,confidence:e?.lane?.confidence,x:s.x,z:s.z,mph:s.speed*2.237,impact:s.impacts,safety:q.safetyReport()?{emergency:q.safetyReport().emergency,departure:q.safetyReport().departure}:null,active:document.querySelector('#vision-engage').getAttribute('aria-pressed')};});
  const initial=await measure();assert.equal(initial.frames.length,process.env.SWIM_NARROW==='0'?2:3);assert.notEqual(initial.frames[0].hash,initial.frames[1].hash);
  const pixels=await page.evaluate(()=>window.__swimQA.visionCameraBundle().frames.map(f=>({id:f.id,rgba:Array.from(f.rgba)})));
  for(const f of pixels)fs.writeFileSync('/private/tmp/ap2-'+f.id+'.rgba',Buffer.from(f.rgba));

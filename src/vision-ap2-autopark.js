@@ -58,20 +58,54 @@ function nearObstacle(packet,reverse,speed){
   return Math.abs(angle)<38*RAD&&s.rangeM<.47+speed*.22;
  });
 }
-export function createAutoparkController({side=-1,kind='parallel'}={}){
- const scanner=createParkingGapScanner({side,kind});let state='ready',plan=null;
- function start(){scanner.reset();state='scanning';plan=null;}
+// Camera line map uses measured pixel-derived ground points and ego odometry.
+// A bright body edge generally moves in this projected-ground map; stationary
+// paint keeps supporting the same longitudinal bin over multiple observations.
+export function createParkingCameraMap({side=-1,kind='parallel'}={}){
+ let bins=[],seen=new Set();
+ function update(observations,pose,{now,speed,motionHeading}={}){
+  if(!Array.isArray(observations)||!pose)return;
+  for(const f of observations){
+   if(!Number.isFinite(f.time)||f.time>now||now-f.time>.5||!Array.isArray(f.lines))continue;
+   const id=f.id+':'+f.time;if(seen.has(id))continue;seen.add(id);
+   const age=now-f.time,x=pose.x-(Number.isFinite(motionHeading)?Math.sin(motionHeading)*speed*age:0),z=pose.z-Math.cos(pose.heading)*speed*age;
+   for(const line of f.lines){
+    if(![line.x,line.z,line.span,line.count].every(Number.isFinite)||line.x*side<1.65||line.x*side>8.6||line.span<1.3||line.count<10)continue;
+    const wz=z-line.x*Math.sin(pose.heading)+line.z*Math.cos(pose.heading);
+    let bin=bins.find(b=>Math.abs(b.z-wz)<.35);
+    if(!bin){bin={z:wz,n:0,minZ:pose.z,maxZ:pose.z,ids:new Set(),views:new Set(),sum:0};bins.push(bin);}
+    if(bin.ids.has(id))continue;bin.ids.add(id);bin.views.add(f.id);bin.n++;bin.sum+=wz;bin.z=bin.sum/bin.n;bin.minZ=Math.min(bin.minZ,pose.z);bin.maxZ=Math.max(bin.maxZ,pose.z);
+   }
+  }
+ }
+ function confirm(gap){
+  if(!gap)return null;
+  const usable=bins.filter(b=>b.n>=3&&(b.views.size>=2||b.maxZ-b.minZ>.65)).sort((a,b)=>a.z-b.z),pairs=[];
+  for(let i=0;i<usable.length;i++)for(let j=i+1;j<usable.length;j++){
+   const l=usable[i],r=usable[j],width=r.z-l.z,centerZ=(l.z+r.z)/2,err=Math.abs(centerZ-gap.centerZ);
+   if(width<(kind==='parallel'?5.5:3.8)||width>(kind==='parallel'?8.2:6.2)||err>1.15||l.z<gap.rearEdge-.35||r.z>gap.frontEdge+.35)continue;
+   pairs.push({centerZ,width,left:l.z,right:r.z,observations:l.n+r.n,score:l.n+r.n-err*6-Math.abs(width-(kind==='parallel'?7:5))*3});
+  }
+  pairs.sort((a,b)=>b.score-a.score);
+  return pairs[0]||null;
+ }
+ return{update,confirm,reset(){bins=[];seen.clear();},snapshot:()=>bins.map(b=>({z:b.z,n:b.n,views:[...b.views],travel:b.maxZ-b.minZ}))};
+}
+export function createAutoparkController({side=-1,kind='parallel',cameraRequired=false}={}){
+ const scanner=createParkingGapScanner({side,kind}),cameraMap=createParkingCameraMap({side,kind});let state='ready',plan=null;
+ function start(){scanner.reset();cameraMap.reset();state='scanning';plan=null;}
  function cancel(){state='cancelled';}
  function update(input={}){
   const {packet,speed,reverse}=input;
-  const sensed=scanner.update(input),pose=sensed.pose;
-  const respond=(control=brakeControl())=>({state,control,plan,pose,echoBins:sensed.echoBins??0});
+  const sensed=scanner.update(input),pose=sensed.pose;if(state==='scanning'||state==='confirming')cameraMap.update(input.cameraEvidence,pose,input);
+  const respond=(control=brakeControl())=>({state,control,plan,pose,echoBins:sensed.echoBins??0,cameraLines:cameraMap.snapshot()});
   if(['ready','complete','blocked','cancelled','not centered','no space'].includes(state))return respond();
   if(sensed.state==='sensor unavailable')return {...respond(),state:'sensor unavailable'};
   if(nearObstacle(packet,reverse,speed)){state='blocked';return respond();}
-  if(state==='scanning'){
+  if(state==='scanning'||state==='confirming'){
    if(sensed.gap){
-    const g=sensed.gap,r=5.3,dx=Math.abs(g.centerX-pose.x);
+    const observed=cameraMap.confirm(sensed.gap);if(cameraRequired&&!observed){state='confirming';if(pose.z>sensed.gap.centerZ+5){state='no space';return respond();}return respond(move(speed,reverse,1,0,.60));}
+    const g=observed?{...sensed.gap,centerZ:observed.centerZ,camera:observed}:sensed.gap,r=5.3,dx=Math.abs(g.centerX-pose.x);
     if(dx<2||dx>6.4){state='no space';return respond();}
     const angle=kind==='parallel'?Math.acos(1-dx/(2*r)):Math.PI/2,travel=kind==='parallel'?2*r*Math.sin(angle):6.9;
     plan={...g,angle,launchZ:g.centerZ+travel,launchX:pose.x};
