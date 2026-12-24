@@ -109,6 +109,13 @@ def summarize(a,buildings,ids):
                 for start in range(lo,hi,3):
                     reg=(coordinate>=start)&(coordinate<start+3)&(np.abs(transverse)<(38 if label=='east' else 18))
                     item['bowlCrossSections'][f'{label}-{start}']={'count':int(reg.sum()),'p10P50P90P99Max':quantile(p[reg,2],[10,50,90,99,100])}
+            # 2024 overhead visibly shows an untagged continuation of the north
+            # deck beyond the old OSM ring; report only small public rooftop strips.
+            x=c*(a[:,0]-fx)+s*(a[:,1]-fz);z=-s*(a[:,0]-fx)+c*(a[:,1]-fz)
+            item['northAerialExtension']={}
+            for lo in range(75,103,4):
+                reg=(x>=29)&(x<=47)&(-z>=lo)&(-z<lo+4)&(a[:,3]==6)
+                item['northAerialExtension'][str(lo)]={'count':int(reg.sum()),'p10P50P90P99Max':quantile(a[reg,2],[10,50,90,99,100])}
         if id=='42706714':
             p=a[inside];x=c*(p[:,0]-fx)+s*(p[:,1]-fz);z=-s*(p[:,0]-fx)+c*(p[:,1]-fz)
             item['southRoofCrossSection']={str(lo):{'count':int(((z>=lo)&(z<lo+3)&(np.abs(x)<25)&(p[:,3]==6)).sum()),'p10P50P90P99Max':quantile(p[(z>=lo)&(z<lo+3)&(np.abs(x)<25)&(p[:,3]==6),2],[10,50,90,99,100])} for lo in range(-13,14,3)}

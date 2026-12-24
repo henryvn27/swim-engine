@@ -1101,39 +1101,67 @@ function bobbyDoddBowl(m,f){
    }}
   }
  }
- const eastLower=[[39,280.40],[42.5,281.05],[45.5,281.81],[48.5,282.72],[51.5,283.58],[54.5,284.51],[57,285.6]];
  const eastUpper=[[58.5,291.85],[60.5,292.20],[63.5,293.74],[66.5,295.515],[69.5,297.635],[72.5,299.51],[75.5,301.30],[76,302.20]];
- const northLower=[[36,280.45],[39.5,281.51],[42.5,282.41],[45.5,283.27],[48.5,284.18],[51.5,284.83],[54.5,285.73],[57.5,287.99],[60.5,289.07],[63.5,290.125],[66,291.08]];
- const northUpper=[[68,297.45],[70.5,299.09],[73.5,300.29],[76.5,302.63],[79.5,304.3],[82.5,305.935],[85.5,307.48],[88.5,309.15],[91.5,310.67],[94.5,311.86],[97,314.19],[100.5,315.16]];
- const south=[[83,280],[86.5,281.22],[89.5,281.91],[92.5,282.88],[95.5,283.75],[98.8,284.89]];
  const step=m.near?.83:2.05;
- tiers(eastLower,40,57,110,'east',23,step);tiers(eastUpper,58.5,75.5,115,'east',26,step);
- tiers(northLower,36,66,54,'north',4.2,step);tiers(northUpper,68,100.5,69,'north',-6.0,step);
- tiers(south,83,98.5,68,'south',4,step);
- // Taper the two visible lower bowl corners, using triangle treads.
- // Avoid covering the field or extending past the public footprint.
- function corner(centerX,centerZ,sign){
-  const n=m.near?18:8;
-  for(let i=0;i<n;i++){const a=4+i*12/n,b=4+(i+1)*12/n,y=interp(eastLower,40+i*17/n);
-   m.prism([[centerX+a,centerZ],[centerX+b,centerZ],[centerX,centerZ+sign*b],[centerX,centerZ+sign*a]],y-.16,.16,concrete);
+ // Source-picked contours in the exact bowl frame, projected from the 2024
+ // overhead (4 pixels/metre). The north/east/south lower bowl is continuous
+ // and curved; interpolate adjoining quads instead of floating corner wedges.
+ // Transverse heights are measured section medians, linearly joined at corners.
+ const lowerIn=[[-37.9,-44.0,282.1],[-29.3,-48.3,281.7],[-26.4,-35.85,280.45],[31.05,-35.83,280.45],[36.52,-34.66,280.45],[38.91,-31.08,280.40],[37.98,78.69,280.40],[36.63,81.90,280.0],[32.82,82.75,280.0],[-30.0,82.0,279.8]];
+ const lowerOut=[[-51.3,-57.0,291.1],[-45.0,-66.6,291.08],[-29.0,-66.5,291.08],[28.0,-66.0,291.08],[46.7,-53.0,287.0],[56.7,-30.5,285.60],[55.93,80.5,285.60],[50.02,93.58,284.89],[43.82,99.4,284.89],[-31.2,98.0,284.89]];
+ const upperIn=[[-67.37,-63.92,297.45],[-53.95,-69,297.45],[-37.21,-76.48,302.6],[28.3,-74.05,301.2],[48.50,-74.05,301.2]];
+ const upperOut=[[-76.0,-81.2,311.9],[-57.9,-94.64,314.1],[-39.9,-101.5,315.16],[28.3,-101.1,315.16],[48.42,-101.8,316.02]];
+ function contourDeck(inner,outer,n){
+  const v=(a,b,t,hT=t)=>[a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*hT-base,a[1]+(b[1]-a[1])*t];
+  const quad=(a,b,c,d,col)=>m.faces([a,b,c,a,c,d],col);
+  for(let j=0;j<n;j++){
+   const t0=j/n,t1=(j+1)/n,tm=(j+.5)/n;
+   for(let i=0;i<inner.length-1;i++){
+    const a=v(inner[i],outer[i],t0,tm),b=v(inner[i+1],outer[i+1],t0,tm),c=v(inner[i+1],outer[i+1],t1,tm),d=v(inner[i],outer[i],t1,tm);
+    quad(a,b,c,d,concrete);
+    const up1=v(inner[i+1],outer[i+1],t1,Math.min(1,tm+1/n)),up0=v(inner[i],outer[i],t1,Math.min(1,tm+1/n));quad(d,c,up1,up0,riser);
+    if(m.near){
+     const l=Math.hypot(b[0]-a[0],b[2]-a[2]),count=Math.max(1,Math.round(l/13));
+     const mix=(p,q,t)=>p.map((z,k)=>z+(q[k]-z)*t);
+     for(let k=0;k<count;k++){let lo=(k+.05)/count,hi=(k+.95)/count;
+      const aa=mix(a,b,lo),bb=mix(a,b,hi),cc=mix(d,c,hi),dd=mix(d,c,lo);const edge=(p,q,t)=>{let u=mix(p,q,t);u[1]+=.016;return u;};
+      quad(edge(aa,dd,.13),edge(bb,cc,.13),edge(bb,cc,.34),edge(aa,dd,.34),seat);
+     }
+    }
+   }
+  }
+  // Actual outer rim fascia joins the final step; local side end walls close
+  // only the concrete thickness, preserving visible openings under upper tiers.
+  for(let i=0;i<outer.length-1;i++){let a=v(inner[i],outer[i],1),b=v(inner[i+1],outer[i+1],1);quad(a,b,[b[0],b[1]-.45,b[2]],[a[0],a[1]-.45,a[2]],trim);}
+  // Beams slope beneath the deck, with supports terminating at observed site
+  // grade rather than hanging from single horizontal rows. No solid fill.
+  for(let i=0;i<inner.length-1;i++){const length=Math.hypot(outer[i+1][0]-outer[i][0],outer[i+1][1]-outer[i][1]),count=Math.max(1,Math.ceil(length/(m.near?10:21)));
+   for(let k=0;k<count;k++){let t=(k+.5)/count;
+    const lerp=(a,b)=>a.map((v,j)=>v+(b[j]-v)*t),inn=lerp(inner[i],inner[i+1]),out=lerp(outer[i],outer[i+1]);
+    const a=v(inn,out,.23),b=v(inn,out,.90),c=v(inn,out,.60);a[1]-=.32;b[1]-=.32;c[1]-=.32;
+    m.beam(a,b,.50,concrete);
+    for(const p of [c,b]){const g=(p[0]>28&&p[2]<-75?291.75:p[0]>35?282.25:279.27)-base; if(p[1]>g+.24)m.box(p[0],g,p[2],.65,p[1]-g,.65,concrete);}
+   }
   }
  }
- corner(39,-32,-1);corner(38,79,1);
- // Northern west fan follows the real diagonal exterior envelope; tapered
- // deck ends meet the west grandstand without a fictitious solid block.
- for(let j=0;j<(m.near?24:12);j++){
-  const n=m.near?24:12,r=1+j*31/n,z=-67-r,x0=-39-r*1.05,x1=-40,top=interp(northUpper,Math.min(100,67+r));
-  const a=Math.max(-68,x0),b=Math.max(-68,x0-1.15);
-  if(a<x1&&b<x1)m.prism([[a,z],[x1,z],[x1,z-1.02],[b,z-1.02]],top-.16,.16,concrete);
- }
+ contourDeck(lowerIn,lowerOut,m.near?33:15);
+ contourDeck(upperIn,upperOut,m.near?34:15);
+ tiers(eastUpper,58.5,75.5,115,'east',26,step);
+ // At the northwest and southwest genuine open terraces visible in the
+ // aerial, pale apron and retaining edge, not an invented set of seats.
+ m.prism([[-39,-44],[-29.3,-48.3],[-26.4,-35.85],[-30.4,-33.8],[-36.3,-39.7]],280.27-base,.08,0xb0aea0);
+ m.prism([[-32.2,82],[-30,82],[-31.2,98],[-34.5,96.5]],279.38-base,.1,0xb0aea0);
+ m.prism([[43.82,99.4],[50.02,93.58],[55.1,96.1],[53.0,100.6]],284.80-base,.18,trim);
  // Separate horizontal east and north suite volumes, existing visible facade
  // bands, exterior structure and aisle divisions (not interior layout).
  for(const [y,x,w] of [[285.85,57.7,2.3],[288.5,57.7,2.3],[291.75,57.7,2.3]])m.box(x,y-base-.18,25.5,w,.18,112,trim);
  for(let j=0;j<(m.near?15:7);j++){const z=-27+(j+.5)*112/(m.near?15:7);m.box(57.5,286-base,z,.65,5.5,5.8,glass);m.box(59.0,0,z,.6,12.18,.65,concrete);}
- for(const y of [291.12,294.2,297.2]){m.box(-5,y-base-.17,-67,66,.17,3.2,trim);}
- for(let j=0;j<(m.near?12:6);j++){const x=-36+(j+.5)*62/(m.near?12:6);m.box(x,291.24-base,-66.7,3.8,5.8,.52,glass);m.box(x,0,-71.8,.8,17.9,.8,concrete);}
- for(let j=0;j<=(m.near?13:6);j++){const z=-29+j*112/(m.near?13:6);m.box(74.8,0,z,.8,21.5,.8,concrete);m.beam([60,291.65-base,z],[74.8,301.5-base,z],.66,concrete);}
- for(let j=0;j<=(m.near?9:4);j++){const x=-38+j*65/(m.near?9:4);m.box(x,0,-96.0,.78,34,.78,concrete);m.beam([x,296.85-base,-69],[x,313.3-base,-96],.68,concrete);}
+ for(const [y,z,depth] of [[291.12,-67.5,3.0],[294.2,-69.5,4.8],[297.2,-71.0,6.0],[300.1,-73.8,5.0]])m.box(5.3,y-base-.17,z,86.6,.17,depth,trim);
+ for(let j=0;j<(m.near?12:6);j++){const x=-36+(j+.5)*82/(m.near?12:6);m.box(x,291.24-base,-66.7,3.8,2.7,.52,glass);m.box(x,294.35-base,-67.3,3.8,2.7,.52,glass);m.box(x,297.35-base,-70.1,3.8,2.55,.52,glass);const ground=x>28?291.75:279.27;m.box(x,ground-base,-71.8,.80,300.0-ground,.80,concrete);}
+
+ for(let j=0;j<=(m.near?13:6);j++){const z=-29+j*112/(m.near?13:6);m.box(74.8,282.25-base,z,.8,301.5-282.25,.8,concrete);m.beam([60,291.65-base,z],[74.8,301.5-base,z],.66,concrete);}
+ m.box(75.6,301.52-base,26,.3,.70,115,trim);m.box(75.6,291.2-base,26,.31,.55,115,trim);
+ for(const z of [-31.2,83.3])m.beam([58.5,291.65-base,z],[75.5,301.52-base,z],.63,concrete);
  for(const x of [-31,-8,15,25]){m.box(x,315.0-base,-97.2,.44,4.33,.44,metal);m.box(x,319.15-base,-97.2,2.8,.50,.44,metal);}
  // Flat athletic field, measured ground and dimensions. No advertising logos
  // or copying the source photo. Generic ruled stripes and yard ticks.
@@ -1150,6 +1178,20 @@ function bobbyDoddBowl(m,f){
  for(const x of [-playW/2,playW/2])paint(x,0,.16,playD,fieldY+.023);
  for(let i=1;i<12;i++)paint(0,-playD/2+i*9.144,playW,.10,fieldY+.023);
  if(m.near)for(let i=11;i<110;i++){const z=-playD/2+i*.9144;for(const x of [-playW/2+1.2,-2.82,2.82,playW/2-1.2])paint(x,z,.40,.085,fieldY+.023);}
+ // 2024 overhead shows plain gold GEORGIA TECH end-zone lettering. Model
+ // original block strokes on turf, not copied stylized trademark artwork.
+ const G=[[1,1,0,1],[0,1,0,0],[0,0,1,0],[1,0,1,.43],[1,.43,.56,.43]];
+ const word='GEORGIA TECH',h=4.8,w=2.65,gap=.52,span=word.length*(w+gap)-gap,letterGold=0xb6a874;
+ for(const dir of [-1,1])for(let j=0;j<word.length;j++){
+  for(const [a,b,c,d] of (word[j]==='G'?G:glyph[word[j]]??[])){
+   const center=(j*(w+gap)-span/2),x0=dir*(center+a*w),z0=dir*(playD/2-4.5+(b-.5)*h),x1=dir*(center+c*w),z1=dir*(playD/2-4.5+(d-.5)*h);
+   const len=Math.hypot(x1-x0,z1-z0);if(len<.01)continue;
+   const dx=.20*(z1-z0)/len,dz=-.20*(x1-x0)/len;
+   const r=[[x0+dx,z0+dz],[x1+dx,z1+dz],[x1-dx,z1-dz],[x0-dx,z0-dz]].map(([x,z])=>{const [u,v]=pt(x,z);return [u,fieldY+.025,v]});
+   m.faces([r[0],r[2],r[1],r[0],r[3],r[2]],letterGold);
+  }
+ }
+
 }
 function wardlaw(m,f){
  const base=284.71359,r=f.ring,brick=0x9f735e,stone=0xd5cfc1,glass=0x52676d,roof=0xd3d2c9;
@@ -1166,7 +1208,13 @@ function wardlaw(m,f){
  for(let j=0;j<(m.near?14:6);j++)m.box(-32+(j+.5)*64/(m.near?14:6),298.0-base,-11.67,2.45,2.18,.16,glass);
  // Dec 18 2026 scoreboard replacement is active construction. Retain only
  // the measured raised structural silhouette, not a claimed finished screen.
- m.box(0,301.22-base,-10.9,22.0,8.55,.76,0x5d6464);
+ const boardSteel=0x747b79;
+ for(const x of [-10.85,10.85])m.box(x,301.22-base,-10.9,.30,8.55,.32,boardSteel);
+ for(const y of [301.22,305.4,309.49])m.box(0,y-base,-10.9,22.0,.28,.32,boardSteel);
+ for(let j=0;j<(m.near?6:3);j++){const a=-10.85+j*21.7/(m.near?6:3),b=a+21.7/(m.near?6:3);
+  m.beam([a,301.5-base,-10.9],[b,309.49-base,-10.9],.16,boardSteel);
+  m.beam([b,301.5-base,-10.9],[a,309.49-base,-10.9],.16,boardSteel);
+ }
  if(m.near)for(const x of [-30,-24,-18,18,24,30])m.box(x,297.56-base,-6.2,2.4,.8,2.0,0xb7b9b1);
 }
 // Stadium west stand only: public OSM way 42706712 is NOT the whole bowl.

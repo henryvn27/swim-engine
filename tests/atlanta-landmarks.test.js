@@ -159,3 +159,19 @@ test('remaining public Bobby Dodd stands have distinct measured decks and unoccl
   assert(Math.abs(world.point.y+300-279.323)<.04);
  }
 });
+
+test('stadium corners and northwest fan are continuous, while the aerial-confirmed north deck extension is exposed',()=>{
+ const base=279.419279965,b=buildings.get('245699027');
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>base-300,{detail});m.position.set(0,base-300,0);m.rotation.y=0;m.updateMatrixWorld(true);
+  const hit=(x,z)=>new THREE.Raycaster(new THREE.Vector3(x,75,z),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0]?.point.y+300;
+  for(const [x,z,min,max] of [[40,-42,282,285],[43,-40,282,285],[46,-39,283,286],[48,-34,282,285],[52,-33,283,286],[44,82,281,284],[43,85,281,284],[39,88,280,284],[35,90,281,284],[-41,-54,285,289],[-52,-79,302,306],[-60,-82,305,308],[39,-90,308,311]]){
+   const y=hit(x,z);assert(y>min&&y<max,`${detail} deck surface at ${x},${z} = ${y}`);
+  }
+ }
+ // Ongoing replacement has an open board frame above the Wardlaw roof,
+ // rather than the former giant opaque screen seen from North Avenue.
+ const m=createAtlantaLandmark(buildings.get('42706714'),()=>0,{detail:'near'});m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(new THREE.Vector3(.85,20.4,100),new THREE.Vector3(0,0,-1)).intersectObject(m,true);
+ assert.equal(ray.length,0,'open structural screen frame, not solid wall');
+});
