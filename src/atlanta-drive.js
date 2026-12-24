@@ -4,7 +4,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {AtlantaTileStore,visualBuildings} from './atlanta-tile-store.js';
 import {createAtlantaPilot} from './atlanta-world-runtime.js';
 import {createAtlantaSceneBuilder} from './atlanta-world-renderer.js';
-import {addScenery} from './atlanta-scenery.js';
+import {addScenery,addSceneryAsync} from './atlanta-scenery.js';
 import {asphaltTextures,groundTexture} from './world-textures.js';
 import {makeSky} from './sky.js';
 import {optionalLocalCanopy} from './atlanta-canopy-preview.js';
@@ -26,24 +26,25 @@ const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.32,1800);
 const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=groundTexture('grass');grass.repeat.set(1,1);
 const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','#737570'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
  else if(c==='#879877'){material=new THREE.MeshStandardMaterial({map:grass,color:'#c9d4c0',roughness:1,side:THREE.DoubleSide});}else material=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
-function buildRegionView(region,world,scenery,canopy,campusTrees=[]){
+async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged=false){
  const group=new THREE.Group(),landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(region.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(region.land.indices,1));const uv=new Float32Array(region.land.vertices.length/3*2);for(let i=0;i<region.land.vertices.length;i+=3){uv[i/3*2]=region.land.vertices[i]/5;uv[i/3*2+1]=region.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(landGeo,mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
- const {surfaceAndPaint,buildings,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt);
-surfaceAndPaint(world,group,region.cx,region.cz,region.pieces,region.sidewalks);buildings(world,group,region.cx,region.cz);signals(world,group,region.cx,region.cz);addScenery(scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces});
+ const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt);
+ const args=[world,group,region.cx,region.cz],sceneryArgs=[scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces}];
+ if(staged){const road=await surfaceAndPaintAsync(...args,region.pieces,region.sidewalks),built=await buildingsAsync(...args),trees=await addSceneryAsync(...sceneryArgs);group.userData.viewWork={road,built,trees};signals(...args);}else{surfaceAndPaint(...args,region.pieces,region.sidewalks);buildings(...args);signals(...args);addScenery(...sceneryArgs);}
  return group;
 }
-let group=buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
+let group=await buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
 function disposeGroup(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&![...cache.values()].includes(o.material))o.material.dispose()});}
 const modeStatus=startPoint.label+(streaming?' · streaming pilot':' · manual driving');
-let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0;
+let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0,lastPrepMs=0,lastViewWork=null;
 if(streaming)try{loader=new DistrictLoader(terrain,{canopy:!!canopyPreview,campus:!!campusTreePreview});}catch(e){loadError=String(e);}
 function maybeStream(p,now){
  if(!loader||pendingRegion||now-lastLoadAt<1800||Math.hypot(p.x-runtime.cx,p.z-runtime.cz)<145)return;
  const vx=p.speed>1?p.vx/p.speed:-Math.sin(p.yaw),vz=p.speed>1?p.vz/p.speed:-Math.cos(p.yaw),cx=p.x+vx*105,cz=p.z+vz*105;
  pendingRegion=true;lastLoadAt=now;
- loader.load(cx,cz,runtime.radius).then(next=>{
+ loader.load(cx,cz,runtime.radius).then(async next=>{
   const check=runtime.region.verify(next);if(!check.ok){swapFailures++;loadError=check.reason;return;}
-  const begin=performance.now(),view=buildRegionView(next,next.data,next.scenery,next.canopy,next.campusTrees);
+  const prep=performance.now(),view=await buildRegionView(next,next.data,next.scenery,next.canopy,next.campusTrees,true);lastPrepMs=performance.now()-prep;lastViewWork=view.userData.viewWork;const begin=performance.now();
   const installed=runtime.replaceDistrict(next);
   if(!installed.ok){disposeGroup(view);swapFailures++;loadError=installed.reason;return;}
   scene.remove(group);disposeGroup(group);group=view;scene.add(group);swapCount++;maxSwapMs=Math.max(maxSwapMs,performance.now()-begin);minWheelContacts=Math.min(minWheelContacts,runtime.pose().wheels.filter(w=>w.contact).length);loadError=null;
@@ -73,5 +74,5 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMa
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');
 if(canopyPreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://geospatial.gatech.edu/AtlantaUTC/">GT/City 2023 canopy</a> (preview)');
 document.querySelector('#status').textContent=modeStatus;
-window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version]};
+window.atlantaDriveQA={pose:()=>runtime.pose(),start:runtime.start,roadPieces:runtime.pieces.length,streamStats:()=>({swapCount,swapFailures,pendingRegion,region:[runtime.cx,runtime.cz],loadError,minWheelContacts,maxSwapMs,lastPrepMs,lastViewWork,carHandle:runtime.car.chassis.handle}),datasets:[store.manifest.version,sceneryStore.manifest.version]};
 requestAnimationFrame(frame);

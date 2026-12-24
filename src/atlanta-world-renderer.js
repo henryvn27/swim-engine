@@ -1,3 +1,4 @@
+import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
 import {resolveBuildingVolumes} from './atlanta-building-volumes.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -21,26 +22,26 @@ function land(cx,cz,r=1000,spacing=12){
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx-r+i*spacing,z=cz-r+j*spacing;vs.push(x,(elev(x,z)??0)-.75,z);if(i&&j){const a=j*n+i;idx.push(a-n-1,a-1,a-n,a-n,a-1,a)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));const uv=new Float32Array(vs.length/3*2);for(let i=0;i<vs.length;i+=3){uv[i/3*2]=vs[i]/5;uv[i/3*2+1]=vs[i+2]/5}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return new THREE.Mesh(g,mat('#869578'));
 }
-function surfaceAndPaint(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
+function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
  latestPieces=pieces;
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
-for(const piece of pieces){const color=(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
- const bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);
+let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
+ const bridges=buildBridgeGeometry(pieces,elev),frontage=varsityFrontage(pieces,elev);yield;
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
  const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
  add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);
- for(const [c,v] of batches)if(v.length)g.add(triangles(v,c));
+ for(const [c,v] of batches){if(v.length)g.add(triangles(v,c));yield;}
  return pieces.length;
 }
 function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of b.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
-function buildings(data,g,cx,cz){
+function* buildingWork(data,g,cx,cz){
  const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),resolved=resolveBuildingVolumes(removeCoveredLandmarkParts(visualBuildings(data.buildings),ids),ids),visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
- let landmarks=0;
- for(const b of visual){const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),landmark=createAtlantaLandmark(b,elev,{detail:distance<300?'near':'far'});
+ let landmarks=0,workCount=0;yield;
+ for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),landmark=createAtlantaLandmark(b,elev,{detail:distance<300?'near':'far'});
   if(landmark){
    if(!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,elev);if(v.length)g.add(triangles(v,'#918b83'));}
    g.add(landmark);landmarks++;continue;
@@ -56,8 +57,8 @@ function buildings(data,g,cx,cz){
 
   for(const w of openRoof?[]:facadeWindows(b,{distance,limit:450})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.color))windows.set(w.color,[]);if(windows.get(w.color).length<10000)windows.get(w.color).push({...w,y:w.y+base})}
  }
- for(const [c,a] of batches){const geometry=mergeGeometries(a,false);if(geometry)g.add(new THREE.Mesh(geometry,mat(c)));a.forEach(x=>x.dispose())}
- for(const [c,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat(c),a.length),obj=new THREE.Object3D();for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix)}g.add(mesh)}
+ for(const [c,a] of batches){const geometry=mergeGeometries(a,false);if(geometry)g.add(new THREE.Mesh(geometry,mat(c)));a.forEach(x=>x.dispose());yield;}
+ for(const [c,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat(c),a.length),obj=new THREE.Object3D();for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix)}g.add(mesh);yield;}
  return {count:visual.length,landmarks,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts};
 }
 function signals(data,g,cx,cz){
@@ -67,5 +68,5 @@ function signals(data,g,cx,cz){
  for(let i=0;i<list.length;i++){let [x,z]=list[i].point,y=elev(x,z)??0;obj.position.set(x,y+2,z);obj.updateMatrix();poles.setMatrixAt(i,obj.matrix);obj.position.y=y+4;obj.updateMatrix();heads.setMatrixAt(i,obj.matrix)}
  g.add(poles,heads);
 }
-return {land,surfaceAndPaint,buildings,signals,roadPieces:()=>latestPieces};
+return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces};
 }
