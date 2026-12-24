@@ -16,7 +16,7 @@ try{
  await p.locator('#vision-cruise-speed').fill('40');await p.locator('#vision-cruise-speed').press('Tab');
  await p.waitForFunction(()=>!document.querySelector('#vision-start-ap').disabled,{},{timeout:15000});await p.locator(steerOnly?'#vision-engage':'#vision-start-ap').click();if(steerOnly)await p.keyboard.down('w');
  const trace=[];let capture=false;
- for(let i=0;i<400;i++){
+ for(let i=0;i<Number(process.env.SWIM_SAMPLES||400);i++){
   const s=await p.evaluate(()=>{const q=window.__swimQA,v=q.snapshot(),e=q.visionEvidence(),r=q.radarReport();return{t:v.time,z:v.z,x:v.x,mph:v.speed*2.237,impacts:v.impacts,as:document.querySelector('#vision-engage').getAttribute('aria-pressed'),cc:document.querySelector('#vision-cruise').getAttribute('aria-pressed'),evidence:e?.status,confidence:e?.lane?.confidence,cross:e?.lane?.crossTrackNormalized,radar:r?.association?.status,steer:q.visionCommand()?.steer,status:document.querySelector('#vision-status').textContent};});
   trace.push(s);if(steerOnly){if(s.mph<32)await p.keyboard.down('w');else if(s.mph>37)await p.keyboard.up('w');}
   if(!capture&&s.z>=start+85){capture=true;await p.screenshot({path:out+'/branch.png'});}

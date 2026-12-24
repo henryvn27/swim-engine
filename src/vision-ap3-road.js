@@ -36,8 +36,12 @@ export function navRoadGeometry(z){
  const eastEdge=z<b.start?eastLeft+eastFullWidth:eastLeft+T;
  add('east',eastLeft,eastEdge);
  mark('east-left',eastLeft,'solid');
- if(eastFullWidth>=T*1.10&&z<b.start)mark('east-divider',eastLeft+T);
- mark('east-right',eastEdge,'solid');
+ if(z>=NAV_EAST_WIDEN.start&&z<b.start){
+  // Keep the continuing ramp boundary visible through the auxiliary lane
+  // taper; the new shoulder edge emerges separately as the lane widens.
+  mark('east-divider',eastLeft+T,eastFullWidth<1.5*T?'solid':'dashed');
+  if(eastFullWidth>=1.22*T)mark('east-right',eastEdge,'solid');
+ }else mark('east-right',eastEdge,'solid');
  if(eastLeft-mainEdge>=2.6){
   rail('main-right',mainEdge+.65);rail('east-left',eastLeft-.65);
  }

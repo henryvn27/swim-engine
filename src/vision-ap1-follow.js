@@ -27,7 +27,7 @@ export function leadCruiseLimit(association,speed,now,setMph=55,followingDistanc
 // A short observation dropout must not open the throttle. A fresh, measured
 // clear road must persist before discarding a previously tracked lead. This
 // guard only consumes the association packet, speed and elapsed sensor time.
-export function createLeadCruiseGuard({clearConfirm=.4,transient=.25,distantCaution=false}={}){
+export function createLeadCruiseGuard({clearConfirm=.4,transient=.25,distantCaution=false,observedCorridorCaution=false}={}){
  let lastTracked=-Infinity,lastOptions=null,clearSince=null;
  function reset(){lastTracked=-Infinity;lastOptions=null;clearSince=null;}
  function restrained(speed,setMph){return lastOptions?.hold?{targetLimitMph:0,hold:true}:lastOptions?.urgentBrake?{targetLimitMph:0,urgentBrake:true}:{targetLimitMph:Math.min(setMph,Math.max(0,speed*MPH),lastOptions?.targetLimitMph??setMph),preventAcceleration:true};}
@@ -36,6 +36,10 @@ export function createLeadCruiseGuard({clearConfirm=.4,transient=.25,distantCaut
   if(distantCaution&&association?.status==='caution'&&Number.isFinite(association.time)&&now-association.time<=.25&&association.time<=now+.02&&Number.isFinite(speed)){
    clearSince=null;
    if(lastOptions?.hold||lastOptions?.urgentBrake)return restrained(speed,setMph);
+   // AP3 simulator-only: an independently observed curved corridor with
+   // confirmed exterior near returns may permit a bounded cautious pace,
+   // not the user's full set speed or an assertion of a clear road.
+   if(observedCorridorCaution&&association.reason==='Observed curved corridor · remote stationary surface'&&Number.isFinite(association.speedLimitMph)&&association.speedLimitMph>=0&&association.speedLimitMph<=25)return {targetLimitMph:Math.min(setMph,association.speedLimitMph),cautionFollow:true,preferRegen:true};
    if(association.lead){
     const measured=leadCruiseLimit({...association,status:'tracked'},speed,now,setMph,followingDistance);
     if(measured.hold||measured.urgentBrake)return measured;

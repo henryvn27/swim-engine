@@ -40,3 +40,11 @@ test('world barrier segments follow separate lane edges and leave the gore openi
  assert(rails.some(r=>r.name==='east-left'&&r.from>NAV_JUNCTIONS.interchange.end));
  assert(rails.some(r=>r.name==='exit-left'&&r.from>NAV_JUNCTIONS.exit.end));
 });
+test('original ramp lane keeps continuous right paint during auxiliary lane addition',()=>{
+ for(let z=NAV_EAST_WIDEN.start;z<NAV_EAST_WIDEN.end;z+=1){
+  const g=navRoadGeometry(z),r=g.roads.find(q=>q.id==='east');
+  const p=g.markings.find(m=>m.id==='east-divider');
+  assert(p&&Math.abs(p.x-r.left-NAV_LANE)<1e-8);
+  if(r.right-r.left<1.5*NAV_LANE)assert.equal(p.kind,'solid');
+ }
+});
