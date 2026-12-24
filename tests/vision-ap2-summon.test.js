@@ -65,3 +65,15 @@ test('camera-confirmed obstacle supplements but cannot replace the independent b
  assert.equal(createSummonController().update({...input,cameraObstacle:{direction:'reverse',time:.4,rangeM:1.6}}).state,'crawling');
  assert.equal(createSummonController().update({...input,packet:null,cameraObstacle:{direction:'reverse',time:1,rangeM:1.6}}).state,'sensor unavailable');
 });
+
+test('short range rear camera corroborates a recessed visible silhouette rather than assuming bumper projection',async()=>{
+ const {observeSummonObstacle}=await import('../src/vision-ap2-summon-camera.js');
+ const config={position:[0,.73,2.31],yaw:180,pitch:-9,hfov:105},packet={time:1,sensors:[
+  {id:'rear-left-inner',mount:{x:-.23,z:2.24},rangeM:1.8,echoBearingDeg:175},
+  {id:'rear-right-inner',mount:{x:.23,z:2.24},rangeM:1.8,echoBearingDeg:-175}]};
+ const rgba=new Uint8Array(320*180*4).fill(50),frame={id:'rear',width:320,height:180,rgba,time:1};
+ assert.equal(observeSummonObstacle(frame,config,packet,1,'reverse'),null);
+ for(let y=52;y<95;y++)for(let x=115;x<205;x++){const i=(y*320+x)*4;rgba[i]=rgba[i+1]=rgba[i+2]=225;rgba[i+3]=255;}
+ const o=observeSummonObstacle(frame,config,packet,1,'reverse');
+ assert(o);assert(o.x0>=110&&o.x1<=210&&o.y0>=48&&o.y1<=105);assert.equal(o.rangeM,1.8);
+});

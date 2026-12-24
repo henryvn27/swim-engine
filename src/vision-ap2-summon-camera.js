@@ -24,8 +24,13 @@ export function observeSummonObstacle(frame,config,packet,now,direction){
  let best=null;
  // A bumper echo measures the nearest surface, not the roof. Search a
  // bounded image region for the visible silhouette, including the recessed roof.
- for(const shift of [-.15,0,.15])for(const scale of [.60,.72,.84,.95])for(const roofInset of [0,.18,.30]){
-  const center=(left+right)/2+shift*boxW,x0=Math.round(center-boxW*.5*scale),x1=Math.round(center+boxW*.5*scale),y0=Math.max(2,Math.round(top+roofInset*boxH)),y1=Math.min(h-3,Math.round(bottom));
+ // At short range, an ultrasound echo can be from the bumper well ahead
+ // of the roof and wheels. Search only inside that projected envelope,
+ // retaining image-edge corroboration rather than assuming a visible car.
+ const near=nearest<2.65;
+ const shifts=near?[-.15,-.075,0,.075,.15]:[-.15,0,.15],scales=near?[.54,.65,.76,.88]:[.60,.72,.84,.95];
+ for(const shift of shifts)for(const scale of scales)for(const roofInset of near?[.18,.30,.40,.50]:[0,.18,.30])for(const baseInset of near?[0,.12,.22]:[0]){
+  const center=(left+right)/2+shift*boxW,x0=Math.round(center-boxW*.5*scale),x1=Math.round(center+boxW*.5*scale),y0=Math.max(2,Math.round(top+roofInset*boxH)),y1=Math.min(h-3,Math.round(bottom-baseInset*boxH));
   if(x0<2||x1>w-3||y1-y0<7)continue;
   const stride=Math.max(1,Math.round((y1-y0)/18));let l=0,r=0,n=0,t=0,tn=0;
   for(let y=y0+Math.max(2,Math.round((y1-y0)*.22));y<y1-1;y+=stride){l+=Math.max(Math.abs(lum(x0+1,y)-lum(x0-1,y)),Math.abs(lum(x0+2,y)-lum(x0-2,y)));r+=Math.max(Math.abs(lum(x1+1,y)-lum(x1-1,y)),Math.abs(lum(x1+2,y)-lum(x1-2,y)));n++;}
