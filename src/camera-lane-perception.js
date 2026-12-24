@@ -2,7 +2,8 @@
 // It uses RGB and frame dimensions only. It deliberately abstains if there is no reliable pair.
 // This is a vision probe, not a controller: no world position, map, or traffic state.
 export function detectLanePair(frame={},prior=null){
- const first=detectLaneWindow(frame);
+ const scan=createPaintRowScanner(frame),detect=(distant=false,allowYellow=false,prior=null,segmented=false,partial=false)=>detectLaneWindow(frame,distant,allowYellow,prior,segmented,partial,scan);
+ const first=detect();
  const compatible=r=>r.valid&&(!prior||Math.abs(r.crossTrackNormalized-prior.crossTrackNormalized)<.24);
  if(compatible(first))return first;
  // A recent, independently acquired camera fit narrows the search for
@@ -10,13 +11,13 @@ export function detectLanePair(frame={},prior=null){
  // boundaries from current pixels and must pass calibrated geometry.
  if(prior?.left&&prior?.right&&prior?.farLeft&&prior?.farRight){
   for(const band of [true,'middle',false]){
-   const candidate=detectLaneWindow(frame,band,true,prior);
+   const candidate=detect(band,true,prior);
    if(compatible(candidate))return candidate;
   }
   // A gap in dashed paint can fill most of the fixed search window while
   // both near and far dashes remain visible. Refit actual, independently
   // supported segments in a much narrower prior corridor, using each row.
-  const segmented=detectLaneWindow(frame,false,true,prior,true);
+  const segmented=detect(false,true,prior,true);
   if(compatible(segmented))return segmented;
  }
  if(first.valid)return first;
@@ -24,50 +25,64 @@ export function detectLanePair(frame={},prior=null){
  // boundaries have strong image evidence farther ahead. Restrict this
  // alternate fit to its supported image band; keep the same calibrated
  // perspective/width checks and report estimates at the same reference rows.
- const distant=detectLaneWindow(frame,true);
+ const distant=detect(true);
  if(distant.valid)return distant;
- const middle=detectLaneWindow(frame,'middle');
+ const middle=detect('middle');
  if(middle.valid)return middle;
- const median=detectLaneWindow(frame,false,true);
+ const median=detect(false,true);
  if(median.valid)return median;
- const medianDistant=detectLaneWindow(frame,true,true);
+ const medianDistant=detect(true,true);
  if(medianDistant.valid)return medianDistant;
- const medianMiddle=detectLaneWindow(frame,'middle',true);
+ const medianMiddle=detect('middle',true);
  return medianMiddle.valid?medianMiddle:first;
 }
 // Optional partial observation for the HW2 simulation only. This reports
 // one actual visible paint boundary, never a guessed second lane line.
 export function detectObservedBoundary(frame,prior){
  if(!prior?.left||!prior?.right||!prior?.farLeft||!prior?.farRight)return null;
+ const scan=createPaintRowScanner(frame);
  for(const band of [false,true,'middle']){
-  const observed=detectLaneWindow(frame,band,true,prior,false,true);
+  const observed=detectLaneWindow(frame,band,true,prior,false,true,scan);
   if(observed?.side)return observed;
  }
  return null;
 }
-function detectLaneWindow({rgba,width,height}={},distant=false,allowYellow=false,prior=null,segmented=false,partial=false){
- if(!rgba||width<80||height<60||rgba.length!==width*height*4)return {valid:false,reason:'Invalid image'};
- const cx=width/2,ref=[Math.round(height*.46),Math.round(height*.97)],range=distant==='middle'?[Math.round(height*.43),Math.round(height*.66)]:distant?[Math.round(height*.40),Math.round(height*.73)]:ref,left=[],right=[],paint=[];
- const shoulder=Math.max(4,Math.round(width*.018)),step=segmented?Math.max(1,Math.round(height/180)):Math.max(2,Math.round(height/90));
- const luminance=(x,y)=>{const i=(y*width+x)*4;return .2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2];};
- for(let y=range[0];y<=range[1];y+=step){
-  const hits=[];let start=-1;
-  for(let x=Math.round(width*.04);x<Math.round(width*.96);x++){
-   const i=(y*width+x)*4,r=rgba[i],g=rgba[i+1],b=rgba[i+2],lum=luminance(x,y);
-   // A narrow highlight must stand out against asphalt on both sides.
-   // A fixed global white threshold loses paint in the headlight falloff at night.
-   const local=Math.max(luminance(Math.max(0,x-shoulder),y),luminance(Math.min(width-1,x+shoulder),y));
+// Reuse the same actual RGB row measurements across alternate search bands.
+// No temporal cache, downsampling, threshold adjustment, or game-state input.
+function createPaintRowScanner({rgba,width,height}={}){
+ const rows=new Map(),shoulder=Math.max(4,Math.round(width*.018)),first=Math.round(width*.04),last=Math.round(width*.96),maxRun=Math.max(3,width*.045);
+ return (y,allowYellow)=>{
+  let row=rows.get(y);
+  if(!row){
+   const lum=new Float64Array(width),offset=y*width*4;
+   for(let x=0,i=offset;x<width;x++,i+=4)lum[x]=.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2];
+   row={lum,offset,white:null,yellow:null};rows.set(y,row);
+  }
+  const key=allowYellow?'yellow':'white';if(row[key])return row[key];
+  const hits=[],lum=row.lum;let start=-1;
+  for(let x=first;x<last;x++){
+   const i=row.offset+x*4,r=rgba[i],g=rgba[i+1],b=rgba[i+2];
+   const local=Math.max(lum[Math.max(0,x-shoulder)],lum[Math.min(width-1,x+shoulder)]);
    const white=Math.max(r,g,b)-Math.min(r,g,b)<45;
-   // Yellow median paint is warm and bright, not a neutral white highlight.
    const yellow=allowYellow&&r>130&&g>105&&r>=g*.92&&r-g<65&&g-b>26&&r-b>42;
-   const bright=lum>105&&lum-local>22&&(white||yellow);
+   const bright=lum[x]>105&&lum[x]-local>22&&(white||yellow);
    if(bright&&start<0)start=x;
    if(!bright&&start>=0){
     const run=x-start,mid=(start+x-1)/2;
-    if(run<=Math.max(3,width*.045)&&luminance(Math.floor(mid),y)-Math.min(luminance(Math.max(0,start-3),y),luminance(Math.min(width-1,x+2),y))>12)hits.push(mid);
+    if(run<=maxRun&&lum[Math.floor(mid)]-Math.min(lum[Math.max(0,start-3)],lum[Math.min(width-1,x+2)])>12)hits.push(mid);
     start=-1;
    }
   }
+  row[key]=hits;return hits;
+ };
+}
+function detectLaneWindow({rgba,width,height}={},distant=false,allowYellow=false,prior=null,segmented=false,partial=false,scan){
+ if(!rgba||width<80||height<60||rgba.length!==width*height*4)return {valid:false,reason:'Invalid image'};
+ const cx=width/2,ref=[Math.round(height*.46),Math.round(height*.97)],range=distant==='middle'?[Math.round(height*.43),Math.round(height*.66)]:distant?[Math.round(height*.40),Math.round(height*.73)]:ref,left=[],right=[],paint=[];
+ const step=segmented?Math.max(1,Math.round(height/180)):Math.max(2,Math.round(height/90));
+ scan??=createPaintRowScanner({rgba,width,height});
+ for(let y=range[0];y<=range[1];y+=step){
+  const hits=scan(y,allowYellow);
   for(const x of hits)paint.push({x,y});
   const minGap=width*(.035+.12*(y-range[0])/Math.max(1,range[1]-range[0]));
   const l=hits.filter(x=>x<cx-minGap).at(-1),r=hits.find(x=>x>cx+minGap);
@@ -79,13 +94,15 @@ function detectLaneWindow({rgba,width,height}={},distant=false,allowYellow=false
   const minPoints=segmented?Math.max(12,Math.ceil(rows*.20)):Math.max(6,rows*.32);
   if(points.length<minPoints)return null;
   // RANSAC-like line candidates; enforce substantial vertical support and modest residual.
-  const tolerance=width*(segmented?.008:.018);let best=null;
+  const tolerance=width*(segmented?.008:.018);let best=null,bestCount=-1;
   for(let a=0;a<points.length;a++)for(let b=a+1;b<points.length;b++){
    const p=points[a],q=points[b];if(q.y-p.y<(range[1]-range[0])*.35)continue;
-   const m=(q.x-p.x)/(q.y-p.y),c=p.x-m*p.y,inliers=points.filter(v=>Math.abs(v.x-(m*v.y+c))<=tolerance);
-   if(!best||inliers.length>best.inliers.length)best={m,c,inliers};
+   const m=(q.x-p.x)/(q.y-p.y),c=p.x-m*p.y;let count=0;
+   for(const v of points)if(Math.abs(v.x-(m*v.y+c))<=tolerance)count++;
+   if(count>bestCount){bestCount=count;best={m,c};}
   }
-  if(!best||best.inliers.length<(segmented?minPoints:Math.max(6,rows*.30)))return null;
+  if(!best||bestCount<(segmented?minPoints:Math.max(6,rows*.30)))return null;
+  best.inliers=points.filter(v=>Math.abs(v.x-(best.m*v.y+best.c))<=tolerance);
   const n=best.inliers.length,ym=best.inliers.reduce((s,p)=>s+p.y,0)/n,xm=best.inliers.reduce((s,p)=>s+p.x,0)/n;
   let den=0,num=0;for(const p of best.inliers){den+=(p.y-ym)**2;num+=(p.y-ym)*(p.x-xm);}
   if(den<=0)return null;const m=num/den,c=xm-m*ym,rmse=Math.sqrt(best.inliers.reduce((s,p)=>s+(p.x-(m*p.y+c))**2,0)/n);

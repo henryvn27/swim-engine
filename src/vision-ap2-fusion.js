@@ -26,12 +26,21 @@ export function createWideRectifier(main=AP2_MAIN,wide=AP2_WIDE){
   const ground=pixelGround({x,y},main);const q=ground&&groundPixel(ground,wide);
   if(q&&q.x>=0&&q.y>=0&&q.x<wide.width-1&&q.y<wide.rows-1){const k=(y*main.width+x)*2;xy[k]=q.x;xy[k+1]=q.y;}
  }
+ // Fixed calibrated optics: cache only interpolation addresses/weights,
+ // never image pixels or measurements from a prior frame. Preserve original
+ // Float32 projection coordinates and floating-point arithmetic exactly.
+ const dest=[],src=[],u=[],v=[],oneU=[],oneV=[];
+ for(let k=0;k<n;k++){const x=xy[k*2],y=xy[k*2+1];if(x<0)continue;
+  const a=Math.floor(x),b=Math.floor(y),du=x-a,dv=y-b;
+  dest.push(k*4);src.push((b*wide.width+a)*4);u.push(du);v.push(dv);oneU.push(1-du);oneV.push(1-dv);
+ }
+ const indexes=new Uint32Array(dest),source=new Uint32Array(src),du=new Float64Array(u),dv=new Float64Array(v),iu=new Float64Array(oneU),iv=new Float64Array(oneV),stride=wide.width*4;
  return frame=>{
   if(!frame?.rgba||frame.width!==wide.width||frame.height!==wide.rows||frame.rgba.length!==wide.width*wide.rows*4)return null;
-  const rgba=new Uint8ClampedArray(n*4);
-  for(let k=0;k<n;k++){const x=xy[k*2],y=xy[k*2+1];if(x<0)continue;
-   const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b,i=(b*wide.width+a)*4,j=k*4;
-   for(let c=0;c<3;c++)rgba[j+c]=(frame.rgba[i+c]*(1-u)+frame.rgba[i+4+c]*u)*(1-v)+(frame.rgba[i+wide.width*4+c]*(1-u)+frame.rgba[i+wide.width*4+4+c]*u)*v;
+  const rgba=new Uint8ClampedArray(n*4),pixels=frame.rgba;
+  for(let k=0;k<indexes.length;k++){
+   const i=source[k],j=indexes[k],p=du[k],q=dv[k],a=iu[k],b=iv[k],l=i+stride;
+   for(let c=0;c<3;c++)rgba[j+c]=(pixels[i+c]*a+pixels[i+4+c]*p)*b+(pixels[l+c]*a+pixels[l+4+c]*p)*q;
    rgba[j+3]=255;
   }
   return {id:'front-wide-rectified',width:main.width,height:main.rows,rgba};
