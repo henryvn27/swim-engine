@@ -1,0 +1,977 @@
+{
+  "included_assets": [
+    {
+      "path": "public/apple-touch-icon.png",
+      "sha256": "f4911346ba2e98854db49d7d3b8b7eb3a3ac1451b54e1e7c4be499c94f8a57ae",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "public/assets/fonts/teko-wasted-700.woff2",
+      "sha256": "4522221296a09567558fb3617d102e4473935633fe2b9cc41fdf48f7a6cc9864",
+      "license": "OFL-1.1",
+      "source": "Teko Project Authors; see docs/licenses/Teko-OFL-1.1.txt"
+    },
+    {
+      "path": "public/swim-vision-og.jpg",
+      "sha256": "750dae5152a2c870a9d5ff33639aca0625ecf3738b40591b8cc3a8ec3486bf96",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "public/swim.svg",
+      "sha256": "8324ffb94486921434751f6a6dadb4e12852619e723b25f6b9dec9f4c83d7e49",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/accord.glb",
+      "sha256": "9d39e9b2f666fa180682fbeb7f463541724d6e98ea65d4193e56661c6d7e32e9",
+      "license": "CC-BY-4.0",
+      "source": "roflowhale; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/audio/candidates/horn/dodge-charger-sustained-honk.wav",
+      "sha256": "ddd957bd38c6c99b0625b4eb5ead0799b99561ce5a559e6c387f48a4adfff908",
+      "license": "CC0-1.0",
+      "source": "Identified Freesound original; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/horn/mercedes-exterior-honk.wav",
+      "sha256": "0f870cdfe65df9faebfdc2ab00837050c30147e23902e38878398ff734e4298f",
+      "license": "CC0-1.0",
+      "source": "Identified Freesound original; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/rain/car-roof-rain-loop.wav",
+      "sha256": "c2b8f7e9b09da7e7e86551c066574ebd917e85f51de66031e49758ed0573fa28",
+      "license": "CC0-1.0",
+      "source": "Identified Freesound original; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/rain/car-windshield-rain-loop.wav",
+      "sha256": "ab23fcd7bcfb81f2af640f0fb7b419f09132f9bdd1ef9281224c1b62d043c888",
+      "license": "CC0-1.0",
+      "source": "Identified Freesound original; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/siren/us-police-siren-passby.wav",
+      "sha256": "85752754e7b21cbe838fa67683e89305228c8c2472c2e5cd0bbfd18e9628ee37",
+      "license": "CC0-1.0",
+      "source": "Identified Freesound original; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/turbo-original-0160/off_5000.wav",
+      "sha256": "34dcc047522b45e59c82990c10557165a3ac0ce676a6b3fc507f37b29eb79e47",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/turbo-original-0160/off_6000.wav",
+      "sha256": "200dbfd52b1b69391c26035e6b02b678b7f7622f855985d4a4f644622a38afd5",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/turbo-original-0160/on_5000.wav",
+      "sha256": "555dc534397ec83423228109fa7e093f63ba6dab84694afae5d896a425686269",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/candidates/turbo-original-0160/on_6000.wav",
+      "sha256": "bdf53daf1e8da4fa791e671ce79d3eec93ad78c3af23b706c580dd53583ad542",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/off_2000.wav",
+      "sha256": "17b121e9a3687db843388626bf08f21f59de52d4d96c3fe3c496dad370dcaf36",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/off_3000.wav",
+      "sha256": "0883184be21fc49f3078035342a546435e23a82360a5052c51367bb538c8d4e0",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/off_4000.wav",
+      "sha256": "b262874373313fb21ddfe75bfc13983e55a62deb8f76932698a605b3958ecacf",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/off_5000.wav",
+      "sha256": "e2bc334d16842cd81b10acb9db0812a2f0c66de403cd434b4f5ad63ced36846d",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/off_6000.wav",
+      "sha256": "279d4cae7e0a0d84a35f135b8994826700aef025171eaedddbab10f78058e9ce",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/on_4000.wav",
+      "sha256": "e49e771db06f48b101b612645eb9e9edd245abac6bff3681ebcd463f8b7bf1a6",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/on_5000.wav",
+      "sha256": "554b8a23a98c461c9bb2c673986b14e0c6d1aa144b532ef2895763a2048bba77",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/audio/turbos/on_6000.wav",
+      "sha256": "d16ea1f287fd6b04854b9434d782d2925dd3c6b981bacba9bc479a7094660c05",
+      "license": "CC-BY-3.0",
+      "source": "Verified upstream pack blob chain; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/bmw-i3-2021-hard-surface.glb",
+      "sha256": "e95074182655e9398227e250698f30efb156768a8febaaa6091bd981526d329a",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/bmw-i3-2021-original.glb",
+      "sha256": "8b10cd6345bd9191bb8d20686e6876de0c3827fae11a50f4d96d1b6d49363eca",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/bmw-i3-2021-photo-fit.glb",
+      "sha256": "11387bfa7d74c7592d9d6c7cf5dcfe7ff18d4cb997e9dd7b14fd02f28b66216c",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/bmw-i3-2021-refined.glb",
+      "sha256": "8e98158883d036f89f7dbf69e64937087d1f4370abd4f1229ced2e89df83ce91",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/bmw-i3-2021-traffic.glb",
+      "sha256": "65b7d6802e985ae801f5c0968e8dd2cb0c76be3567baba485e54a4747e46f001",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/carla-ambulance-reviewed-livery.glb",
+      "sha256": "e0b749140dbfa7c1bef8463c4f2983e61092bc6a9e0c15da622fcbb76cf10c94",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-ambulance-reviewed.glb",
+      "sha256": "f54ccf10b78faa9f23f97de33328e6c68f4db46e510dfdeff034bcfb65d7bc58",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-armada-reviewed.glb",
+      "sha256": "c793153f1761234a9f7637090da694242d695ff26ed455243af00999a5e618f3",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-hgv-reviewed.glb",
+      "sha256": "883c86254a585048ac125219d537004e246dc33dbdbfae496bdb06ec349a382f",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-hgv.glb",
+      "sha256": "0268ac478275948e0c1a23d8ab04a8a28e7137e6e299f4b79af72924d1922225",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-impala-reviewed.glb",
+      "sha256": "2e3d5ff6b0a9c3d51a8a4569cd015191fa6247bcf88c05184fd9477f7e54b604",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-lincoln-reviewed.glb",
+      "sha256": "945d014314baf1e43054dbb1ea7f4336336bcca9186ba46d5ff150d2a0339260",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-patrol-reviewed.glb",
+      "sha256": "9dc8f72288de14c632b65b18d5ca09b48f0f9c4f33e6a010734a62997dab33b1",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-patrol-wheel-reviewed.glb",
+      "sha256": "e35dd997468fbcf91684dcaf9b7836d5e70101415de188dbc454362c219065cf",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-police-reviewed-gsp-v2.glb",
+      "sha256": "e38cad7ee9aa1896446646bed627bf77f314f57828ea3db81a449ea5c5a0e597",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-police-reviewed-gsp.glb",
+      "sha256": "b3bdb1552a1f83016d5dc36137a26977abb389fdfb1d0560c5ca2fa143476f5e",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-police-reviewed-livery-v2.glb",
+      "sha256": "3908b80280c013449f78344b5cce203532af0dc6c9b10d67a4e53c876867ae6c",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-police-reviewed-livery.glb",
+      "sha256": "2007303fd7ef2df9eb61a1f42e2bd36b01248571440b47b7da9b96293331d199",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-police-reviewed.glb",
+      "sha256": "a3d1eefaa8e4bc38c048d5c1e9674c177db96e2ea7a898ecf2f1e4f79a870e92",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-police20-gsp.glb",
+      "sha256": "a79992849bab7bff0ca30f40d787a602b37c702d44ea3054d27a87e328d1e44c",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-prius-reviewed.glb",
+      "sha256": "d2fa2c13dfceb18e6173d524e19632a619abc9bfaba2e0d3177036102d3dbe20",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-sprinter.glb",
+      "sha256": "e11d5eeb149e9f663b5fb7dd7e260f12c6a9285af44c0e974e1943e5882acf0a",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/carla-truck.glb",
+      "sha256": "55101af7d3886d9e5e35138714aa2f9f6923df2fad0662a2d46af929de28cf2f",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/crv-lamps-reviewed.glb",
+      "sha256": "5546eb5bd13f70e803b573e90104df2a4b0456218b67ecade33125e67551e9aa",
+      "license": "CC-BY-4.0",
+      "source": "Palma123 JAAT; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/crv.glb",
+      "sha256": "9c8e24a1517cc1571a976c814ddf9e156e6e5e63b27bcc0ba339f227d2dae6a8",
+      "license": "CC-BY-4.0",
+      "source": "Palma123 JAAT; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/daily-ghost-porsche.glb",
+      "sha256": "76048463ac2aa64ef080164be77e0365d6fedbdea7a7216b68e515c016708645",
+      "license": "CC-BY-4.0",
+      "source": "Nieve5677; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-accord.glb",
+      "sha256": "fc4668d008ebbfdd153bc906887a12ee890b91bb308f1a7025db3339bf9e1bfa",
+      "license": "CC-BY-4.0",
+      "source": "roflowhale; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-bmw-i3-2021-traffic.glb",
+      "sha256": "43bd9a4fac4a7b2686284d6b4f152f52db09066e418c49a02c6606812f917400",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/low-carla-ambulance-reviewed-livery.glb",
+      "sha256": "9bfe21d95775e6358d97b59d520edf96b541fafae81c01e4fde584f026f6fbdd",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-ambulance-reviewed.glb",
+      "sha256": "0948634a0a5523f59dc0b985e478a3c257e8f25e6fce822720e9b60b7a96b987",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-armada-reviewed.glb",
+      "sha256": "be035f43cd12a0895fc37150c4ade3b8d14ee20426ecaa5008dd347413de4edd",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-hgv-reviewed.glb",
+      "sha256": "a6f31efa1528ee8b6faceab648fe46954ea0fbbc42b9841951bf5581b5bb5dbe",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-hgv.glb",
+      "sha256": "22719c2b58ea444b2171587dfc3c458563ecebc4a8afff19f6bb10591b563706",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-impala-reviewed.glb",
+      "sha256": "794f3d3fae17166f2fa95338ceb883f447bf0ef163a5ba7832fa661d7065f4e5",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-lincoln-reviewed.glb",
+      "sha256": "5961480f8ed219a7faf27625f31b552121b5a59b88278b7d205282b45563057e",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-patrol-reviewed.glb",
+      "sha256": "5dd9e702d5c82f421540f9a09b3e7d0f2c3e7ecbe04bf8cd2393c06ac7775969",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-patrol-wheel-reviewed.glb",
+      "sha256": "c3aa66d5b20e35a0f3d79df57e49de2702e8b3220c7f7ca4bc5032b2f247343a",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-police-reviewed-gsp-v2.glb",
+      "sha256": "e8864a53d4a3f3cec685c5b414834db8872a8dc3f522d9851465d0fb8913042b",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-police-reviewed-gsp.glb",
+      "sha256": "d7d1732e88e07c9bc18e5815ceef3fa04ea765e4b8151bfbfe533a0e7688614a",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-police-reviewed-livery-v2.glb",
+      "sha256": "bd997ab21e03443fba7e2b7d3ac6ff9aedd95068b51dedd1b991c2544fb7a87a",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-police-reviewed-livery.glb",
+      "sha256": "728ed67aed50a3103bb91abfacec41ff338eacdbe17f3e0111876f95f2208fd5",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-police-reviewed.glb",
+      "sha256": "240bb6749ab78e7be045225ec54e4118eb389093989a853057b121cf1d1bf9b6",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-police20-gsp.glb",
+      "sha256": "15cb6d39d8cf72ce6a0ef44843cf81eb5a5a640c997f53979fc3d297ebfb0921",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-prius-reviewed.glb",
+      "sha256": "7a3b7c211c6b7dbb763dbe39cbbdff8ba4c6b46f2f0755aef3622c389888a0ac",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-sprinter.glb",
+      "sha256": "b481dfa4424a6386020fd17a80d56c3f64a8e10bfcd3a9546ac645045812070a",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-carla-truck.glb",
+      "sha256": "80d0a8a47fcda9b1219ea02a0ea943bffd316a68967ad3631533651e86c3530a",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-crv-lamps-reviewed.glb",
+      "sha256": "0f19561764edd8f8adc575ec38e14a92c722eaa4970283b9022577593bcd6301",
+      "license": "CC-BY-4.0",
+      "source": "Palma123 JAAT; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-crv-reviewed.glb",
+      "sha256": "3f7bafe0dece202ca9a723db6127776e9cb232c2e2276b473f669f6ac33a8bad",
+      "license": "CC-BY-4.0",
+      "source": "Palma123 JAAT; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-crv.glb",
+      "sha256": "dbfc010bac43c0fb07405e9e2869f0258bb03e14ff4e8576d59eba44d6819e6f",
+      "license": "CC-BY-4.0",
+      "source": "Palma123 JAAT; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-mini.glb",
+      "sha256": "bbb32ccd99aefc12a5ed5f1396c225a370bae1f26f6ab48f61912288a4870dec",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/low-model3-lamps-reviewed.glb",
+      "sha256": "714854d9df8b27263a421bccbaa9dfa2cd7c1dc896825ce857be152ab9807909",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-model3-reviewed.glb",
+      "sha256": "f5e508b2c51cffaee63d81154b35a51ff5cf4afc48cc68a65a3b71c0969de197",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-model3-surface-lamps-reviewed.glb",
+      "sha256": "9c34009a6b03399ddda01eaba1a4739921469d7bec4a43890b228d44226d5ce6",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-model3-surface-reviewed.glb",
+      "sha256": "fef6de90491e46f1b1bd10f6727bf934b38e742e41d6af51085b8885633f7c89",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-model3.glb",
+      "sha256": "c05dc57b139b9fed3c88199fa59126a4b73b78b9f02c01c6518c5373400718a0",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-odyssey-reviewed.glb",
+      "sha256": "cf78baf11b3242ca0222bde4b26d3e9d88d484a0acabb26bdd0e530e3a11e25f",
+      "license": "CC-BY-4.0",
+      "source": "MattDoesBlender; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-odyssey.glb",
+      "sha256": "70d1666d2bde28f992496fca0db402890c9d2df69f8c95d6fae5e4c110d814e0",
+      "license": "CC-BY-4.0",
+      "source": "MattDoesBlender; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-porsche-992-traffic.glb",
+      "sha256": "922720a52c979b3aa8fc4a4fb213059b47be620c992822092605c225d059e7f8",
+      "license": "CC-BY-4.0",
+      "source": "Nieve5677; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/low-tahoe.glb",
+      "sha256": "987147b86a594b56fff73945386b845cdf7091c6e66c2723e6d072c878c8622d",
+      "license": "CC-BY-4.0",
+      "source": "maznalamri80; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/mini.glb",
+      "sha256": "6dbb85c14b27141e838252775602b0bdf406490670cbbaf1171f1adffa25a648",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-ambulance-reviewed-livery.glb",
+      "sha256": "44a2d1515da991c7f3d21ec215115a6c8a5d518a1bd9a4c011a30576a75083ec",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-ambulance-reviewed.glb",
+      "sha256": "4ea4b969f82a3e50c2c6888bb9e98edadd3607c2ce6f0b28e31bb7303b1fb128",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-armada-reviewed.glb",
+      "sha256": "c75e5a727abeb8e20d1b370796bc9ada4e0f602d5e6f54daf1f5a1cff52dd6ea",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-hgv-reviewed.glb",
+      "sha256": "4c07ad71013a373e96ecdf25f15e870f3f7cccd7b4e4015f1a2050d2d349013f",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-impala-reviewed.glb",
+      "sha256": "65a83f3b0bff6f42839ccbe03bc1b59108d14339e0470ee1b38a8926128df6fe",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-lincoln-reviewed.glb",
+      "sha256": "48bd2c3023acdae7ea1557ffd7c5e9ca4e82908a67552ea861a71fda5817f06f",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-police-reviewed-gsp-v2.glb",
+      "sha256": "4bde4d1a022c2b81d51a12fa9d2c96d80bfe1a30086a7e1274954493119dab3e",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-police-reviewed-gsp.glb",
+      "sha256": "db7d5a8d9f55e6cd52f97cd1b4dc27de3ca8efefac5788432eff5a5c75fb02b7",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-police-reviewed-livery-v2.glb",
+      "sha256": "cc12603b00b7cd556fc5351cd320ed54eddf505d6efb0dcaec2d703887bae306",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-police-reviewed-livery.glb",
+      "sha256": "445af96e1ae0fe3f532009392868f7d1414e69f55bff0b63022e4be6e45d744f",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-police-reviewed.glb",
+      "sha256": "a9f6ad5f5228384372cb4a92ec126e9d20d5b0272178ff73ac85e39efe6954a2",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-police20-gsp.glb",
+      "sha256": "215107e0fcbcc4df4b2027983daf63ba9c4d2c73e106ebaf4f6f378fc7ede62e",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-prius-reviewed.glb",
+      "sha256": "72243dd113a9c1dc965e5391f8a2045392e09ba82a5a4cf6bc72010737662b86",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-carla-truck.glb",
+      "sha256": "23b448177c00fb2c20d108b42849e1bfcb1b0e672b6e18a606da454c91f4a471",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/mobile-crv-lamps-reviewed.glb",
+      "sha256": "dcd930c79089a96bae0406eb5fa40dcf83eb447e4d2f0e8e165290a44cede87a",
+      "license": "CC-BY-4.0",
+      "source": "Palma123 JAAT; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/mobile-model3-surface-lamps-reviewed.glb",
+      "sha256": "10f92bd2ae83e5c51d8b5d61da0833023156eaf1949603a6920eefb7769b3256",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/mobile-odyssey-reviewed.glb",
+      "sha256": "0e9d352a2cb86e469244409c94f5729fb6b9636a5f388b6a636578adc5f069e8",
+      "license": "CC-BY-4.0",
+      "source": "MattDoesBlender; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/mode-endless.webp",
+      "sha256": "4e45ba5e9471118131ab43745ff87e285a5170f541cdfb24ace17583f2ecdb98",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/mode-group.webp",
+      "sha256": "206d69b4f6db42796fc81e123d15c14581053bb016eda1cf9c0e31d63e80c8a8",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/mode-patrol.webp",
+      "sha256": "7401a2ddc71cb717f8ff7e8527557c236ff37b8f139ac2591225214c77330786",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/mode-pursuit.webp",
+      "sha256": "c9f30872d09bb3af899da49a0818226d5a55b6a3458a886d7b114e35fdda4bee",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/model3-lamps-reviewed.glb",
+      "sha256": "cc535d7f73a2744e0e57481cfae0aa6fe2a3fefea956aa6d1667d04d2675a0b9",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/model3-reviewed.glb",
+      "sha256": "e63575ef88e9518ed486966c2a5863e5c8f799abc0d234800e23e5070970f3a0",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/model3-surface-base.glb",
+      "sha256": "ae6a51b980652287c016792fe5f149a6b8c95a2db84c071ab682895a1b6d1995",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/model3-surface-lamps-reviewed.glb",
+      "sha256": "96e007daf94a9b29cf45e2b3d416f30ff2cbbe690085264449ba5e28a17bd892",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/model3-surface-reviewed.glb",
+      "sha256": "0e29f32c72398d8c831bde8977d1127b5a36e66016a3f7b0506283ea722d566f",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/model3.glb",
+      "sha256": "b1c866d29781477e7301736d2aca3645e82057f3763257daeac7da1576e5e104",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/odyssey.glb",
+      "sha256": "6114893af3b78ad413d32d7b8f5582c625724a31ace09ef799b6d726847ead02",
+      "license": "CC-BY-4.0",
+      "source": "MattDoesBlender; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/packed-bmw-i3-2021-hard-surface.glb",
+      "sha256": "be709bbf599fc9ea1953da7b4ee598e4f3b824d1c7578088f457a1e1d03d86a8",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/packed-bmw-i3-2021-traffic.glb",
+      "sha256": "62716cdfb20cdc82e5b204d5e95701e98efefe5a3f81da80947fe412639662d8",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/packed-carla-armada-reviewed.glb",
+      "sha256": "291d3bd3e548290d69b98d065632f601e049a0fc4fbafd50360b427af53422ac",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/packed-carla-hgv-reviewed.glb",
+      "sha256": "ef199c780f1a4da8c2ce96d35bd604293e749a9e3f4476a3426bca9c39ad1e90",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/packed-carla-impala-reviewed.glb",
+      "sha256": "9e844a54fe11dbe3d14e2f5bf57ebd9d1fd241aae4c747efdeacc0907efb8e25",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/packed-carla-lincoln-reviewed.glb",
+      "sha256": "c775c23c9686216376ba88d40872cfce5bc73177fd2223f488c2ca445141fa6b",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/packed-carla-police20-gsp.glb",
+      "sha256": "71b1f5292ccc822c3a8a4b6ccd3340e8bb645cd8a0ca30aa9f33b1542634db31",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/packed-carla-prius-reviewed.glb",
+      "sha256": "06a6514dec8bf9912002bf7db7e416070d0e787f45e3879f9a19b660b655c6bc",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/packed-carla-truck.glb",
+      "sha256": "0e5265b39c0d779fecead58e1c69cf69869f7c2a55152201497d813acafbb1fd",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/packed-crv-lamps-reviewed.glb",
+      "sha256": "38d9d9c70cd26c4ec0003ca4665854f69854207f3826990dfb88cfea41530a8a",
+      "license": "CC-BY-4.0",
+      "source": "Palma123 JAAT; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/packed-model3-surface-lamps-reviewed.glb",
+      "sha256": "596782943c8bd77821ffd6a41b80bad4f29e6d90ecdad7758282019a94fbc8e1",
+      "license": "CC-BY-4.0",
+      "source": "wintrez; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/packed-odyssey.glb",
+      "sha256": "0650f3ac8bd627f11fccaf9dc51b6119269b34b55ab2c170e8323ca4c924fbd2",
+      "license": "CC-BY-4.0",
+      "source": "MattDoesBlender; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/packed-porsche-992-traffic.glb",
+      "sha256": "77f1c8b40f636792e726295af13dbafbe44030fa93ce42f735ad9aac18ae4be0",
+      "license": "CC-BY-4.0",
+      "source": "Nieve5677; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/packed-porsche.glb",
+      "sha256": "f18bb5a91d2e54481ca578de71195107ea43e956d296db54b9e4bef750673774",
+      "license": "CC-BY-4.0",
+      "source": "Nieve5677; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/pine-drive-menu.jpg",
+      "sha256": "c02f191e799c8c00e2ddf539730c60f438a0055c0756260665af4ef7144fc37c",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/porsche-992-traffic.glb",
+      "sha256": "d83d7cdac25c9ad0887840fd9d7f216fb80e3498448ca5e18f1d5385f8a4fedb",
+      "license": "CC-BY-4.0",
+      "source": "Nieve5677; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/porsche.glb",
+      "sha256": "1dc8a8bbeaa11d2322b64e2daa075d902bc88bab008d3a81eceaeca85040d940",
+      "license": "CC-BY-4.0",
+      "source": "Nieve5677; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/swim-concept.glb",
+      "sha256": "d4e879066b84d289bd15c6eb87b1cacfc706ffb78ec4fc580a3ebc75354a5dd1",
+      "license": "CC-BY-4.0",
+      "source": "Eric Chadwick / Darmstadt Graphics Group; docs/CarConcept-LICENSE.md"
+    },
+    {
+      "path": "src/assets/swim-defender-110.glb",
+      "sha256": "02f6b293cba0febd6ba6473dbd6e452223b3b4f9b876e0fae4d965427e7229c3",
+      "license": "MIT",
+      "source": "Original SWIM geometry; see docs/BMW-I3-2021-ASSET.md or docs/defender-110.md"
+    },
+    {
+      "path": "src/assets/swim-fsd-load.webp",
+      "sha256": "252ba1af093a258265bed1f07e0dc093b926392f80205cb1b18b36a881138097",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/swim-load.webp",
+      "sha256": "e8c403316482cebbd71b686276d4e3fbb9d77541f0a718769def8547cb7862e6",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/swim-mustang.glb",
+      "sha256": "989d1255de92927d8ab50ea9937c1a66f72fa0cecf686f8f8fbb39b19ea82f49",
+      "license": "CC-BY-4.0",
+      "source": "CARLA / Computer Vision Center; see docs/patrol-fleet.md and docs/licenses/OSDS-CARLA.txt"
+    },
+    {
+      "path": "src/assets/tahoe.glb",
+      "sha256": "7e9e4e594d8670b3f0281c1886003a4e4bae367ee3a057791880e17243983366",
+      "license": "CC-BY-4.0",
+      "source": "maznalamri80; see docs/traffic-source-license.txt"
+    },
+    {
+      "path": "src/assets/vision-sonar-car.png",
+      "sha256": "00341e098a8ef1e63525605a5df9049e504d9c7a3bb994898ec2103c1d57bd3e",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-ambulance.webp",
+      "sha256": "f39e0b0f86bffc1f38ceb812cc6d490d017a1d9988136e787be392cd1525983e",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-armada.webp",
+      "sha256": "1e916958afd224559296e493eab50806b8c0deae4b0f9ba9c06d3c58c6f4784c",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-concept.webp",
+      "sha256": "966e2997a2073b09a8584b0cba0abf8042919fbb7bf1866386906b0587d325bf",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-crv.webp",
+      "sha256": "5c080ff44dad96c7f9e9aa49764b39853e8a77d9c2e2f2e573d54ca1d6f8d239",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-hgv.webp",
+      "sha256": "e9f9a23fb84ee1db254c133216865b447a3d7e1b20d4d284fa5026829b446cc0",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-impala.webp",
+      "sha256": "3cb9dbc9436ed311bcd5fe9ea3ecc76e98eb11a5f619c511146921db18b76765",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-lincoln.webp",
+      "sha256": "baeb6925090c7489d02fe6bad4af1404271f168b9ef4e9f59a03aa708690fad1",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-mustang.webp",
+      "sha256": "f2af1df3a995d05088c7b38b9885d2644ffcdb0dac9079b6c02193f6bcb39589",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-odyssey.webp",
+      "sha256": "61d569e65a9f3527868de868da9404564dcab91751b129c0471fb0dc7dfe4377",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-police.webp",
+      "sha256": "42b0b45bcb4afc21792fb519877df400de122d449369eb6dcd55c286a25f35fd",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-porsche.webp",
+      "sha256": "bc84407b85da0ce9d5322a2888077518ad9daad389d97f9087c23fc4972df709",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-prius.webp",
+      "sha256": "cde175fec7f738215bffa0fcde4d66fd067de571dae9929dba46d12405d8d661",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-tesla.webp",
+      "sha256": "e5d5f13c89202cfa62114c4c50dd475fd20bb32317d971b1347f849bc5c796da",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/garage-covers/garage-cover-truck.webp",
+      "sha256": "847d1723423bdf11816e4273eba18ddd457892dcc29f8f48a6c741e952ef8520",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/ap1-disjoint-midmerge.rgba",
+      "sha256": "0c6cda37902e1ef0758af27ccff9a662a39c66ed562ac7d933f7aa9bae1112f2",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/ap1-stopgo-dashed-loss.rgba",
+      "sha256": "d98c143c397edc5213ced70699f7fd9aae686d8aa939fed1223fcf4111f35586",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/ap1-target-loss.rgba",
+      "sha256": "20bab41286337511b0287b1c1dbb69fe1043913a81f429094a2e40c7846b6a9a",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/dashed-gap-center.rgba",
+      "sha256": "5c40297ba66d7b122ddaef37d56f5aa9a181b628f12f5ce83e5b7f96a5851711",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/dashed-gap-curve.rgba",
+      "sha256": "28374b5765db4fb6793feda26d3514b449acd2488571becc6f4a6d09e7c080f1",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/dashed-right-loss.rgba",
+      "sha256": "5a954f25ab1a27623d5e7fdd3032fd39d3e91a852eba982bb2264b0dba3a5005",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/day-curve-blocked-front-main.rgba",
+      "sha256": "9a3a606eb4dc17f32de51412b1db05d8913b00e1bb2c703dcc5eb095d5c5877c",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/departing-0-0.75-0.12.rgba",
+      "sha256": "048e6d8a993006e01aa21e5549ad907361b8679574ac5a29a8d390245951b2ae",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/departing-386--0.7--0.1.rgba",
+      "sha256": "b9bd321f360b96bea3806149e1a89abdd0c37aca5da536454056d9b10239d8ac",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/front-main-after-22m.rgba",
+      "sha256": "83cc9ea9b3a31a22919b67d60ee01fa6d1af01722d5e250d8b9d8dbd60e7476f",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/front-main-stationary.rgba",
+      "sha256": "2e833307c055a9c88804bd3bce468c45b81b00c21fe92129c6c1b738331bffc9",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "tests/fixtures/tesla-camera/night-curve-front-main.rgba",
+      "sha256": "9c9e5313feacde2ec7ab3b0c576495a510e1b373343f7f9a1343d9226d8c2992",
+      "license": "MIT with underlying third-party model attribution preserved",
+      "source": "SWIM original game branding or game-rendered art/scene captures; see THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "src/assets/carla-jeep-candidate.glb",
+      "sha256": "415a1778ae08c040d113b7168c7fff3eafa3c4dee16bd26e10860f3b782e7017",
+      "license": "CC-BY-4.0",
+      "source": "Embedded glTF asset.copyright: CARLA Team, CC-BY 4.0; SK_Jeep_Wrangler_Rubicon; adapted wheel-rig test fixture, not a runtime model. See docs/licenses/OSDS-CARLA.txt."
+    },
+    {
+      "path": "src/assets/low-carla-jeep-candidate.glb",
+      "sha256": "4bde92dc7e341cfb1d754dea111598144f0358a149174e7bd9e5eb18f9b24684",
+      "license": "CC-BY-4.0",
+      "source": "Embedded glTF asset.copyright: CARLA Team, CC-BY 4.0; SK_Jeep_Wrangler_Rubicon; adapted wheel-rig test fixture, not a runtime model. See docs/licenses/OSDS-CARLA.txt."
+    }
+  ],
+  "distribution_note": "Only assets with documented redistribution provenance are included; unused/unverified recordings and model candidates are omitted. Original project code is MIT; individual assets retain the licenses listed."
+}

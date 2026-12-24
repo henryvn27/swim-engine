@@ -1,0 +1,34 @@
+import {chooseCard} from './choose-selector-card.mjs';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+const b=await chromium.launch({executablePath:process.env.HIGHWAY_BROWSER,headless:true,args:['--use-angle=metal']});
+try{
+ const page=await b.newPage({viewport:{width:1280,height:760}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(process.env.SWIM_URL+'?mode=endless');
+ await page.locator('body.ready').waitFor({timeout:55000});
+ await page.locator('#pause').click();
+ await page.locator('#pause-home').click();
+ assert(await page.locator('#home-mode').isVisible());
+ await chooseCard(page,'#home-mode','data-choice','patrol');await page.locator('#home-play').click();
+ await page.locator('body.ready').waitFor({timeout:55000});
+ assert.equal(await page.locator('canvas').getAttribute('data-player-model'),'police');
+ await page.locator('#patrol-target-marker').waitFor({state:'visible'});
+ await page.keyboard.press('p');
+ await page.getByText('Close on the marked Porsche',{exact:true}).waitFor({state:'visible'});
+ assert.equal(await page.locator('canvas').getAttribute('data-player-lightbar'),'true');
+ await page.keyboard.down('w');
+ await page.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>=10);
+ await page.keyboard.up('w');
+ await page.locator('#pause').click();await page.locator('#pause-home').click();
+ await page.waitForURL(u=>!u.searchParams.has('mode'));
+ await page.locator('body.ready').waitFor({timeout:55000});
+ assert.equal(await page.locator('canvas').getAttribute('data-player-model'),'porsche','The home preview uses the garage car, not the forced Patrol cruiser');
+ assert(await page.locator('#home-garage').isVisible());
+ await chooseCard(page,'#home-mode','data-choice','pursuit');await page.locator('#home-play').click();await page.locator('body.ready').waitFor({timeout:55000});
+ assert.equal(await page.locator('canvas').getAttribute('data-player-model'),'porsche');
+ assert.equal(await page.locator('body').getAttribute('data-drive-mode'),'pursuit');
+ assert(!(await page.locator('#patrol-target-marker').isVisible()));
+ assert.deepEqual(errors,[]);
+ console.log('Bundled app: mode choice, Charger, marker, lights, movement and original escape mode passed.');
+}finally{await b.close();}

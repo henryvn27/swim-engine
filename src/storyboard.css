@@ -1,0 +1,615 @@
+/* Title and menus use the same three primitives: art, type, and flat rows. */
+:root{
+ --swim-ink:#141414;--swim-menu-text:#f0ede3;--swim-menu-muted:#bab7b0;
+ --swim-menu-line:#f0ede330;
+ --swim-menu-gutter:clamp(20px,6vw,92px);
+}
+main [hidden]{display:none!important}
+.swim-screen :is(button,select):focus-visible,#swim-confirm button:focus-visible,.panel-actions button:focus-visible{
+ outline:2px solid #f0ede3;outline-offset:3px
+}
+.swim-screen :is(button,select):disabled{cursor:default}
+#drive-home,#pause-menu,#world-settings,#garage{color:var(--swim-menu-text)}
+#drive-home{
+ padding:max(24px,env(safe-area-inset-top)) max(var(--swim-menu-gutter),env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(var(--swim-menu-gutter),env(safe-area-inset-left));
+ background:linear-gradient(90deg,#111111fa 0%,#111111d1 25%,#11111140 55%,transparent 83%),url("./assets/swim-load.webp") 65% 66%/cover no-repeat;
+}
+body[data-route=rural] #drive-home{
+ background:linear-gradient(90deg,#111111f7 0%,#111111ce 28%,#11111134 62%,transparent);
+}
+#drive-home .home-sheet{width:min(470px,100%)}
+.home-mark{margin:0 0 clamp(16px,3.3vh,34px)}
+#daily-brief h2{
+ font-size:clamp(36px,5vw,65px);line-height:.91;letter-spacing:-.078em;margin:0 0 14px;font-weight:790
+}
+.menu-kicker{font-size:12px;font-weight:660;letter-spacing:.04em;color:var(--swim-menu-muted);margin:0 0 13px}
+#drive-home .drive-action{
+ appearance:none;background:none;isolation:isolate;position:relative;display:block;
+ width:min(304px,100%);min-height:54px;padding:8px 15px;text-align:left;
+ border:0;border-radius:0;color:#fff4e9;
+ font-size:clamp(21px,3vw,26px);font-weight:780;line-height:1.1;letter-spacing:-.035em;cursor:pointer;
+ touch-action:manipulation
+}
+#drive-home .drive-action::before{
+ content:"";position:absolute;inset:0;z-index:-1;background:var(--swim-action-red);
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);
+}
+#drive-home .drive-action:hover::before{background:var(--swim-action-red-hover)}
+#drive-home .drive-action:active::before{background:var(--swim-action-red-pressed)}
+#drive-home .home-links{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+ width:min(304px,100%);margin:12px 0 0;border:0;padding:0
+}
+#drive-home .home-links button,#drive-home #home-daily{
+ appearance:none;min-height:44px;min-width:0;padding:7px 12px;text-align:left;
+ color:#252222;background:#eeeae0;border:0;border-radius:0;box-shadow:none;
+ font-size:14px;font-weight:680;line-height:1.15;cursor:pointer;touch-action:manipulation
+}
+#drive-home #home-daily:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;gap:9px;width:min(380px,100%);margin:4px 0 0
+}
+#drive-home .home-links button:hover,#drive-home #home-daily:hover{background:#fffcf4}
+#drive-home .home-links button:active,#drive-home #home-daily:active{background:#d9d0c3}
+#drive-home .line-action:hover,#drive-home #home-exit-daily:hover{text-decoration:underline;text-underline-offset:5px}
+#drive-home #home-exit-daily{
+ background:none;border:0;padding:0;margin-top:10px;font-size:13px;font-weight:700;min-height:44px;text-align:left
+}
+.line-action{justify-self:start;color:var(--swim-menu-text);background:none;border:0;padding:0;min-height:44px}
+.setup-field{min-width:0}
+.field-label{display:block;color:var(--swim-menu-muted);font-size:13px;font-weight:670;margin:0 0 5px}
+.setup-options{display:flex;flex-wrap:wrap;gap:4px}
+.setup-options button{flex:1 1 auto}
+.setup-world .setup-options{display:grid;grid-template-columns:1fr 1fr}
+#home-world .swim-choice{
+ align-items:end;text-align:left;min-height:75px;padding:7px 10px;background-size:cover;background-position:center;
+ color:var(--swim-menu-text);background-image:linear-gradient(0deg,#101010e8 0%,#10101040 90%),url("./assets/swim-load.webp");
+}
+#home-world [data-choice=rural]{background-image:linear-gradient(0deg,#101010e8 0%,#10101040 90%),url("./assets/pine-drive-menu.jpg")}
+#home-world .swim-choice[aria-pressed=true]{box-shadow:inset 0 -4px var(--swim-menu-red);background-color:#23201f}
+#home-conditions[hidden],#pause-conditions[hidden]{display:none}
+.drive-conditions{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 8px;
+ width:min(380px,100%);margin:0 0 13px;
+}
+.drive-conditions .setup-world{grid-column:1/-1}
+#drive-home .drive-conditions #home-world .swim-choice{
+ min-height:44px;align-items:center;justify-content:center;
+ background:var(--swim-action-paper);color:var(--swim-action-ink);padding-inline:8px;
+}
+#drive-home .drive-conditions #home-world .swim-choice[aria-pressed=true]{
+ color:#fff4e9;background:#342b28;box-shadow:inset 0 -3px var(--swim-menu-red);
+}
+.swim-screen .drive-conditions button{min-height:44px;touch-action:manipulation}
+#pause-menu .pause-sheet{width:min(380px,100%)}
+#pause-conditions{margin:0 0 12px}
+#pause-conditions :is(#pause-weather,#pause-time){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#pause-conditions button{padding-inline:4px}
+#pause-world-note{grid-column:1/-1;margin-top:-5px;color:var(--swim-menu-muted);font-size:12px;line-height:1.2}
+@media(max-height:490px) and (orientation:landscape){
+ #pause-menu .menu-mark,#pause-menu .menu-kicker{display:none}
+ #pause-menu #pause-title{font-size:34px;margin:0 0 7px}
+ #pause-conditions{gap:6px 8px;margin-bottom:8px}
+}
+#drive-home :is(#home-play,.home-links,#home-daily){width:min(380px,100%)}
+@media(max-height:490px) and (orientation:landscape){
+ #drive-home .drive-conditions{gap:6px 8px;margin-bottom:8px}
+ #drive-home .home-links{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:6px}
+ #drive-home .home-links button{padding-inline:6px}
+}
+#pause-menu,#world-settings{
+ background:linear-gradient(90deg,#141414fb 0,#141414e8 30%,#1414147d 65%,#14141425 100%);
+}
+#pause-menu h2,#world-settings h2,#garage h2{font-weight:760;letter-spacing:-.067em}
+#pause-menu h2{font-size:clamp(44px,7vw,72px)}
+#pause-menu button{padding-inline:0;min-height:44px}
+#pause-menu #pause-resume{padding-inline:14px;font-size:15px}
+#pause-menu #pause-resume span{color:#fff4e9;font-size:11px}
+#pause-menu .danger-action,#swim-confirm .danger-action{color:#ffc0ba}
+body.world-open #pause-menu{display:none}
+#garage .menu-exit button{
+ background:none;border:0;border-radius:0;padding-inline:0;margin-right:12px;min-height:44px;box-shadow:none
+}
+#settings-controls .keyboard-controls{display:grid;margin:0;font-size:14px}
+#settings-controls .keyboard-controls div{padding:9px 0;border-bottom:1px solid var(--swim-menu-line);display:flex;justify-content:space-between;gap:15px}
+#settings-controls dd{margin:0;text-align:right;color:var(--swim-menu-muted)}
+#settings-controls .touch-controls-note{font-size:13px;line-height:1.55;color:var(--swim-menu-muted)}
+#garage{
+ background:linear-gradient(90deg,#141414 0%,#141414ed 23%,#14141478 46%,transparent 65%);
+}
+#garage .garage-details{width:min(360px,45vw);scrollbar-width:thin}
+#garage .garage-tabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid var(--swim-menu-line)}
+#garage :is(.garage-tabs button,.orbit-ui button,#upgrade-list button,#upgrade-toggle,#paint-revert){
+ color:var(--swim-menu-text);border:0;border-radius:0;box-shadow:none;background:none;
+}
+#garage .garage-tabs button{min-height:44px;padding-inline:0;border-bottom:2px solid transparent}
+#garage .garage-tabs button[aria-pressed=true]{border-bottom-color:var(--swim-menu-red)}
+#garage .garage-cars{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+#garage .garage-cars button{min-height:44px;text-align:left;border-bottom:1px solid var(--swim-menu-line);padding-inline:0}
+#garage .garage-cars button:disabled{opacity:.8}
+#garage .garage-current-note,#garage-offer-note{font-size:13px;color:var(--swim-menu-muted)}
+#garage :is(#garage-offer,#garage-upgrades,.upgrade-row){border:0;border-radius:0;background:none;box-shadow:none;padding-inline:0}
+#garage .upgrade-row{border-bottom:1px solid var(--swim-menu-line);padding-block:9px}
+#garage #paint-buy,#garage #garage-unlock{width:auto;margin-top:8px;margin-right:12px}
+#garage #paint-buy:disabled,#garage #garage-unlock:disabled{width:auto;min-height:44px;border:0;background:none;color:var(--swim-menu-muted);padding-inline:0}
+#garage .paint-swatch{border-radius:0;outline-offset:1px}
+#garage .paint-swatch[aria-pressed=true]{outline:2px solid var(--swim-menu-text)}
+#garage .garage-record{border-top:0;color:var(--swim-menu-muted);margin-top:14px}
+#swim-confirm{
+ max-width:min(94vw,490px);border:0;border-radius:0;background:#181818;color:var(--swim-menu-text);
+ box-shadow:0 16px 100px #000a;padding:clamp(23px,5vw,42px)
+}
+#swim-confirm::backdrop{background:#080808bb}
+#swim-confirm h2{font-size:clamp(28px,5vw,44px);letter-spacing:-.055em;line-height:1.05;margin:0 0 15px}
+#swim-confirm p{color:var(--swim-menu-muted);font-size:15px;line-height:1.5;margin:0 0 22px}
+.confirm-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+#swim-confirm-cancel{color:inherit;background:none;border:0;min-height:44px;padding-inline:0}
+.panel-actions :is(#result-mode,#daily-exit){background:none;color:var(--swim-menu-text);border:0;border-radius:0;min-height:44px;padding-inline:0;text-decoration:underline;text-underline-offset:5px}
+@media(max-width:700px) and (orientation:portrait){
+ #drive-home{background:linear-gradient(0deg,#141414 4%,#141414f0 30%,#1414143b 72%,#1414140d),url("./assets/swim-load.webp") 69% 58%/cover no-repeat;align-items:end}
+ body[data-route=rural] #drive-home{background:linear-gradient(0deg,#141414 4%,#141414f2 32%,#14141420 79%)}
+ #drive-home .home-sheet{margin-block:auto 0}
+ #garage{background:linear-gradient(0deg,#141414 4%,#141414f3 47%,#14141400 72%)}
+ #garage .garage-details{width:calc(100% - 2 * var(--swim-menu-gutter));max-height:54dvh}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #drive-home{padding-block:12px}
+ #drive-home .home-sheet{margin-block:auto}
+ #drive-home .home-mark{margin-bottom:12px}
+ #home-world .swim-choice{min-height:62px}
+ #garage .garage-details{left:var(--swim-menu-gutter);width:min(380px,55vw);top:58px;bottom:15px;transform:none;max-height:none;overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){.swim-screen *,#swim-confirm *{transition:none!important;animation:none!important}}
+#drive-home :is(button,select):focus-visible{outline-color:#f0ede3}
+#garage .menu-exit #garage-back{background:transparent;padding:0!important;text-shadow:0 1px 4px #191919}
+#garage .garage-tabs button{flex:none}
+#garage .garage-tabs button[aria-pressed=true]{box-shadow:0 2px 0 var(--swim-menu-red)}
+#loading-title{color:var(--swim-menu-text);font-size:clamp(18px,2.3vw,33px);line-height:1.15;margin:0 0 11px;letter-spacing:-.035em}
+#loading-retry{background:var(--swim-menu-text);color:#191819;border:0;border-radius:0;padding:10px 15px;min-height:44px}
+/* Authentic in-game route art; changing the draft does not change the simulation. */
+#drive-home[data-preview-world=rural]{
+ background:linear-gradient(90deg,#141414f9,#141414e5 28%,#14141454 60%,#14141412),url("./assets/pine-drive-menu.jpg") 64% 56%/cover no-repeat;
+}
+body[data-route=rural] #drive-home[data-preview-world=connector]{
+ background:linear-gradient(90deg,#141414f9,#141414e6 31%,#14141455 66%,#14141415),url("./assets/swim-load.webp") 65% 66%/cover no-repeat;
+}
+@media(max-width:700px) and (orientation:portrait){
+ body[data-route=rural] #drive-home[data-preview-world=connector]{
+  background:linear-gradient(0deg,#141414 32%,#141414c6 64%,#14141415),url("./assets/swim-load.webp") 68% center/cover no-repeat;
+ }
+ #drive-home[data-preview-world=rural]{
+  background:linear-gradient(0deg,#141414 16%,#141414ec 41%,#1414144a 74%,transparent),url("./assets/pine-drive-menu.jpg") 57% center/cover no-repeat;
+ }
+}
+
+/* The same roles carry through setup, pause, garage, settings and results. */
+:root{--swim-action-red:var(--swim-carmine);--swim-action-red-hover:#ad2b31;--swim-action-red-pressed:#76161b;--swim-action-paper:#eeeae0;--swim-action-ink:#252222;--swim-action-focus:#fff2d7}
+#drive-home .drive-action::before{background:var(--swim-action-red)}
+#drive-home .drive-action:hover::before{background:var(--swim-action-red-hover)}
+#drive-home .home-links button,#drive-home #home-daily{background:var(--swim-action-paper);color:var(--swim-action-ink)}
+main :is(.swim-screen,#swim-confirm,.panel-actions,#loading) button:is(.swim-action-primary,.swim-action-secondary,.swim-action-back,.swim-choice){
+ appearance:none;border:0;border-radius:0;box-shadow:none;min-height:44px;font-family:inherit;
+ line-height:1.2;cursor:pointer;touch-action:manipulation;
+}
+main :is(.swim-screen,#swim-confirm,.panel-actions,#loading) button.swim-action-primary{
+ background:var(--swim-action-red);color:#fff4e9;padding:8px 13px;font-weight:750
+}
+main :is(.swim-screen,#swim-confirm,.panel-actions,#loading) button.swim-action-primary:hover{background:var(--swim-action-red-hover)}
+main :is(.swim-screen,#swim-confirm,.panel-actions) button.swim-action-primary span{color:#fff4e9}
+main :is(.swim-screen,#swim-confirm,.panel-actions) button.swim-action-secondary{
+ background:var(--swim-action-paper);color:var(--swim-action-ink);padding:7px 12px;font-weight:680;text-decoration:none
+}
+main :is(.swim-screen,#swim-confirm,.panel-actions) button.swim-action-secondary:hover{background:#fffcf4}
+main :is(.swim-screen,#swim-confirm,.panel-actions) button.swim-action-back{
+ margin-right:12px;padding:0;background:none;color:var(--swim-menu-text);font-weight:650;text-decoration:none
+}
+main :is(.swim-screen,#swim-confirm,.panel-actions,#loading,#touch) button:focus-visible{
+ outline:2px solid var(--swim-action-focus);outline-offset:2px
+}
+main :is(.swim-screen,#swim-confirm,.panel-actions) button.swim-action-back:hover{text-decoration:underline;text-underline-offset:4px}
+main :is(.swim-screen,#swim-confirm,.panel-actions,#loading) button.swim-action-primary:disabled{
+ cursor:default;background:#302b29;color:#c0b6ae
+}
+main .swim-screen button.swim-choice{
+ display:flex;align-items:center;justify-content:center;padding:6px 9px;
+ background:var(--swim-action-paper);color:var(--swim-action-ink);font-size:13px;font-weight:680
+}
+main .swim-screen button.swim-choice[aria-pressed=true]{
+ color:#fff4e9;background:#342b28;box-shadow:inset 0 -3px var(--swim-menu-red)
+}
+main .swim-screen button.swim-choice:active{filter:brightness(.88)}
+#drive-home #home-world .swim-choice{align-items:end;justify-content:start;color:#fff4e9;min-height:74px}
+#drive-home #home-world .swim-choice[aria-pressed=true]{background-color:#29201f}
+#home-time,#home-weather{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+main #drive-home :is(#home-time,#home-weather) button{padding-inline:2px;font-size:clamp(11px,3vw,13px)}
+#pause-menu #pause-restart{margin-bottom:4px}
+#garage .garage-cars{
+ display:grid;grid-template-columns:1fr 1fr;gap:4px;overflow:auto;max-height:150px;
+ scrollbar-width:thin;padding:3px 4px 4px 3px;scroll-padding:4px;border-block:1px solid var(--swim-menu-line)
+}
+#garage #garage-cars button.swim-choice{
+ display:flex;align-items:flex-start;justify-content:center;flex-direction:column;min-height:46px;
+ padding:6px 8px;gap:3px;border:0;white-space:normal;text-align:left;
+ background:var(--swim-action-paper);color:var(--swim-action-ink)
+}
+#garage #garage-cars button[aria-pressed=true]{background:#342b28;color:#fff4e9;box-shadow:inset 3px 0 var(--swim-menu-red);outline:0}
+#garage #garage-cars button:focus-visible{outline:2px solid var(--swim-action-focus);outline-offset:1px}
+#garage .garage-cars small{font-size:11px;font-weight:580;opacity:.87}
+#garage #garage-offer{margin:0 0 4px;padding-block:4px}
+#garage .garage-details #garage-car-detail{margin-top:4px}
+@media(max-width:700px) and (orientation:portrait){
+ #garage .garage-details h2{font-size:clamp(23px,6.2vw,30px);letter-spacing:-.045em}
+ #garage .garage-cars{max-height:108px}
+}
+#garage .garage-current-note,#garage-offer-note{margin:7px 0}
+#callout{top:46%;max-width:80vw;text-align:center;white-space:normal;text-shadow:0 2px 5px #151313,0 0 12px #151313}
+#callout #callout-label{font-size:clamp(14px,2.5vw,19px);letter-spacing:-.015em;color:var(--swim-action-paper)}
+#callout #callout-points{font-size:clamp(18px,3vw,24px);color:#fff4e9}
+#callout[data-kind=crashed] #callout-label,#callout[data-kind=crashed] #callout-points{color:#ffb5aa}
+body:has(#panel:not([hidden])) #callout{visibility:hidden}
+@media(pointer:coarse),(max-width:700px){
+ main #touch button{appearance:none;border:0;border-radius:0;background:#eeeae0e8;color:var(--swim-action-ink)}
+ main #touch button[data-input=throttle]{background:var(--swim-action-red);color:#fff4e9;height:clamp(73px,14vw,102px)}
+ main #touch button[data-input=brake]{height:clamp(54px,11vw,80px);width:clamp(64px,14vw,96px)}
+ main #touch button[data-held]{background:#c2b8a9;color:#181616}
+ main #touch button[data-input=throttle][data-held]{background:var(--swim-action-red-pressed);color:#fff4e9}
+ main #touch #tilt-toggle[aria-pressed=true]{background:var(--swim-action-red);color:#fff4e9}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #drive-home #home-world .swim-choice{min-height:52px}
+}
+
+.swim-rank-dialog{background:#181818;border:0;border-radius:0;color:var(--swim-menu-text);max-width:min(92vw,430px)}
+.swim-rank-dialog h2{font-size:clamp(27px,5vw,42px);letter-spacing:-.05em}
+.swim-rank-dialog p,.swim-rank-dialog label,.swim-rank-dialog li span{color:var(--swim-menu-muted)}
+.swim-rank-dialog input{min-height:44px;background:#252221;color:var(--swim-menu-text);border:1px solid var(--swim-menu-line);border-radius:0}
+.swim-rank-dialog :is(button,input):focus-visible{outline:2px solid var(--swim-action-focus);outline-offset:2px}
+.swim-rank-dialog button{min-height:44px;border:0;border-radius:0}
+.swim-rank-dialog button.swim-action-primary{background:var(--swim-action-red);color:#fff4e9}
+.swim-rank-dialog button.swim-action-back{background:none;color:var(--swim-menu-text);padding-inline:0}
+.swim-rank-finish{background:var(--swim-action-paper);color:var(--swim-action-ink);min-height:44px;border:0;border-radius:0}
+#home-ranked{grid-column:1/-1}
+
+/* Small controls orient a first drive without putting a manual on the HUD. */
+.header-right #pause{display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:68px;height:44px;padding:0 9px;background:#151414df;border:1px solid #ffffff44;color:#fff4e9}
+.header-right #pause svg{flex:none;width:13px;height:13px}
+.header-right #pause span{font-size:12px;font-weight:680}
+#drive-prompt{max-width:calc(100% - 24px);padding:7px 12px;text-align:center;white-space:normal;background:#141414df;color:#fff4e9;font-size:clamp(14px,3vw,19px);border:1px solid #ffffff40;line-height:1.25}
+#drive-prompt strong{display:block;font-size:inherit;font-weight:750}
+#drive-prompt span{display:block;color:#e0d8cd;font-size:12px}
+body[data-drive-input=keyboard] #drive-prompt .drive-touch{display:none}
+body[data-drive-input=keyboard] #drive-prompt .drive-keyboard{display:block}
+body[data-drive-input=touch] #drive-prompt .drive-keyboard{display:none}
+body[data-drive-input=touch] #drive-prompt .drive-touch{display:block}
+#pause-menu .pause-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#pause-menu .pause-choices button{margin:0;text-align:left;min-height:44px;white-space:normal}
+#pause-menu #pause-home{color:var(--swim-action-ink);background:var(--swim-action-paper)}
+#pause-menu #pause-home:hover{background:#fffcf4}
+#settings-controls .control-guide{display:grid;grid-template-columns:1fr;gap:14px}
+#settings-controls .control-guide h3{font-size:15px;color:var(--swim-menu-text);margin:8px 0 0}
+#settings-controls .control-guide section p{font-size:13px;color:var(--swim-menu-muted);margin:8px 0 4px;line-height:1.4}
+#settings-controls .control-guide dl{margin:0;font-size:14px}
+#settings-controls .control-guide dl div{padding:7px 0;display:flex;justify-content:space-between;gap:7px;border-bottom:1px solid var(--swim-menu-line)}
+#settings-controls kbd{font:inherit;white-space:nowrap;padding:1px 4px;border:1px solid var(--swim-menu-line);color:var(--swim-menu-text)}
+@media(pointer:coarse),(max-width:700px){
+ #settings-controls .control-guide .touch-controls-note{display:block;order:-1}
+ #drive-prompt{bottom:clamp(106px,24vh,135px)}
+}
+@media(pointer:coarse) and (min-width:620px){
+ #settings-controls .control-guide{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:475px){#settings-controls .control-guide dl div{padding-block:4px}}
+
+.mode-beta{
+ display:inline-flex;align-items:center;justify-content:center;padding:2px 4px;gap:0;
+ border:1px solid currentColor;font-size:9px;font-weight:730;letter-spacing:.035em;
+ line-height:1;color:inherit;opacity:.72;text-transform:uppercase;vertical-align:middle;white-space:nowrap
+}
+#home-daily .daily-link-title{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#daily-brief h2 .mode-beta{margin-inline-start:1px;transform:translateY(-2px)}
+
+/* A translucent title scrim keeps the real scene visible once the first
+   preview frame is painted. The old cover remains the loading fallback. */
+body.home-open #drive-home[data-live-preview]{
+ background:linear-gradient(90deg,#141414f4 0%,#141414dc 23%,#1414146a 46%,#14141416 70%,transparent 100%)
+}
+@media(max-width:700px) and (orientation:portrait){
+ body.home-open #drive-home[data-live-preview]{
+  background:linear-gradient(0deg,#141414fa 0%,#141414e4 24%,#141414a0 53%,#14141410 77%,transparent 100%)
+ }
+}
+#drive-home #home-daily .daily-link-title{color:var(--swim-action-ink);font-size:14px;font-weight:680}
+#drive-home #home-daily .mode-beta{color:inherit;font-size:9px;font-weight:730}
+
+/* A compact garage-style control surface leaves the road in view. */
+#world-settings{
+ pointer-events:auto;overflow:auto;align-items:flex-start;
+ padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(clamp(20px,7vw,106px),env(safe-area-inset-left));
+ background:linear-gradient(90deg,#151419f8 0%,#151419ed 32%,#15141970 62%,#15141908 100%)
+}
+#world-settings .world-sheet{width:min(482px,100%);margin-block:auto}
+#world-settings .settings-header{
+ display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;
+ padding-bottom:9px;border-bottom:1px solid var(--swim-menu-line)
+}
+#world-settings #settings-title{font-size:clamp(25px,3vw,38px);line-height:1;letter-spacing:-.045em;margin:0}
+#world-settings .settings-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#world-settings .setting-row{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.48fr);align-items:center;gap:8px;
+ min-height:55px;padding-block:5px;border-bottom:1px solid var(--swim-menu-line)
+}
+#world-settings .setting-label h3{margin:0;color:var(--swim-menu-text);font-size:15px;font-weight:700;line-height:1.1}
+#world-settings .setting-label small{display:block;margin-top:3px;color:var(--swim-menu-muted);font-size:11px;line-height:1.2}
+#world-settings .world-options{display:flex;flex-wrap:nowrap;align-items:stretch;gap:2px;margin:0;padding:0}
+#world-settings .world-options button,
+#world-settings .settings-actions #world-back,
+#world-settings .settings-actions #world-resume,
+#world-settings #settings-guide{
+ appearance:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;
+ min-height:44px;margin:0;padding:4px 11px;width:auto;border:0;border-radius:0;
+ color:var(--swim-action-ink);background:var(--swim-action-paper);
+ font-size:13px;font-weight:670;line-height:1.12;cursor:pointer
+}
+#world-settings .world-options button{flex:1 1 0;min-width:0;padding-inline:4px}
+#world-settings .world-options button[aria-pressed=true]{
+ color:var(--swim-action-paper);background:#272427;box-shadow:inset 0 0 0 2px var(--swim-action-paper)
+}
+#world-settings .settings-actions #world-resume{background:var(--swim-action-red);color:#fff4e9;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
+#world-settings .settings-actions #world-resume[hidden]{display:none}
+#world-settings #settings-guide{margin-top:10px;min-width:120px}
+#world-settings #settings-controls:not([hidden]){padding-top:8px}
+#world-settings button:hover{filter:brightness(1.12)}
+#world-settings button:focus-visible{outline:2px solid var(--swim-action-ink);outline-offset:-5px}
+#world-settings #world-resume:focus-visible{outline-color:var(--swim-action-focus)}
+#world-settings .world-options button[aria-pressed=true]:focus-visible{outline-color:var(--swim-action-focus)}
+@media(max-width:610px) and (orientation:portrait){
+ #world-settings{align-items:flex-end;background:linear-gradient(0deg,#151419fa 0%,#151419f0 43%,#15141985 64%,#15141915 100%)}
+ #world-settings .world-sheet{margin:auto auto 0}
+ #world-settings .setting-row{grid-template-columns:minmax(0,1fr) minmax(0,1.62fr)}
+ #world-settings .settings-actions #world-back,#world-settings .settings-actions #world-resume{padding-inline:7px;font-size:12px}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #world-settings{padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+ #world-settings .setting-row{min-height:49px;padding-block:2px}
+ #world-settings #settings-guide{margin-top:6px}
+}
+
+#home-car-stage{display:none}
+#drive-home:has(#home-modes:not([hidden])) #home-car-stage{
+ display:block;height:clamp(100px,17dvh,146px);width:100%;
+}
+@media(max-width:699px),(orientation:portrait){
+ body.home-open #drive-home[data-live-preview]:has(#home-modes:not([hidden])){
+  align-items:start;
+  background:linear-gradient(0deg,#141414fa 0%,#141414d4 28%,#14141440 49%,#14141412 60%,#14141470 100%);
+ }
+ body.home-open #drive-home:has(#home-modes:not([hidden])) .home-sheet{
+  width:min(380px,100%);margin:0 auto;
+ }
+ #drive-home:has(#home-modes:not([hidden])) .home-mark{margin-bottom:0}
+}
+/* Mode artwork stays on the existing buttons; Swiper moves the buttons. */
+#drive-home #home-modes{width:min(390px,100%);margin-bottom:8px;overflow-x:clip}
+#drive-home .mode-carousel{
+ position:relative;display:block;width:76%;margin:5px auto 15px;overflow:visible;
+}
+#drive-home .mode-carousel button.swim-choice{
+ height:clamp(144px,27vh,214px);min-width:0;
+ position:relative;padding:0;text-align:left;white-space:normal;
+ color:#fff4e9;background:transparent;box-shadow:none;outline:0;
+ font-size:clamp(18px,5vw,24px);font-weight:770;letter-spacing:-.035em;
+}
+#drive-home .mode-carousel.swiper:not(.swiper-grabbing) button[data-card-center]{cursor:pointer}
+#drive-home .mode-card-face{
+ position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
+ padding:12px 13px;border-radius:0;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);
+ background:#201d1c;background-image:linear-gradient(0deg,#201817f2,#17131400 46%),var(--mode-art);
+ background-position:center;background-size:cover;
+ box-shadow:inset 0 0 0 1px #21191866;
+
+}
+#drive-home .mode-carousel [data-choice=endless]{--mode-art:url("./assets/mode-endless.webp")}
+#drive-home .mode-carousel [data-choice=group]{--mode-art:url("./assets/mode-group.webp")}
+#drive-home .mode-carousel [data-choice=pursuit]{--mode-art:url("./assets/mode-pursuit.webp")}
+#drive-home .mode-carousel [data-choice=patrol]{--mode-art:url("./assets/mode-patrol.webp")}
+#drive-home .mode-carousel button.swim-choice:focus-visible .mode-card-face{
+ outline:2px solid var(--swim-action-focus);outline-offset:-4px;
+}
+#garage [data-card-outside]{visibility:hidden;pointer-events:none}
+#drive-home [data-card-outside]{pointer-events:none}
+#drive-home .mode-carousel{--mode-motion-ease:cubic-bezier(.22,.75,.25,1)}
+#drive-home .mode-carousel .swiper-slide{transition-property:transform,opacity;transition-timing-function:var(--mode-motion-ease)}
+#drive-home .mode-carousel .mode-card-face{
+ filter:brightness(var(--mode-card-light,1));
+ transition:filter var(--mode-motion-duration,0ms) var(--mode-motion-ease)
+}
+#drive-home .mode-carousel button .mode-card-face > span{
+ opacity:var(--mode-card-label,1);transition:opacity var(--mode-motion-duration,0ms) var(--mode-motion-ease)
+}
+#drive-home .mode-motion-tracker{
+ position:absolute;width:1px;height:1px;inset:0;opacity:0;pointer-events:none;
+ transition:transform var(--mode-motion-duration,0ms) var(--mode-motion-ease)
+}
+#drive-home .mode-carousel .mode-beta{
+ position:absolute;top:10px;right:10px;padding:4px 6px;letter-spacing:.04em;
+ color:var(--swim-action-ink);background:var(--swim-action-paper);border-color:transparent;border-radius:0;
+}
+#drive-home .mode-caption{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#drive-home #home-setup-note{margin:0;min-height:0;font-size:12px;line-height:1.3;color:var(--swim-menu-muted)}
+#drive-home .mode-page{display:flex;align-items:center;gap:3px;flex:none}
+#drive-home .mode-page i{width:5px;height:5px;border-radius:5px;background:#b0a8a4;opacity:.72}
+#drive-home #home-modes[data-selected=endless] i:nth-child(1),
+#drive-home #home-modes[data-selected=group] i:nth-child(2),
+#drive-home #home-modes[data-selected=pursuit] i:nth-child(3),
+#drive-home #home-modes[data-selected=patrol] i:nth-child(4){width:15px;background:var(--swim-action-red);opacity:1}
+#drive-home:has(#home-conditions:not([hidden])) #home-play{margin-bottom:10px}
+#drive-home .home-links{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-height:660px){#drive-home .mode-carousel button.swim-choice{height:clamp(120px,22vh,162px)}}
+@media(max-height:510px) and (orientation:landscape){
+ #drive-home #home-modes{grid-column:1;grid-row:2;margin-bottom:3px}
+ #drive-home .mode-carousel button.swim-choice{height:clamp(89px,29vh,130px)}
+ #drive-home .home-sheet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:6px 12px;width:min(650px,100%)}
+ #drive-home .home-mark{grid-column:1/-1;grid-row:1}
+ #drive-home #home-play{grid-column:1;grid-row:3;margin-bottom:0}
+ #drive-home #home-conditions{grid-column:2;grid-row:2/4;margin:0}
+ #drive-home .home-links{grid-column:1;grid-row:4;margin:0}
+ #drive-home #home-daily:not([hidden]){grid-column:2;grid-row:4;margin:0;width:100%}
+ #drive-home .home-sheet:has(#daily-brief:not([hidden])){display:block;width:min(380px,100%)}
+}
+
+@media(min-width:700px) and (orientation:landscape){
+ body.home-open #drive-home[data-live-preview]:has(#home-modes:not([hidden])){
+  background:linear-gradient(90deg,#141414ef 0%,#141414a8 24%,#14141403 42%,#14141403 58%,#14141475 77%,#141414e6 100%);
+ }
+ #drive-home .home-sheet:has(#home-modes:not([hidden])){
+  display:grid;width:min(1160px,100%);grid-template-columns:minmax(185px,350px) minmax(125px,1fr) minmax(200px,390px);
+  grid-template-rows:auto auto auto auto;align-items:start;justify-content:space-between;gap:6px clamp(10px,1.4vw,20px);
+ }
+ #drive-home .home-sheet:has(#home-modes:not([hidden])) > *{width:100%}
+ #drive-home:has(#home-modes:not([hidden])) .home-mark{grid-column:1;grid-row:1;margin-bottom:clamp(10px,3.8vh,37px)}
+ #drive-home:has(#home-modes:not([hidden])) #home-conditions{grid-column:1;grid-row:2}
+ #drive-home:has(#home-modes:not([hidden])) .home-links{grid-column:1;grid-row:3;margin:0}
+ #drive-home:has(#home-modes:not([hidden])) #home-daily:not([hidden]){grid-column:1;grid-row:4;margin:0;width:100%}
+ #drive-home:has(#home-modes:not([hidden])) #home-car-stage{grid-column:2;grid-row:1/5;align-self:stretch;height:auto}
+ #drive-home:has(#home-modes:not([hidden])) #home-modes{grid-column:3;grid-row:1/4;align-self:end;margin:0}
+ #drive-home:has(#home-modes:not([hidden])) .mode-carousel button.swim-choice{height:clamp(102px,37vh,300px)}
+ #drive-home:has(#home-modes:not([hidden])) #home-play{grid-column:3;grid-row:4;align-self:start}
+ #drive-home:has(#home-conditions:not([hidden])) #home-play{margin:0}
+}
+
+/* Keep the fleet rail in view while the separate customization area scrolls. */
+#garage .garage-details{
+ display:flex;flex-direction:column;gap:6px;width:min(355px,45vw);overflow:hidden;
+ padding-right:0;
+}
+#garage .garage-browse{flex:none;min-width:0}
+#garage .garage-details h2{font-size:clamp(24px,4vw,38px);letter-spacing:-.045em;margin:0 0 3px}
+#garage .garage-details #garage-car-detail{margin:0 0 12px!important;line-height:1.25}
+#garage .garage-tools{min-height:0;overflow:auto;scrollbar-width:thin}
+#garage .garage-cars{
+ display:flex;flex-wrap:nowrap;gap:5px;padding:2px 2px 3px;margin:0;
+ overflow-x:auto;overflow-y:hidden;max-height:none;
+ overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:2px;
+ scrollbar-width:thin;scrollbar-color:#afa39a #252324;
+}
+#garage #garage-cars button.swim-choice{
+ flex:0 0 calc((100% - 10px) / 2.55);min-width:102px;min-height:56px;
+ scroll-snap-align:start;gap:2px;line-height:1.15;
+}
+#garage #garage-cars button:focus-visible{outline-offset:-3px}
+#garage .garage-cars small{font-size:10px}
+#garage #garage-cars button[data-equipped=true] small{font-weight:770}
+#garage .garage-tabs{gap:5px;margin:7px 0 0;border:none}
+#garage .garage-tabs button{
+ width:auto;flex:1 1 0;min-height:44px;padding:6px 9px;border:0;
+ background:var(--swim-action-paper);color:var(--swim-action-ink);text-align:left;
+}
+#garage .garage-tabs button[aria-pressed=true]{background:#342b28;color:#fff4e9;box-shadow:inset 0 -3px var(--swim-menu-red)}
+#garage #garage-offer{margin:7px 0 0;padding:0}
+#garage #garage-unlock{width:100%;margin:0;padding-inline:9px}
+#garage #garage-unlock:disabled{border:1px solid #ffffff25;background:#1e1c1df0;color:var(--swim-menu-muted);opacity:1}
+#garage #garage-offer-note:empty{display:none}
+#garage .orbit-ui button{font-size:12px!important;padding:6px 9px!important;min-height:44px;background:#151416e8;border:1px solid #ffffff35}
+#garage .orbit-ui{left:auto;right:var(--swim-menu-gutter);bottom:max(12px,env(safe-area-inset-bottom));transform:none}
+@media(max-width:700px) and (orientation:portrait){
+ #garage .garage-details{
+  width:calc(100% - 2 * var(--swim-menu-gutter));top:auto;
+  bottom:calc(61px + env(safe-area-inset-bottom));max-height:min(65dvh,400px);
+ }
+}
+@media(max-height:490px) and (orientation:landscape){
+ #garage .garage-details{width:min(320px,43vw);top:68px;bottom:10px;max-height:none}
+ #garage .garage-details #garage-car-detail{margin-bottom:8px!important}
+}
+
+.swim-rank-dialog .swim-rank-consent{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;cursor:pointer;line-height:1.5}
+.swim-rank-dialog .swim-rank-consent input{display:block;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--swim-action-red);cursor:pointer}
+.swim-rank-dialog .swim-rank-empty{list-style:none;margin-inline-start:-1.5rem;color:var(--swim-menu-muted)}
+
+/* Public ranked opens a fresh stock drive; ordinary main/garage UI stays out of it. */
+body[data-ranked-drive] #drive-home,
+body[data-ranked-drive] #pause-menu #world-button,
+body[data-ranked-drive] #pause-menu #pause-controls{display:none}
+.swim-rank-dialog:has(.swim-rank-rules) #ranked-desc{margin-block:0 4px;color:var(--swim-menu-text);font-weight:650}
+.swim-rank-dialog .swim-rank-rules{margin-block:0 12px}
+.swim-rank-dialog:has(.swim-rank-rules) .swim-action-back{background:var(--swim-action-paper);color:var(--swim-action-ink);padding-inline:14px}
+.swim-rank-dialog:has(.swim-rank-rules) .swim-action-back:hover{background:#fffcf4}
+.swim-rank-dialog:has(.swim-rank-rules) .swim-rank-actions{align-items:center}
+body[data-ranked-drive].pause-open .swim-rank-finish{display:none}
+
+
+/* Run results use the same action hierarchy, not text between the buttons. */
+body:not(.pursuit-wasted):not([data-daily]) #panel .panel{
+ width:min(360px,100%);max-width:100%;
+}
+body:not(.pursuit-wasted) #panel .result-summary:not([hidden]){
+ display:block;margin:0 0 14px;color:var(--swim-menu-muted);
+ font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums;
+}
+body:not(.pursuit-wasted) #panel .panel-actions{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;
+}
+body:not(.pursuit-wasted) #panel .panel-actions button{
+ width:100%;min-width:0;min-height:46px;justify-content:center;align-items:center;
+ padding:9px 13px;letter-spacing:0;font-size:14px;text-align:center;
+}
+body:not(.pursuit-wasted) #panel .panel-actions button:only-child,
+body:not(.pursuit-wasted) #panel .panel-actions:not(:has(#result-mode:not([hidden]), #daily-copy:not([hidden]))) #start{grid-column:1/-1}
+#panel #daily-exit:not([hidden]){grid-column:1/-1;margin:0}
+#public-daily-result{font-size:.9rem}
+
+/* Keep daily setup to one job: play. The rankings and history are a separate layer. */
+body[data-daily] #drive-home :is(.home-mark,#home-links,#home-car-stage){display:none}
+body[data-daily] #drive-home .home-sheet{display:block;width:min(360px,100%)}
+body[data-daily] #daily-brief{width:100%;max-width:none}
+#drive-home #daily-title{font-size:clamp(36px,9vw,59px);line-height:.98;letter-spacing:-.065em;margin:0 0 8px;font-weight:790}
+#drive-home #daily-event{font-size:clamp(17px,4vw,22px);font-weight:730;letter-spacing:-.022em;color:var(--swim-menu-text);margin:0 0 3px}
+#drive-home #daily-conditions{font-size:13px;margin:0;max-width:100%}
+#drive-home .daily-actions{display:flex;flex-direction:column;gap:6px;margin-block:18px 14px}
+#drive-home .daily-actions #home-play{width:100%;margin:0}
+#drive-home .daily-personal{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;border-block-start:1px solid var(--swim-menu-line)}
+#drive-home .daily-personal p{display:flex;align-items:baseline;gap:6px;margin:0;white-space:nowrap}
+#drive-home .daily-personal strong{font-weight:700;color:var(--swim-menu-text);font-variant-numeric:tabular-nums}
+#drive-home #home-exit-daily{min-height:44px;margin-top:0;font-size:13px;padding:0;background:transparent;color:var(--swim-menu-muted);width:auto}
+@media(max-height:450px) and (orientation:landscape){#drive-home .daily-actions{margin-block:10px 5px}}
+
+body[data-daily] #panel .panel{width:min(350px,100%);max-width:100%}
+body[data-daily] #panel #title{font-size:clamp(38px,9vw,54px);margin:0 0 4px;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+body[data-daily] #panel #desc{font-size:14px;margin:0}
+body[data-daily] #panel #public-daily-result{color:var(--swim-menu-muted);font-size:12px;margin:6px 0 12px}
+body[data-daily] #panel .panel-actions{margin-top:12px;gap:5px 8px}
+body[data-daily] #panel .panel-actions #start{grid-column:1/-1}
+body[data-daily] #panel .panel-actions > button:not(#start){
+ background:transparent;border:0;color:var(--swim-menu-text);text-decoration:none;
+ min-height:44px;box-shadow:none;clip-path:none;font-size:13px;padding:5px 4px;
+}
+body[data-daily] #panel .panel-actions > button:not(#start):hover{text-decoration:underline;text-underline-offset:4px}
+body[data-daily] #panel .panel-actions > button:not(#start)::before{content:none}
+body[data-daily] #panel #daily-exit:not([hidden]){font-size:12px;color:var(--swim-menu-muted);min-height:40px}
+body[data-daily] #panel #daily-copy{grid-column:auto;order:0;text-decoration:none}
+body[data-daily] #panel #daily-exit:not([hidden]){order:2}
+body[data-daily]:has(#panel:not([hidden])) main > :is(header,.score,.speed,#touch,#drive-prompt){visibility:hidden}
+#drive-home .daily-save-rule{margin:5px 0 0;font-size:12px;color:var(--swim-menu-muted)}
+
+#drive-home #daily-local-status{font-size:12px;line-height:1.35;color:var(--swim-menu-muted);margin:0 0 8px}
+
+#daily-inline-board{margin:0 0 14px;padding-top:10px;border-top:1px solid var(--swim-menu-line)}
+#daily-inline-board h2{margin:0 0 5px;font-size:14px;letter-spacing:0;font-weight:750}
+#daily-board-state{color:var(--swim-menu-muted);font-size:12px;margin:0}
+#daily-standings{list-style:none;max-block-size:128px;overflow:auto;margin:0;padding:0 5px 0 0;scrollbar-width:thin;overscroll-behavior:contain;color:var(--swim-menu-text)}
+#daily-standings li{display:grid;grid-template-columns:2ch minmax(0,1fr) auto;align-items:center;gap:10px;border-bottom:1px solid var(--swim-menu-line);font-size:13px;padding:5px 0;font-variant-numeric:tabular-nums}
+#daily-standings li span:first-child{color:var(--swim-menu-muted)}
+#drive-home #daily-inline-board #daily-leaderboard{background:transparent;color:var(--swim-menu-text);padding-inline:0;font-size:13px}
+#drive-home #daily-inline-board #daily-leaderboard:hover{background:transparent;text-decoration:underline}
+#drive-home #daily-history{margin:6px 0 10px;font-size:12px;color:var(--swim-menu-muted)}
+
+#daily-inline-board .daily-board-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#drive-home #daily-share{min-height:44px;padding:0 0 0 12px;background:none;color:var(--swim-menu-text);border:0;font-size:13px;font-weight:720;cursor:pointer}
+#drive-home #daily-share:hover{text-decoration:underline;text-underline-offset:3px}
+
+body[data-daily] #daily-publish-note{font-size:12px;line-height:1.24;margin:0;color:var(--swim-menu-muted)}
+body[data-daily] #daily-play-private{align-self:flex-start;min-height:44px;padding:0 2px;background:none;color:var(--swim-menu-text);border:0;text-decoration:underline;text-underline-offset:3px}
+body[data-daily] #panel #daily-back{order:2;font-size:12px;min-height:40px;background:transparent;color:var(--swim-menu-text);border:0;text-decoration:underline}
+body[data-daily] #panel #daily-exit:not([hidden]){grid-column:auto}
+
+#drive-home #recent-daily-save{font-size:12px;color:var(--swim-menu-text);margin:4px 0 0;grid-column:1}

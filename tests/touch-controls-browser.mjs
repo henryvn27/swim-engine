@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+const url=process.env.SWIM_URL||'http://127.0.0.1:4420/';
+const b=await chromium.launch({executablePath:process.env.HIGHWAY_BROWSER,headless:true,args:['--use-angle=metal']});
+try{
+ const c=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+ await c.addInitScript(()=>{
+  window.motionPermission='denied';window.motionPermissionCalls=0;
+  DeviceOrientationEvent.requestPermission=async()=>{window.motionPermissionCalls++;return window.motionPermission;};
+ });
+ const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(url+'?seed=43&inspect=1');await p.locator('body.ready').waitFor({timeout:50000});
+ const tilt=p.locator('#tilt-toggle');await tilt.tap();await p.getByText('Motion denied. Use the arrows.').waitFor();
+ assert.equal(await tilt.getAttribute('aria-pressed'),'false');assert.equal(await p.getByRole('button',{name:'Steer left'}).isVisible(),true);
+ const gas=p.locator('[data-input=throttle]'),left=p.locator('[data-input=left]'),brake=p.locator('[data-input=brake]');
+ const cdp=await c.newCDPSession(p);
+ const at=async(el,id)=>{const r=await el.boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2,id};};
+ const pointGas=await at(gas,1),pointLeft=await at(left,2),pointBrake=await at(brake,3);
+ const start=points=>cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
+ const end=points=>cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:points});
+ const snap=()=>p.evaluate(()=>window.__swimQA.snapshot());
+ await start([pointGas]);await start([pointGas,pointLeft]);
+ await p.waitForFunction(()=>{const s=window.__swimQA.snapshot();return s.throttle>.8&&s.steering<-.02;});
+ await end([pointGas]);await start([pointGas,pointBrake]);
+ await p.waitForFunction(()=>{const s=window.__swimQA.snapshot();return s.throttle===0&&s.braking;});
+ await end([]);assert.equal(await gas.getAttribute('data-held'),null);
+ await p.evaluate(()=>{window.motionPermission='granted';});await tilt.tap();await p.waitForFunction(()=>window.motionPermissionCalls===2);
+ const orient=(beta,gamma)=>p.evaluate(([beta,gamma])=>window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta,gamma})),[beta,gamma]);
+ await orient(12,4);await p.waitForFunction(()=>document.querySelector('#tilt-toggle').getAttribute('aria-pressed')==='true');
+ await start([pointGas]);for(let i=0;i<7;i++){await orient(12,34);await p.waitForTimeout(80);}
+ await p.waitForFunction(()=>window.__swimQA.snapshot().steering>.025);
+ await p.evaluate(()=>dispatchEvent(new Event('blur')));
+ assert.equal(await gas.getAttribute('data-held'),null);await p.getByRole('dialog',{name:'Paused'}).waitFor();
+ await p.getByRole('button',{name:'Resume drive'}).tap();await orient(12,34);await p.waitForTimeout(250);
+ assert(Math.abs((await snap()).steering)<.02,'tilt did not recenter on resume');
+ await p.screenshot({path:'touch-phone.png'});
+ assert.deepEqual(errors,[]);
+ await c.close();
+ const landscape=await b.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+ await landscape.addInitScript(()=>Object.defineProperty(window,'DeviceOrientationEvent',{value:undefined}));
+ const l=await landscape.newPage();l.on('pageerror',e=>errors.push(e.message));
+ await l.goto(url+'?seed=43');await l.locator('body.ready').waitFor({timeout:50000});
+ await l.getByRole('button',{name:'Drive now',exact:true}).tap();
+ await l.locator('#tilt-toggle').tap();await l.getByText('Motion unavailable. Use the arrows.').waitFor();
+ const boxes=await Promise.all(['#tilt-toggle','[data-input=left]','[data-input=right]','[data-input=brake]','[data-input=throttle]'].map(s=>l.locator(s).boundingBox()));
+ assert(boxes.every(r=>r&&r.x>=0&&r.y>=0&&r.x+r.width<=844&&r.y+r.height<=390));
+ await l.screenshot({path:'touch-landscape.png'});
+ assert.deepEqual(errors,[]);
+ console.log('Touch Chrome landscape: no sensors falls back to arrows, all controls fully inside viewport.');
+ console.log('Touch Chrome phone: permission denied and granted on tap, real multi-touch steering and brake override, simulated tilt, pause/clear, recenter');
+}finally{await b.close();}

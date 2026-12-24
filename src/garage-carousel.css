@@ -1,0 +1,65 @@
+/* Full Coverflow cards fit within the rail; the left panel no longer cuts side art. */
+#garage .garage-rail-heading{display:flex;justify-content:space-between;align-items:baseline;margin:0 1px 6px}
+#garage #garage-position{color:var(--swim-menu-muted);font-size:11px;font-variant-numeric:tabular-nums}
+#garage .garage-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#garage #garage-cars.swiper:not([hidden]){
+ position:relative;display:block;padding:3px 0;margin:0;overflow:hidden;
+ scroll-snap-type:none;
+}
+#garage #garage-cars button.swim-choice{
+ position:relative;isolation:isolate;display:block;width:65%;flex:0 0 auto;min-width:0;
+ height:clamp(104px,17vw,151px);padding:0;overflow:hidden;border:0;border-radius:2px;
+ background:#252323;color:#fbf5eb;box-shadow:none;outline:0;cursor:grab;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
+}
+#garage #garage-cars button::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ box-shadow:inset 0 0 0 1px #ffffff31;
+}
+#garage #garage-cars button:not([aria-pressed=true]){filter:brightness(.74)}
+#garage #garage-cars button[aria-pressed=true]{background:#252323;color:var(--swim-action-paper);box-shadow:none;outline:0}
+#garage #garage-cars button[aria-pressed=true]::after{box-shadow:inset 0 -3px var(--swim-action-red)}
+#garage #garage-cars button:focus-visible::after{box-shadow:inset 0 0 0 2px var(--swim-action-focus),inset 0 -4px var(--swim-action-red)}
+#garage #garage-cars button:hover{filter:brightness(1)}
+#garage #garage-cars img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 47%;pointer-events:none;user-select:none}
+#garage #garage-cars .swiper-wrapper{pointer-events:none}
+#garage #garage-cars button.swim-choice:not([data-card-outside]){pointer-events:auto}
+#garage .garage-tabs{gap:7px}
+#garage .garage-tabs :is(#garage-appearance,#garage-performance){
+ flex:1 1 0;min-height:46px;padding:7px 10px;border:0;border-radius:2px;
+ background:var(--swim-action-paper);color:var(--swim-action-ink);font-size:13px;
+ font-weight:730;text-align:center;cursor:pointer;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);
+}
+#garage .garage-tabs :is(#garage-appearance,#garage-performance):hover{background:#fff9ee}
+#garage .garage-tabs :is(#garage-appearance,#garage-performance)[aria-pressed=true]{background:var(--swim-action-paper);color:var(--swim-action-ink);box-shadow:inset 0 -3px var(--swim-action-red)}
+#garage .garage-tabs :is(#garage-appearance,#garage-performance):focus-visible{outline:2px solid var(--swim-action-ink);outline-offset:-4px}
+@media(max-height:490px) and (orientation:landscape){#garage #garage-cars button.swim-choice{height:108px}}
+@media(prefers-reduced-motion:reduce){#garage #garage-cars button.swim-choice{transition:none}}
+
+/* One browsing/selection panel next to the desktop hero, docked below it on phones. */
+#garage .garage-details h2{font-size:clamp(26px,3.2vw,35px);line-height:1.1;margin-bottom:3px}
+#garage #garage-cars{border-block:0}
+#garage .garage-browse #garage-offer:not([hidden]){display:flex;flex-direction:column;align-items:stretch;gap:5px}
+#garage .garage-browse #garage-unlock{min-height:46px;align-self:stretch}
+#garage .garage-browse #garage-offer-note{margin:0;line-height:1.26}
+#garage .garage-top #garage-back,#garage .orbit-ui :is(#orbit-left,#orbit-right){
+ min-height:44px!important;padding:6px 11px!important;border:1px solid #ece3d56b;border-radius:2px;
+ background:#231e1cf0;color:var(--swim-action-paper);font-weight:690;
+}
+#garage .garage-top #garage-back:hover,#garage .orbit-ui :is(#orbit-left,#orbit-right):hover{background:#403732}
+#garage .garage-top #garage-back:focus-visible,#garage .orbit-ui :is(#orbit-left,#orbit-right):focus-visible{
+ outline:2px solid var(--swim-action-focus);outline-offset:2px;
+}
+#garage .orbit-ui{display:flex;gap:5px}
+@media(max-width:700px) and (orientation:portrait){
+ #garage .garage-details{bottom:calc(66px + env(safe-area-inset-bottom))}
+ #garage .orbit-ui{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
+ #garage .orbit-ui :is(#orbit-left,#orbit-right){min-width:98px}
+}
+
+@media(max-width:700px) and (orientation:portrait){
+ #garage:not(:has(.garage-tabs button[aria-pressed=true])){
+  background:linear-gradient(0deg,#141414 4%,#141414f8 39%,#14141400 60%);
+ }
+}

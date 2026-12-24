@@ -1,0 +1,134 @@
+[
+  {
+    "file": "on_6000.wav",
+    "preservedOriginalIntervalsSec": [
+      [
+        0.16,
+        0.68
+      ],
+      [
+        0.89,
+        1.33
+      ]
+    ],
+    "shaOriginal": "bdf53daf1e8da4fa791e671ce79d3eec93ad78c3af23b706c580dd53583ad542",
+    "shaRevised": "d16ea1f287fd6b04854b9434d782d2925dd3c6b981bacba9bc479a7094660c05",
+    "before": {
+      "duration": 1.4066666666666667,
+      "peak": 0.36505126953125,
+      "rmsDb": -19.016876560126533,
+      "peakFireHz": 299.28110759316303,
+      "seamStep": 0.02142333984375,
+      "rmsVariationDb": 7.945284662573936,
+      "maxInterorderEnergyDb": -7.090671432534723,
+      "medianInterorderEnergyDb": -15.77260553264896
+    },
+    "after": {
+      "duration": 0.8096875,
+      "peak": 0.34527587890625,
+      "rmsDb": -19.01811910955475,
+      "peakFireHz": 300.17069857997654,
+      "seamStep": 0.0,
+      "rmsVariationDb": 3.5468499444346513,
+      "maxInterorderEnergyDb": -14.61709377229549,
+      "medianInterorderEnergyDb": -16.59023552685713
+    }
+  },
+  {
+    "file": "off_6000.wav",
+    "preservedOriginalIntervalsSec": [
+      [
+        0.1,
+        0.25
+      ],
+      [
+        0.45,
+        0.67
+      ]
+    ],
+    "shaOriginal": "200dbfd52b1b69391c26035e6b02b678b7f7622f855985d4a4f644622a38afd5",
+    "shaRevised": "279d4cae7e0a0d84a35f135b8994826700aef025171eaedddbab10f78058e9ce",
+    "before": {
+      "duration": 0.7266666666666667,
+      "peak": 0.242431640625,
+      "rmsDb": -22.11539062588195,
+      "peakFireHz": 301.2147063419201,
+      "seamStep": 0.0035400390625,
+      "rmsVariationDb": 6.255669185475259,
+      "maxInterorderEnergyDb": -5.6722289591181365,
+      "medianInterorderEnergyDb": -12.356311153369099
+    },
+    "after": {
+      "duration": 0.21360416666666668,
+      "peak": 0.224822998046875,
+      "rmsDb": -22.11711855776951,
+      "peakFireHz": 299.11062537356474,
+      "seamStep": 0.0,
+      "rmsVariationDb": 2.857701364923816,
+      "maxInterorderEnergyDb": -12.494953690147746,
+      "medianInterorderEnergyDb": -13.610071132762949
+    }
+  },
+  {
+    "file": "on_5000.wav",
+    "preservedOriginalIntervalsSec": [
+      [
+        0.08,
+        0.8
+      ]
+    ],
+    "shaOriginal": "555dc534397ec83423228109fa7e093f63ba6dab84694afae5d896a425686269",
+    "shaRevised": "554b8a23a98c461c9bb2c673986b14e0c6d1aa144b532ef2895763a2048bba77",
+    "before": {
+      "duration": 1.056,
+      "peak": 0.274871826171875,
+      "rmsDb": -19.54998490900944,
+      "peakFireHz": 248.9994825074092,
+      "seamStep": 0.010711669921875,
+      "rmsVariationDb": 5.251471642573147,
+      "maxInterorderEnergyDb": -8.763131849498064,
+      "medianInterorderEnergyDb": -13.38861253409096
+    },
+    "after": {
+      "duration": 0.6724166666666667,
+      "peak": 0.256561279296875,
+      "rmsDb": -19.551304356748354,
+      "peakFireHz": 249.71101226322688,
+      "seamStep": 0.0,
+      "rmsVariationDb": 4.192996337017139,
+      "maxInterorderEnergyDb": -10.414542924074388,
+      "medianInterorderEnergyDb": -13.850461504593362
+    }
+  },
+  {
+    "file": "off_5000.wav",
+    "preservedOriginalIntervalsSec": [
+      [
+        0.1,
+        0.42
+      ]
+    ],
+    "shaOriginal": "34dcc047522b45e59c82990c10557165a3ac0ce676a6b3fc507f37b29eb79e47",
+    "shaRevised": "e2bc334d16842cd81b10acb9db0812a2f0c66de403cd434b4f5ad63ced36846d",
+    "before": {
+      "duration": 0.464,
+      "peak": 0.16644287109375,
+      "rmsDb": -22.64853860376324,
+      "peakFireHz": 249.32241686052328,
+      "seamStep": 0.00323486328125,
+      "rmsVariationDb": 5.808762955849957,
+      "maxInterorderEnergyDb": -8.31272118125876,
+      "medianInterorderEnergyDb": -15.203860465452198
+    },
+    "after": {
+      "duration": 0.23214583333333333,
+      "peak": 0.152099609375,
+      "rmsDb": -22.650394468282617,
+      "peakFireHz": 250.366379721892,
+      "seamStep": 0.0,
+      "rmsVariationDb": 1.3047591196021173,
+      "maxInterorderEnergyDb": -9.407136523751081,
+      "medianInterorderEnergyDb": -14.409814137768954
+    }
+  }
+]

@@ -1,0 +1,48 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {createSignalQueue,canResumeCurrentLane} from '../src/vision-ap1-signal-queue.js';
+const good={time:1,sourceTime:1,eligible:true,targetAvailable:true,side:'no-return',front:'clear'};
+test('signal persists when the target is occupied and starts only on sustained fresh clearance',()=>{
+ const q=createSignalQueue();q.request('right');
+ assert.equal(q.direction,'right');assert.equal(q.observe({...good,front:'occupied'}),false);
+ assert.equal(q.direction,'right');assert.equal(q.observe({...good,time:1.1,sourceTime:1.1}),false);
+ assert.equal(q.observe({...good,time:1.2,sourceTime:1.2}),false);
+ assert.equal(q.observe({...good,time:1.35,sourceTime:1.2}),false,'reusing a single image cannot establish clearance');
+ assert.equal(q.observe({...good,time:1.36,sourceTime:1.36}),true);
+});
+test('missing paint, stale frames or occupied near side restart clearance; cancellation clears signal',()=>{
+ const q=createSignalQueue();q.request('left');q.observe(good);
+ assert(!q.observe({...good,time:1.2,sourceTime:1.2,targetAvailable:false}));
+ assert(!q.observe({...good,time:1.6,sourceTime:1.6}));
+ assert(!q.observe({...good,time:1.9,sourceTime:1.9,side:'occupied'}));
+ assert(!q.observe({...good,time:2.1,sourceTime:1.5}));
+ assert.equal(q.direction,'left');q.cancel();assert.equal(q.direction,null);assert(!q.observe(good));
+});
+test('only a confirmed centered original lane permits a pre-crossing abort to keep steering',()=>{
+ const failure={pose:{offset:3.45,heading:0},elapsed:.8,age:.05,side:'no-return',front:'unresolved'};
+ const evidence={status:'visible',sourceTime:5,lane:{crossTrackNormalized:.10,headingNormalized:.04,confidence:.8}};
+ assert(canResumeCurrentLane(failure,evidence,5.05,'right'));
+ assert(!canResumeCurrentLane({...failure,pose:{offset:1.4,heading:0}},evidence,5.05,'right'));
+ assert(!canResumeCurrentLane({...failure,pose:{offset:3.45,heading:0},front:'clear'},evidence,5.05,'right'));
+ assert(!canResumeCurrentLane(failure,{...evidence,status:'unavailable'},5.05,'right'));
+ assert(!canResumeCurrentLane(failure,evidence,5.7,'right'));
+});
+
+test('fresh camera frames cannot substitute for a sequence of independent radar observations',()=>{
+ const q=createSignalQueue({minClear:.25});q.request('right');
+ const f=(time,radarTime)=>({...good,time,sourceTime:time,radarTime});
+ assert(!q.observe(f(1,1)));
+ assert(!q.observe(f(1.15,1)));
+ assert(!q.observe(f(1.24,1)));
+ assert(!q.observe(f(1.26,1.2)));
+ assert(q.observe(f(1.32,1.32)));
+});
+
+test('losing the outside dashed marking before crossing requeues only with a confirmed original lane',()=>{
+ const lost={pose:null,lastPose:{offset:3.65,heading:.02},lastPoseAge:.34,elapsed:.35,age:.02,side:'no-return',front:'unresolved',frontReason:'no target camera or radar evidence',targetReason:'Outer: Target marking lacks fresh support within drift bound'};
+ const current={status:'visible',sourceTime:5,lane:{crossTrackNormalized:.06,headingNormalized:.02,confidence:.80}};
+ assert(canResumeCurrentLane(lost,current,5.05,'right'));
+ assert(!canResumeCurrentLane({...lost,elapsed:1.4},current,5.05,'right'));
+ assert(!canResumeCurrentLane({...lost,lastPose:{offset:1.5,heading:.02}},current,5.05,'right'));
+ assert(!canResumeCurrentLane(lost,{...current,status:'unavailable'},5.05,'right'));
+ assert(!canResumeCurrentLane(lost,{...current,lane:{...current.lane,crossTrackNormalized:.4}},5.05,'right'));
+});

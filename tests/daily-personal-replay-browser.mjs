@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {chromium,webkit} from 'playwright-core';
+const engine=process.argv[2]??'chromium',root=process.env.SWIM_URL??'http://127.0.0.1:4533/';
+const browser=await {chromium,webkit}[engine].launch({headless:true,executablePath:process.env.SWIM_BROWSER,...engine==='chromium'?{args:['--use-angle=metal']}:{ }});
+const day='2026-12-23';
+const url=root+'?challenge=daily&inspect=1';
+try{
+ for(const [name,viewport,hasTouch] of [['desktop',{width:1120,height:700},false],['phone',{width:390,height:760},true]]){
+  const p=await browser.newPage({viewport,hasTouch}),errors=[],writes=[];
+  p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.method()==='POST')writes.push(r.url())});
+  await p.clock.setFixedTime(new Date(day+'T16:00:00Z'));
+  await p.goto(url);
+  await p.locator('body.ready').waitFor({timeout:60000});
+  const brief=p.getByRole('button',{name:'Watch best replay'});
+  assert.equal(await brief.isVisible(),false);
+  await p.getByRole('button',{name:'Start Daily Swim'}).click();
+  await p.keyboard.down('w');await p.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>18);
+  await p.keyboard.down('d');
+  await p.getByText('Crashed',{exact:false}).filter({visible:true}).waitFor({timeout:18000});
+  await p.keyboard.up('w');await p.keyboard.up('d');
+  const open=p.getByRole('button',{name:'Watch replay',exact:true});
+  if(hasTouch)await open.tap();else await open.click();
+  const replay=p.getByRole('dialog',{name:'Daily replay'});
+  await replay.waitFor();
+  assert.equal(await p.locator('#touch').isVisible(),false);
+  const pause=replay.getByRole('button',{name:'Pause',exact:true});
+  const time=()=>p.evaluate(()=>JSON.parse(document.querySelector('#world').dataset.dailyReplay).time);
+  await p.waitForFunction(()=>Number(document.querySelector('#daily-replay-progress').value)>.5);
+  if(hasTouch)await pause.tap();else await pause.click();
+  await p.waitForTimeout(150);
+  const pausedAt=await time();
+  await p.waitForTimeout(260);assert.equal(await time(),pausedAt);
+  if(process.env.SWIM_PROOF&&name==='phone')await p.screenshot({path:process.env.SWIM_PROOF});
+  await replay.getByRole('button',{name:'Play',exact:true}).click();
+  await replay.getByText('Replay finished').waitFor({timeout:22000});
+  const final=await p.evaluate(()=>JSON.parse(document.querySelector('#world').dataset.dailyReplay));
+  assert(final.ended&&final.compatible&&final.traffic>0);
+  await replay.getByRole('button',{name:'Restart',exact:true}).click();await pause.waitFor();
+  await p.waitForFunction(()=>Number(document.querySelector("#daily-replay-progress").value)<1);
+  if(hasTouch)await replay.getByRole('button',{name:'Exit replay'}).tap();
+  else await p.keyboard.press('Escape');
+  await open.waitFor();
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'daily-watch-run');
+  const scoresBefore=await p.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('swim.daily')));
+  await p.reload();await p.locator('body.ready').waitFor({timeout:60000});
+  await brief.waitFor();await brief.click();await replay.waitFor();
+  await replay.getByRole('button',{name:'Exit replay'}).click();
+  await brief.waitFor();
+  assert.deepEqual(await p.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('swim.daily'))),scoresBefore);
+  assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+  console.log(engine,name,'recorded full traffic, results replay and personal-best reload, pause/restart/exit, no writes while watching PASS');
+  await p.close();
+ }
+}finally{await browser.close();}

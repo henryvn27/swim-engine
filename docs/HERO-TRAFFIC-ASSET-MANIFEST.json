@@ -1,0 +1,540 @@
+{
+  "i3": {
+    "source": "src/assets/bmw-i3-2021-hard-surface.glb",
+    "bytes": 3037160,
+    "sha256": "e95074182655e9398227e250698f30efb156768a8febaaa6091bd981526d329a",
+    "triangles": 141080,
+    "variants": {
+      "near": {
+        "file": "src/assets/bmw-i3-2021-traffic.glb",
+        "bytes": 1376904,
+        "removed": [
+          [
+            "BMWi3_InteriorDark",
+            272
+          ],
+          [
+            "BMWi3_Atelier_Dashboard",
+            448
+          ],
+          [
+            "BMWi3_Atelier_GreySeatTextile",
+            1028
+          ]
+        ],
+        "beforeLod": 139332,
+        "triangles": 56467,
+        "materialCount": 34,
+        "primitives": 57,
+        "extent": [
+          2.0390000343322754,
+          1.6033480073928832,
+          4.0109641551971436
+        ],
+        "nodes": {
+          "Wheel_FL": {
+            "pivot": [
+              -0.7855,
+              0.3498,
+              -1.2905
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": true,
+            "rolling": true
+          },
+          "Brake_FL": {
+            "rolling": false,
+            "steer": true,
+            "pivot": [
+              -0.7855,
+              0.3498,
+              -1.2905
+            ]
+          },
+          "Wheel_FR": {
+            "pivot": [
+              0.7855,
+              0.3498,
+              -1.2905
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": true,
+            "rolling": true
+          },
+          "Brake_FR": {
+            "rolling": false,
+            "steer": true,
+            "pivot": [
+              0.7855,
+              0.3498,
+              -1.2905
+            ]
+          },
+          "Wheel_RL": {
+            "pivot": [
+              -0.788,
+              0.3498,
+              1.2795
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": false,
+            "rolling": true
+          },
+          "Brake_RL": {
+            "rolling": false,
+            "steer": false,
+            "pivot": [
+              -0.788,
+              0.3498,
+              1.2795
+            ]
+          },
+          "Wheel_RR": {
+            "pivot": [
+              0.788,
+              0.3498,
+              1.2795
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": false,
+            "rolling": true
+          },
+          "Brake_RR": {
+            "rolling": false,
+            "steer": false,
+            "pivot": [
+              0.788,
+              0.3498,
+              1.2795
+            ]
+          }
+        }
+      },
+      "low": {
+        "file": "src/assets/low-bmw-i3-2021-traffic.glb",
+        "bytes": 1026628,
+        "removed": [
+          [
+            "BMWi3_InteriorDark",
+            272
+          ],
+          [
+            "BMWi3_Atelier_Dashboard",
+            448
+          ],
+          [
+            "BMWi3_Atelier_GreySeatTextile",
+            1028
+          ]
+        ],
+        "beforeLod": 139332,
+        "triangles": 39152,
+        "materialCount": 34,
+        "primitives": 57,
+        "extent": [
+          2.0390000343322754,
+          1.6033480073928832,
+          4.009591579437256
+        ],
+        "nodes": {
+          "Wheel_FL": {
+            "pivot": [
+              -0.7855,
+              0.3498,
+              -1.2905
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": true,
+            "rolling": true
+          },
+          "Brake_FL": {
+            "rolling": false,
+            "steer": true,
+            "pivot": [
+              -0.7855,
+              0.3498,
+              -1.2905
+            ]
+          },
+          "Wheel_FR": {
+            "pivot": [
+              0.7855,
+              0.3498,
+              -1.2905
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": true,
+            "rolling": true
+          },
+          "Brake_FR": {
+            "rolling": false,
+            "steer": true,
+            "pivot": [
+              0.7855,
+              0.3498,
+              -1.2905
+            ]
+          },
+          "Wheel_RL": {
+            "pivot": [
+              -0.788,
+              0.3498,
+              1.2795
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": false,
+            "rolling": true
+          },
+          "Brake_RL": {
+            "rolling": false,
+            "steer": false,
+            "pivot": [
+              -0.788,
+              0.3498,
+              1.2795
+            ]
+          },
+          "Wheel_RR": {
+            "pivot": [
+              0.788,
+              0.3498,
+              1.2795
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "radius": 0.3498,
+            "steer": false,
+            "rolling": true
+          },
+          "Brake_RR": {
+            "rolling": false,
+            "steer": false,
+            "pivot": [
+              0.788,
+              0.3498,
+              1.2795
+            ]
+          }
+        }
+      }
+    }
+  },
+  "porsche": {
+    "source": "src/assets/porsche.glb",
+    "bytes": 5073688,
+    "sha256": "1dc8a8bbeaa11d2322b64e2daa075d902bc88bab008d3a81eceaeca85040d940",
+    "triangles": 183832,
+    "variants": {
+      "near": {
+        "file": "src/assets/porsche-992-traffic.glb",
+        "bytes": 2835476,
+        "removed": [],
+        "beforeLod": 183832,
+        "triangles": 91355,
+        "materialCount": 13,
+        "primitives": 25,
+        "extent": [
+          1.9299999475479126,
+          1.2999999626681826,
+          4.400000095367432
+        ],
+        "nodes": {
+          "Wheel_FL": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294455220740896,
+              0.34290270962261926,
+              -1.194708532753502
+            ]
+          },
+          "Brake_FL": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294455220740896,
+              0.34290270962261926,
+              -1.194708532753502
+            ]
+          },
+          "Wheel_FR": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.729446254530882,
+              0.3429027096226196,
+              -1.1944004695602342
+            ]
+          },
+          "Brake_FR": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.729446254530882,
+              0.3429027096226196,
+              -1.1944004695602342
+            ]
+          },
+          "Wheel_RL": {
+            "radius": 0.3607843049626829,
+            "steer": false,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294454243535218,
+              0.3608174743249104,
+              1.1692470323225719
+            ]
+          },
+          "Brake_RL": {
+            "radius": 0.3607843049626829,
+            "steer": false,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294454243535218,
+              0.3608174743249104,
+              1.1692470323225719
+            ]
+          },
+          "Wheel_RR": {
+            "radius": 0.3607843049626828,
+            "steer": false,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.7291752710821493,
+              0.3608174743249108,
+              1.1695711115216432
+            ]
+          },
+          "Brake_RR": {
+            "radius": 0.3607843049626828,
+            "steer": false,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.7291752710821493,
+              0.3608174743249108,
+              1.1695711115216432
+            ]
+          }
+        }
+      },
+      "low": {
+        "file": "src/assets/low-porsche-992-traffic.glb",
+        "bytes": 2514352,
+        "removed": [],
+        "beforeLod": 183832,
+        "triangles": 74419,
+        "materialCount": 13,
+        "primitives": 25,
+        "extent": [
+          1.9299999475479126,
+          1.2999999626681826,
+          4.395321607589722
+        ],
+        "nodes": {
+          "Wheel_FL": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294455220740896,
+              0.34290270962261926,
+              -1.194708532753502
+            ]
+          },
+          "Brake_FL": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294455220740896,
+              0.34290270962261926,
+              -1.194708532753502
+            ]
+          },
+          "Wheel_FR": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.729446254530882,
+              0.3429027096226196,
+              -1.1944004695602342
+            ]
+          },
+          "Brake_FR": {
+            "radius": 0.34290270962261926,
+            "steer": true,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.729446254530882,
+              0.3429027096226196,
+              -1.1944004695602342
+            ]
+          },
+          "Wheel_RL": {
+            "radius": 0.3607843049626829,
+            "steer": false,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294454243535218,
+              0.3608174743249104,
+              1.1692470323225719
+            ]
+          },
+          "Brake_RL": {
+            "radius": 0.3607843049626829,
+            "steer": false,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              -0.7294454243535218,
+              0.3608174743249104,
+              1.1692470323225719
+            ]
+          },
+          "Wheel_RR": {
+            "radius": 0.3607843049626828,
+            "steer": false,
+            "rolling": true,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.7291752710821493,
+              0.3608174743249108,
+              1.1695711115216432
+            ]
+          },
+          "Brake_RR": {
+            "radius": 0.3607843049626828,
+            "steer": false,
+            "rolling": false,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "pivot": [
+              0.7291752710821493,
+              0.3608174743249108,
+              1.1695711115216432
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,174 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SWIM</title><link rel="icon" type="image/svg+xml" href="/swim.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/menu-theme.css"><link rel="stylesheet" href="/src/touch-controls.css"><link rel="stylesheet" href="/src/daily-swim.css"><link rel="stylesheet" href="/src/storyboard.css"><link rel="stylesheet" href="/src/garage-carousel.css"></head>
+<body><main><img id="road-handoff" alt="" aria-hidden="true" hidden><script>
+(() => {
+ const key='swim.road-handoff.v2',root=document.documentElement,frame=document.getElementById('road-handoff');
+ // A failed module download can't run the app's normal error handler.
+ setTimeout(()=>{
+  const retry=document.getElementById('loading-retry');
+  if(document.body.classList.contains('ready')||!retry?.hidden)return;
+  document.getElementById('loading-status').textContent='Still loading. You can wait or try again.';
+  retry.hidden=false;retry.onclick=()=>location.reload();
+ },12000);
+ try {
+  const raw=sessionStorage.getItem(key);
+  if(raw===null)return;
+  sessionStorage.removeItem(key);
+  const next=JSON.parse(raw);
+  if(next.to!==location.pathname+location.search||!Number.isFinite(next.until)||next.until<Date.now()||
+     typeof next.jpg!=='string'||next.jpg.length>640000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(next.jpg)||
+     matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  frame.onerror=()=>{delete root.dataset.roadHandoff;frame.remove();};
+  frame.src=next.jpg;frame.hidden=false;root.dataset.roadHandoff='holding';
+  setTimeout(()=>{if(root.dataset.roadHandoff==='holding')root.dataset.roadHandoff='waiting';},360);
+ }catch{}
+})();
+</script><div id="loading"><div class="loading-copy"><div class="loading-brand" role="img" aria-label="SWIM"><svg viewBox="0 0 72 20" width="72" height="20" aria-hidden="true"><path fill="currentColor" d="M13 2h13l-2 4H14l-1 2h8l3 3-3 7H5l2-4h12l1-2H9L6 9l3-7zM28 2h4l-2 11 7-11h4l-2 11 7-11h5L40 18h-5l1-9-6 9h-5zM53 2h5l-7 16h-5zM60 2h4l1 8 7-8h5l-7 16h-5l4-9-6 7h-3l-1-7-4 9h-5z" transform="scale(.94 1)"/></svg></div><h2 id="loading-title">Getting the road ready</h2><progress id="loading-fleet" max="14" value="0" aria-label="Vehicle models loaded"></progress><span id="loading-status" role="status">Starting the game</span><button id="loading-retry" class="swim-action-primary" hidden>Try again</button></div></div><canvas id="world" aria-label="3D highway racing game"></canvas><div class="vignette"></div>
+<header><div class="brand" aria-label="SWIM"><svg viewBox="0 0 72 20" width="72" height="20" aria-hidden="true"><path id="swim-wordmark" fill="currentColor" d="M13 2h13l-2 4H14l-1 2h8l3 3-3 7H5l2-4h12l1-2H9L6 9l3-7zM28 2h4l-2 11 7-11h4l-2 11 7-11h5L40 18h-5l1-9-6 9h-5zM53 2h5l-7 16h-5zM60 2h4l1 8 7-8h5l-7 16h-5l4-9-6 7h-3l-1-7-4 9h-5z" transform="scale(.94 1)"/></svg></div><div class="header-right"><button id="pause" aria-label="Pause game" aria-controls="pause-menu" aria-expanded="false" title="Pause (Esc)"><svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 3h2.5v10H4zm5.5 0H12v10H9.5z"/></svg><span>Pause</span></button></div></header>
+<section class="score"><div class="label">Streak</div><div id="score">0</div><div class="secondary"><span id="pending" hidden></span><span id="combo">×1</span><span id="speed-bonus" hidden></span><span id="bank-total" hidden></span><span id="pass-count" hidden><i id="passes">0</i> passes</span></div><div class="progress"><i id="combo-bar"></i></div><div class="streak-records"><div>Run best <strong id="session-best">0</strong></div><div><span id="record-label">All time</span> <strong id="alltime-best">0</strong></div></div></section>
+<section id="daily-hud" aria-label="Daily Swim" hidden><span>Daily Swim</span><strong id="daily-clock" role="timer" aria-label="Time remaining">1:30</strong></section>
+<section id="group-hud" aria-label="Group Swim" hidden><div class="crew-kicker">Group Swim <strong id="crew-count">5 / 5 together</strong></div><div class="crew-stats"><strong id="crew-time">0s</strong><span>Best <b id="crew-best">0s</b></span></div><progress id="crew-goal" max="30" value="0" aria-label="Thirty-second group goal"></progress><span id="crew-guide">Stay together for 30s</span></section><div id="crew-markers" aria-hidden="true"><span hidden></span><span hidden></span><span hidden></span><span hidden></span></div><div id="patrol-target-marker" hidden aria-hidden="true"></div><div id="pursuit-hud" hidden><div class="pursuit-line"><span id="pursuit-status">Pursuit</span><strong id="pursuit-heat" aria-label="Pursuit intensity"></strong></div><span id="pursuit-range"></span><progress id="capture-progress" max="1" value="0" aria-label="Pursuit capture progress" hidden></progress></div><div id="callout" role="status" aria-live="polite" hidden><strong id="callout-points"></strong><span id="callout-label"></span></div>
+<section class="speed"><div id="speed">0</div><div class="label"><span id="gear">D1</span><span>mph</span></div><div class="speedbar"><i id="rpm-bar"></i></div><i hidden id="speed-bar"></i><small id="distance">0.00 mi</small></section>
+
+<button type="button" id="charger-response" aria-label="Police lights and siren (P)" title="Police lights and siren (P)" aria-pressed="false" hidden>Lights &amp; siren</button>
+<div id="drive-prompt" hidden>
+ <div class="drive-keyboard"><strong>Hold W or ↑ to accelerate</strong><span>A and D or ← and → to steer</span></div>
+ <div class="drive-touch"><strong>Hold Gas to accelerate</strong><span>Hold left or right to steer</span></div>
+ </div>
+<div id="touch" aria-label="Touch driving controls"><div class="touch-steering"><button type="button" id="tilt-toggle" aria-pressed="false" aria-describedby="tilt-status">Tilt steering</button><span id="tilt-status" role="status"></span><div class="steer"><button type="button" aria-label="Steer left" data-input="left">‹</button><button type="button" aria-label="Steer right" data-input="right">›</button></div></div><div class="touch-pedals"><button type="button" data-input="brake">Brake</button><button type="button" data-input="throttle">Gas</button></div></div>
+<section id="drive-home" class="swim-screen" aria-label="SWIM main menu" hidden>
+ <div class="home-sheet">
+  <h1 class="home-mark"><svg viewBox="0 0 68 20" role="img" aria-label="SWIM"><use href="#swim-wordmark"/></svg></h1>
+
+  <div id="home-car-stage" aria-hidden="true"></div>
+  <div id="home-conditions" class="drive-conditions" hidden>
+   <div class="setup-field setup-world"><span id="home-world-label" class="field-label">World</span><div id="home-world" class="setup-options" role="group" aria-labelledby="home-world-label"><button type="button" class="swim-choice" data-choice="connector" aria-pressed="false">Connector</button><button type="button" class="swim-choice" data-choice="rural" aria-pressed="false">Pine County</button></div></div>
+   <div class="setup-field"><span id="home-weather-label" class="field-label">Weather</span><div id="home-weather" class="setup-options" role="group" aria-labelledby="home-weather-label"><button type="button" class="swim-choice" data-choice="dry" aria-pressed="false">Dry</button><button type="button" class="swim-choice" data-choice="rain" aria-pressed="false">Rain</button><button type="button" class="swim-choice" data-choice="snow" aria-pressed="false">Snow</button></div></div>
+   <div class="setup-field"><span id="home-time-label" class="field-label">Time</span><div id="home-time" class="setup-options" role="group" aria-labelledby="home-time-label"><button type="button" class="swim-choice" data-choice="day" aria-pressed="false">Day</button><button type="button" class="swim-choice" data-choice="sunset" aria-pressed="false">Sunset</button><button type="button" class="swim-choice" data-choice="night" aria-pressed="false">Night</button></div></div>
+  </div>
+  <div id="home-modes" hidden>
+
+   <div id="home-mode" class="mode-carousel" role="group" aria-label="Game mode" aria-describedby="home-setup-note">
+    <button type="button" class="swim-choice" data-choice="endless" aria-pressed="false"><span class="mode-card-face"><span>Endless</span></span></button>
+    <button type="button" class="swim-choice" data-choice="group" aria-pressed="false"><span class="mode-card-face"><span>Group Swim</span><span class="mode-beta">Beta</span></span></button>
+    <button type="button" class="swim-choice" data-choice="pursuit" aria-pressed="false"><span class="mode-card-face"><span>Evade the police</span><span class="mode-beta">Beta</span></span></button>
+    <button type="button" class="swim-choice" data-choice="patrol" aria-pressed="false"><span class="mode-card-face"><span>Police patrol</span><span class="mode-beta">Beta</span></span></button>
+   </div>
+   <div class="mode-caption"><p id="home-setup-note" aria-live="polite"></p><div class="mode-page" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+  </div>
+  <div id="daily-brief" hidden>
+   <h1 id="daily-title">Daily Swim <span class="mode-beta" aria-hidden="true">Beta</span></h1>
+   <p id="daily-event">Connector Run</p>
+   <p id="daily-conditions">Stock 911 · Dry · 90 sec or first crash</p>
+   <p class="daily-save-rule">Unlimited runs</p>
+   <div class="daily-actions"><p id="daily-publish-note" hidden>Your best score and game nickname go on the public leaderboard when you leave.</p><button id="daily-play-private" type="button" hidden>Play privately</button></div>
+   <section id="daily-inline-board" aria-labelledby="daily-board-heading" hidden>
+    <div class="daily-board-row"><h2 id="daily-board-heading">Leaderboard</h2><button id="daily-share" type="button" aria-label="Share Daily Swim">Share</button></div>
+    <p id="daily-board-state" role="status">Loading standings…</p>
+    <ol id="daily-standings" aria-label="Today’s verified scores" tabindex="0" hidden></ol>
+   </section>
+   <div class="daily-personal">
+    <p>Daily best <strong id="daily-personal-best">—</strong></p>
+   </div>
+   <p id="daily-local-status" hidden></p>
+   <button id="daily-retry-save" class="daily-link" type="button" hidden>Retry leaderboard save</button>
+   <button id="daily-watch-best" class="daily-link" type="button" hidden>Watch best replay</button>
+   <details id="daily-history" hidden>
+    <summary>Local history</summary><p><time id="daily-date"></time> <span>Day streak <strong id="daily-streak">0</strong></span></p>
+    <ol id="daily-week" aria-label="Daily Swim completions over the last seven days"></ol>
+   </details>
+  </div>
+  <button id="home-play" type="button" class="drive-action">Drive now </button>
+  <button id="home-exit-daily" class="daily-link" type="button" hidden>Main menu</button>
+  <nav id="home-links" class="home-links" aria-label="Game options"><button id="home-garage" type="button">Garage</button><button id="home-settings" type="button">Settings</button><button id="home-controls" type="button" aria-controls="settings-controls">Controls</button></nav>
+
+  <button id="home-daily" class="daily-link" type="button" aria-label="Daily Swim" aria-describedby="home-daily-beta"><span class="daily-link-title">Daily Swim <span id="home-daily-beta" class="mode-beta">Beta</span></span><span id="home-daily-label" aria-hidden="true"></span></button>
+  <p id="recent-daily-save" role="status" hidden></p>
+ </div>
+</section>
+<section id="pause-menu" class="swim-screen" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-sheet swim-sheet"><div class="menu-mark"><svg viewBox="0 0 68 20" width="76" height="22" role="img" aria-label="SWIM"><use href="#swim-wordmark"/></svg></div>
+<p class="menu-kicker" id="current-mode"></p><h2 id="pause-title">Paused</h2>
+<div id="pause-conditions" class="drive-conditions" hidden>
+   <div class="setup-field setup-world"><span id="pause-world-label" class="field-label">World</span><div id="pause-world" class="setup-options" role="group" aria-labelledby="pause-world-label" aria-describedby="pause-world-note"><button type="button" class="swim-choice" data-choice="connector" aria-pressed="false">Connector</button><button type="button" class="swim-choice" data-choice="rural" aria-pressed="false">Pine County</button></div></div>
+   <small id="pause-world-note">Changing world starts a new run</small>
+   <div class="setup-field"><span id="pause-weather-label" class="field-label">Weather</span><div id="pause-weather" class="setup-options" role="group" aria-labelledby="pause-weather-label"><button type="button" class="swim-choice" data-choice="dry" aria-pressed="false">Dry</button><button type="button" class="swim-choice" data-choice="rain" aria-pressed="false">Rain</button><button type="button" class="swim-choice" data-choice="snow" aria-pressed="false">Snow</button></div></div>
+   <div class="setup-field"><span id="pause-time-label" class="field-label">Time</span><div id="pause-time" class="setup-options" role="group" aria-labelledby="pause-time-label"><button type="button" class="swim-choice" data-choice="day" aria-pressed="false">Day</button><button type="button" class="swim-choice" data-choice="sunset" aria-pressed="false">Sunset</button><button type="button" class="swim-choice" data-choice="night" aria-pressed="false">Night</button></div></div>
+  </div>
+<button id="pause-resume" class="swim-action-primary">Resume drive <span aria-hidden="true">Esc or M</span></button>
+<div class="pause-choices">
+<button id="pause-restart" class="swim-action-secondary">Restart run</button>
+<button id="world-button" class="swim-action-secondary">Settings</button>
+<button id="pause-controls" class="swim-action-secondary" type="button" aria-controls="settings-controls">Controls</button>
+<button id="pause-daily" class="swim-action-secondary" type="button" hidden>Daily Swim</button>
+<button id="pause-home" class="swim-action-secondary">Main menu</button>
+</div>
+</div></section><div class="panel-wrap" id="panel" hidden><div class="panel"><h1 id="title">Paused.</h1><p id="desc"></p><small id="summary" class="result-summary"></small><div class="panel-actions"><button id="start" type="button" class="swim-action-primary">Resume</button><button id="daily-watch-run" class="swim-action-secondary" type="button" hidden>Watch replay</button><button id="daily-copy" class="swim-action-secondary" type="button" hidden>Copy result</button><button id="result-mode" class="swim-action-secondary" hidden>Mode &amp; route</button><button id="daily-back" class="swim-action-back" type="button" hidden>Daily Swim</button><button id="daily-exit" class="swim-action-back" hidden>Main menu</button></div></div></div><section id="daily-replay" role="dialog" aria-modal="true" aria-labelledby="daily-replay-title" hidden>
+ <div class="daily-replay-info"><h2 id="daily-replay-title">Daily replay</h2><span id="daily-replay-time">0:00</span></div>
+ <progress id="daily-replay-progress" aria-label="Replay progress" max="90" value="0"></progress>
+ <p id="daily-replay-status" role="status" hidden></p>
+ <div class="daily-replay-controls">
+  <button id="daily-replay-play" type="button">Pause</button>
+  <button id="daily-replay-restart" type="button">Restart</button>
+  <button id="daily-replay-back" type="button">Exit replay</button>
+ </div>
+</section><section id="garage" class="swim-screen" role="dialog" aria-modal="true" hidden aria-label="Garage"><div class="garage-top"><div class="menu-exit"><button id="garage-back" class="swim-action-back">Back to pause</button><button id="garage-resume" class="swim-action-primary" data-resume="garage">Resume drive</button></div><span class="garage-credit"><span>Available</span><strong id="garage-wallet">0 credits</strong></span></div><div class="garage-details swim-sheet">
+ <div class="garage-browse">
+  <h2 id="garage-car-name">911 Turbo</h2>
+  <p class="garage-owned" id="garage-car-detail">Current car · Starter car</p>
+  <div class="garage-rail-heading"><span class="field-label" id="garage-browse-label">Choose a car</span><span id="garage-position" aria-hidden="true"></span></div>
+  <p id="garage-scroll-hint" class="garage-sr">Swipe or scroll to browse. When a car has focus, use the left and right arrow keys. Browsing only changes the preview.</p>
+  <div class="garage-cars" id="garage-cars" role="group" aria-label="Browse cars" aria-describedby="garage-scroll-hint"></div>
+  <p class="garage-current-note" id="garage-current-note" aria-live="polite" hidden></p>
+  <div id="garage-offer" hidden><button id="garage-unlock" class="swim-action-primary" type="button">Use this car</button><p id="garage-offer-note" role="status"></p></div>
+  <div class="garage-tabs" role="group" aria-label="Customize current car"><button id="garage-appearance" type="button" aria-pressed="false">Change paint</button><button id="garage-performance" type="button" aria-pressed="false">Tune car</button></div>
+ </div>
+ <div class="garage-tools">
+<div id="garage-paint-controls"><div class="paint-caption"><h3>Paint</h3><span id="paint-name">Carmine</span></div><div id="paint-swatches" role="group" aria-label="Paint colors"></div><button id="paint-buy" class="swim-action-primary">Equipped</button><button class="line-action" id="paint-revert" hidden>Reset preview</button><p id="garage-notice" role="status"></p></div><p id="garage-fixed-livery" hidden>Factory livery</p><div id="garage-upgrades" hidden><div class="paint-caption"><h3>Performance</h3><span id="garage-tune-state">Stock</span></div><div id="upgrade-list"></div><button id="upgrade-toggle" hidden>Drive stock</button><p id="garage-upgrade-note">Fitting upgrades starts a new run. Stock and tuned records stay separate.</p></div><p class="garage-record">Record credits earned <strong id="garage-lifetime">0</strong><br>Best run <strong id="garage-best">0</strong></p></div></div><div class="orbit-ui" role="group" aria-label="Rotate car"><button id="orbit-left" type="button">Rotate left</button><button id="orbit-right" type="button">Rotate right</button></div></section><section id="world-settings" class="swim-screen" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden><div class="world-sheet swim-sheet">
+ <div class="settings-header">
+  <h2 id="settings-title">Settings</h2>
+  <div class="settings-actions">
+   <button id="world-back" type="button">Back to pause</button>
+   <button id="world-resume" class="swim-action-primary" type="button" data-resume="world">Resume drive</button>
+  </div>
+ </div>
+ <div id="settings-options" class="settings-options">
+  <div class="setting-row">
+   <div class="setting-label"><h3 id="setting-graphics">Graphics</h3><small>Visual detail</small></div>
+   <div class="world-options" role="group" aria-labelledby="setting-graphics"><button type="button" data-quality="auto">Auto</button><button type="button" data-quality="high">High</button><button type="button" data-quality="compatibility">Lite</button></div>
+  </div>
+  <div class="setting-row">
+   <div class="setting-label"><h3 id="setting-camera">Camera</h3><small>Driving view</small></div>
+   <div class="world-options" role="group" aria-labelledby="setting-camera"><button type="button" id="camera" title="Change camera (C)">Chase</button><button type="button" id="rearview" aria-pressed="false" title="Hold V to look back while driving">Rear view</button></div>
+  </div>
+  <div class="setting-row">
+   <div class="setting-label"><h3 id="setting-mix">Audio mix</h3><small id="settings-mix-note">Calm mutes horns and impacts</small></div>
+   <div class="world-options" role="group" aria-labelledby="setting-mix" aria-describedby="settings-mix-note"><button type="button" data-audio="standard">Standard</button><button type="button" data-audio="calm">Calm</button></div>
+  </div>
+  <div class="setting-row">
+   <div class="setting-label"><h3 id="setting-sound">Game sound</h3></div>
+   <div class="world-options" role="group" aria-labelledby="setting-sound"><button id="sound" type="button" title="Toggle game sound">On</button></div>
+  </div>
+  <button id="settings-guide" aria-controls="settings-controls" type="button">View controls</button>
+ </div>
+ <div id="settings-controls" hidden>
+   <div class="control-guide">
+    <section class="keyboard-guide" aria-labelledby="keyboard-guide-title"><h3 id="keyboard-guide-title">Keyboard controls</h3>
+     <dl class="keyboard-controls">
+      <div><dt>Accelerate</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div>
+      <div><dt>Steer left / right</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dd></div>
+      <div><dt>Brake</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div>
+      <div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>Change camera</dt><dd><kbd>C</kbd></dd></div>
+      <div><dt>Look back</dt><dd>Hold <kbd>V</kbd></dd></div>
+      <div><dt>Pause or resume</dt><dd><kbd>Esc</kbd> or <kbd>M</kbd></dd></div>
+      <div class="control-siren" hidden><dt>Lights and siren</dt><dd><kbd>P</kbd></dd></div>
+     </dl>
+     <p>Hold the brake after stopping to reverse.</p>
+    </section>
+    <section class="touch-controls-note" aria-labelledby="touch-guide-title"><h3 id="touch-guide-title">Touch controls</h3>
+     <dl><div><dt>Accelerate</dt><dd>Hold Gas</dd></div><div><dt>Steer</dt><dd>Hold left or right</dd></div><div><dt>Brake</dt><dd>Hold Brake</dd></div><div><dt>Pause</dt><dd>Tap Pause</dd></div><div class="control-siren" hidden><dt>Lights and siren</dt><dd>Tap Lights &amp; siren</dd></div></dl>
+     <p>Hold Brake after stopping to reverse. Tilt steering is optional; the steering buttons still work.</p>
+    </section>
+   </div>
+  </div></div></section><details class="credits"><summary>Credits</summary><p>Vehicle models (CC BY 4.0): Porsche 911 by Nieve5677, Tesla M3 model by wintrez, Honda CR-V by Palma123 JAAT, Honda Odyssey by MattDoesBlender. Adapted/simplified from the <a href="https://github.com/simcruisegame/osds/blob/main/licenses/Traffic%20models.txt">OSDS attributed models</a>. <a href="https://creativecommons.org/licenses/by/4.0/">License</a>. Commercial truck, HGV, Prius, Impala, Nissan Patrol, Charger and Lincoln MKZ: CARLA Team (Computer Vision Center), CARLA 0.9.16, CC BY 4.0; converted and adapted geometry from the ThreeMojo CARLA assets manifest; SWIM added patrol liveries and roof lights. Source: https://github.com/carla-simulator/carla/releases/tag/0.9.16. Ford Mustang: CARLA Team (Computer Vision Center), <a href="https://github.com/carla-simulator/carla/releases/tag/0.9.16">CARLA 0.9.16</a>, CC BY 4.0; debranded wheel atlas, separated wheel meshes and converted materials. Kestrel GT Concept: adapted <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Eric Chadwick (© 2024 Darmstadt Graphics Group GmbH), CC BY 4.0; trademark-bearing textures removed, wheels straightened and grouped, materials adapted. Engine audio: Porsche 911 Turbo recordings by <a href="https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_(991)_-_engine_and_exhaust_sound_(YouTube_4lUxNn0D9Nw).opus">FiExhaust</a>, <a href="https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_(992)_with_Kline_exhaust_-_engine_and_exhaust_sound_(YouTube_8tknvHMRiLQ).opus">Kline Innovation</a> and <a href="https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_S_(991)_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_dSxwdW02c2M).opus">ARMYTRIX</a> (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), adapted to pitch-matched load/coast loops by <a href="https://github.com/justinagaudelli-eng/supercar-engine-sound">supercar-engine-sound</a>. Horn: <a href="https://freesound.org/people/jmpeeples/sounds/331542/">2013 Dodge Charger horn by jmpeeples</a> and <a href="https://freesound.org/people/Chippy569/sounds/162540/">Mercedes 190E horn tap by Chippy569</a>, CC0. Rain: <a href="https://freesound.org/people/Nox_Sound/sounds/535868/">Nox_Sound windshield recording</a> and <a href="https://freesound.org/people/Nox_Sound/sounds/535869/">car-roof rain</a>, CC0, edited into loops. Emergency siren: <a href="https://freesound.org/people/snapssound/sounds/536383/">snapssound US police car passby</a>, CC0. No manufacturer affiliation.</p></details>
+<dialog id="swim-confirm" aria-labelledby="swim-confirm-title" aria-describedby="swim-confirm-note"><div class="confirm-sheet"><h2 id="swim-confirm-title"></h2><p id="swim-confirm-note"></p><div class="confirm-actions"><button id="swim-confirm-cancel" class="swim-action-back" type="button" autofocus>Cancel</button><button id="swim-confirm-accept" class="swim-action-primary" type="button"></button></div></div></dialog>
+</main><script type="module" src="/src/main.js"></script></body></html>

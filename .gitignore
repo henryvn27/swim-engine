@@ -1,0 +1,11 @@
+node_modules
+dist/
+.env
+.env.*
+*.log
+*.png
+*.webm
+.DS_Store
+.vercel/
+
+dist-fsd/

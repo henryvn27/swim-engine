@@ -1,0 +1,2 @@
+import test from'node:test';import assert from'node:assert/strict';import{shouldPopExhaust}from'../src/exhaust-effects.js';
+test('exhaust pops only on fast high-rpm shifts and throttle lifts',()=>{const p={gear:3,rpm:6500,throttle:1};assert(shouldPopExhaust(p,{speed:38,gear:4,rpm:4700,throttle:1}));assert(shouldPopExhaust(p,{speed:38,gear:3,rpm:5900,throttle:0}));assert(!shouldPopExhaust(p,{speed:8,gear:4,throttle:1}));assert(!shouldPopExhaust(p,{speed:38,gear:3,rpm:6000,throttle:1}));assert(!shouldPopExhaust(p,{speed:38,reverse:true,gear:3,throttle:0}));});

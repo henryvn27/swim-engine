@@ -1,0 +1,65 @@
+CARLA simulator content
+=======================
+
+OSDS uses art from the CARLA simulator's content repository
+(https://bitbucket.org/carla-simulator/carla-content, branch ue5-dev),
+by the CARLA Team (Computer Vision Center, Barcelona, and contributors),
+https://carla.org.
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+
+What OSDS uses, and how it is changed (every folder scripts/fetch-carla.ps1 fetches is named here;
+scripts/check-asset-licenses.py fails when one is missing):
+- Static/Pole, Static/TrafficLight, Static/TrafficSign, Static/Signs, Static/StreetLight:
+  traffic-signal poles, bases and mast arms placed by OSDS's own rules at signalised junctions
+  found in OpenStreetMap (OSDS's own signal heads hang from them); the rest for evaluation.
+- Static/Vegetation/Grass, Static/Vegetation/Bushes, Static/Vegetation/PlantsAndFlowers,
+  Static/Vegetation/00_LegacyAssets/Bushes, Static/Vegetation/Leaves, Static/Vegetation/Trees,
+  Static/Vegetation/00_LegacyAssets/Trees: roadside grass, bushes and trees, chosen per climate
+  band and placed by OSDS's rules (data/carla/props.json). The near trees (red oak, white ash, pine)
+  are scaled to each tree's measured size and drawn with OSDS's own leaf and bark material, tinted.
+- Static/GuardRail, Static/Rock, Static/Fence, Static/Wall, Static/SideWalk/Curbs,
+  Static/SideWalk/Gutters, Static/Road/ManholeCover: roadside furniture and stone placed by rule
+  or kept for evaluation. The W-beam guard rail SM_Guardrail02 (with the single package
+  Static/GenericMaterials/00_LegacyMaterials/M_BasicMaterial) is set to US height and post spacing
+  and drawn in OSDS's own steel material.
+- Static/Dynamic/Construction, Static/Dynamic/Farm, Static/Dynamic/00_LegacyAssets/Trash,
+  Static/Dynamic/00_LegacyAssets/Construction, Static/Dynamic/00_LegacyAssets/Garden:
+  roadside and yard clutter (cones, barriers, bins, hay bales, garden items).
+- Static/GenericMaterials/Facade: brick and concrete-weathering textures, used as a ratio over
+  each wall's own colour in OSDS's building shader. The master materials, functions and textures
+  the meshes above need to load: Static/GenericMaterials/000_Masters,
+  Static/GenericMaterials/00_MastersOpt, Static/GenericMaterials/00_Functions,
+  Static/GenericMaterials/00_Textures, Static/GenericMaterials/FoliageMaterialAssets,
+  Static/GenericMaterials/Gutters_Curbs and Static/GenericMaterials/Roads.
+- Static/Building/Props, Static/Building/Roofs: building parts and props.
+- Street furniture, single packages only (the rest of Static/Static is not fetched), drawn by OSDS
+  at the spots and by the rules of its own street furniture (data/carla/props.json "furniture"):
+  the fire hydrant SM_FireHdrant with Static/Static/00_LegacyAssets/Materials/FireHydrant; the bench
+  SM_Bench01 with Static/Static/Materials/Bench/Bench; the litter bin SM_TrashCan03 with
+  Static/Static/00_LegacyAssets/Materials/Trashcans; the bollard SM_Bollard_Grey with
+  Static/Static/Materials/Bollard; the utility cabinet SM_ElectricBox05 with
+  Static/Static/Town_C/Props/Material/ElectricBox; and what their master material needs:
+  Static/Static/Materials/BusStop/T_busStop_Glow, the weather parameter collection
+  Blueprints/Weather/Materials/WeatherMaterialParameters and the rain ripple map
+  Static/FX/Particles/Rain/T_Rain_Ripples_n. Changes made: drawn with OSDS's own prop material from
+  the models' colour, normal and ORM maps, tinted to a place's colours; maps capped at 1024 px; the hydrant's height map,
+  which its own material names but OSDS's material does not use, is not fetched or shipped.
+  The parking meter (SM_Parkingmeter) is not used: its decals carry card-network logos and a
+  parking brand.
+- Static/FX/Decals/Road: road crack, tar-seal and road-dirt masks, used as wear masks in OSDS's
+  road and building shaders; Static/FX/Decals/Pavement, Static/FX/Decals/GroundDeformation and
+  Static/FX/Decals/LargeDecalsMaterials for evaluation.
+- The Mini Cooper model (Static/Car/4Wheeled/MiniCooper), exported from Unreal to glTF with
+  baked materials; maker badges and tyre lettering painted out or removed.
+
+What OSDS leaves out (data/carla/skip.json lists each path and why): anything with a logo,
+brand mark or advert (the food cart, banners, the hotel lobby, sign poles with banner materials),
+anything made from another maker's textures whose licence is not CARLA's (walls with Textures.com
+materials, oak and maple trees with Megascans-derived textures), and the pedestrian materials.
+Vehicles other than the Mini and OSDS's own cars stay out; with -VehicleSource the script keeps the
+raw Audi TT or Mini Cooper (and Static/Car/GeneralMaterials) in the local cache only; OSDS ships no
+Audi. All of this comes from the same repository under the same licence, whose LICENSE file the
+script copies to Content/Carla/LICENSE.txt. Changes made: meshes are unchanged; placement,
+scale, tint and distance culling are OSDS's.

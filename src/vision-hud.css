@@ -1,0 +1,493 @@
+/* Compact camera instrument, borrowing the main SWIM menu's red and paper. */
+.vision-mode .score,.vision-mode #mode-button,.vision-mode #world-button,
+.vision-mode #garage-button,.vision-mode #drive-prompt{display:none!important}
+.vision-mode header .brand{display:flex;align-items:center;gap:7px}
+.vision-mode header .brand::after{
+ content:"FSD";font-size:11px;font-weight:750;letter-spacing:.06em;color:var(--swim-paper);
+}
+#vision-shelf[hidden],#vision-eras[hidden],#vision-sensors[hidden],
+body.pause-open #vision-shelf{display:none!important}
+#vision-shelf{
+ position:fixed;z-index:7;top:max(60px,calc(env(safe-area-inset-top) + 49px));
+ left:max(16px,env(safe-area-inset-left));width:min(282px,calc(100vw - 32px));
+ color:var(--swim-paper);
+}
+.vision-strip,#vision-eras{
+ background:#171617ef;border:1px solid #f4eee64f;border-radius:5px;
+}
+.vision-strip{
+ display:grid;grid-template-columns:43px minmax(0,1fr) auto;gap:6px 9px;
+ align-items:center;padding:7px;
+}
+#vision-map{width:34px;height:34px;display:block;justify-self:center;color:#66686d;overflow:visible}
+#vision-map[data-subsystem=observing]{color:#b9bdc4}
+#vision-map[data-subsystem=assisting]{color:#59a3ff}
+#vision-shelf[data-state=warning] #vision-map{color:#e9ab70}
+.vision-readout h1{font-size:15px;line-height:1.15;letter-spacing:-.02em;margin:0 0 3px}
+#vision-status{margin:0;font-size:12px;line-height:1.2;color:#ded9d5}
+#vision-shelf[data-state=warning] #vision-status{color:#ffd3aa}
+#vision-shelf button{
+ color:var(--swim-paper);border-radius:2px;font-family:inherit;min-height:44px;
+ box-shadow:none;letter-spacing:0;outline-offset:2px;
+}
+#vision-shelf button:focus-visible{outline:2px solid #fff}
+#vision-era{
+ padding:0 9px;font-size:12px;font-weight:650;background:#f2eee710;border:1px solid #f2eee740;
+}
+#vision-era:hover,#vision-era[aria-expanded=true]{background:#f2eee727}
+.vision-assist-controls{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#vision-engage{
+ padding:0 5px;background:#a41f23;border:1px solid #c43e40;
+ font-size:14px;font-weight:750;
+}
+#vision-engage:hover{background:#bd282d}
+#vision-engage[aria-pressed=true]{
+ color:#20191a;background:#f2eee7;border-color:#fff;
+}
+#vision-engage:disabled{
+ background:#262326;border:1px solid #595256;color:#c5bfbc;cursor:default;
+}
+#vision-eras{margin-top:5px;padding:9px;max-height:min(360px,calc(100dvh - 183px));overflow:auto}
+#vision-eras h2{font-size:14px;margin:0 0 5px}
+#vision-era-early,#vision-eras li{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;
+ font-size:12px;
+}
+#vision-era-early{width:100%;padding:0 7px;background:#2d2629;border:1px solid #f4eee64f}
+#vision-era-early:hover{background:#3b3134}
+#vision-eras ul{list-style:none;margin:3px 0 0;padding:0}
+#vision-eras li{min-height:33px;padding:0 7px;border-bottom:1px solid #f2eee728}
+#vision-eras small{color:#ddd7d2;font-size:10px;flex:none}
+#vision-eras p{margin:8px 2px 0;font-size:11px;line-height:1.35;color:#ddd7d2}
+@media(max-width:600px){
+ #vision-shelf{left:max(12px,env(safe-area-inset-left));width:min(260px,calc(100vw - 24px))}
+ .vision-strip{grid-template-columns:36px minmax(0,1fr) auto;gap:5px 7px}
+ #vision-map{width:30px;height:30px}
+}
+
+/* Actual exterior RGB camera strip. Only the front-main view has a detector. */
+body.vision-cameras-visible main{height:calc(100% - var(--vision-strip-px,0px))}
+#vision-sensors{
+ position:fixed;z-index:5;left:0;right:0;bottom:0;
+ padding:5px 7px max(6px,env(safe-area-inset-bottom));background:#161515ef;
+ border-top:1px solid #f4eee646;color:var(--swim-paper);
+}
+#vision-sensors .sensor-grid{
+ display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;overflow-x:auto;
+}
+#vision-sensors figure{margin:0;min-width:0;overflow:hidden;}
+#vision-sensors .vision-feed-image{position:relative;aspect-ratio:16/9;background:#272421}
+#vision-sensors canvas{width:100%;height:100%;object-fit:contain;}
+#vision-sensors figcaption{
+ display:flex;justify-content:space-between;gap:4px;padding:4px 3px 1px;
+ color:#eeeae0;font-size:clamp(9px,.83vw,12px);font-weight:650;white-space:nowrap;
+}
+#vision-sensors .vision-feed-tag{font-size:.85em;color:#b9b0a9;font-weight:500}
+#vision-sensors figure[data-camera=front-main]{outline:1px solid #d75350;outline-offset:-1px}
+#vision-sensors figure[data-camera=front-main] .vision-feed-tag{color:#ffaaa4}
+#vision-camera-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#vision-camera-overlay path{fill:none;stroke:#b9d5ee;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+#vision-camera-overlay[data-state=assisting] path{stroke:#429cff;stroke-width:1.7;opacity:1}
+
+body.vision-cameras-visible .help,body.vision-cameras-visible .credits{display:none}
+body.pause-open #vision-sensors{display:none!important}
+@media(pointer:coarse),(max-width:700px){
+ #vision-sensors .sensor-grid{grid-template-columns:repeat(8,minmax(116px,1fr));}
+}
+@media(max-height:450px){
+ #vision-sensors .sensor-grid{grid-template-columns:repeat(8,minmax(88px,1fr));}
+}
+
+#vision-cruise{display:grid;place-content:center;gap:2px;padding:3px 4px;background:#262326;border:1px solid #595256;color:#c5bfbc;font-size:12px;cursor:default}
+#vision-cruise small{font-size:9px;font-weight:500;color:#ada8a2}
+
+#vision-cruise:not(:disabled){background:#a41f23;border-color:#c43e40;color:var(--swim-paper);cursor:pointer}
+#vision-cruise[aria-pressed=true]{background:#f2eee7;border-color:#fff;color:#20191a}
+#vision-cruise:not(:disabled) small{color:inherit;opacity:.82}
+.vision-set-speed{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 36px 50px auto 36px;gap:4px;align-items:center;font-size:12px;padding-top:2px}
+#vision-shelf .vision-set-speed button{min-height:36px;padding:0;background:#2d2629;border:1px solid #f4eee64f;font-size:17px}
+#vision-cruise-speed{width:100%;min-height:36px;background:#252223;color:#f2eee7;border:1px solid #f4eee64f;text-align:center;font:inherit;font-weight:700;appearance:textfield}
+#vision-cruise-speed::-webkit-inner-spin-button,#vision-cruise-speed::-webkit-outer-spin-button{appearance:none;margin:0}
+
+#vision-era-early>span,#vision-eras li>span{display:flex;flex-direction:column;gap:2px;min-width:0;padding:5px 0}
+#vision-era-early time,#vision-eras time{color:#b9b0a9;font-size:10px;font-weight:500}
+#vision-eras li{min-height:42px}
+@media(max-width:600px){#vision-shelf{width:min(216px,calc(100vw - 24px))}
+ .vision-strip{padding:5px;gap:4px}
+ .vision-set-speed{grid-template-columns:minmax(0,1fr) 30px 42px auto 30px;gap:3px}
+}
+
+body.vision-cameras-visible #world{position:absolute;left:0;top:0;height:calc(100% + var(--vision-strip-px,0px))}
+#vision-sensors[data-gpu-atlas=true]{background:transparent}
+#vision-sensors[data-gpu-atlas=true] .vision-feed-image{background:transparent}
+#vision-sensors[data-gpu-atlas=true] canvas{opacity:0}
+#vision-sensors[data-gpu-atlas=true] figcaption{background:#161515}
+@media(max-height:450px){
+ #vision-shelf{width:min(196px,calc(100vw - 24px));top:max(50px,calc(env(safe-area-inset-top) + 44px))}
+ .vision-strip{grid-template-columns:30px minmax(0,1fr) auto;padding:5px;gap:3px 4px}
+ #vision-map{width:27px;height:27px}
+ .vision-readout h1{font-size:13px}
+ #vision-status{font-size:10px}
+ #vision-era{padding:0 5px;font-size:11px}
+ #vision-engage,#vision-cruise{font-size:12px}
+ .vision-set-speed{grid-template-columns:minmax(0,1fr) 25px 36px auto 25px;gap:3px;font-size:10px}
+ #vision-shelf .vision-set-speed button,#vision-cruise-speed{min-height:32px}
+}
+
+#vision-sensors figure[role=button]{cursor:pointer;position:relative}
+#vision-sensors figure[role=button]:hover,#vision-sensors figure[role=button]:focus-visible{outline:2px solid #eeeae0;outline-offset:-2px}
+#vision-sensors figure[data-camera=chase] figcaption{color:#fff}
+#vision-sensors figure[data-camera=chase] .vision-feed-tag{color:#ffaaa4}
+#vision-primary-overlay{position:absolute;inset:0;pointer-events:none;z-index:1}
+#vision-primary-overlay #vision-camera-overlay{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100%,calc((100dvh - var(--vision-strip-px,0px)) * 16 / 9));height:auto;aspect-ratio:16/9}
+#vision-primary-label{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:5px 10px;background:#171617d9;color:var(--swim-paper);font-size:12px;font-weight:650;z-index:4;pointer-events:none}
+body:not(.vision-cameras-visible) #vision-primary-overlay,body:not(.vision-cameras-visible) #vision-primary-label{display:none}
+
+.loading-fsd-label{display:none}
+.vision-mode #loading{place-items:start start;padding:clamp(30px,6vw,92px);background:#171719}
+.vision-mode #loading::before{background:linear-gradient(90deg,#101114ce 0%,#10111466 30%,transparent 65%),linear-gradient(180deg,#10111447,transparent 45%),url("./assets/swim-fsd-load.webp") center center/cover no-repeat}
+.vision-mode .loading-brand{display:flex;align-items:center;gap:12px;margin:0 0 19px}
+.vision-mode .loading-brand svg{width:clamp(130px,15vw,205px);margin:0}
+.vision-mode .loading-fsd-label{display:block;font-size:clamp(23px,3vw,38px);font-weight:800;letter-spacing:-.04em}
+@media(max-width:700px){.vision-mode #loading::before{background-position:42% center}}
+
+/* AP1 only shows the single camera consumed by its current lane controller. */
+#vision-sensors[data-floating=true]{left:max(16px,env(safe-area-inset-left));right:auto;bottom:max(14px,env(safe-area-inset-bottom));transform:none;width:min(242px,34vw);padding:4px;background:transparent;border:1px solid #eeeae046;border-radius:3px}
+#vision-sensors[data-floating=true] .sensor-grid{grid-template-columns:1fr;overflow:visible;gap:0}
+#vision-sensors[data-floating=true] .vision-feed-image{background:transparent}
+#vision-sensors[data-floating=true] figure[data-camera=front-main]{outline:1px solid #eeeae06b;outline-offset:-1px}
+#vision-sensors[data-floating=true] figure[data-camera=front-main] .vision-feed-tag{color:#d4d8df}
+#vision-sensors[data-floating=true] figcaption{padding:4px 5px;font-size:12px}
+@media(pointer:coarse),(max-width:700px){#vision-sensors[data-floating=true]{left:12px;transform:none;bottom:112px;width:min(172px,42vw)}}
+@media(max-height:450px){#vision-sensors[data-floating=true]{width:min(150px,30vw);bottom:10px;left:12px;transform:none}}
+@media(pointer:coarse) and (max-height:450px){#vision-sensors[data-floating=true]{bottom:88px;left:12px;transform:none}}
+
+/* Actual applied simulation inputs, independent of camera selection. */
+#vision-drive-inputs[hidden],body.pause-open #vision-drive-inputs{display:none!important}
+#vision-drive-inputs{position:fixed;z-index:6;right:max(18px,env(safe-area-inset-right));bottom:108px;display:flex;gap:13px;align-items:end;padding:9px 11px 7px;background:#171617dc;border:1px solid #f4eee64f;border-radius:4px;color:var(--swim-paper);pointer-events:none}
+.vision-input-wheel,.vision-input-pedal{display:flex;flex-direction:column;align-items:center;justify-content:end;gap:6px;min-width:36px}
+.vision-input-wheel svg{display:block;width:44px;height:44px;transform:rotate(var(--wheel-angle,0deg));color:#ebe9e7}
+.vision-input-wheel span,.vision-input-pedal span{font-size:10px;line-height:1.1;font-weight:650;color:#d8d4ce}
+.vision-pedal-model{display:block;width:38px;height:44px;color:#ebe9e7;overflow:visible}
+.vision-pedal-arm{fill:currentColor;opacity:.6}
+.vision-pedal-pad{fill:currentColor}
+@media(pointer:coarse),(max-width:700px){#vision-drive-inputs{right:max(12px,env(safe-area-inset-right));bottom:190px;gap:6px;padding:6px 7px}.vision-input-wheel,.vision-input-pedal{min-width:28px}.vision-input-wheel svg{width:36px;height:36px}.vision-pedal-model{width:31px;height:36px}.vision-input-wheel span,.vision-input-pedal span{font-size:9px}}
+@media(max-height:450px){#vision-drive-inputs{top:60px;bottom:auto;right:12px}}
+
+
+.vision-input-pedal{min-width:51px}
+.vision-pedal-caption{display:flex;gap:3px;align-items:center;white-space:nowrap}
+.vision-pedal-value{font-weight:700;color:#b8b4ad;font-variant-numeric:tabular-nums;min-width:24px;text-align:right}
+.vision-input-pedal[data-active=true] .vision-pedal-value{color:#fff}
+#vision-input-gas[data-active=true] .vision-pedal-model{color:#65aaff}
+#vision-input-brake[data-active=true] .vision-pedal-model{color:#f27870}
+@media(pointer:coarse),(max-width:700px){.vision-input-pedal{min-width:43px}.vision-pedal-value{min-width:21px}.vision-pedal-caption{gap:2px}}
+
+/* Matching active-sensor cards: same frame, canvas proportion and footer. */
+#vision-radar[hidden],body.pause-open #vision-radar,#vision-radar-primary[hidden],#vision-radar-chase[hidden],#vision-radar-scenario[hidden]{display:none!important}
+#vision-radar{position:fixed;z-index:5;bottom:max(14px,env(safe-area-inset-bottom));left:calc(max(16px,env(safe-area-inset-left)) + min(242px,34vw) + 8px);width:min(242px,34vw);padding:4px;border:1px solid #eeeae046;border-radius:3px;color:var(--swim-paper)}
+#vision-radar figure{margin:0;min-width:0;overflow:hidden;cursor:pointer;outline:1px solid #eeeae06b;outline-offset:-1px}
+#vision-radar figure:hover,#vision-radar figure:focus-visible{outline:2px solid #eeeae0}
+#vision-radar-image{position:relative;aspect-ratio:16/9;background:#161515;display:grid;place-items:center}
+#vision-radar-view{display:block;width:auto;height:100%;max-width:100%;max-height:100%}
+.vision-radar-fan{fill:#efede70a;stroke:#aaa8a355;stroke-width:1}
+.vision-radar-ring{fill:none;stroke:#aaa8a345;stroke-width:.7}
+.vision-radar-ego{fill:#ebe9e7}
+.radar-return{fill:#bcb9b3;opacity:.28}
+.radar-lead{fill:#65aaff;stroke:#d6e8ff;stroke-width:.35}
+#vision-radar figcaption{display:flex;justify-content:space-between;gap:4px;padding:4px 5px;color:#eeeae0;font-size:12px;font-weight:650;white-space:nowrap;background:#161515}
+#vision-radar-status{font-size:.85em;color:#d4d8df;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+#vision-radar-status[data-tracking=tracked]{color:#94c2ff}
+#vision-radar[data-primary=true] #vision-radar-image{background:transparent}
+#vision-radar-chase{position:absolute;inset:0}
+#vision-shelf #vision-radar-scenario{grid-column:1/-1;min-height:28px;background:#2b262a;border:1px solid #f4eee646;font-size:11px;padding:4px 8px}
+#vision-shelf #vision-radar-scenario[aria-pressed=true]{color:#171617;background:#f2eee7}
+#vision-radar-primary{position:fixed;z-index:3;inset:65px 10% 126px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;gap:8px;color:#ebe9e7;pointer-events:none}
+#vision-radar-primary b{font-size:18px;line-height:1}
+#vision-radar-primary-chart{width:100%;height:100%;display:grid;place-items:center;min-height:0}
+#vision-radar-primary #vision-radar-view{width:auto;height:100%;max-width:100%;max-height:560px}
+#vision-radar-primary-status{font-size:16px;color:#ddd9d1;font-weight:700}
+#vision-radar-primary-status[data-tracking=tracked]{color:#94c2ff}
+@media(pointer:coarse),(max-width:700px){#vision-radar{width:min(172px,42vw);left:12px;bottom:calc(112px + min(172px,42vw)*.5625 + 34px)}#vision-radar-primary{inset:185px 4% 330px}#vision-radar figcaption{font-size:10px}}
+@media(max-height:450px){#vision-radar{left:calc(12px + min(150px,30vw) + 8px);bottom:10px;width:min(150px,30vw)}#vision-radar-primary{inset:48px 27% 102px}}
+@media(pointer:coarse) and (max-height:450px){#vision-radar{bottom:88px}}
+
+#vision-sensors[data-floating=true] figcaption,#vision-radar figcaption{height:24px;min-height:24px;line-height:1;align-items:center;padding:0 5px;margin:0!important}
+#vision-radar-image{min-height:0;overflow:hidden}
+.vision-radar-scale{display:none}
+#vision-radar-primary .vision-radar-scale{display:block;font-size:2.8px;fill:#a5a29e}
+#vision-radar-legend{display:flex;gap:18px;justify-content:center;color:#c8c4be;font-size:12px}
+#vision-radar-legend i{display:inline-block;width:8px;height:8px;background:#bcb9b3;border-radius:50%;margin-right:5px}
+#vision-radar-legend .lead-dot{background:#65aaff}
+#vision-radar-primary{grid-template-rows:auto minmax(0,1fr) auto auto}
+@media(pointer:coarse),(max-width:700px){#vision-sensors[data-floating=true] figcaption,#vision-radar figcaption{height:20px;min-height:20px}#vision-radar-legend{font-size:10px;gap:9px}}
+
+.vision-follow-gap{grid-column:1/-1;display:grid;align-items:center;justify-content:space-between;font-size:12px;gap:6px;color:var(--swim-paper)}
+.vision-follow-gap[hidden]{display:none!important}
+#vision-follow-distance{background:#252223;color:#f2eee7;border:1px solid #f4eee64f;min-width:56px;min-height:28px;font:inherit;font-weight:700;padding:3px 6px}
+
+/* 2015 instrument cluster; original SVG iconography and sensor-backed schematic. */
+#vision-shelf .vision-strip{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:10px;background:#090b0def;border-color:#ffffff26;border-radius:4px}
+#vision-shelf .vision-readout h1{font-size:12px;font-weight:600;letter-spacing:.01em;color:#bfc3c9;margin:0}
+#vision-shelf #vision-era{min-height:30px;color:#bbbfc5;font-size:11px;background:transparent;border:1px solid #ffffff26}
+#vision-shelf .vision-assist-controls{grid-template-columns:1fr 1.15fr 1fr;gap:2px;margin-top:5px;align-items:center;min-height:90px}
+#vision-shelf #vision-cruise,#vision-shelf #vision-engage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:76px;background:transparent;border:1px solid transparent;color:#a2a5ab;padding:4px 0;position:relative;font-size:10px;font-weight:500;line-height:1.15;white-space:nowrap}
+#vision-shelf #vision-cruise:not(:disabled):hover,#vision-shelf #vision-engage:not(:disabled):hover{border-color:#ffffff33;background:#ffffff09}
+#vision-shelf #vision-engage:disabled{color:#52585d;opacity:.75}
+#vision-shelf #vision-cruise[aria-pressed=true],#vision-shelf #vision-engage[aria-pressed=true]{color:#54a9f5}
+#vision-shelf #vision-cruise svg,#vision-shelf #vision-map{width:27px;height:27px;color:inherit;display:block}
+#vision-shelf #vision-cruise small{display:none}
+#vision-cluster-set{font-size:13px;line-height:1;color:inherit;font-weight:600}
+.vision-cluster-speed{text-align:center;color:#f4f5f6;display:grid;place-items:center;gap:0;align-self:center}
+.vision-cluster-speed strong{font-size:48px;line-height:1;letter-spacing:-.065em;font-weight:450;font-variant-numeric:tabular-nums}
+.vision-cluster-speed span{font-size:10px;color:#8f949b;margin-top:3px}
+#vision-shelf #vision-status{grid-column:1/-1;text-align:center;color:#aeb5bd;font-size:10px;line-height:1.3;min-height:14px}
+#vision-shelf[data-state=warning] #vision-status{color:#f3b078}
+#vision-shelf .vision-set-speed{border-top:1px solid #ffffff1a;padding-top:5px;color:#bfc3c9;font-size:11px}
+#vision-shelf .vision-set-speed button,#vision-cruise-speed,#vision-follow-distance{background:#181c20;border-color:#ffffff26;border-radius:3px;color:#f5f5f5;min-height:30px}
+#vision-shelf .vision-follow-gap{font-size:11px;color:#bfc3c9;padding-top:2px}
+body.vision-mode .speed{opacity:0;pointer-events:none}
+@media(max-width:600px){#vision-shelf .vision-strip{padding:6px;gap:3px 5px}.vision-cluster-speed strong{font-size:37px}#vision-shelf .vision-assist-controls{min-height:70px}#vision-shelf #vision-engage,#vision-shelf #vision-cruise{font-size:9px;min-height:64px}}
+@media(max-height:450px){#vision-shelf .vision-assist-controls{min-height:60px}#vision-shelf #vision-engage,#vision-shelf #vision-cruise{min-height:54px}.vision-cluster-speed strong{font-size:35px}}
+
+#vision-shelf .vision-follow-gap{display:grid;gap:4px;grid-template-columns:1fr;padding-top:6px;border-top:1px solid #ffffff1a}
+#vision-shelf .vision-follow-gap[hidden]{display:none!important}
+.vision-gap-title,.vision-gap-scale{display:flex;justify-content:space-between;align-items:center}
+.vision-gap-title strong{color:#dbe8f4;font-size:13px;font-weight:650}
+#vision-follow-distance{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:0;gap:4px;border:0;background:transparent;padding:0}
+#vision-shelf #vision-follow-distance button{min-height:30px;padding:0;min-width:0;border:1px solid #ffffff25;background:#15191d;color:#bec3c8;font-size:12px;font-weight:600;outline-offset:1px}
+#vision-shelf #vision-follow-distance button[aria-pressed=true]{background:#12324d;border-color:#469fee;color:#91caff}
+.vision-gap-scale,#vision-gap-distance{font-size:10px;color:#8f959d}
+#vision-gap-distance{display:block;text-align:center;margin-top:2px}
+/* The independent speedometer was removed in AP1; reclaim its empty space. */
+@media(pointer:fine) and (min-width:701px) and (min-height:451px){#vision-drive-inputs{bottom:max(18px,env(safe-area-inset-bottom))}}
+
+.vision-input-wheel .vision-wheel-rim{stroke:none;pointer-events:none}
+.vision-input-wheel[data-assisting=true] .vision-wheel-rim{stroke:#58aaff;stroke-width:3.5}
+
+#vision-scenario-button[hidden],#vision-scenario-menu[hidden],body.pause-open #vision-scenario-menu{display:none!important}
+#vision-scenario-button{color:#f6f7f7;border:1px solid #ffffff55;background:#090b0dce;padding:7px 12px;font-size:12px;font-weight:650;text-shadow:none}
+#vision-scenario-button:hover,#vision-scenario-button[aria-expanded=true]{background:#151a20;border-color:#ffffff80}
+#vision-scenario-menu{position:fixed;top:max(65px,calc(env(safe-area-inset-top) + 55px));right:max(22px,env(safe-area-inset-right));z-index:10;width:min(270px,calc(100vw - 32px));background:#090b0df5;border:1px solid #ffffff35;border-radius:4px;padding:10px;color:#f4f5f6;box-shadow:0 10px 25px #0004}
+.vision-scenario-header{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:14px}
+#vision-scenario-close{background:transparent;border:0;font-size:20px;font-weight:400;padding:2px 8px}
+#vision-scenario-menu p{font-size:11px;line-height:1.35;color:#aeb4bb;margin:2px 0 7px}
+#vision-scenario-menu [data-scenario]{width:100%;display:grid;gap:3px;text-align:left;background:transparent;border:1px solid transparent;border-top-color:#ffffff1b;padding:10px 7px;border-radius:0}
+#vision-scenario-menu [data-scenario] span{font-size:13px;font-weight:650}#vision-scenario-menu [data-scenario] small{color:#aeb4bb;font-weight:400;font-size:11px;line-height:1.3}
+#vision-scenario-menu [data-scenario][aria-pressed=true]{border-left:2px solid #54a9f5;color:#77bfff;background:#172633}
+#vision-scenario-menu [data-scenario]:hover{background:#ffffff10}
+@media(max-width:700px){#vision-scenario-menu{right:12px;top:55px;width:min(240px,calc(100vw - 24px))}}
+
+#vision-ultrasonic[hidden],body.pause-open #vision-ultrasonic{display:none!important}
+#vision-ultrasonic{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:112px;z-index:6;width:199px;padding:8px 9px;background:#171617ef;border:1px solid #ffffff25;border-radius:4px;color:#eeeae0;pointer-events:none}
+.vision-sonar-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px}.vision-sonar-heading span{color:#a7a6a4;font-size:10px;font-weight:500}
+.vision-sonar-row{display:grid;grid-template-columns:32px repeat(6,minmax(0,1fr));align-items:center;gap:2px;height:21px;font-size:10px;color:#b4b2ae}
+.vision-sonar-cell{min-width:0;text-align:center;background:#ffffff09;border-radius:3px;line-height:17px;color:#8f9297;font-weight:600;font-variant-numeric:tabular-nums}.vision-sonar-cell[data-hit=true]{background:#e7a94028;color:#f1bb65}
+#vision-sonar-status{font-size:10px;margin-top:5px;color:#b9b7b3;line-height:1.2}#vision-sonar-status[data-warning=true]{color:#f1bb65;font-weight:650}
+@media(pointer:coarse),(max-width:700px){#vision-ultrasonic{bottom:262px;right:12px;width:185px}}
+@media(max-height:450px){#vision-ultrasonic{top:127px;bottom:auto;right:12px;width:175px}}
+/* Scenarios uses the same panel/controls as the AP1 cluster. */
+#vision-scenario-button{color:#bbbfc5;background:#090b0def;border:1px solid #ffffff26;border-radius:4px;font-size:12px;font-weight:600;text-shadow:none}
+#vision-scenario-button[aria-expanded=true]{color:#91caff;border-color:#469fee;background:#12324d}
+#vision-scenario-menu{width:min(282px,calc(100vw - 32px));background:#090b0def;border:1px solid #ffffff26;border-radius:4px;box-shadow:none;padding:10px}
+.vision-scenario-header{margin:0 0 7px;color:#bfc3c9;font-size:12px;font-weight:600}
+#vision-scenario-close{min-height:30px;color:#bbbfc5;font-size:14px;background:transparent;border:1px solid #ffffff26;border-radius:3px;padding:0 9px}
+#vision-scenario-menu p{margin:0 0 6px;color:#aeb5bd;font-size:10px}
+#vision-scenario-menu [role=group]{display:grid;gap:4px}
+#vision-scenario-menu [data-scenario]{min-height:42px;padding:6px 9px;background:#181c20;border:1px solid #ffffff26;border-radius:3px;color:#f2f2f2;gap:2px}
+#vision-scenario-menu [data-scenario] span{font-size:12px;font-weight:600}#vision-scenario-menu [data-scenario] small{font-size:10px;color:#aeb5bd}
+#vision-scenario-menu [data-scenario][aria-pressed=true]{background:#12324d;border:1px solid #469fee;color:#91caff}
+#vision-scenario-menu [data-scenario][aria-pressed=true] small{color:#b7cfe2}
+#vision-scenario-menu [data-scenario]:hover{border-color:#ffffff55;background:#20252a}
+#vision-scenario-menu [data-scenario][aria-pressed=true]:hover{background:#12324d;border-color:#469fee}
+@media(max-width:700px){#vision-scenario-menu{width:min(240px,calc(100vw - 24px));right:12px;top:55px;padding:6px}}
+
+#vision-shelf #vision-start-ap{grid-column:1/-1;background:#12324d;border:1px solid #469fee;color:#b9dfff;min-height:36px;border-radius:3px;font-size:12px;font-weight:700;padding:6px 8px;margin-bottom:3px}
+#vision-shelf #vision-start-ap:not(:disabled):hover{background:#1a4260}
+#vision-shelf #vision-start-ap[aria-pressed=true]{background:#181c20;border-color:#ffffff35;color:#d9e0e5}
+#vision-shelf #vision-start-ap:disabled{background:#181c20;border-color:#ffffff15;color:#777d85;cursor:default}
+#vision-shelf #vision-cruise:not(:disabled),#vision-shelf #vision-engage:not(:disabled){border-color:#ffffff26}
+
+#vision-ultrasonic[hidden],#vision-ultrasonic-primary[hidden],#vision-ultrasonic-chase[hidden],body.pause-open #vision-ultrasonic{display:none!important}
+#vision-ultrasonic{position:fixed;z-index:5;right:max(18px,env(safe-area-inset-right));bottom:112px;width:min(242px,34vw);padding:4px;border:1px solid #eeeae046;border-radius:3px;background:transparent;pointer-events:auto;color:var(--swim-paper)}
+#vision-ultrasonic figure{margin:0;min-width:0;overflow:hidden;cursor:pointer;outline:1px solid #eeeae06b;outline-offset:-1px}#vision-ultrasonic figure:hover,#vision-ultrasonic figure:focus-visible{outline:2px solid #eeeae0}
+#vision-ultrasonic-image{position:relative;aspect-ratio:16/9;background:#161515;display:grid;place-items:center;min-height:0;overflow:hidden}
+#vision-ultrasonic-view{display:block;width:auto;height:100%;max-width:100%;max-height:100%}
+#vision-ultrasonic figcaption{display:flex;justify-content:space-between;gap:4px;height:24px;min-height:24px;align-items:center;padding:0 5px;margin:0!important;line-height:1;background:#161515;color:#eeeae0;font-size:12px;font-weight:650;white-space:nowrap}
+#vision-sonar-status{font-size:.85em;font-weight:500;margin:0;overflow:hidden;text-overflow:ellipsis;color:#d4d8df}#vision-sonar-status[data-warning=true],#vision-ultrasonic-primary-status[data-warning=true]{color:#f1b75d}
+.sonar-car{fill:#6f747aff;stroke:#d2d5d9;stroke-width:.55}.sonar-car .sonar-windows{fill:#242931;stroke:none}.sonar-body-detail{fill:none;stroke:#adb1b5;stroke-width:.55}
+.sonar-sensor{fill:#969b9f;stroke:#d4d8df;stroke-width:.30}.sonar-sensor-active,.sonar-hit{fill:#efb860;stroke:#ffe2a6;stroke-width:.35}.sonar-ray{stroke:#efb860;stroke-width:.85;stroke-linecap:round;opacity:.72}.sonar-distance{display:none;fill:#f5c77d;font-size:3.3px;paint-order:stroke;stroke:#171617;stroke-width:.55;stroke-linejoin:round}
+#vision-ultrasonic-primary .sonar-distance{display:block}#vision-ultrasonic-chase{position:absolute;inset:0}#vision-ultrasonic[data-primary=true] #vision-ultrasonic-image{background:transparent}
+#vision-ultrasonic-primary{position:fixed;z-index:3;inset:65px 10% 126px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-items:center;align-items:center;gap:8px;color:#ebe9e7;pointer-events:none}
+#vision-ultrasonic-primary b{font-size:18px;line-height:1}#vision-ultrasonic-primary-chart{width:100%;height:100%;min-height:0;display:grid;place-items:center}#vision-ultrasonic-primary #vision-ultrasonic-view{width:auto;height:100%;max-width:100%;max-height:560px}#vision-ultrasonic-primary-status{font-size:16px;font-weight:650}
+.vision-sonar-legend{display:flex;gap:18px;font-size:12px;color:#c8c4be}.vision-sonar-legend i{display:inline-block;width:8px;height:8px;margin-right:5px;background:#969b9f;border-radius:50%}.vision-sonar-legend .echo{background:#efb860}
+@media(pointer:coarse),(max-width:700px){#vision-ultrasonic{right:12px;bottom:250px;width:min(172px,42vw)}#vision-ultrasonic figcaption{height:20px;min-height:20px;font-size:10px}#vision-ultrasonic-primary{inset:185px 4% 330px}.vision-sonar-legend{font-size:10px;gap:9px}}
+@media(max-height:450px){#vision-ultrasonic{right:12px;top:127px;bottom:auto;width:min(150px,30vw)}#vision-ultrasonic-primary{inset:48px 27% 102px}}
+/* Keep primary plots and legends clear of the matching lower sensor cards. */
+@media(pointer:fine) and (min-width:701px) and (min-height:451px){#vision-ultrasonic-primary,#vision-radar-primary{bottom:calc(14px + min(242px,34vw)*.5625 + 37px)}}
+
+#vision-event-status[hidden],body.pause-open #vision-event-status{display:none!important}#vision-event-status{position:fixed;right:max(26px,env(safe-area-inset-right));top:66px;z-index:5;padding:5px 8px;background:#090b0de6;border:1px solid #ffffff26;border-radius:3px;color:#c6ced6;font-size:10px;pointer-events:none;max-width:210px;text-align:right}
+
+/* One aligned row for every sensor, identical frames and actual measured marks. */
+#vision-ultrasonic{left:calc(max(16px,env(safe-area-inset-left)) + 2 * (min(242px,34vw) + 8px));right:auto;bottom:max(14px,env(safe-area-inset-bottom));top:auto}
+.sonar-car{fill:#41474e;stroke:#878d94;stroke-width:.65}.sonar-car .sonar-tires{fill:#111315;stroke:none}.sonar-car .sonar-windows{fill:#171b21;stroke:#6c737b;stroke-width:.25}.sonar-roof{fill:#4e555d;stroke:none}.sonar-body-detail{stroke:#b2b8be;stroke-width:.35}
+.sonar-sensor{fill:#9ca0a4;stroke:#d4d8df;stroke-width:.25}.sonar-sensor-active{fill:#d6dde5;stroke:#d6dde5}.sonar-hit{fill:#e6ad63;stroke:#ffe1ad;stroke-width:.30}.sonar-ray{stroke:#d5d7db;stroke-width:.55;opacity:.7}.sonar-distance{fill:#ddd9d1;font-size:3.1px;stroke:#171617;stroke-width:.55}
+@media(pointer:fine) and (min-width:701px) and (max-width:1100px){#vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{width:min(222px,22vw)}#vision-radar{left:calc(max(16px,env(safe-area-inset-left)) + min(222px,22vw) + 8px)}#vision-ultrasonic{left:calc(max(16px,env(safe-area-inset-left)) + 2 * (min(222px,22vw) + 8px))}}
+@media(pointer:coarse),(max-width:700px){#vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{width:calc((100vw - 40px)/3);bottom:112px;top:auto}#vision-sensors[data-floating=true]{left:12px}#vision-radar{left:calc(12px + (100vw - 40px)/3 + 8px)}#vision-ultrasonic{left:calc(12px + 2 * ((100vw - 40px)/3 + 8px));right:auto}#vision-drive-inputs{bottom:calc(112px + ((100vw - 40px)/3)*.5625 + 33px)}#vision-ultrasonic-primary,#vision-radar-primary{inset:185px 4% 230px}}
+@media(max-height:450px){#vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{width:min(150px,22vw);bottom:10px;top:auto}#vision-radar{left:calc(12px + min(150px,22vw) + 8px)}#vision-ultrasonic{left:calc(12px + 2 * (min(150px,22vw) + 8px))}#vision-drive-inputs{bottom:auto;top:60px}}
+@media(pointer:coarse) and (max-height:450px){#vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{bottom:88px}}
+
+#vision-lane-change-controls[hidden]{display:none!important}#vision-lane-change-controls{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px}#vision-shelf #vision-lane-change-controls button{min-height:30px;padding:4px;background:#181c20;border:1px solid #ffffff26;color:#c6ced6;font-size:11px;font-weight:600}#vision-shelf #vision-lane-change-controls button[aria-pressed=true]{background:#12324d;border-color:#469fee;color:#91caff}#vision-shelf #vision-lane-change-controls button:disabled{color:#656b72}
+/* Desktop telemetry stays below and left of the player's car. */
+@media(pointer:fine) and (min-width:701px) and (min-height:451px){
+ #vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{width:min(175px,13vw)}
+ #vision-radar{left:calc(max(16px,env(safe-area-inset-left)) + min(175px,13vw) + 8px)}
+ #vision-ultrasonic{left:calc(max(16px,env(safe-area-inset-left)) + 2 * (min(175px,13vw) + 8px))}
+ #vision-sensors[data-floating=true] figcaption,#vision-radar figcaption,#vision-ultrasonic figcaption{font-size:10px;height:20px;min-height:20px}
+ #vision-ultrasonic-primary,#vision-radar-primary{bottom:calc(14px + min(175px,13vw)*.5625 + 37px)}
+}
+
+/* The line being crossed is dashed blue, from the exact target-lane RGB samples. */
+#vision-camera-overlay[data-crossing=right] #vision-overlay-left,#vision-camera-overlay[data-crossing=left] #vision-overlay-right{stroke-dasharray:4 3}
+/* Short touch landscape: primary map remains above the sensor strip. */
+@media(max-height:450px){
+ #vision-ultrasonic-primary,#vision-radar-primary{inset:36px 8% 119px 28%;gap:4px}
+ #vision-ultrasonic-primary b,#vision-radar-primary b{font-size:14px}
+ #vision-ultrasonic-primary-status,#vision-radar-primary-status{font-size:11px}
+}
+@media(pointer:coarse) and (max-height:450px){
+ #vision-ultrasonic-primary,#vision-radar-primary{bottom:calc(88px + min(150px,22vw)*.5625 + 30px)}
+}
+@media(pointer:coarse) and (max-height:450px){
+ #vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{width:min(112px,16vw);bottom:88px}
+ #vision-sensors[data-floating=true]{left:calc(100vw - 3 * min(112px,16vw) - 28px)}
+ #vision-radar{left:calc(100vw - 2 * min(112px,16vw) - 20px)}
+ #vision-ultrasonic{left:calc(100vw - min(112px,16vw) - 12px)}
+ #vision-shelf .vision-strip{padding:6px;gap:3px}
+ #vision-shelf .vision-assist-controls{min-height:48px}
+ #vision-shelf #vision-engage,#vision-shelf #vision-cruise{min-height:44px;font-size:9px}
+ #vision-shelf .vision-cluster-speed strong{font-size:29px}
+ #vision-shelf #vision-start-ap{min-height:28px;margin-bottom:0;padding:3px 5px}
+ #vision-shelf #vision-lane-change-controls button,#vision-shelf .vision-set-speed button,#vision-shelf #vision-cruise-speed,#vision-shelf #vision-follow-distance button{min-height:24px}
+ #vision-shelf .vision-follow-gap{gap:2px;padding-top:3px}
+ #vision-shelf #vision-gap-distance{display:none}
+ #vision-ultrasonic-primary,#vision-radar-primary{bottom:calc(88px + min(112px,16vw)*.5625 + 30px);left:26%;right:8%}
+}
+@media(pointer:coarse) and (max-height:450px) and (min-width:740px){
+ #touch .steer{margin-left:202px}
+ #vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{bottom:100px}
+ #vision-ultrasonic-primary,#vision-radar-primary{bottom:calc(100px + min(112px,16vw)*.5625 + 30px)}
+}
+
+/* Signal is an active request even while waiting for a new measurable gap. */
+#vision-lane-change-controls button[aria-pressed=true] .vision-turn-arrow{color:#65dc91;animation:vision-turn-flash .91s steps(1,end) infinite}
+@keyframes vision-turn-flash{50%{opacity:.28}}
+@media(prefers-reduced-motion:reduce){#vision-lane-change-controls button[aria-pressed=true] .vision-turn-arrow{animation:none}}
+
+/* AP1 instrument refinement: one quiet frame per actual sensor, clear labels,
+   compact grouped controls. Sensor imagery remains untouched. */
+#vision-shelf .vision-strip,#vision-drive-inputs,#vision-scenario-menu{
+ background:#101418f2;border-color:#ffffff25;border-radius:4px;
+}
+#vision-shelf .vision-strip{gap:6px 8px}
+#vision-shelf .vision-assist-controls{gap:8px}
+#vision-shelf #vision-start-ap{margin-bottom:0}
+#vision-shelf #vision-status{font-weight:550}
+#vision-shelf #vision-lane-change-controls{gap:8px}
+#vision-follow-distance{gap:4px}
+#vision-sensors[data-floating=true],#vision-radar,#vision-ultrasonic{
+ padding:0;border:1px solid #ffffff36;border-radius:4px;background:transparent;
+ box-shadow:none;overflow:hidden;
+}
+#vision-sensors[data-floating=true] figure,#vision-radar figure,#vision-ultrasonic figure{
+ outline:none;border:0;overflow:hidden;
+}
+#vision-sensors[data-floating=true] figure:focus-visible,#vision-radar figure:focus-visible,#vision-ultrasonic figure:focus-visible{
+ outline:2px solid #65aaff;outline-offset:-2px;
+}
+#vision-sensors[data-floating=true] figure:hover,#vision-radar figure:hover,#vision-ultrasonic figure:hover{
+ outline:1px solid #9bc9ff;outline-offset:-1px;
+}
+#vision-sensors[data-floating=true] figcaption,#vision-radar figcaption,#vision-ultrasonic figcaption{
+ background:#101418;line-height:1.1;padding:4px 6px;
+}
+#vision-sensors[data-floating=true] .vision-feed-tag,#vision-radar-status,#vision-sonar-status{
+ color:#b8c1cc;
+}
+@media(max-width:700px) and (min-height:451px){
+ #vision-shelf .vision-strip{gap:4px 5px;padding:7px}
+ #vision-sensors[data-floating=true] figcaption,#vision-radar figcaption,#vision-ultrasonic figcaption{
+  height:34px;min-height:34px;display:grid;justify-content:stretch;align-content:center;gap:2px;
+  padding:4px 6px;font-size:10px;line-height:1.12;
+ }
+ #vision-sensors[data-floating=true] .vision-feed-tag,#vision-radar-status,#vision-sonar-status{
+  font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ }
+ #vision-drive-inputs{bottom:calc(112px + ((100vw - 40px)/3)*.5625 + 47px)}
+}
+@media(max-height:450px){
+ #vision-shelf .vision-strip{gap:3px 4px}
+ #vision-shelf .vision-assist-controls,#vision-shelf #vision-lane-change-controls{gap:5px}
+}
+
+/* Portrait: fit the instrument across the width rather than down the road.
+   All controls remain directly available, including independent assists. */
+@media(max-width:700px) and (min-height:451px) and (orientation:portrait){
+ #vision-shelf{width:auto;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+ #vision-shelf .vision-strip{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 7px;padding:9px}
+ #vision-shelf .vision-readout h1{font-size:13px}
+ #vision-shelf #vision-era{justify-self:end;min-width:78px;min-height:32px}
+ #vision-shelf .vision-assist-controls{min-height:60px;margin:0;gap:8px}
+ #vision-shelf #vision-engage,#vision-shelf #vision-cruise{min-height:60px;font-size:11px;gap:2px}
+ #vision-shelf #vision-cruise svg,#vision-shelf #vision-map{width:23px;height:23px}
+ #vision-shelf .vision-cluster-speed strong{font-size:35px}
+ #vision-shelf #vision-status{grid-column:1;align-self:center;text-align:left;padding:0 2px;font-size:11px}
+ #vision-shelf #vision-start-ap{grid-column:2;min-height:38px}
+ #vision-shelf #vision-lane-change-controls{grid-column:1;gap:5px}
+ #vision-shelf #vision-lane-change-controls button{min-height:40px;font-size:11px}
+ #vision-shelf .vision-set-speed{grid-column:2;grid-template-columns:1fr 32px 36px 32px;gap:4px;border-top:0;padding:0}
+ #vision-shelf .vision-set-speed>span:first-child{font-size:10px;line-height:1.1}
+ #vision-shelf .vision-set-speed>span:nth-last-child(2){display:none}
+ #vision-shelf .vision-set-speed button,#vision-shelf #vision-cruise-speed{min-height:40px}
+ #vision-shelf .vision-follow-gap{padding-top:5px;gap:4px}
+ #vision-shelf #vision-follow-distance button{min-height:34px}
+ #vision-gap-distance{display:none}
+ #vision-ultrasonic-primary,#vision-radar-primary{inset:340px 4% 240px}
+}
+@media(max-width:360px) and (min-height:451px) and (orientation:portrait){
+ #vision-shelf .vision-set-speed{grid-template-columns:1fr 26px 31px 26px;gap:2px}
+ #vision-shelf #vision-lane-change-controls button{font-size:10px;padding:2px}
+}
+
+@media(pointer:coarse) and (max-height:450px){
+ #vision-sensors[data-floating=true] figcaption,#vision-radar figcaption,#vision-ultrasonic figcaption{
+  height:31px;min-height:31px;display:grid;justify-content:stretch;align-content:center;
+  gap:2px;padding:3px 5px;font-size:10px;line-height:1.05;
+ }
+ #vision-sensors[data-floating=true] .vision-feed-tag,#vision-radar-status,#vision-sonar-status{
+  font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ }
+}
+
+/* Mobile pedals mirror the instrument's silhouette, not generic menu buttons.
+   Both retain a complete 64 px touch target and direct hold-to-drive input. */
+.touch-pedal-icon{display:none}
+body:not(.vision-mode) #touch .touch-pedals button span{text-transform:uppercase}
+@media(pointer:coarse){
+ .vision-mode #touch .touch-pedals{gap:7px;align-items:flex-end}
+ .vision-mode #touch button{border-radius:4px;background:#101418e6;border-color:#ffffff32;color:#e8edf3;box-shadow:none}
+ .vision-mode #touch .touch-pedals button{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:4px 5px 5px;gap:2px;font-size:11px;font-weight:650;line-height:1.15
+ }
+ .vision-mode #touch .touch-pedals .touch-pedal-icon{display:block;width:35px;height:33px;pointer-events:none}
+ .vision-mode #touch .touch-pedals [data-input=brake]{width:74px}
+ .vision-mode #touch .touch-pedals [data-input=throttle]{width:64px}
+ .vision-mode #touch button:active,.vision-mode #touch button[data-held]{background:#12324d;border-color:#469fee;color:#91caff}
+}
+@media(pointer:coarse) and (max-width:360px){
+ .vision-mode #touch{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+ .vision-mode #touch .steer button{width:60px}
+ .vision-mode #touch .touch-pedals [data-input=brake]{width:65px}
+ .vision-mode #touch .touch-pedals [data-input=throttle]{width:60px}
+}

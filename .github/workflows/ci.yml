@@ -1,0 +1,23 @@
+name: Shared engine and app builds
+on:
+  push:
+  pull_request:
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:swim
+      - run: npm run build:fsd
+      - name: Verify independent entry points
+        run: |
+          test -f dist/index.html
+          test -f dist-fsd/index.html
+          grep -q '/games/swim/assets/' dist/index.html
+          grep -q '/games/swim-fsd/assets/' dist-fsd/index.html

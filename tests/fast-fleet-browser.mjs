@@ -1,0 +1,16 @@
+import {chooseCard} from './choose-selector-card.mjs';
+import assert from 'node:assert/strict';import {chromium} from 'playwright-core';
+const browser=await chromium.launch({executablePath:process.env.HIGHWAY_BROWSER,headless:true,args:['--use-angle=metal']});
+try{
+ for(const [id,label]of [['mustang','Mustang Restomod'],['concept','Kestrel GT Concept']]){
+  const page=await browser.newPage({viewport:{width:1280,height:760},deviceScaleFactor:1});let issues=[];page.on('pageerror',e=>issues.push('page '+e.message));page.on('console',m=>{if(m.type()==='error')issues.push('console '+m.text())});
+  // Disposable local test profile; saved unlock is exercised via game controls.
+  await page.addInitScript(()=>{if(!localStorage.getItem('swim.profile.v2'))localStorage.setItem('swim.profile.v2',JSON.stringify({version:3,wallet:3000,lifetime:3000,best:0,selected:'porsche',owned:['porsche'],timeOfDay:'day',quality:'compatibility'}))});
+  await page.goto((process.env.SWIM_URL||'http://127.0.0.1:4417/')+'?seed=43');await page.locator('body.ready').waitFor({timeout:60000});await page.locator('#home-garage').click();await chooseCard(page,'#garage-cars','data-player-car',id);assert.equal(await page.locator('#garage-car-name').textContent(),label);await page.screenshot({path:`visual/${id}-offer.png`});await page.locator('#garage-unlock').click();
+  const before=await page.locator('#garage-wallet').textContent();await page.locator('#swim-confirm-cancel').click();assert.equal(await page.locator('#garage-wallet').textContent(),before);
+  await page.locator('#garage-unlock').click();await page.locator('#swim-confirm-accept').click();assert.equal(await page.locator('#garage-unlock').textContent(),'Use this car');assert.equal(await page.locator('canvas').getAttribute('data-player-model'),'porsche');
+  await page.locator('#garage-unlock').click();await page.locator('body.ready').waitFor({timeout:70000});
+  const model=page.locator('canvas[data-player-model="'+id+'"]');assert.equal(await model.getAttribute('data-wheels'),'4');assert(Number(await model.getAttribute('data-paint-meshes'))>=1);assert(Number(await model.getAttribute('data-hero-brake-parts'))>=1);
+  await page.locator('#home-garage').click();assert.equal(await page.locator('#garage-car-name').textContent(),label);await page.screenshot({path:`visual/${id}-garage.png`});await page.locator('#orbit-left').click();await page.locator('#orbit-left').click();await page.screenshot({path:`visual/${id}-garage-side.png`});await page.locator('#garage-back').click();await page.locator('#home-play').click();await page.keyboard.down('w');await page.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>=30);await page.keyboard.up('w');const speed=Number(await page.locator('#speed').textContent());assert(speed>=30,`${id} speed ${speed}`);await page.screenshot({path:`visual/${id}-drive.png`});await page.keyboard.down('s');await page.waitForTimeout(750);await page.keyboard.up('s');const end=Number(await page.locator('#speed').textContent());assert(end<speed,`${id} brakes ${speed} -> ${end}`);await page.screenshot({path:`visual/${id}-brake.png`});assert.deepEqual(issues,[]);console.log(id,'loaded actual car, 4 wheel pivots, garage unlock+persist, speed',speed,'braked to',end);await page.close();
+ }
+}finally{await browser.close()}
