@@ -73,3 +73,17 @@ test('AP2 may reacquire from two fresh geometrically consistent observations sep
  assert.equal(gate.inspect({time:1.5,lane:{...lane,crossTrackNormalized:.4}},1.5).status,'acquiring');
  assert.equal(gate.inspect({time:1.5},2.5).status,'unavailable');
 });
+
+test('AP2 must reject two consecutive implausible low-quality corridor jumps after a noisy frame',()=>{
+ // Q8 actual clear rain/night: the vehicle stayed 0.15m from center but
+ // RGB fit abruptly jumped from -0.086 to -0.576 before disengagement.
+ const stable={valid:true,confidence:.5,crossTrackNormalized:-.086,headingNormalized:-.003,left:{x:28,y:175},right:{x:302,y:175},farLeft:{x:139,y:83},farRight:{x:184,y:83}};
+ const falseFit={...stable,confidence:.326,crossTrackNormalized:-.576,headingNormalized:.168,left:{x:15,y:175},right:{x:233,y:175}};
+ const gate=createLaneEvidenceGate({intermittentSeconds:.18,discontinuitySeconds:.32,detector:b=>b.lane||{valid:false,reason:'Both lane boundaries not visible'}});
+ gate.inspect({time:1,lane:stable},1);assert.equal(gate.inspect({time:1.05,lane:stable},1.05).status,'visible');
+ assert.equal(gate.inspect({time:1.1},1.1).status,'unavailable');
+ assert.equal(gate.inspect({time:1.15,lane:falseFit},1.15).status,'unavailable');
+ assert.equal(gate.inspect({time:1.20,lane:falseFit},1.20).status,'unavailable');
+ const recovered=gate.inspect({time:1.22,lane:stable},1.22);
+ assert.equal(recovered.status,'visible');assert.equal(recovered.sourceTime,1.22);
+});

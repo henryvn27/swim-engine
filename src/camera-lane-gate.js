@@ -1,10 +1,10 @@
 import {detectLanePair} from './camera-lane-perception.js';
 
 // Passive experimental evidence only. This module cannot access the sim or issue controls.
-export function createLaneEvidenceGate({maxAge=.85, minConfidence=.30, maxOffsetJump=.24,retainPriorReasons=[],retainPriorSeconds=0,intermittentSeconds=0,detector=(bundle,prior)=>detectLanePair(bundle.frames?.find(f=>f.id==='front-main'),prior)}={}){
- let last=-Infinity, previous=null, result=null, count=0, lastVisible=null, retained=false, candidate=null;
- const reset=()=>{last=-Infinity;previous=null;result=null;count=0;lastVisible=null;retained=false;candidate=null;};
- const unavailable=(reason,mayBridge=false)=>{previous=null;count=0;if(!mayBridge||!intermittentSeconds)candidate=null;retained=retainPriorReasons.includes(reason)&&!!lastVisible;if(!retained)lastVisible=null;return result={status:'unavailable',reason};};
+export function createLaneEvidenceGate({maxAge=.85, minConfidence=.30, maxOffsetJump=.24,retainPriorReasons=[],retainPriorSeconds=0,intermittentSeconds=0,discontinuitySeconds=0,detector=(bundle,prior)=>detectLanePair(bundle.frames?.find(f=>f.id==='front-main'),prior)}={}){
+ let last=-Infinity, previous=null, result=null, count=0, lastVisible=null, retained=false, candidate=null, trusted=null;
+ const reset=()=>{last=-Infinity;previous=null;result=null;count=0;lastVisible=null;retained=false;candidate=null;trusted=null;};
+ const unavailable=(reason,mayBridge=false)=>{previous=null;count=0;if(!mayBridge||!intermittentSeconds)candidate=null;if(!mayBridge)trusted=null;retained=retainPriorReasons.includes(reason)&&!!lastVisible;if(!retained)lastVisible=null;return result={status:'unavailable',reason};};
  function inspect(bundle,now){
   const t=bundle?.time;
   if(!Number.isFinite(t)||!Number.isFinite(now)||t>now||now-t>maxAge||t<last){
@@ -18,8 +18,15 @@ export function createLaneEvidenceGate({maxAge=.85, minConfidence=.30, maxOffset
   const prior=timely&&result?.status==='visible'?result.lane:retained&&lastVisible&&t-lastVisible.time<=retainPriorSeconds?lastVisible.lane:null;
   if(retained&&!prior){retained=false;lastVisible=null;}
   const lane=detector(bundle,prior);
-  if(!lane.valid)return unavailable(lane.reason,['Both lane boundaries not visible','Low confidence','Forward cameras disagree','Lane markings have low confidence'].includes(lane.reason));
+  if(!lane.valid)return unavailable(lane.reason,['Both lane boundaries not visible','Low confidence','Forward cameras disagree','Lane markings have low confidence','Inconsistent lane geometry'].includes(lane.reason));
   if(lane.confidence<minConfidence)return unavailable('Lane markings have low confidence',true);
+  // Abrupt low-confidence corridor jumps across a single rain/glare gap
+  // are unconfirmed, even if two such frames agree with each other.
+  // A new measured fit must recover; the prior itself never steers.
+  if(discontinuitySeconds>0&&trusted&&t-trusted.time<=discontinuitySeconds&&t>trusted.time&&lane.confidence<.46&&!lane.partial){
+   const old=trusted.lane,oldWidth=old.right?.x-old.left?.x,width=lane.right?.x-lane.left?.x;
+   if(Math.abs(lane.crossTrackNormalized-old.crossTrackNormalized)>.32||Math.abs(lane.headingNormalized-old.headingNormalized)>.17||(oldWidth>20&&Math.abs(width-oldWidth)>oldWidth*.27))return unavailable('Lane fit discontinuity',true);
+  }
   if(!timely||previous===null||Math.abs(previous-lane.crossTrackNormalized)>maxOffsetJump)count=0;
   // A fresh full fit may corroborate a recent independent fit across a
   // brief noisy frame. Missing evidence itself is never emitted as visible.
@@ -33,7 +40,7 @@ export function createLaneEvidenceGate({maxAge=.85, minConfidence=.30, maxOffset
   previous=lane.crossTrackNormalized;
   candidate=lane.partial?null:{time:t,lane};
   count=bridged?2:Math.min(2,count+1);
-  if(count===2){lastVisible={time:t,lane};retained=false;}
+  if(count===2){lastVisible={time:t,lane};if(!lane.partial)trusted={time:t,lane};retained=false;}
   return result=count===2?{status:'visible',lane,sourceTime:t}:{status:'acquiring',reason:'Waiting for a second consistent frame'};
  }
  return {inspect,reset};

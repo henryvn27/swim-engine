@@ -132,10 +132,14 @@ export function includeNarrowLane(primary,narrow,prior=null){
 // can become aliasing artefacts. Fit the original narrow RGB pixels, project
 // their measured line geometry through the known simulated camera optics,
 // and only replace a low-confidence, implausibly narrow main corridor.
-function nativeNarrowRecovery(primary,frame,prior){
- if(!frame?.rgba||!primary?.valid||primary.partial||primary.sensorIds?.includes('front-wide')||primary.confidence>=.42||width(primary)>235)return null;
+function nativeNarrowRecovery(primary,frame,prior,main,wide){
+ const missing=!primary?.valid,conflict=primary?.reason==='Forward cameras disagree';
+ if(!frame?.rgba)return null;
+ if(missing&&!conflict){
+  if(!['Inconsistent lane geometry','Both lane boundaries not visible','Low confidence'].includes(primary?.reason)||!prior?.valid||prior.partial||prior.confidence<.30)return null;
+ }else if(!missing&&(primary.partial||primary.sensorIds?.includes('front-wide')||primary.confidence>=.42||width(primary)>235))return null;
  const native=detectLanePair(frame);
- if(!native.valid||native.confidence<.35||native.leftSamples.length<6||native.rightSamples.length<6)return null;
+ if(!native.valid||native.confidence<(conflict?.30:.35)||native.leftSamples.length<6||native.rightSamples.length<6)return null;
  const project=p=>{const g=pixelGround(p,AP2_NARROW);return g&&groundPixel(g,AP2_MAIN);};
  const line=(a,b)=>{
   const f=project(a),n=project(b);if(!f||!n||n.y-f.y<18)return null;
@@ -144,11 +148,23 @@ function nativeNarrowRecovery(primary,frame,prior){
  const l=line(native.farLeft,native.left),r=line(native.farRight,native.right);
  if(!l||!r||l.m>-.1||r.m<.1)return null;
  const farLeft=l.at(83),farRight=r.at(83),left=l.at(175),right=r.at(175),w=right.x-left.x,fw=farRight.x-farLeft.x;
- if(w<240||w>310||fw<32||fw>65||w-width(primary)<30)return null;
+ if(w<240||w>310||fw<32||fw>65||(!missing&&w-width(primary)<30))return null;
  const y=(l.c-r.c)/(r.m-l.m),vx=l.m*y+l.c,center=(left.x+right.x)/2;
  if(y<60||y>85)return null;
  const crossTrackNormalized=(center-vx)/(w/2),headingNormalized=(vx-160)/160;
- if(Math.abs(crossTrackNormalized)>.45||Math.abs(crossTrackNormalized-primary.crossTrackNormalized)<.18||native.confidence<primary.confidence+.035)return null;
+ if(Math.abs(crossTrackNormalized)>.45)return null;
+ if(conflict){
+  const matches=lane=>lane?.valid&&!lane.partial&&lane.confidence>=.30&&Math.abs(crossTrackNormalized-lane.crossTrackNormalized)<.11&&Math.abs(headingNormalized-lane.headingNormalized)<.075&&Math.abs(w-width(lane))<width(lane)*.10&&Math.abs(fw-farWidth(lane))<farWidth(lane)*.15;
+  const mainAgrees=matches(main),wideAgrees=matches(wide);
+  if(mainAgrees===wideAgrees)return null;
+  const confirmed=mainAgrees?main:wide,source=mainAgrees?'front-main':'front-wide';
+  return {...confirmed,sensorIds:[source,'front-narrow'],fusionStatus:'Native narrow corroborated '+(mainAgrees?'main':'wide'),confidence:Math.min(confirmed.confidence,native.confidence),...(mainAgrees?{mainMeasurement:main}:{wideMeasurement:wide,leftSamples:[],rightSamples:[]}),narrowSamples:{left:native.leftSamples,right:native.rightSamples}};
+ }
+
+ if(missing){
+  const pw=width(prior),pf=farWidth(prior);
+  if(!Number.isFinite(pw)||!Number.isFinite(pf)||Math.abs(w-pw)>pw*.10||Math.abs(fw-pf)>pf*.15||Math.abs(crossTrackNormalized-prior.crossTrackNormalized)>.12||Math.abs(headingNormalized-prior.headingNormalized)>.08)return null;
+ }else if(Math.abs(crossTrackNormalized-primary.crossTrackNormalized)<.18||native.confidence<primary.confidence+.035)return null;
  if(prior?.valid&&prior.confidence>=.40&&Math.abs(crossTrackNormalized-prior.crossTrackNormalized)>.20)return null;
  return {valid:true,sensorIds:['front-narrow'],fusionStatus:'Native narrow observed corridor',confidence:native.confidence,crossTrackNormalized,headingNormalized,offsetNormalized:(center-160)/(w/2),centerX:center,left,right,farLeft,farRight,leftSamples:[],rightSamples:[],narrowSamples:{left:native.leftSamples,right:native.rightSamples}};
 }
@@ -161,7 +177,7 @@ export function createAP2Detector({onInvalid,useNarrow=false,usePartial=false}={
   let result=fuseLaneMeasurements(a,b,prior);
   if(rectifyNarrow){
    const narrowFrame=bundle.frames?.find(f=>f.id==='front-narrow');
-   const restored=nativeNarrowRecovery(result,narrowFrame,prior);
+   const restored=nativeNarrowRecovery(result,narrowFrame,prior,a,b);
    const n=restored?null:detectLanePair(rectifyNarrow(narrowFrame)??{},prior?.narrowMeasurement??prior);
    result=restored??includeNarrowLane(result,n,prior);
    if(!restored&&result.sensorIds?.includes('front-narrow')){

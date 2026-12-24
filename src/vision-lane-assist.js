@@ -21,7 +21,7 @@ export function visionSteeringRequest(lane,speed){
 // Steering-only closed-course lane assist. Camera RGB and timestamps are
 // the only perception input; the driver's pedals remain independent.
 export function createVisionAssist({maxAge=.52,detector,onCancel,reacquireConflict=false}={}){
- const gate=createLaneEvidenceGate({maxAge,detector,...(reacquireConflict?{retainPriorReasons:['Forward cameras disagree','Both lane boundaries not visible','Low confidence','Lane markings have low confidence'],retainPriorSeconds:.22,intermittentSeconds:.18}:{})});
+ const gate=createLaneEvidenceGate({maxAge,detector,...(reacquireConflict?{retainPriorReasons:['Forward cameras disagree','Both lane boundaries not visible','Low confidence','Lane markings have low confidence','Lane fit discontinuity','Inconsistent lane geometry'],retainPriorSeconds:.22,intermittentSeconds:.18,discontinuitySeconds:.32}:{})});
  let status='Manual',active=false,evidence=null,reacquireSince=null,handoff=false,diagnosticBundle=null;
  function engage(){
   if(evidence?.status!=='visible'||evidence.lane.partial||Math.abs(evidence.lane.crossTrackNormalized)>.50)return false;
@@ -36,7 +36,7 @@ export function createVisionAssist({maxAge=.52,detector,onCancel,reacquireConfli
    if(active)cancel('Driver took control');return manual;
   }
   const freshHandoff=handoff&&evidence.status!=='visible'&&Number.isFinite(bundle?.time)&&now-bundle.time>=0&&now-bundle.time<=.25;
-  const freshGap=evidence.status==='unavailable'&&(['Both lane boundaries not visible','Low confidence','Lane markings have low confidence'].includes(evidence.reason)||(reacquireConflict&&evidence.reason==='Forward cameras disagree'))&&Number.isFinite(bundle?.time)&&now-bundle.time<=.25;
+  const freshGap=evidence.status==='unavailable'&&(['Both lane boundaries not visible','Low confidence','Lane markings have low confidence'].includes(evidence.reason)||(reacquireConflict&&['Forward cameras disagree','Lane fit discontinuity','Inconsistent lane geometry'].includes(evidence.reason)))&&Number.isFinite(bundle?.time)&&now-bundle.time<=.25;
   if(active&&(evidence.status==='acquiring'||freshGap||freshHandoff)){
    reacquireSince??=now;
    if(now-reacquireSince>.35)cancel('Assist unavailable · manual');
