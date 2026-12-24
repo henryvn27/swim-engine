@@ -13,10 +13,10 @@ const inside=(p,x,z)=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRi
 function centroid(r){return r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0])}
 const rand=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
 function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
-function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[]}={}){
+function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null}={}){
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
- const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=mappedParkingGrade(roadPieces,elev);
+ const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev);
  const blocked=treeExclusions({...world,roadPieces}),blockedEstimated=treeExclusions({...world,parking:data.parking,roadPieces});
  // Source-supported custom landmark overhangs must also be kept clear.
  const envelopes=(world.buildings??[]).flatMap(b=>{const e=ATLANTA_LANDMARKS[String(b.id).replace(/^w/,'')]?.siteEnvelope;if(!e)return [];
@@ -58,7 +58,8 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   }
  }
  for(const f of data.water??[])for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z)))polygon(p,'#6d9cab',-.26);
- for(const f of data.parking??[])if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:genericGrade}));}
+ if(parkingMesh?.vertices?.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(parkingMesh.vertices,3));g.setIndex(new THREE.BufferAttribute(parkingMesh.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(parkingMesh.uv,2));g.setAttribute("normal",new THREE.BufferAttribute(parkingMesh.normals,3));const mesh=new THREE.Mesh(g,mat("#737570"));mesh.receiveShadow=true;group.add(mesh);yield;}
+ else if(!parkingMesh)for(const f of data.parking??[])if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:genericGrade}));}
 
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g)group.add(new THREE.Mesh(g,mat(c)));geos.forEach(x=>x.dispose());yield;}

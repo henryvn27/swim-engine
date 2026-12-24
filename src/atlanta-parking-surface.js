@@ -14,11 +14,11 @@ export function parkingPolygonGeometry(p,elev,{surfaceHeight=null}={}){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 export function parkingGroundMesh(parking,elev,cx,cz,radius,{lotGrade=null}={}){
- const vertices=[],indices=[];
+ const vertices=[],indices=[],uv=[],normals=[];
  for(const f of parking??[])if(isSurfaceParking(f))for(const p of f.polygons??[]){
   if(!p.outer.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius))continue;
   const g=parkingPolygonGeometry(p,elev,{surfaceHeight:lotGrade?.(f)??null}),offset=vertices.length/3,a=g.attributes.position;
-  for(const component of a.array)vertices.push(component);if(g.index)for(const v of g.index.array)indices.push(v+offset);else for(let i=0;i<a.count;i++)indices.push(i+offset);g.dispose();
+  for(const component of a.array)vertices.push(component);for(const v of g.attributes.uv.array)uv.push(v);for(const v of g.attributes.normal.array)normals.push(v);if(g.index)for(const v of g.index.array)indices.push(v+offset);else for(let i=0;i<a.count;i++)indices.push(i+offset);g.dispose();
  }
- return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices)};
+ return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices),uv:new Float32Array(uv),normals:new Float32Array(normals)};
 }
