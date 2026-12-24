@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '103769592':{name:'Hampton Inn Atlanta–Georgia Tech Downtown',height:21.75,model:'hamptonNorth',heightSource:'2018-19 USGS class6 roof 315.72m median, main ridge ~317.37m, crown 319.80m; center DEM298.05m; public hotel and county aerial confirm footprint',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:6.8}},
  '536717630':{name:'Coca-Cola North Avenue Tower',height:122.8,model:'cocaColaNorth',heightSource:'Company 2011 official release gives 122.8m tower; 29 stories from corporate careers location; 2024 Fulton orthophoto and published architectural exterior views'},
  '25559294':{name:'Historic DeKalb Courthouse',height:16.2,model:'decaturCourthouse',heightSource:'estimated from NPS architectural description and public exterior photographs'},
  '184803195':{name:'Ponce City Market',height:66.09,model:'ponceCityMarket',heightSource:'2018-19 USGS classified tower apex341.08m above coarse base274.99m; north roof312.65m; east/west roof309.7m; sign designer 16ft',authoredFoundation:true},
@@ -1604,7 +1605,66 @@ function cocaColaNorth(m,f){
  // Neutral exterior roof exists as one cap; no private operational detail.
  m.prism(inner,roofTop-.12,.15,roof);
 }
-const models={cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+// Public hotel facade from the corner photograph, opposing public tourism
+// gallery image, and county overhead. Simple architectural mass and trim,
+// no inferred floorplan or room/access detail.
+function hamptonNorth(m,f){
+ const {w,d}=f,r=f.ring,stucco=0xb4a797,trim=0xc8baaa,shadow=0x988d80,cream=0xd0c4b0,brick=0x855e49,brickDark=0x714b39,glass=0x779099,frame=0xc6c5bc,roof=0xe1dbc8,red=0x962c37;
+ const top=17.65,lower=2.85; m.prism(r,0,lower,brick);m.prism(r,lower,top-lower,stucco);
+ // Continuous pale cornice and actual brown masonry plinth.
+ for(const [y,h,col] of [[2.65,.23,brickDark],[2.88,.11,trim],[16.97,.19,shadow],[17.16,.30,trim],[17.46,.20,cream]])m.prism(r.map(([x,z])=>[x*1.015,z*1.025]),y,h,col);
+ hillHip(m,0,0,w*.985,d*.97,17.62,1.70,roof);
+ // The street-facing short-end raised rectangular crown is distinct in
+ // both street and aerial imagery, and matches the classified peak.
+ for(const sign of [-1,1]){
+  const x=sign*(w/2-2.8);m.box(x,17.24,0,5.0,4.32,6.65,stucco);m.box(x,21.56,0,5.25,.19,6.9,cream);
+ }
+ // Long facades are a five-row beige composition of paired pale-framed
+ // windows, shallow recesses and deep projecting pilaster/arch-like trim.
+ edges(r,(a,b,len,n)=>{
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,angle=-Math.atan2(dz,dx);
+  const face=(t,y,ww,h,depth,col,off=.075)=>m.box(a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off,ww,h,depth,col,angle);
+  const long=len>30;
+  const flat=(t,y,ww,h,col,off)=>{const pt=(u,v)=>[a[0]+dx*u+n[0]*off,v,a[1]+dz*u+n[1]*off],p=pt(t-ww/2,y),q=pt(t+ww/2,y),r=pt(t+ww/2,y+h),s=pt(t-ww/2,y+h);m.faces([p,q,r,p,r,s],col);};
+  const window=(t,y,ww,h)=>{if(!m.near){face(t,y,ww,h,.07,glass,.14);return;}face(t,y,ww+.13,h+.11,.15,frame,.17);flat(t,y+.065,ww,h-.03,glass,.31);face(t,y+.02,ww+.14,.41,.18,shadow,.24);flat(t,y+.46,.055,h-.48,frame,.34);flat(t,y+h-.025,ww,.055,cream,.34);};
+  if(long){
+   const count=9,bay=(len-2.5)/count;
+   for(let k=0;k<count;k++){
+    const t=1.25+(k+.5)*bay;
+    for(let i=0;i<5;i++)window(t,3.4+i*2.60,2.12,1.83);
+    // Broad framed openings at masonry base, not interior doors.
+    if(k!==4)window(t,.40,1.64,1.65);
+   }
+   for(const t of [1.45,len*.34,len*.66,len-1.45]){
+    face(t,2.83,.88,13.98,.36,trim,.31);face(t-.52,16.75,.19,.34,.2,cream,.31);face(t,16.71,1.65,.28,.35,cream,.33);
+   }
+   // Shallow upper central pediment extension from the aerial.
+   face(len/2,16.52,6.8,1.18,.42,trim,.30);
+   for(let k=0;k<5;k++)face(len/2,3.10+k*2.60,len-1.1,.034,.045,shadow,.035);
+  }else{
+   face(len/2,2.87,len*.30,14.15,.40,trim,.30);
+   for(let i=0;i<5;i++)window(len/2,3.4+i*2.60,1.05,1.65);
+   for(const t of [1.15,len*.29,len*.71,len-1.15])face(t,2.83,.60,14.10,.30,trim,.24);
+   for(let k=0;k<5;k++)face(len/2,3.1+2.60*k,len-.7,.03,.05,shadow,.04);
+  }
+  if(m.near){for(let y=.18;y<2.66;y+=.32)flat(len/2,y,len-.08,.035,brickDark,.03);}
+  // Small, original lettering on the public short and rear long facades.
+  // Exterior view right tangent (n.z,-n.x); not a reproduction of logo art.
+  if(n[0]<-.8||n[1]>.8){
+   const t=long?len/2:len*.24,cx=a[0]+dx*t+n[0]*.18,cz=a[1]+dz*t+n[1]*.18;
+   const word=['HAMPTON','INN'];for(let j=0;j<2;j++){const h=long?.43:.67,adv=long?.45:.62;for(let k=0;k<word[j].length;k++)for(const [x0,y0,x1,y1] of glyph[word[j][k]]??[]){const p=(x,y)=>[cx+n[1]*((k-(word[j].length-1)*.5)*adv+(x-.5)*.47),(long?16.33-j*.52:15.32-j*.76)+y*h,cz-n[0]*((k-(word[j].length-1)*.5)*adv+(x-.5)*.47)];m.beam(p(x0,y0),p(x1,y1),.075,red);}}
+  }
+ });
+ // The visually prominent dark public exterior canopy has a simple
+ // rounded fabric roof, confirmed by tourism image and overhead. No
+ // inferred routes/doors/parking permissions.
+ const z=d*.5,base=2.65,radius=2.3,extent=5.55,canW=9.2,can=0x3c4748;
+ const pts=[];for(let j=0;j<=10;j++){const a=j*Math.PI/10;pts.push([canW*.5*Math.cos(a),base+radius*Math.sin(a)]);}
+ for(let j=1;j<pts.length;j++){const a=pts[j-1],b=pts[j],p=[a[0],a[1],z-.08],q=[b[0],b[1],z-.08],r=[b[0],b[1],z+extent],s=[a[0],a[1],z+extent];m.faces([p,q,r,p,r,s],can);}
+ if(m.near)for(let j=0;j<=5;j++){const a=j*Math.PI/5;const x=canW*.5*Math.cos(a),y=base+radius*Math.sin(a);m.beam([x,y,z-.08],[x,y,z+extent],.045,0x5b6260);}
+ for(const x of [-canW*.46,canW*.46])m.box(x,0,z+extent-.20,.22,base,.22,shadow);
+}
+const models={hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

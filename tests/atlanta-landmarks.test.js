@@ -289,3 +289,18 @@ test('Coca-Cola tower preserves measured crown spine and actual deep granite fac
   for(const [p,h] of [[[0,0],118.13],[bary(r.slice(5,8)),122.8],[bary(r.slice(17,20)),122.8]]){ray.set(m.localToWorld(new THREE.Vector3(p[0],130,p[1])),new THREE.Vector3(0,-1,0));assert.ok(Math.abs(ray.intersectObject(m,true)[0].point.y-h)<.01);}
  }
 });
+
+test('Hampton Inn public exterior retains the measured hipped ridge, higher crown and visible canopy',()=>{
+ const b=buildings.get('103769592'),f=landmarkFrame(b.ring);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail}),ray=new THREE.Raycaster();m.updateMatrixWorld(true);
+  const top=(x,z)=>{ray.set(m.localToWorld(new THREE.Vector3(x,40,z)),new THREE.Vector3(0,-1,0));return ray.intersectObject(m,true)[0]?.point.y;};
+  assert.ok(Math.abs(top(0,0)-19.32)<.03,'main hipped roof');
+  assert.ok(Math.abs(top(-f.w/2+2.8,0)-21.75)<.03,'western crown');
+  assert.ok(Math.abs(top(0,f.d/2+3)-4.95)<.03,'visible rounded canopy');
+  assert.ok(top(0,f.d*.45)<18,'roof slopes toward north/south eaves');
+  // The public canopy does not become a solid additional building block.
+  ray.set(m.localToWorld(new THREE.Vector3(0,1,f.d/2+6.2)),new THREE.Vector3(Math.sin(-f.angle),0,-Math.cos(-f.angle)).normalize());
+  const hit=ray.intersectObject(m,true)[0];assert.ok(!hit||hit.distance>5.0);
+ }
+});
