@@ -48,10 +48,10 @@ export function createParkingGapScanner({side=-1,kind='parallel',denseSupport=fa
  return{update,pose,reset(reference=null){startHeading=reference;lastHeading=0;x=0;z=0;lastPacket=-Infinity;gap=null;bins=new Map();}};
 }
 const brakeControl=()=>({parkingControl:true,preventReverse:true,throttle:0,brake:.65,steer:0});
-function move(speed,reverse,wanted,steer=0,target=.9){
+function move(speed,reverse,wanted,steer=0,target=.9,fast=false){
  if(Boolean(reverse)!==(wanted<0))return{...brakeControl(),gearRequest:wanted};
  const brake=speed>target+.18?.08:0;
- return{parkingControl:true,preventReverse:true,gearRequest:wanted,throttle:brake?0:Math.min(wanted<0?.22:.17,Math.max(0,(target-speed)*.6)),brake,steer};
+ return{parkingControl:true,preventReverse:true,gearRequest:wanted,throttle:brake?0:Math.min(wanted<0?(fast?.32:.22):(fast?.22:.17),Math.max(0,(target-speed)*.6)),brake,steer};
 }
 // Bound reverse speed by measured clearance, the maximum accepted packet
 // age, conservative braking and an independent remaining-distance taper.
@@ -77,10 +77,10 @@ export function parkingSearchTarget({packet,radar,now,heading,rowLocked,approach
  const limit=rowLocked&&approachChecked&&Math.abs(heading)<.075?(radarFresh?(kind==='parallel'?5.8:4.0):3.2):1.65;
  return Math.min(limit,stoppingSpeed);
 }
-function searchMotion(input,pose,rowLocked,approachChecked,steer,approachLimit=null,kind='perpendicular'){
+function searchMotion(input,pose,rowLocked,approachChecked,steer,approachLimit=null,kind='perpendicular',fast=false){
  const bound=parkingSearchTarget({packet:input.packet,radar:input.radar,kind,now:input.now,heading:approachLimit===null?pose.heading:0,rowLocked:approachLimit!==null||rowLocked,approachChecked:approachLimit!==null||approachChecked});
  const target=approachLimit===null?bound:Math.min(bound,approachLimit);
- const command=move(input.speed,input.reverse,1,steer,target);
+ const command=move(input.speed,input.reverse,1,steer,target,fast);
  if(input.speed>target+.25&&!input.reverse)return {...command,throttle:0,brake:clamp((input.speed-target)*.48,.14,.75)};
  return command;
 }
@@ -157,6 +157,7 @@ export function measuredParkingRowAngle(packet,side){
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export function createAutoparkController({side=-1,kind='parallel',cameraRequired=false,district=false}={}){
  const scanner=createParkingGapScanner({side,kind,denseSupport:district&&cameraRequired}),cameraMap=createParkingCameraMap({side,kind});let state='ready',plan=null,rowLocked=false,rowVotes=[],rowSeen=new Set(),approachTarget=null,approachChecked=false,approachVotes=[],lastApproachPacket=-Infinity,paintVotes=[],paintSeen=new Set(),approachStart=null,approachTravel=0,advice=null,clearanceNudge=null,nudgeUsed=false,nudgeStartZ=0,nudgeFinishTime=-Infinity,sonarRowVotes=[],lastRowPacket=-Infinity,rowSearchSince=null,scanStartedAt=null;
+ const drive=(...args)=>move(...args,district);
  function start(){scanner.reset();cameraMap.reset();state='scanning';plan=null;rowLocked=false;rowVotes=[];rowSeen.clear();approachTarget=null;approachChecked=false;approachVotes=[];lastApproachPacket=-Infinity;paintVotes=[];paintSeen.clear();approachStart=null;approachTravel=0;advice=null;clearanceNudge=null;nudgeUsed=false;nudgeStartZ=0;nudgeFinishTime=-Infinity;sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;scanStartedAt=null;}
  function cancel(){state='cancelled';}
  function update(input={}){
@@ -230,10 +231,10 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
     if(Math.abs(error)<.18&&Math.abs(pose.heading)<.065){
      clearanceNudge=null;nudgeUsed=true;nudgeFinishTime=input.now;
      rowVotes=[];rowSeen.clear();sonarRowVotes=[];lastRowPacket=-Infinity;rowSearchSince=null;cameraMap.reset();scanner.reset(input.heading);
-     return {...respond(move(speed,reverse,1,0,1.0)),state:'adjusting approach'};
+     return {...respond(drive(speed,reverse,1,0,1.0)),state:'adjusting approach'};
     }
     if(pose.z-nudgeStartZ>8){state='no space';advice='Move farther from parked cars, then try again.';return respond();}
-    return {...respond(searchMotion(input,pose,rowLocked,approachChecked,clamp((wantedHeading-pose.heading)*3.4,-.65,.65),Math.min(1.85,1.0+Math.abs(error)*.8))),state:'adjusting approach'};
+    return {...respond(searchMotion(input,pose,rowLocked,approachChecked,clamp((wantedHeading-pose.heading)*3.4,-.65,.65),Math.min(district?2.3:1.85,(district?1.3:1.0)+Math.abs(error)*.8),kind,district)),state:'adjusting approach'};
    }
 
    if(cameraRequired&&rowLocked&&!approachChecked){
@@ -246,10 +247,10 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
       approachStart=pose.z;
      }else{
       if(pose.z-approachStart>12){state='no space';advice='Move alongside the parking row, then try again.';return respond();}
-      return {...respond(searchMotion(input,pose,rowLocked,approachChecked,clamp((wantedHeading-pose.heading)*3.4,-.65,.65),Math.min(2.4,1.15+Math.abs(error)*1.0))),state:'adjusting approach'};
+      return {...respond(searchMotion(input,pose,rowLocked,approachChecked,clamp((wantedHeading-pose.heading)*3.4,-.65,.65),Math.min(district?3.1:2.4,(district?1.5:1.15)+Math.abs(error)*1.0),kind,district)),state:'adjusting approach'};
      }
     }
-    if(Math.abs(pose.heading)>.10)return respond(move(speed,reverse,1,alignSteer,1.1));
+    if(Math.abs(pose.heading)>.10)return respond(drive(speed,reverse,1,alignSteer,district?1.5:1.1));
     const distance=measuredParkingSide(packet,pose,side);
     if(packet.time!==lastApproachPacket){
      lastApproachPacket=packet.time;
@@ -262,7 +263,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
      if(Math.abs(correction)<=tolerance)approachChecked=true;
      else if(approachTravel+Math.abs(correction)<=3.5){
       approachTravel+=Math.abs(correction);approachTarget=pose.x+correction;
-      return {...respond(move(speed,reverse,1,clamp(correction*1.4,-.65,.65),1.1)),state:'adjusting approach'};
+      return {...respond(drive(speed,reverse,1,clamp(correction*1.4,-.65,.65),district?1.4:1.1)),state:'adjusting approach'};
      }else{state='no space';advice='Move alongside the parking row, then try again.';return respond();}
     }else if(!Number.isFinite(distance)){
      for(const f of input.cameraEvidence??[]){
@@ -279,7 +280,7 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
       const correction=side*clamp(paint-desired-.55,.45,district?2.75:1.5);
       if(approachTravel+Math.abs(correction)>3.5){state='no space';advice='Move closer to the parking row, then try again.';return respond();}
       approachTravel+=Math.abs(correction);approachTarget=pose.x+correction;
-      return {...respond(move(speed,reverse,1,clamp(correction*1.4,-.65,.65),1.1)),state:'adjusting approach'};
+      return {...respond(drive(speed,reverse,1,clamp(correction*1.4,-.65,.65),district?1.4:1.1)),state:'adjusting approach'};
      }
     }
     // Don't indefinitely delay a valid, already-observed parking gap.
@@ -288,9 +289,9 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
    if(cameraRequired&&!rowLocked&&pose.z>5&&(district||input.cameraEvidence?.some(f=>f.time<=input.now&&input.now-f.time<=.35&&f.rowPaintCount>0))){
     state='no space';advice=Number.isFinite(closeSide)&&closeSide<2.2?'Move farther from the parking row and straighten the car, then try again.':'Drive parallel to the parking row, then try again.';return respond();
    }
-   if(rowLocked&&Math.abs(pose.heading)>.07)return respond(move(speed,reverse,1,alignSteer,1.1));
+   if(rowLocked&&Math.abs(pose.heading)>.07)return respond(drive(speed,reverse,1,alignSteer,district?1.5:1.1));
    if(sensed.gap){
-    const observed=cameraMap.confirm(sensed.gap);if(cameraRequired&&!observed){state='confirming';if(pose.z>sensed.gap.centerZ+5){state='no space';return respond();}return respond(move(speed,reverse,1,alignSteer,.60));}
+    const observed=cameraMap.confirm(sensed.gap);if(cameraRequired&&!observed){state='confirming';if(pose.z>sensed.gap.centerZ+5){state='no space';return respond();}return respond(drive(speed,reverse,1,alignSteer,.60));}
     const g=observed?{...sensed.gap,centerZ:observed.centerZ,camera:observed}:sensed.gap,r=5.3,dx=Math.abs(g.centerX-pose.x);
     if(dx<2||dx>6.4){state='no space';advice=dx<2?'Move farther from the parking row, then try again.':'Move closer to the parking row, then try again.';return respond();}
     const angle=kind==='parallel'?Math.acos(1-dx/(2*r)):Math.PI/2,travel=kind==='parallel'?2*r*Math.sin(angle):6.9;
@@ -300,30 +301,30 @@ export function createAutoparkController({side=-1,kind='parallel',cameraRequired
      state='reposition reverse';
     }else state='positioning';
    }else if(pose.z>45){state='no space';advice=sensed.echoBins===0?'Drive closer to the parking row, then try again.':'Drive alongside an open parking space, then try again.';return respond();}
-   else return respond(searchMotion(input,pose,rowLocked,approachChecked,alignSteer,district?2.2:null,kind));
+   else return respond(searchMotion(input,pose,rowLocked,approachChecked,alignSteer,district?3.0:null,kind,district));
   }
   if(state==='reposition reverse'){
    if(pose.z<=plan.launchZ+.12){state='stopping';return respond();}
-   return respond(move(speed,reverse,-1,rowLocked?clamp(pose.heading*3,-.45,.45):0,reverseTarget(packet,1.0,pose.z-plan.launchZ)));
+   return respond(drive(speed,reverse,-1,rowLocked?clamp(pose.heading*3,-.45,.45):0,reverseTarget(packet,district?1.6:1.0,pose.z-plan.launchZ)));
   }
   if(state==='positioning'){
    if(pose.z>=plan.launchZ-.12){state='stopping';return respond();}
-   return respond(move(speed,reverse,1,rowLocked?Math.max(-.45,Math.min(.45,-pose.heading*3)):0,Math.min(1.55,Math.max(.3,(plan.launchZ-pose.z)*.8))));
+   return respond(drive(speed,reverse,1,rowLocked?Math.max(-.45,Math.min(.45,-pose.heading*3)):0,Math.min(district?2.3:1.55,Math.max(.3,(plan.launchZ-pose.z)*.8))));
   }
   if(state==='stopping'){
    if(speed>.07)return respond();state='reverse turn';
   }
   if(state==='reverse turn'){
    if(pose.heading*(-side)>=plan.angle-(kind==='perpendicular'?.045:0)){state=kind==='perpendicular'?'perp align':'counterturn';}
-   else return respond(move(speed,reverse,-1,side,reverseTarget(packet,2.0)));
+   else return respond(drive(speed,reverse,-1,side,reverseTarget(packet,district?2.5:2.0)));
   }
   if(state==='perp align'){
    if(Math.abs(pose.x-plan.centerX)<.3||pose.x*side>plan.centerX*side){state='settling';return respond();}
-   return respond(move(speed,reverse,-1,0,reverseTarget(packet,1.7,Math.abs(pose.x-plan.centerX))));
+   return respond(drive(speed,reverse,-1,0,reverseTarget(packet,district?2.2:1.7,Math.abs(pose.x-plan.centerX))));
   }
   if(state==='counterturn'){
    if(pose.heading*(-side)<=.035){state='settling';return respond();}
-   return respond(move(speed,reverse,-1,-side,reverseTarget(packet,2.0)));
+   return respond(drive(speed,reverse,-1,-side,reverseTarget(packet,district?2.5:2.0)));
   }
   if(state==='settling'){
    if(speed>.06)return respond();

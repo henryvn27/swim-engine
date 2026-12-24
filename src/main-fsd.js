@@ -285,7 +285,7 @@ function targetRadarStatus(target,sourceTime){return targetRadarEvidence(target,
 // before a physics control step. This samples the actual virtual transducer
 // at its normal cadence, never reuses a stale packet or changes its age gate.
 function refreshVisionUltrasonic(){
- if(!visionUltrasonic||visionTime-visionUltrasonicLast<.15)return;
+ if(!visionUltrasonic||visionTime-visionUltrasonicLast<(ap3&&visionParkingInPlace?.075:.15))return;
  const packet=visionUltrasonic.sampleUltrasonic(sim.car.world,sim.car.chassis,{time:visionTime});
  visionUltrasonicReport={packet,occupancy:visionUltrasonic.deriveSideOccupancy(packet,{now:visionTime})};visionUltrasonicLast=visionTime;renderUltrasonic(visionUltrasonicReport);
 }

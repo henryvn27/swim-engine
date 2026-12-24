@@ -35,6 +35,8 @@ export function createParkingExitHistory(){
   if(!fresh||!image)return report(stop(),'sensor unavailable');
   const obstacle=packet.sensors.some(s=>Number.isFinite(s.rangeM)&&Number.isFinite(s.echoBearingDeg)&&(s.rangeM<.25||Math.abs(wrap(s.echoBearingDeg*Math.PI/180))<.65&&s.rangeM<.60+speed*.30));
   if(obstacle||cameraObstacle?.time<=now&&now-cameraObstacle.time<=.4&&cameraObstacle?.rangeM<1.25+speed*.25){phase='blocked';advice='Exit blocked. Drive into the aisle manually when clear.';return report();}
+  const forward=packet.sensors.filter(s=>Number.isFinite(s.rangeM)&&Number.isFinite(s.echoBearingDeg)&&Math.abs(wrap(s.echoBearingDeg*Math.PI/180))<.74).map(s=>s.rangeM);
+  const clearance=Math.min(4.5,...forward),stopSpeed=Math.max(0,Math.sqrt(.5*.5+4*Math.max(0,clearance-.55))-.5);
   const points=exit.history.path,start=points[0];
   if(phase==='crossing aisle'){
    // Observed opposite-row markings permit a bounded approach beyond
@@ -58,8 +60,8 @@ export function createParkingExitHistory(){
    }
    if(exit.travel-exit.transitionTravel>24){phase='no space';advice='Drive alongside the other parking row, then try again.';return report();}
    if(reverse)return report({...stop(),gearRequest:1});
-   const target=Math.min(2.0,Math.max(1.2,Math.abs(error)*.8)),brake=speed>target+.2?.12:0;
-   return report({parkingControl:true,preventReverse:true,gearRequest:1,steer:clamp(wrap(wanted-angle)*3.4,-.75,.75),throttle:brake?0:clamp((target-speed)*.6,0,.17),brake});
+   const target=Math.min(3.0,stopSpeed,Math.max(1.55,Math.abs(error)*1.0)),brake=speed>target+.2?.12:0;
+   return report({parkingControl:true,preventReverse:true,gearRequest:1,steer:clamp(wrap(wanted-angle)*3.4,-.75,.75),throttle:brake?0:clamp((target-speed)*.6,0,.22),brake});
   }
   // Choose the next earlier sample beyond a short longitudinal lookahead;
   // the car follows the measured curve forward, not a guessed bay heading.
@@ -72,9 +74,9 @@ export function createParkingExitHistory(){
   if(dist>2.2){phase='no space';advice='Exit path lost. Drive into the aisle manually.';return report();}
   if(reverse)return report({...stop(),gearRequest:1});
   const bearing=Math.atan2(target.x-p.x,target.z-p.z),error=wrap(bearing-angle);
-  const steer=clamp(error*2.7,-1,1),targetSpeed=Math.min(1.45,Math.max(.3,endDistance*.7));
+  const steer=clamp(error*2.7,-1,1),targetSpeed=Math.min(Math.abs(error)>.20?1.9:2.4,stopSpeed,Math.max(.3,endDistance*.85));
   const brake=speed>targetSpeed+.15?.13:0;
-  return report({parkingControl:true,preventReverse:true,gearRequest:1,steer,throttle:brake?0:clamp((targetSpeed-speed)*.6,0,.17),brake});
+  return report({parkingControl:true,preventReverse:true,gearRequest:1,steer,throttle:brake?0:clamp((targetSpeed-speed)*.6,0,.22),brake});
  }
  function finish(){exit=null;phase='ready';}
  return {record,start,update,finish,invalidate,get available(){return !!history;},get active(){return !!exit;},get state(){return phase;}};
