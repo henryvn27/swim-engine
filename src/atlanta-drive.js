@@ -1,3 +1,4 @@
+import {makeAtlantaRouteClient} from './atlanta-nav-route-client.js';
 import {mountAtlantaNavigation} from './atlanta-nav-ui.js';
 import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows} from './atlanta-render-quality.js';
 import {prepareAtlantaBillboardAds} from './atlanta-billboard-ads.js';
@@ -95,7 +96,8 @@ const visibleAmbient=p=>{const w=(p.width??1.85)/2,l=(p.length??4.695)/2,h=p.hei
 const touch=mountTouchControls(document.querySelector('#touch'),{schedule:()=>{},canDrive:()=>!document.hidden,allowTiltUi:false});
 let navigation=null;const down=new Set();addEventListener('keydown',e=>{if(navigation?.isOpen())return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>{down.clear();touch.clear();});document.addEventListener('visibilitychange',()=>{if(document.hidden){down.clear();touch.clear();}});
 let previous=performance.now(),acc=0;
-navigation=mountAtlantaNavigation({store,paths,getFix:()=>{const p=runtime.pose();return {point:[Math.round(p.x/5)*5,Math.round(p.z/5)*5],heading:Math.round(p.yaw*180/Math.PI/5)*5,accuracyMetres:5};},onPause:()=>{down.clear();touch.clear();acc=0;},onResume:()=>{down.clear();touch.clear();acc=0;previous=performance.now();}});
+const routeClient=makeAtlantaRouteClient(dataRoot);addEventListener('pagehide',()=>routeClient.dispose(),{once:true});
+ navigation=mountAtlantaNavigation({store,paths,requestRoute:routeClient.route,getFix:()=>{const p=runtime.pose(),x=Math.round(p.x/5)*5,z=Math.round(p.z/5)*5;return {point:[x,z],x,z,headingRad:Math.round((p.yaw+Math.PI)*180/Math.PI/5)*5*Math.PI/180,time:performance.now()/1000,confidence:.85,accuracyM:5};},onPause:()=>{down.clear();touch.clear();acc=0;},onResume:()=>{down.clear();touch.clear();acc=0;previous=performance.now();}});
 function updateHero(){
  const p=runtime.pose();hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
  const portrait=camera.aspect<.85,back=portrait?12.5:9,height=portrait?5.2:4.2,ahead=portrait?8:13;
@@ -109,7 +111,7 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previ
   const pedals=touch.pedals(),brake=atEdge||key('s','ArrowDown')||pedals.brake?1:0,throttle=!brake&&(key('w','ArrowUp')||pedals.throttle)?1:0,keys=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0),steer=keys||touch.steer(1/60,false);
   const input={throttle,brake,steer,preventReverse:atEdge};if(ambient)ambient.step(input,1/60,visibleAmbient);else runtime.step(input,1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
  }
- const p=updateHero();if(ambientSignals)ambientSignals.update(ambient.traffic.elapsed);if(ambient&&ambient.traffic.supportFaultCount!==lastFaultCount){lastFaultCount=ambient.traffic.supportFaultCount;document.querySelector('#trafficNote').textContent='Experimental traffic · '+lastFaultCount+' unsupported actor stop(s); other vehicles continue.';}maybeStream(p,now);renderer.render(scene,camera);requestAnimationFrame(frame);
+ const p=updateHero();if(ambientSignals)ambientSignals.update(ambient.traffic.elapsed);if(ambient&&ambient.traffic.supportFaultCount!==lastFaultCount){lastFaultCount=ambient.traffic.supportFaultCount;document.querySelector('#trafficNote').textContent='Experimental traffic · '+lastFaultCount+' unsupported actor stop(s); other vehicles continue.';}maybeStream(p,now);navigation.tick(now);renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');

@@ -23,7 +23,7 @@ test('root and subpath resolve data identically for window and worker',()=>{
  for(const base of ['/','./','/games/atlanta/']){
   const href=local+'games/atlanta/atlanta-drive.html?stream=1',root=atlantaDataRoot(href,base),paths=atlantaDataPaths(root);
   assert.equal(paths.relations,paths.world+'/relations.json.gz');
-  assert.ok(paths.terrain.startsWith(root));assert.ok(paths.campus.startsWith(root));
+  assert.ok(paths.terrain.startsWith(root));assert.equal(paths.places,root+'atlanta-places-v2');assert.ok(paths.campus.startsWith(root));
   assert.deepEqual(atlantaDataPaths(structuredClone(root)),paths);
  }
  assert.throws(()=>atlantaDataRoot(local,'https://another.org/'));

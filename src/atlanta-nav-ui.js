@@ -16,28 +16,33 @@ async function loadIndex(base,world){
 }
 function mapPoint(pt){return Array.isArray(pt)&&pt.length===2&&pt.every(Number.isFinite)}
 export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requestRoute=null}){
- const widget=document.querySelector('#atlanta-nav'),dialog=$(widget,'dialog'),button=$(widget,'.atl-nav-open'),canvas=$(widget,'canvas'),input=$(widget,'input'),results=$(widget,'.atl-results'),detail=$(widget,'.atl-place-detail'),status=$(widget,'.atl-nav-status'),routeButton=$(widget,'.atl-directions');
- let index=null,manifest=null,selected=null,parkingSelection=null,roads=[],route=null,center=[0,0],scale=.26,loadedAt=null,generation=0,loading=null,fix=null;
+ const widget=document.querySelector('#atlanta-nav'),dialog=$(widget,'dialog'),button=$(widget,'.atl-nav-open'),canvas=$(widget,'.atl-nav-map'),input=$(widget,'input'),results=$(widget,'.atl-results'),detail=$(widget,'.atl-place-detail'),status=$(widget,'.atl-nav-status'),routeButton=$(widget,'.atl-directions');
+ let active=null,lastGuide=0,index=null,manifest=null,selected=null,parkingSelection=null,roads=[],route=null,center=[0,0],scale=.26,mapOffsetX=0,loadedAt=null,generation=0,loading=null,fix=null;
  const ctx=canvas.getContext('2d');
  const paint=(reason='')=>{
   if(!dialog.open)return;const b=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.round(b.width),h=Math.round(b.height);if(!w||!h)return;
   if(canvas.width!==w*dpr||canvas.height!==h*dpr){canvas.width=w*dpr;canvas.height=h*dpr}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle='#e9edf0';ctx.fillRect(0,0,w,h);
-  const xy=p=>[(p[0]-center[0])*scale+w/2,(p[1]-center[1])*scale+(w<700?h*.69:h/2)];
+  const xy=p=>[(p[0]-center[0])*scale+w/2+mapOffsetX,(p[1]-center[1])*scale+(w<700?h*.69:h/2)];
   const line=(points,color,width)=>{if(!points?.length)return;ctx.beginPath();for(let i=0;i<points.length;i++){const [x,y]=xy(points[i]);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke()};
-  const major=roads.filter(r=>/^(motorway|trunk|primary|secondary)/.test(r.tags?.highway??''));
-  const local=roads.filter(r=>! /^(motorway|trunk|primary|secondary)/.test(r.tags?.highway??''));
-  for(const r of local)line(r.points,'#c8cfd3',scale>.25?3.6:2.2);
-  for(const r of local)line(r.points,'#fafbfc',scale>.25?2.2:1.1);
-  for(const r of major)line(r.points,'#b5bdc6',scale>.25?7:4.8);
-  for(const r of major)line(r.points,'#fffefa',scale>.25?5.1:3);
+  // Batch all visible road paths by style; thousands of individual stroke
+  // submissions can stall the canvas during route-overview rendering.
+  const extent={minX:center[0]-w/(2*scale)-100,maxX:center[0]+w/(2*scale)+100,minZ:center[1]-h/scale-100,maxZ:center[1]+h/scale+100};
+  const visible=r=>r.points?.some(p=>p[0]>=extent.minX&&p[0]<=extent.maxX&&p[1]>=extent.minZ&&p[1]<=extent.maxZ);
+  const classified=roads.filter(visible),isMajor=r=>/^(motorway|trunk|primary|secondary)/.test(r.tags?.highway??'');
+  const major=classified.filter(isMajor),local=classified.filter(r=>!isMajor(r));
+  function network(rows,color,width){ctx.beginPath();for(const r of rows){for(let i=0;i<r.points.length;i++){const [x,y]=xy(r.points[i]);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();}
+  network(local,'#c8cfd3',scale>.25?3.6:2.2);network(local,'#fafbfc',scale>.25?2.2:1.1);
+  network(major,'#b5bdc6',scale>.25?7:4.8);network(major,'#fffefa',scale>.25?5.1:3);
   if(route?.points?.length)line(route.points,'#2682e6',6);
   if(scale>.14){const seen=new Set();ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';ctx.textAlign='center';for(const r of major){const name=r.tags?.name??r.tags?.ref;if(!name||seen.has(name)||!r.points?.length)continue;const p=xy(r.points[Math.floor(r.points.length/2)]);if(p[0]<15||p[0]>w-15||p[1]<15||p[1]>h-15)continue;seen.add(name);ctx.lineWidth=3;ctx.strokeStyle='#eef1f2';ctx.strokeText(name,...p);ctx.fillStyle='#62707c';ctx.fillText(name,...p);if(seen.size>20)break;}}
   const marker=(pt,color,ring,label)=>{if(!mapPoint(pt))return;const [x,y]=xy(pt);ctx.beginPath();ctx.arc(x,y,ring,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.beginPath();ctx.arc(x,y,ring-3,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();if(label){ctx.fillStyle='#1f3445';ctx.font='600 12px -apple-system,BlinkMacSystemFont,sans-serif';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeText(label,x,y-ring-8);ctx.fillText(label,x,y-ring-8);}};
   if(selected)marker(selected.point,'#e84c57',10,selected.name);
   if(parkingSelection)marker(parkingSelection.point,'#697989',8,'Parking candidate');
+  if(route?.approach?.point)marker(route.approach.point,'#0b66c6',8,route.approach.source==='mapped-public-way'?'Road approach':'Street estimate');
   if(fix)marker(fix.point,'#247fea',10,'You');
+  canvas.dataset.routeRendered=route?.points?.length?String(route.points.length):'';
   const barLength=scale*100;ctx.strokeStyle='#536471';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w-20-barLength,h-25);ctx.lineTo(w-20,h-25);ctx.stroke();ctx.fillStyle='#425362';ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';ctx.textAlign='right';ctx.fillText('100 m',w-20,h-34);
  };
  async function loadRoads(at){
@@ -45,7 +50,8 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
   try{const d=await store.around(...at,Math.min(2150,Math.max(850,650/scale)));if(id!==generation||!dialog.open)return;roads=d.roads;paint();}
   catch(e){if(id===generation)status.textContent='Map area failed to load. Try again.';}
  }
- const recenter=(at,s=.27)=>{center=at.slice();scale=s;paint();void loadRoads(center);};
+ const recenter=(at,s=.27)=>{center=at.slice();scale=s;mapOffsetX=0;paint();void loadRoads(center);};
+ function fitRoute(r){const values=[...r.points,selected.point],xs=values.map(p=>p[0]),zs=values.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs),b=canvas.getBoundingClientRect();center=[(minX+maxX)/2,(minZ+maxZ)/2];const side=b.width>700?$(widget,'.atl-nav-side').getBoundingClientRect().width+34:0;mapOffsetX=side/2;scale=Math.min(.6,Math.max(.045,Math.min(((b.width-side)*.82)/(Math.max(1,maxX-minX)+250),(b.height*.52)/(Math.max(1,maxZ-minZ)+250))));if(r.mapRoads?.length)roads=r.mapRoads;generation++;paint();}
  function showDetail(p){
   selected=p;parkingSelection=null;route=null;results.replaceChildren();detail.hidden=false;$(detail,'h2').textContent=p.name;$(detail,'.atl-place-address').textContent=address(p)||p.category.replaceAll('_',' ');$(detail,'.atl-place-note').textContent='Mapped public destination · not a confirmed arrival point';
   const park=$(detail,'.atl-park-options');park.replaceChildren();
@@ -68,17 +74,26 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
   paint();
  }
  async function open(){
-  if(dialog.open)return;onPause();dialog.showModal();fix=getFix();if(!fix||!mapPoint(fix.point))fix=null;center=fix?.point.slice()??[0,0];input.value='';detail.hidden=true;results.replaceChildren();selected=null;parkingSelection=null;route=null;status.textContent='Loading Atlanta directory…';paint();void loadRoads(center);
-  try{loading??=loadIndex(paths.places,store.manifest);const d=await loading;if(!dialog.open)return;index=d.index;manifest=d.manifest;search();}
+  if(dialog.open)return;onPause();dialog.showModal();fix=getFix();if(!fix||!mapPoint(fix.point))fix=null;center=fix?.point.slice()??[0,0];mapOffsetX=0;input.value='';detail.hidden=true;results.replaceChildren();selected=null;parkingSelection=null;route=null;status.textContent='Loading Atlanta directory…';paint();void loadRoads(center);
+  try{loading??=loadIndex(paths.places,store.manifest);const d=await loading;if(!dialog.open)return;index=d.index;manifest=d.manifest;if(active){showDetail(active.selected);parkingSelection=active.parking;route=active.route;status.textContent='Active route · '+niceDistance(route.distanceM);routeButton.disabled=false;routeButton.textContent='Resume guidance';fitRoute(route);}else search();}
   catch(e){loading=null;console.warn('Atlanta place directory failed',e);status.textContent='Place search unavailable in this build.';}
  }
  button.addEventListener('click',open);$(widget,'.atl-nav-close').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{generation++;onResume()});input.addEventListener('input',search);
- routeButton.addEventListener('click',async()=>{if(!selected||!requestRoute)return;const current=selected;routeButton.disabled=true;routeButton.textContent='Calculating…';try{const r=await requestRoute(fix,parkingSelection??selected);if(current!==selected||!dialog.open)return;if(!r?.points?.length){status.textContent='No verified route available for this destination.';return;}route=r;status.textContent='Mapped public-road approach';paint();}catch(e){status.textContent='Unable to calculate a verified route.';}finally{routeButton.disabled=false;routeButton.textContent='Directions';}});
+ const guidance=$(widget,'.atl-guidance'),guideCanvas=$(guidance,'canvas'),guideCtx=guideCanvas.getContext('2d');
+ function progressAt(route,p){let offset=0,best=null;for(const [i,e] of route.edges.entries()){const a=e.start,b=e.end,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.001)continue;const k=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(len*len))),d=Math.hypot(p[0]-a[0]-dx*k,p[1]-a[1]-dz*k);if(!best||d<best.d)best={d,index:i,progress:offset+k*len};offset+=len;}return best;}
+ function tick(now){if(!active||dialog.open||now-lastGuide<850)return;lastGuide=now;const f=getFix(),p=f?.point;if(!mapPoint(p))return;const r=active.route,m=progressAt(r,p),off=!m||m.d>32,remaining=off?r.distanceM:Math.max(0,r.distanceM-m.progress);
+   const e=!off?r.edges[m.index]:null;$(guidance,'.atl-guide-road').textContent=off?'Off route':remaining<12?'Road approach reached':e?.name||'Follow the mapped route';$(guidance,'.atl-guide-distance').textContent=off?'Open map to recalculate':remaining<12?'Parking availability not verified':niceDistance(remaining)+' to approach';
+   const width=guideCanvas.clientWidth||170,height=guideCanvas.clientHeight||88,ratio=Math.min(devicePixelRatio||1,2);guideCanvas.width=width*ratio;guideCanvas.height=height*ratio;guideCtx.setTransform(ratio,0,0,ratio,0,0);guideCtx.fillStyle='#e9edf0';guideCtx.fillRect(0,0,width,height);const k=.22,xy=x=>[(x[0]-p[0])*k+width/2,(x[1]-p[1])*k+height/2];
+   guideCtx.beginPath();for(const road of r.mapRoads??[]){if(!road.points?.some(x=>Math.hypot(x[0]-p[0],x[1]-p[1])<550))continue;for(let i=0;i<road.points.length;i++){const [x,y]=xy(road.points[i]);if(i===0)guideCtx.moveTo(x,y);else guideCtx.lineTo(x,y)}}guideCtx.strokeStyle='#fff';guideCtx.lineWidth=2.4;guideCtx.stroke();
+   guideCtx.beginPath();for(let i=0;i<r.points.length;i++){const [x,y]=xy(r.points[i]);i===0?guideCtx.moveTo(x,y):guideCtx.lineTo(x,y)}guideCtx.strokeStyle='#2784e7';guideCtx.lineWidth=4;guideCtx.lineJoin='round';guideCtx.stroke();guideCtx.beginPath();guideCtx.arc(width/2,height/2,6,0,Math.PI*2);guideCtx.fillStyle='#fff';guideCtx.fill();guideCtx.beginPath();guideCtx.arc(width/2,height/2,4,0,Math.PI*2);guideCtx.fillStyle='#2784e7';guideCtx.fill();
+ }
+ $(guidance,'.atl-guide-cancel').addEventListener('click',()=>{active=null;route=null;guidance.hidden=true});
+ routeButton.addEventListener('click',async()=>{if(!selected||!requestRoute)return;if(route){active={route,selected,parking:parkingSelection};guidance.hidden=false;lastGuide=0;dialog.close();tick(performance.now());return;}const current=selected,parking=parkingSelection;routeButton.disabled=true;routeButton.textContent='Calculating route…';try{const r=await requestRoute(fix,selected,parkingSelection);if(current!==selected||parking!==parkingSelection||!dialog.open)return;if(r?.status!=='available'||!r.polyline?.length){const text={'position-not-unambiguously-mapped':'Current position could not be matched to one public road. Try moving to a clear street.','public-approach-unavailable':'No uniquely mapped public-road approach for this place.','route-outside-bounds':'Destination is outside the currently supported routing distance.','no-bounded-public-route':'No verified public-road connection within this area.'};status.textContent=text[r?.reason]??'No verified route available for this destination.';return;}route={...r,points:r.polyline};status.textContent=niceDistance(r.distanceM)+' · '+(r.approach.source==='mapped-public-way'?'Mapped public-road approach':'Estimated public-road approach');$(detail,'.atl-place-note').textContent='Arrival point is a road approach, not a confirmed parking space.';fitRoute(route);}catch(e){status.textContent='Unable to calculate a verified route.';}finally{routeButton.disabled=false;routeButton.textContent=route?'Start guidance':'Directions';}});
  $(widget,'.atl-map-locate').addEventListener('click',()=>{if(fix)recenter(fix.point)});
  const zoom=amount=>{scale=Math.max(.065,Math.min(1.8,scale*amount));paint();if(scale<.25)void loadRoads(center)};
  $(widget,'.atl-map-in').addEventListener('click',()=>zoom(1.35));$(widget,'.atl-map-out').addEventListener('click',()=>zoom(1/1.35));
  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))},{passive:false});
  let drag=null;canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;center=[center[0]-(e.clientX-drag[0])/scale,center[1]-(e.clientY-drag[1])/scale];drag=[e.clientX,e.clientY];paint()});canvas.addEventListener('pointerup',()=>{drag=null;if(!loadedAt||metres(center,loadedAt)>240)void loadRoads(center)});
  const resize=new ResizeObserver(()=>paint());resize.observe(canvas);
- return {isOpen:()=>dialog.open,dispose(){resize.disconnect();if(dialog.open)dialog.close()}};
+ return {isOpen:()=>dialog.open,tick,dispose(){resize.disconnect();if(dialog.open)dialog.close()}};
 }
