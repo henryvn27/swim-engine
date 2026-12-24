@@ -2,8 +2,37 @@
 // target boundary using synchronized independent forward camera pixels.
 // The prior is only a track association gate; it never supplies paint.
 import {AP2_MAIN,AP2_WIDE,AP2_NARROW,createWideRectifier,pixelGround,groundPixel} from './vision-ap2-fusion.js';
+import {compactGroundLane} from './vision-ap3-compact-lane.js';
 import {trackTargetLane} from './vision-ap1-adjacent-lanes.js';
 import {measuredLanePose,measuredLaneWidth} from './vision-ap1-lane-change.js';
+// Native narrower/wider optics retain pixels lost in a rectified image.
+// Use them only after matching the native outside stripe to independently
+// measured current main-camera paint, then fit actual projected inner
+// samples together with that main outside support.
+function nativeCrossingPair(raw,optics,id,prior,main){
+ if(!raw||!main?.partial||!(main.observedOuterConfidence>=.60))return null;
+ const projected={...prior};
+ for(const key of ['inner','outer']){
+  const line=prior[key],a=pixelGround(line.far,AP2_MAIN),b=pixelGround(line.near,AP2_MAIN);
+  if(!a||!b)return null;const far=groundPixel(a,optics),near=groundPixel(b,optics);
+  if(!far||!near||![far.x,far.y,near.x,near.y].every(Number.isFinite))return null;
+  projected[key]={far,near};
+ }
+ const native=trackTargetLane(raw,projected,{allowInnerGap:false,suppressRainStreaks:true});
+ if(!native.available||native.confidence<.60)return null;
+ const outer=main.outer,near=pixelGround(outer.near,AP2_MAIN),far=pixelGround(outer.far,AP2_MAIN);
+ if(!near||!far||far.z-near.z<10)return null;
+ const m=(far.x-near.x)/(far.z-near.z),line=z=>near.x+m*(z-near.z);
+ const matches=native.outer.samples.map(p=>pixelGround(p,optics)).filter(p=>p&&p.z>=near.z&&p.z<=far.z);
+ if(matches.length<10||Math.max(...matches.map(p=>p.z))-Math.min(...matches.map(p=>p.z))<8||matches.some(p=>Math.abs(p.x-line(p.z))>.20))return null;
+ const q=native.inner.samples.map(p=>pixelGround(p,optics)).filter(Boolean).map(g=>groundPixel(g,AP2_MAIN)).filter(p=>p&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180).sort((a,b)=>a.y-b.y);
+ if(q.length<12)return null;
+ const x=q.reduce((a,p)=>a+p.x,0)/q.length,y=q.reduce((a,p)=>a+p.y,0)/q.length,den=q.reduce((a,p)=>a+(p.y-y)**2,0);
+ if(!den)return null;const slope=q.reduce((a,p)=>a+(p.y-y)*(p.x-x),0)/den,at=v=>x+slope*(v-y);
+ const target={available:true,confidence:Math.min(native.confidence,main.observedOuterConfidence),inner:{far:{x:at(q[0].y),y:q[0].y},near:{x:at(q.at(-1).y),y:q.at(-1).y},samples:q},outer,compactOverlap:true,sensorId:id,sourceSamples:{inner:native.inner.samples,outer:native.outer.samples}};
+ const result=compactGroundLane(target),old=measuredLanePose(prior);
+ return result&&old&&Math.abs(result.pose.offset-old.offset)<=.5&&Math.abs(result.pose.heading-old.heading)<=.10?target:null;
+}
 export function createAP3TargetTracker(){
  const cameras=[['front-wide',AP2_WIDE],['front-narrow',AP2_NARROW]].map(([id,optics])=>({id,optics,rectify:createWideRectifier(AP2_MAIN,optics)}));
  return ({bundle,primary,prior,lastFullTime,now})=>{
@@ -11,10 +40,11 @@ export function createAP3TargetTracker(){
   if(primary?.available&&!primary.partial&&!invalidPose)return primary;
   if(!bundle||!Number.isFinite(now)||!Number.isFinite(bundle.time)||now-bundle.time<0||now-bundle.time>.25||!Number.isFinite(lastFullTime)||bundle.time-lastFullTime<0||bundle.time-lastFullTime>.75)return primary;
   const old=measuredLanePose(prior);if(!old)return primary;
+  if(invalidPose&&!primary.partial&&compactGroundLane(primary))return {...primary,compactOverlap:true};
   const alternatives=[];
   for(const {id,optics,rectify} of bundle.time-lastFullTime<=.5?cameras:[]){
    const raw=bundle.frames?.find(f=>f.id===id),frame=rectify(raw);if(!frame)continue;
-   const target=trackTargetLane(frame,prior,{allowInnerGap:false}),pose=measuredLanePose(target),width=measuredLaneWidth(target);
+   const target=trackTargetLane(frame,prior,{allowInnerGap:false,suppressRainStreaks:true}),pose=measuredLanePose(target),width=measuredLaneWidth(target);
    // An active crossing has already passed the stricter admission width.
    // A slight perspective estimation deviation is acceptable only for a
    // fully sampled corridor still consistent with the prior target.
@@ -23,6 +53,14 @@ export function createAP3TargetTracker(){
    alternatives.push({target,pose,id,samples:{inner:source(target.inner.samples),outer:source(target.outer.samples)}});
   }
   if(!alternatives.length){
+   if(primary?.partial==='inner'&&bundle.time-lastFullTime<=.75){
+    const native=cameras.map(({id,optics})=>nativeCrossingPair(bundle.frames?.find(f=>f.id===id),optics,id,prior,primary)).filter(Boolean);
+    if(native.length===1)return native[0];
+    if(native.length===2){
+     const a=measuredLanePose(native[0]),b=measuredLanePose(native[1]);
+     if(Math.abs(a.offset-b.offset)<=.25&&Math.abs(a.heading-b.heading)<=.04)return native.sort((a,b)=>b.confidence-a.confidence)[0];
+    }
+   }
    // During a signaled crossing the shared dashed line can be confused
    // with rain or road glare. Never select between competing inner tracks.
    // Only continue the existing short outside-only mode if a second
@@ -30,7 +68,7 @@ export function createAP3TargetTracker(){
    const normalGap=primary?.partial==='inner'&&!invalidPose;
    if(!invalidPose&&!normalGap&&primary?.reason!=='Inner: Competing target marking tracks are ambiguous'||bundle.time-lastFullTime>(normalGap ? .75 : .35))return primary;
    const main=bundle.frames?.find(f=>f.id==='front-main');
-   const mainOuter=primary?.partial==='inner'&&!invalidPose?primary:trackTargetLane(main,prior,{allowInnerGap:true,allowInnerAmbiguity:true,preferObservedOuter:invalidPose}),mainPose=measuredLanePose(mainOuter);
+   const mainOuter=primary?.partial==='inner'&&!invalidPose?primary:trackTargetLane(main,prior,{allowInnerGap:true,suppressRainStreaks:true,allowInnerAmbiguity:true,preferObservedOuter:invalidPose}),mainPose=measuredLanePose(mainOuter);
    // When the inner paint is ambiguous, the previous FULL measured lane
    // can be a low-confidence estimate despite a very crisp current outside
    // stripe. Compare both cameras' actual outside supports, not their
@@ -40,7 +78,7 @@ export function createAP3TargetTracker(){
    const at=(l,y)=>l.far.x+(l.near.x-l.far.x)*(y-l.far.y)/(l.near.y-l.far.y);
    for(const {id,optics,rectify} of cameras){
     const frame=rectify(bundle.frames?.find(f=>f.id===id));if(!frame)continue;
-    const other=trackTargetLane(frame,prior,{allowInnerGap:true,allowInnerAmbiguity:true,preferObservedOuter:invalidPose||!!lowPrior}),otherPose=measuredLanePose(other);
+    const other=trackTargetLane(frame,prior,{allowInnerGap:true,suppressRainStreaks:true,allowInnerAmbiguity:true,preferObservedOuter:invalidPose||!!lowPrior}),otherPose=measuredLanePose(other);
     if(!otherPose||other.confidence<.4&&!(lowPrior&&other.observedOuterConfidence>=.55)||Math.abs(mainPose.offset-otherPose.offset)>.3||Math.abs(mainPose.heading-otherPose.heading)>.06)continue;
     const l=mainOuter.outer,r=other.outer,lo=Math.max(l.far.y,r.far.y),hi=Math.min(l.near.y,r.near.y);if(hi-lo<12||[lo,hi].some(y=>Math.abs(at(l,y)-at(r,y))>5))continue;
     const outer=other.outer.samples.map(p=>{const g=pixelGround(p,AP2_MAIN);return g&&groundPixel(g,optics);}).filter(p=>p&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180);

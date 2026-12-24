@@ -244,7 +244,7 @@ function setVisionEras(open){
 }
 function targetRadarEvidence(target,sourceTime){
  if(!target?.available||!visionRadarReport)return {status:'unresolved',reason:'no target camera or radar evidence'};const pose=visionLaneChange?.pilot.active&&!target.partial?visionLaneChange.measuredLanePose(target):null;const finishCentering=!!pose&&Math.abs(pose.offset)<.75&&Math.abs(pose.heading)<.12;const [l,r]=target.inner.far.x<target.outer.far.x?[target.inner,target.outer]:[target.outer,target.inner];const base=visionRadar.associateLaneChangeConflict(visionRadarReport.packet,{status:'visible',sourceTime,lane:{farLeft:l.far,farRight:r.far,left:l.near,right:r.near,confidence:target.confidence}},visionTime,visionEgo.speed,{followingSeconds:visionRadar.followingSeconds(visionFollowingDistance),finishCentering});
- if(ap3&&visionLaneChange?.pilot.active&&base.status==='unresolved'&&base.reason==='in-lane return uncertain'&&visionRadar.ap3CrossingExterior){const measured=visionRadar.ap3CrossingExterior(visionRadarReport.packet,target,{direction:visionLaneChange.pilot.direction,speed:visionEgo.speed,now:visionTime,sourceTime,widthObservation:visionLaneWidthObservation});if(measured.status==='caution')return measured;}
+ if(ap3&&visionLaneChange?.pilot.active&&(base.status==='unresolved'&&base.reason==='in-lane return uncertain'||base.status==='caution'&&!base.lead&&['Distant unconfirmed return','Distant closing echo'].includes(base.reason))&&visionRadar.ap3CrossingExterior){const measured=visionRadar.ap3CrossingExterior(visionRadarReport.packet,target,{direction:visionLaneChange.pilot.direction,speed:visionEgo.speed,now:visionTime,sourceTime,widthObservation:visionLaneWidthObservation});if(measured.status==='caution')return measured;}
  return base;
 }
 function refineAP3Radar(packet){
@@ -311,7 +311,7 @@ function updateLaneChangeTracking(){
  const latest=world.sensorLab.latest();if(!latest||latest.time===visionLaneTime)return;
  const frame=latest.frames?.find(f=>f.id==='front-main');
  if(pilot.active){
-  visionLaneTarget=visionLaneChange.trackTargetLane(frame,visionLaneTrackPrior,{allowInnerGap:latest.time-visionLaneFullTime<=.75});
+  visionLaneTarget=visionLaneChange.trackTargetLane(frame,visionLaneTrackPrior,{allowInnerGap:latest.time-visionLaneFullTime<=.75,suppressRainStreaks:ap3});
   if(visionLaneChange.ap3TargetTracker)visionLaneTarget=visionLaneChange.ap3TargetTracker({bundle:latest,primary:visionLaneTarget,prior:visionLaneTrackPrior,lastFullTime:visionLaneFullTime,now:visionTime});
   if(ap3&&visionLaneTarget.available&&!visionLaneChange.measuredLanePose(visionLaneTarget))visionLaneTarget={...visionLaneTarget,available:false,reason:'Target paint lacks a usable metric pose'};
   if(!visionLaneTarget.available)visionLaneTarget=visionLaneChange.reassociateCenteredTarget({prior:visionLaneTrackPrior,evidence:vision.evidence?.lane?.partial?null:vision.evidence,priorTime:visionLaneFullTime,sourceTime:latest.time,now:visionTime,direction:pilot.direction,reason:visionLaneTarget.reason})??visionLaneTarget;

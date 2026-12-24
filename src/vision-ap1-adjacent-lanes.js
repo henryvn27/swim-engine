@@ -10,17 +10,26 @@ const bothUnavailable=reason=>({left:unavailable(reason),right:unavailable(reaso
 const at=(a,b,y)=>a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);
 const validPoint=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
 
-function pixelsByRow({rgba,width,height},dense=false){
+function pixelsByRow({rgba,width,height},dense=false,suppressRainStreaks=false){
  const step=dense?Math.max(1,Math.round(height/180)):Math.max(2,Math.round(height/90)),shoulder=Math.max(4,Math.round(width*.018));
  const minY=Math.round(height*.39),maxY=Math.round(height*.97),rows=[];
  const lum=(x,y)=>{const i=(y*width+x)*4;return .2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2];};
+ const coolStroke=(xx,yy)=>{
+    if(xx<1||xx>=width-1||yy<0||yy>=height)return false;
+    const j=(yy*width+xx)*4;return rgba[j+2]-rgba[j]>16&&rgba[j+1]-rgba[j]>7&&rgba[j+2]-rgba[j+1]>5&&lum(xx,yy)>105;
+   };
  for(let y=minY;y<=maxY;y+=step){
   const hits=[];let start=-1,whites=0,yellows=0;
   for(let x=shoulder+1;x<width-shoulder-1;x++){
    const i=(y*width+x)*4,r=rgba[i],g=rgba[i+1],b=rgba[i+2],l=lum(x,y);
    const white=Math.max(r,g,b)-Math.min(r,g,b)<45;
    const yellow=r>130&&g>105&&r>=g*.92&&r-g<65&&g-b>26&&r-b>42;
-   const bright=l>105&&l-Math.max(lum(x-shoulder,y),lum(x+shoulder,y))>22&&(white||yellow);
+   // AP3 only: thin cool-colored, vertically continuous specular traces
+   // are plausible rain streaks, not reliable road paint. This uses RGB
+   // alone (no weather flag or world geometry), and does not reject a
+   // broad/neutral painted stripe simply because it appears vertical.
+   const rain=suppressRainStreaks&&coolStroke(x,y)&&!coolStroke(x-1,y)&&!coolStroke(x+1,y)&&[y-2,y+2].every(yy=>[x-1,x,x+1].some(xx=>coolStroke(xx,yy)));
+   const bright=!rain&&l>105&&l-Math.max(lum(x-shoulder,y),lum(x+shoulder,y))>22&&(white||yellow);
    if(bright){
     if(start<0){start=x;whites=0;yellows=0;}
     if(white)whites++;else if(yellow)yellows++;
@@ -198,7 +207,7 @@ function refitTrackedPaint(paint,previous,span,width,height){
 // Fresh RGB only. Pass one previously available detectAdjacentLanes result
 // (left or right) or the previous available tracking result. No fallback to
 // held geometry: the caller must handle unavailable (including stale data).
-export function trackTargetLane(frame={},prior=null,{allowInnerGap=false,allowInnerAmbiguity=false,preferObservedOuter=false}={}){
+export function trackTargetLane(frame={},prior=null,{allowInnerGap=false,allowInnerAmbiguity=false,preferObservedOuter=false,suppressRainStreaks=false}={}){
  const {rgba,width,height}=frame??{};
  if(!rgba||width<80||height<60||rgba.length!==width*height*4)return unavailable('Invalid image');
  if(!prior?.available||![prior.inner,prior.outer].every(l=>validPoint(l?.far)&&validPoint(l?.near)&&l.near.y-l.far.y>=height*.06))return unavailable('No prior observed target lane');
@@ -206,7 +215,7 @@ export function trackTargetLane(frame={},prior=null,{allowInnerGap=false,allowIn
  const signedSpan=y=>at(b.far,b.near,y)-at(a.far,a.near,y);
  const direction=Math.sign(signedSpan(height*.55));
  if(!direction)return unavailable('Prior target lines are unordered');
- const span=y=>direction*signedSpan(y),paint=pixelsByRow(frame);
+ const span=y=>direction*signedSpan(y),paint=pixelsByRow(frame,false,suppressRainStreaks);
  // On low-support frames only, revisit the actual intervening pixel rows.
  // A dash may be one pixel tall at long range. Never weaken the confidence,
  // minimum span or ambiguity gate; do not retry a competing-track refusal.
@@ -214,7 +223,7 @@ export function trackTargetLane(frame={},prior=null,{allowInnerGap=false,allowIn
  const observe=line=>{
   const first=refitTrackedPaint(paint,line,span,width,height);
   if(first.available||!first.reason.includes('lacks fresh support'))return first;
-  densePaint??=pixelsByRow(frame,true);
+  densePaint??=pixelsByRow(frame,true,suppressRainStreaks);
   return refitTrackedPaint(densePaint,line,span,width,height);
  };
  const inner=observe(a);

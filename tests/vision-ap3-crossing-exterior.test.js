@@ -34,3 +34,11 @@ test('an actual outer stripe reaching the optical horizon preserves its supporte
  assert.equal(run(d.packet,{...d.target,outer:{...d.target.outer,samples:d.target.outer.samples.map((p,i)=>i===12?{...p,x:p.x+30}:p)}}).status,'unresolved');
  assert.equal(run({...d.packet,returns:[...d.packet.returns,{bearingDeg:.25,rangeM:10,rangeRateMps:-d.args.speed}]}).status,'unresolved');
 });
+test('full actual target at a moderate crossing heading allows independently observed exterior caution, not new clearance',()=>{
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-distant-caution.json',import.meta.url)));
+ const frontEvidence=observeCrossingExterior(d.packet,d.target,d.args);assert.equal(frontEvidence.status,'caution');
+ const target=d.target;const p=createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});
+ // The actual cautious evidence must never authorize a new request.
+ assert(!p.request({direction:'right',activeSteering:true,speed:d.args.speed,target,side:'no-return',front:'caution',time:d.args.now}));
+ assert.equal(observeCrossingExterior({...d.packet,returns:[...d.packet.returns,{bearingDeg:.25,rangeM:10,rangeRateMps:-d.args.speed}].sort((a,b)=>a.bearingDeg-b.bearingDeg)},target,d.args).status,'unresolved');
+});

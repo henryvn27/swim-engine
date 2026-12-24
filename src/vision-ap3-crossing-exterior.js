@@ -3,6 +3,7 @@
 // establish that a broad reflection is beyond the target lane. This never
 // grants a new lane change or marks an unknown road clear.
 import {pixelGround,AP2_MAIN,AP2_NARROW,AP2_WIDE} from './vision-ap2-fusion.js';
+import {compactGroundLane} from './vision-ap3-compact-lane.js';
 const rad=Math.PI/180;
 const unresolved=()=>({status:'unresolved',reason:'in-lane return uncertain'});
 export function observeCrossingExterior(packet,target,{direction,speed,now,sourceTime,widthObservation}={}){
@@ -39,7 +40,8 @@ export function observeCrossingExterior(packet,target,{direction,speed,now,sourc
  // Use a separate far-opposite margin, never extrapolate that short dash.
  const common=shortInner?[Math.max(near.z,shortInner.near.z),Math.min(far.z,shortInner.far.z)]:null;
  const widths=common?.map(z=>sign*(line(z)-shortInner.line(z)));
- const nearWidthConfirmed=!!common&&common[1]-common[0]>=2.5&&widths.every(w=>w>=2.9&&w<=4.5)&&Math.abs(widths[0]-widths[1])<=.5;
+ const compact=target.compactOverlap?compactGroundLane(target):null;
+ const nearWidthConfirmed=compact?.direction===direction||!!common&&common[1]-common[0]>=2.5&&widths.every(w=>w>=2.9&&w<=4.5)&&Math.abs(widths[0]-widths[1])<=.5;
  // A recently measured full lane width is only an upper bound, not a
  // reconstructed inner stripe. In a crossing, two synchronized physical
  // cameras can independently corroborate the current outside paint. In
@@ -91,6 +93,14 @@ export function observeCrossingExterior(packet,target,{direction,speed,now,sourc
    }
   }
   if((nearWidthConfirmed||corroboratedOutside)&&Math.abs(m-slope)<=.10&&overlap.length>=6&&Math.max(...overlap.map(p=>p.z))-Math.min(...overlap.map(p=>p.z))>=3&&overlap.every(p=>separation(p)<-oppositeMargin)&&pts.every(p=>separation(p)<-oppositeMargin)){
+   for(const p of pts)certified.add(p.r);continue;
+  }
+  // A well-observed compact near overlap establishes real lane width.
+  // If the opposite wall begins just beyond current outer optical support,
+  // its independently fitted parallel return may be classified as distant
+  // exterior CAUTION only, with a tightly bounded unobserved depth gap
+  // and a large lateral reserve. No in-lane compact return is certified.
+  if(compact?.direction===direction&&Math.abs(m-slope)<=.05&&Math.min(...zs)>far.z+2&&Math.min(...zs)<=far.z+4&&pts.every(p=>separation(p)<-7.8&&p.r.rangeM>=20)){
    for(const p of pts)certified.add(p.r);continue;
   }
   // A separate far-opposite stationary surface cannot hide a compact

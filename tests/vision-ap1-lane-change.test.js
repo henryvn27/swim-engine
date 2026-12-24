@@ -118,3 +118,29 @@ test('AP3 low-speed ramp admission reserves 30 mph for moving or unresolved traf
  for(const speedLimitMph of [NaN,10,30])assert.equal(ap3EntrySpeedMph({status:'caution',reason:'Observed curved corridor · remote stationary surface',speedLimitMph}),30);
  for(const a of [null,{status:'tracked',lead:{rangeM:52}},{status:'unresolved'},{status:'caution',reason:'Awaiting fresh moving return'},{status:'caution',reason:'Distant broad stationary surface · restrained speed',lead:{rangeM:60}}])assert.equal(ap3EntrySpeedMph(a),30);
 });
+test('AP3 slow active crossing can pause briefly for actual fresh radar recheck, never steer or initiate on ambiguity',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-slow-radar-recheck.json',import.meta.url)));
+ const newPilot=()=>createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});
+ const p=newPilot();assert(p.request(good));
+ const sample={...d,time:1.2,sourceTime:1.16};
+ const r=p.update(sample);assert(r.active&&r.reacquiring);assert.equal(r.steer,0);
+ const timedOut=p.update({...sample,time:1.51,sourceTime:1.48});assert(timedOut.takeover);
+ for(const patch of [{side:'occupied'},{front:'occupied'},{sourceTime:.8},{speed:8},{target:{...d.target,corroboratingId:null}}]){
+  const q=newPilot();assert(q.request(good));assert(q.update({...sample,...patch}).takeover);
+ }
+ const ap2=createLaneChangePilot({allowSlowCrossing:true});assert(ap2.request(good));assert(ap2.update(sample).takeover);
+ assert(!newPilot().request({...good,front:'unresolved'}));
+});
+test('AP3 only: independently classified exterior radar supports a fully observed crossing at moderate heading',async()=>{
+ const {readFileSync}=await import('node:fs');const {observeCrossingExterior}=await import('../src/vision-ap3-crossing-exterior.js');
+ const d=JSON.parse(readFileSync(new URL('./fixtures/tesla-camera/ap3-wet-night-distant-caution.json',import.meta.url)));
+ const observation=observeCrossingExterior(d.packet,d.target,d.args);assert.equal(observation.status,'caution');
+ const p=createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});assert(p.request(good));
+ const sample={target:d.target,side:'no-return',front:'caution',frontReason:observation.reason,frontEvidence:{...observation,time:1.16},speed:d.args.speed,time:1.2,sourceTime:1.16};
+ const result=p.update(sample);assert(result.active&&result.caution);
+ for(const patch of [{target:{...d.target,partial:'inner',corroboratingId:'front-wide'}},{side:'occupied'},{front:'occupied'},{frontEvidence:{...sample.frontEvidence,time:.8}}]){
+  const q=createLaneChangePilot({allowSlowCrossing:true,minimumEntryMph:22});assert(q.request(good));assert(q.update({...sample,...patch}).takeover);
+ }
+ const ap2=createLaneChangePilot({allowSlowCrossing:true});assert(ap2.request(good));assert(ap2.update(sample).takeover);
+});
