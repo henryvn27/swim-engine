@@ -11,7 +11,7 @@ import {varsityFrontage,varsityParkingGrade,isVarsityParkingLot} from './atlanta
 import {buildingWallMesh} from './atlanta-building-colliders.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {visualBuildings} from './atlanta-tile-store.js';
-import {buildAtlantaPavements,sampleDistrictGround} from './atlanta-pavement.js';
+import {buildAtlantaPavements,sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
 export function districtTerrain(elevation,cx,cz,radius,spacing=10){
  const n=Math.ceil(radius*2/spacing)+1,verts=[],idx=[];
  for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){const x=cx-radius+ix*spacing,z=cz-radius+iz*spacing,h=elevation(x,z);verts.push(x,(h??-20)-.85,z);if(ix&&iz){let i=iz*n+ix;idx.push(i-n-1,i-1,i-n,i-n,i-1,i)}}
@@ -29,8 +29,9 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  const bridges=buildBridgeGeometry(pieces,terrainAt),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
  const site=terrain.hillGrid,within=site&&cx+radius>site.x0&&cx-radius<site.x0+(site.width-1)*site.spacing&&cz+radius>site.z0&&cz-radius<site.z0+(site.height-1)*site.spacing;
  const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
- const land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10),lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
+ let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(parking,terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
+ if(adaptive)land=createPavementTerrainClipper(sidewalks)(land);
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({id:b.id,ring:b.ring,holes:[],tags:{building:"yes"}}));const buildingWalls=buildingWallMesh([...buildings,...supplemental],adaptive?.groundAt??terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;

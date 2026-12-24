@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createPavementTerrainClipper} from '../src/atlanta-pavement.js';import {meshHeightNear} from '../src/atlanta-physical-region.js';
+const surface=y=>({vertices:new Float32Array([0,y,0,0,y,10,10,y,0,10,y,10]),indices:new Uint32Array([0,1,2,2,1,3])});
+test('terrace paving stays visible without erasing surrounding ground or lower surfaces',()=>{
+ const pavement={brickWalkway:new Float32Array([4,0,2,4,0,8,6,0,2,6,0,2,4,0,8,6,0,8])},clip=createPavementTerrainClipper(pavement,{west:-1,east:11,north:-1,south:11});
+ const high=clip(surface(.7));assert.ok(high.terrainCuts>0);assert.equal(meshHeightNear([high],5,5,.7),null);assert.ok(Math.abs(meshHeightNear([high],2,5,.7)-.7)<.00001);assert.equal(clip(surface(-.5)).terrainCuts,undefined);
+ const bridgeOnly=createPavementTerrainClipper({bridgeWalkway:[...pavement.brickWalkway]},{west:-1,east:11,north:-1,south:11});assert.equal(bridgeOnly(surface(.7)).terrainCuts,undefined);
+});

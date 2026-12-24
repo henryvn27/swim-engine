@@ -198,3 +198,23 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  const batches=[sidewalk,curb,verge,walkway,brickWalkway,concreteWalkway,stairWalls,sitePlant,siteBorder],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
  return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
+
+// Cut only the portions of the existing ground that would otherwise sit on
+// top of the surveyed/modelled paved surfaces. This avoids masking terrace
+// stair treads with interpolated terrain or vegetation. Bridge walkways are
+// intentionally excluded: the surface beneath an elevated bridge remains.
+export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north=-2750,south=-2450}={}){
+ const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','siteBorder','sitePlant','curb'];
+ for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){const p=[Array.from(a.slice(i,i+3)),Array.from(a.slice(i+3,i+6)),Array.from(a.slice(i+6,i+9))],box=bounds(p);if(Math.abs(area(...p))<EPS||!intersects(box,site))continue;index.add({p,minY:Math.min(...p.map(q=>q[1]))},box);}}
+ return function clipMesh(mesh){
+  const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map();let cuts=0;
+  const vertex=p=>{const k=xyzKey(p);let i=cache.get(k);if(i===undefined){i=out.length/3;cache.set(k,i);out.push(...p);uv.push(p[0]/5,p[2]/5);}return i;};
+  for(let i=0;i<idx.length;i+=3){const tri0=[idx[i],idx[i+1],idx[i+2]].map(j=>[v[j*3],v[j*3+1],v[j*3+2]]),box=bounds(tri0);let polys=[tri0];
+   if(intersects(box,site)){const height=Math.max(...tri0.map(p=>p[1]));
+    for(const other of index.query(box)){if(height<other.minY-.025||!intersects(box,other.box))continue;const next=[];for(const p of polys){const before=polygonArea(p),parts=subtract(p,other.p);if(parts.reduce((s,x)=>s+polygonArea(x),0)<before-EPS)cuts++;next.push(...parts);}polys=next;if(!polys.length)break;}
+   }
+   for(const p of polys)for(let j=1;j+1<p.length;j++){if(Math.abs(area(p[0],p[j],p[j+1]))<EPS)continue;indices.push(vertex(p[0]),vertex(p[j]),vertex(p[j+1]));}
+  }
+  return cuts?{vertices:new Float32Array(out),indices:new Uint32Array(indices),uv:new Float32Array(uv),terrainCuts:cuts}:mesh;
+ };
+}

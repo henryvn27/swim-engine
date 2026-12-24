@@ -1,6 +1,6 @@
 import {shadeTurf,turfColors} from './atlanta-ground-material.js';
 import {drapeLandcover} from './atlanta-landcover-drape.js';
-import {sampleDistrictGround} from './atlanta-pavement.js';
+import {sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -52,7 +52,8 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   if(dist>250&&rand(n+6)>.23)continue;
   addEstimated({x:c.x,z:c.z,height:6+c.fraction*7+rand(n)*3,mapped:false,canopy:true});
  }
- function polygon(p,c,dy,cover=false){if(cover&&landGrid){const g=drapeLandcover(p,{cx,cz,...landGrid,groundAt:landGrid.groundAt??sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset),offset:dy});if(g.attributes.position.count){if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g);}else g.dispose();return;}const g=new THREE.ShapeGeometry(shape(p));g.rotateX(-Math.PI/2);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,(elev(a.getX(i),a.getZ(i))??0)+dy);a.needsUpdate=true;g.computeVertexNormals();if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g)}
+ const siteClip=pavement&&landGrid?.refined?createPavementTerrainClipper(pavement):null;
+ function polygon(p,c,dy,cover=false){if(cover&&landGrid){let g=drapeLandcover(p,{cx,cz,...landGrid,groundAt:landGrid.groundAt??sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset),offset:dy});if(siteClip&&g.attributes.position.count){const before={vertices:g.attributes.position.array,indices:Uint32Array.from({length:g.attributes.position.count},(_,i)=>i)},cut=siteClip(before);if(cut.terrainCuts){g.dispose();const raw=new THREE.BufferGeometry();raw.setAttribute("position",new THREE.BufferAttribute(cut.vertices,3));raw.setAttribute("uv",new THREE.BufferAttribute(cut.uv,2));raw.setIndex(new THREE.BufferAttribute(cut.indices,1));raw.computeVertexNormals();g=raw.toNonIndexed();raw.dispose();}}if(g.attributes.position.count){if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g);}else g.dispose();return;}const g=new THREE.ShapeGeometry(shape(p));g.rotateX(-Math.PI/2);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,(elev(a.getX(i),a.getZ(i))??0)+dy);a.needsUpdate=true;g.computeVertexNormals();if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g)}
  // Zoning and land-use polygons are not ground materials. Rendering a
  // residential/commercial zone as a solid color creates fake patchwork.
  const landColors={grass:'#82946a',meadow:'#80916a',recreation_ground:'#7c9365',park:'#7c9365',forest:'#647e55',wood:'#647e55',scrub:'#6d805b',cemetery:'#849469',pitch:'#64835c'};
