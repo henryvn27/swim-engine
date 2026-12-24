@@ -33,6 +33,24 @@ test('LOD selects the authored near/far groups rather than duplicate visible mas
  camera.position.y+=m.levels[1].distance+100;camera.updateMatrixWorld(true);m.update(camera);assert(!m.levels[0].object.visible&&m.levels[1].object.visible);
 });
 
+test('source-backed Midtown landmark corrections preserve distinct roof and sign features',()=>{
+ const profiles=ATLANTA_LANDMARKS;
+ assert.equal(profiles['1001565075'].height,133.2);
+ assert.equal(profiles['714119667'].height,118.9);
+ assert.equal(profiles['1300600861'].height,389*.3048);
+ const create=id=>createAtlantaLandmark(buildings.get(id),()=>0,{detail:'near'});
+ const ys=(model,palette)=>{const selected=[];model.traverse(o=>{if(o.isMesh&&palette.includes(o.material.color.getHex())){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)selected.push(p.getY(i));}});assert(selected.length);return[Math.min(...selected),Math.max(...selected)];};
+ // Actual installer specifies 4ft TECH letters, in four faces at the eaves.
+ const letter=ys(create('42706709'),[0xf0e8cb]);assert(Math.abs(letter[1]-letter[0]-4*.3048)<.005);
+ // Steel exoskeleton continues above enclosed crown, not an opaque cube.
+ const google=create('1001565075'),steel=ys(google,[0xbec7c8]),crownGlass=ys(google,[0x263d4e]);assert(steel[1]-crownGlass[1]>3.9);
+ // Public aerial confirms substantial porch overhang west of the OSM
+ // enclosed building; both detail levels retain the real site silhouette.
+ const k=buildings.get('977377065'),west=Math.min(...k.ring.map(p=>p[0]));
+ const nk=measure(create('977377065')).box;
+ assert(nk.min.x<west-10&&nk.min.x>=west-16);
+});
+
 test('Tech Tower reads TECH, not mirrored HCET, on all four outward-facing sign planes',()=>{
  const model=createAtlantaLandmark(buildings.get('42706709'),()=>0,{detail:'near'});let vertices;
  model.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0xf0e8cb)vertices=o.geometry.attributes.position;});assert(vertices);

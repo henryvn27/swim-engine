@@ -13,12 +13,12 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
  '42706709':{name:'Georgia Tech • Tech Tower',height:32.2,model:'tech',heightSource:'estimated from historic 4-story building/7-story tower and exterior photos; 1.219m letters vendor-confirmed'},
- '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM'},
+ '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM and CTBUH confirmed architectural height'},
  '39449840':{name:'Bank of America Plaza',height:311.8,model:'bank',heightSource:'OSM'},
  '536744534':{name:'Mercedes-Benz Stadium',height:93,model:'stadium',heightSource:'OSM'},
- '1001565075':{name:'1105 West Peachtree • Google',height:124.9,model:'google',heightSource:'OSM; podium and submasses estimated'},
- '1300600861':{name:'Ten Twenty Spring • EY',height:106,model:'ey',heightSource:'estimated from developer-confirmed 25 stories'},
- '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated'},
+ '1001565075':{name:'1105 West Peachtree • Google',height:133.2,model:'google',heightSource:'CTBUH architectural height 133.2m; engineer-confirmed 39ft crown above roof'},
+ '1300600861':{name:'Ten Twenty Spring • EY',height:118.5672,model:'ey',heightSource:'JE Dunn contractor-reported 389ft above Williams Street'},
+ '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
  '208355446':{name:'Fox Theatre',height:27,model:'fox',heightSource:'estimated main mass and minarets'},
@@ -358,13 +358,48 @@ function tech(m,f){
  for(let i=0;i<4;i++)for(const [u,v,w,h] of blocks['TECH'[i]]){const q=(i-1.5)*1.50+(u+w/2-.5)*W,xx=x+right[0]*q,zz=z+right[1]*q;if(m.near)m.box(xx,25.0+v*H,zz,w*W,h*H,.32,gold,a);const pp=(u,vv)=>[xx+n[0]*.181+right[0]*u,25.0+v*H+vv,zz+n[1]*.181+right[1]*u],p1=pp(-w*W/2,0),p2=pp(w*W/2,0),p3=pp(w*W/2,h*H),p4=pp(-w*W/2,h*H);m.faces([p1,p2,p3,p1,p3,p4],white);}
  }
 }
-function coda(m,f){const {ring,w,d}=f;const glass=0x325568,trim=0xabbac1;
- m.prism(ring,0,15,0x4a5459);glazing(m,ring,0,14,{spacing:4,floor:4,trim:0x8e9b9f});
- m.prism(ring,15,103.9,glass);glazing(m,ring,15,103.9,{spacing:3.4,floor:4.45,trim,bands:0x526b79});
- for(const y of [41,69,95,118])band(m,ring,y,0x80949c,.26);
- // The visible rounded collaborative-core form and pale flared column.
- const cx=w*.1,cz=-d*.09,r=Math.min(w,d)*.075;m.cylinder(cx,15,cz,r,r,103,0x55778a,18);m.cylinder(cx,2,cz,r,.55,13,0xc6cac8,16);
- for(let k=0;k<(m.near?12:5);k++){const a=k*Math.PI*2/(m.near?12:5);m.beam([cx+(r+.03)*Math.cos(a),15,cz+(r+.03)*Math.sin(a)],[cx+(r+.03)*Math.cos(a),118,cz+(r+.03)*Math.sin(a)],.18,trim);}
+function coda(m,f){
+ const {ring}=f,glass=0x31516b,trim=0xa3b7c1,deep=0x263e50,bright=0x53788f,white=0xc6cecb;
+ // Source: Portman exterior views, developer photos of the cylindrical core,
+ // studio designer street photograph, and county aerial. Two L-shaped wings
+ // and a recessed base support a taller central collaboration core.
+ // Facade mullion strips are actual planar quads rather than box meshes;
+ // they read cleanly at city scale and bound the cost of a 21-storey tower.
+ const quad=(a,b,y,h,color)=>m.faces([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y,a[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]]],color);
+ const facade=(r,y,h,{spacing=3.45,floor=4.7,trim=0xa3b7c1,bands=0x526f80,width=.15}={})=>{edges(r,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,at=t=>[a[0]+dx*t+n[0]*.052,a[1]+dz*t+n[1]*.052];for(let t=spacing;t<len-.1;t+=spacing*(m.near?1:2.3))quad(at(t-width/2),at(t+width/2),y,h,trim);for(let dy=floor;dy<h-.08;dy+=floor*(m.near?1:2.5))quad(at(0),at(len),y+dy,width,bands);});};
+ const split=(r,a,axis='x',positive=true)=>{const k=axis==='x'?0:1,out=[];for(let i=0;i<r.length;i++){let p=r[i],q=r[(i+1)%r.length],pin=positive?p[k]>=a:p[k]<=a,qin=positive?q[k]>=a:q[k]<=a;if(pin)out.push(p);if(pin!==qin){const t=(a-p[k])/(q[k]-p[k]);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}}return out;};
+ const east=split(ring,18.15,'x',true),south=split(ring,18.15,'x',false),lowerEast=split(east,-25.5,'z',true);
+ const podiumY=19.2,southTop=103.5,eastTop=113.8;
+ // The AIA records a 63-foot open arcade. Glazed retail on south/east, not
+ // a solid dark monolithic four-storey podium. Narrower south volume leaves
+ // the public plaza-facing opening outside the actual tower footprint.
+ const sb=split(south,15.2,'z',true);m.prism(sb,0,podiumY,deep);facade(sb,0,podiumY,{spacing:3.4,floor:4.8,trim:0xa1b3b9,bands:0x82979d,width:.22});
+ const podEast=split(lowerEast,32.1,'x',true),podJoin=split(split(lowerEast,32.1,'x',false),15.2,'z',true);
+ for(const r of [podEast,podJoin]){m.prism(r,0,podiumY,deep);facade(r,0,podiumY,{spacing:3.25,floor:4.8,trim:0xa1b3b9,bands:0x82979d,width:.22});}
+ for(const y of [4.8,9.6,14.4,19.2]){band(m,sb,y,white,.38);for(const r of [podEast,podJoin])band(m,r,y,white,.38);}
+ // South tower extends west; east tower extends north and has a dramatic
+ // high cantilever visible in the designer's street view.
+ m.prism(south,podiumY,southTop-podiumY,glass);facade(south,podiumY,southTop-podiumY,{spacing:2.65,floor:4.7,trim,bands:0x526f80,width:.14});
+ m.prism(lowerEast,podiumY,91.5-podiumY,glass);facade(lowerEast,podiumY,91.5-podiumY,{spacing:2.65,floor:4.75,trim,bands:0x526f80,width:.14});
+ m.prism(east,91.5,eastTop-91.5,glass);facade(east,91.5,eastTop-91.5,{spacing:2.7,floor:4.7,trim,bands:0x526f80,width:.14});
+ const lip=split(east,-25.5,'z',false);m.prism(lip,91.5,.56,white);
+ for(const [r,y] of [[south,southTop],[east,eastTop]]){m.prism(r,y-.10,.10,white);band(m,r,y-.15,trim,.32);}
+ // Reflective horizontal bands are limited to the actual wing elevations,
+ // not fake random window textures. Three-storey collaboration atria read
+ // as tall dark/bright subdivisions.
+ for(const y of [44,71,91.5]){band(m,south,y,bright,.27);band(m,lowerEast,y,bright,.24);}
+ // Cylindrical protrusion at the actual concave corner (OSM curve at
+ // x18–32,z-3 to10); flared concrete column from the open plaza.
+ const cx=25.0,cz=6.6,r=7.3;
+ m.cylinder(cx,podiumY,cz,r,r,118.9-podiumY,0x507787,m.near?32:18);
+ m.cylinder(cx,0,cz,.91,.91,9.4,white,16);
+ const points=[];for(let i=0;i<=10;i++){const a=i/10;points.push(new THREE.Vector2(.91+(r-.91)*a*a,9.4+a*9.8));}const funnel=new THREE.LatheGeometry(points,m.near?32:18);funnel.translate(cx,0,cz);m.add(funnel,white);
+ const seg=m.near?28:14;for(let i=0;i<seg;i++){const a=i*Math.PI*2/seg,x=cx+(r+.03)*Math.cos(a),z=cz+(r+.03)*Math.sin(a);const tangent=[-Math.sin(a),Math.cos(a)];quad([x-tangent[0]*.07,z-tangent[1]*.07],[x+tangent[0]*.07,z+tangent[1]*.07],podiumY,118.8-podiumY,trim);}
+ const rr=Array.from({length:seg},(_,i)=>[cx+(r+.045)*Math.cos(i*2*Math.PI/seg),cz+(r+.045)*Math.sin(i*2*Math.PI/seg)]);
+ for(let y=podiumY+4.7;y<118;y+=m.near?4.7:14.1)edges(rr,(a,b)=>quad(a,b,y,.13,trim));
+ for(let y=podiumY+14.1;y<118;y+=14.1)edges(rr,(a,b)=>quad(a,b,y,.22,white));m.cylinder(cx,118.68,cz,r+.08,r+.08,.22,white,seg);
+ // West roof terrace shown on Fulton 2024 image.
+ m.box(-36,southTop,21,24,.15,13,0x70885d);if(m.near){for(const [x,z] of [[-48,26],[-23,21],[43,26],[42,-17]])m.box(x,x<18?southTop:eastTop,z,4.5,.6,3.2,0x979e9a);}
 }
 function bank(m,f){const {ring,w,d}=f;const granite=0xa28b83,gold=0xd3a956,black=0x46505a;
  m.prism(ring,0,7.5,0x87776f);m.prism(ring,7.5,247.5,granite);
@@ -387,38 +422,155 @@ function stadium(m,f){const {ring,w,d}=f;const steel=0x9ba4a8; m.prism(ring,0,31
  if(m.near){for(let i=0;i<n;i++){const a=outer[i],b=outer[(i+1)%n];m.beam([a[0],31,a[2]],a,.65,0xc0c8c8);m.beam(a,b,.65,0xc2c9c8);}}
 }
 function glassRect(m,x,z,w,d,y,h,glass=0x314e5c,trim=0x899da2,spacing=3.1){const r=rectangle(w,d,x,z);m.prism(r,y,h,glass);glazing(m,r,y,h,{spacing,floor:4.4,trim,bands:0x526773});return r;}
-function google(m,f){const {ring,w,d}=f;const base=0x777c7b;m.prism(ring,0,23,base);glazing(m,ring,2,20,{spacing:4,floor:3.4,trim:0xb0b6b1,bands:0x4c5254});
- // The OSM ring is the composite development podium. Subtower positions
- // estimated within it; west facade office, lower hotel/condo volumes east.
- const tw=w*.46,td=d*.43,x=-w*.23,z=d*.19;let r=glassRect(m,x,z,tw,td,23,101.9,0x315b70,0x90a5ad,3.4);
- const ex=0xbfc9ca,br=.60;edges(r,(a,b,len,n)=>{for(let i=0;i<3;i++){const t=i/3,xx=a[0]+(b[0]-a[0])*t+n[0]*.30,zz=a[1]+(b[1]-a[1])*t+n[1]*.30;m.beam([xx,23,zz],[xx,124.9,zz],br,ex);}
- const levels=m.near?6:3;for(let i=0;i<levels;i++){const lo=23+i*101.9/levels,hi=23+(i+1)*101.9/levels,t=i%2?.08:.92;const p=[a[0]+(b[0]-a[0])*t+n[0]*.34,lo,a[1]+(b[1]-a[1])*t+n[1]*.34],q=[a[0]+(b[0]-a[0])*(1-t)+n[0]*.34,hi,a[1]+(b[1]-a[1])*(1-t)+n[1]*.34];m.beam(p,q,br,ex,0x18383c);}});
- band(m,r,124.7,ex,.7);glassRect(m,w*.23,-d*.19,w*.39,d*.40,23,55,0x778796,0xb4bab9,4.3);glassRect(m,w*.24,d*.23,w*.36,d*.32,23,39,0x686f77,0xb8b8b1,4);
- m.box(0,23,-d*.27,w*.22,.45,d*.18,0x657e57);
+function google(m,f){
+ const {ring}=f,base=0x747878,glass=0x355d74,trim=0x90a6af,ex=0xbec7c8,deep=0x263d4e;
+ // Actual complex roof aerial places the tall office southwest, hotel north
+ // and residential tower east, not three arbitrarily arranged boxes.
+ const facade=(r,y,h,{spacing=3.45,floor=4.7,trim=0x90a6af,bands=0x536b7a,width=.15}={})=>{const q=(a,b,y,h,c)=>m.faces([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y,a[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]]],c);edges(r,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,at=t=>[a[0]+dx*t+n[0]*.052,a[1]+dz*t+n[1]*.052];for(let t=spacing;t<len-.1;t+=spacing*(m.near?1:2.3))q(at(t-width/2),at(t+width/2),y,h,trim);for(let dy=floor;dy<h-.08;dy+=floor*(m.near?1:2.5))q(at(0),at(len),y+dy,width,bands);});};
+ const sky=28.3,roofY=133.2-11.8872,top=133.2;
+ // Southwest office rises straight to the street: carve the office
+ // frontage out of the opaque parking podium so it does not mask the glass.
+ const x=-31,z=24.9,w=51.0,d=48.5,r=rectangle(w,d,x,z);
+ const clip=(p,edge,k,pos)=>{const out=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],ai=pos?a[k]>=edge:a[k]<=edge,bi=pos?b[k]>=edge:b[k]<=edge;if(ai)out.push(a);if(ai!==bi){const t=(edge-a[k])/(b[k]-a[k]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}return out;};
+ const east=clip(ring,x+w/2,0,true),north=clip(clip(ring,x+w/2,0,false),z-d/2,1,false);
+ for(const r of [east,north]){m.prism(r,0,sky,base);facade(r,1,sky-1,{spacing:4.9,floor:3.2,trim:0x9daca7,bands:0x4f5755,width:.21});}
+ m.prism(r,0,roofY,glass);facade(r,1,roofY-1,{spacing:3.5,floor:4.26,trim,bands:0x536b7a,width:.13});
+ const cw=w*.408,lx=x-w*.287,rx=x+w*.287;
+ // Paired protruding structural bays and clear inset central glass strip.
+ for(const bx of [lx,rx]){const br=rectangle(cw,d-.6,bx,z);m.prism(br,roofY,7.62,deep);facade(br,roofY,7.62,{spacing:3.1,floor:3.8,trim,bands:0x536b7a,width:.13});}
+ m.box(x,roofY-.35,z,w, .38,d,0xc9ccc6);
+ // Actual exoskeleton is two wide X-braced bays on north/south faces,
+ // each with vertical I-beam edges, horizontal beams and diagonal crosses.
+ // The crown continues 39ft above roof. Do not apply zigzags to every side.
+ for(const dir of [-1,1]){
+ const zz=z+dir*(d/2+.25);
+ for(const bx of [lx,rx]){const u=bx-cw*.47,v=bx+cw*.47;
+ for(const xx of [u,v])m.beam([xx,0,zz],[xx,top,zz],.66,ex);
+ const module=18.0;for(let y=6.0;y<top-.1;y+=module){const hi=Math.min(top,y+module),mid=(y+hi)/2;
+ m.beam([u,y,zz],[v,y,zz],.39,ex);m.beam([u,hi,zz],[v,hi,zz],.39,ex);
+ m.beam([u,y,zz],[v,hi,zz],.35,ex,0x15313a);m.beam([v,y,zz],[u,hi,zz],.35,ex,0x15313a);
+ if(m.near){m.cylinder((u+v)/2,mid-.28,zz,.37,.37,.56,ex,8);for(const xx of [u,v])m.box(xx-.14,y-.16,zz,.56,.34,.73,0x8a999b);}
+ }
+ }
+ }
+ // Structural vertical corner columns along east/west walls and up onto
+ // the rooftop crown; north–south truss roof crossmembers from aerial.
+ for(const xx of [x-w/2,x+w/2])for(const zz of [z-d*.36,z+d*.36])m.beam([xx,0,zz],[xx,top,zz],.54,ex);
+ for(const bx of [lx,rx]){const u=bx-cw*.47,v=bx+cw*.47,za=z-d/2,zb=z+d/2;
+ for(const xx of [u,v])m.beam([xx,top,za],[xx,top,zb],.40,ex);
+ for(let k=0;k<4;k++){const z0=za+(zb-za)*k/4,z1=za+(zb-za)*(k+1)/4;m.beam([u,top,z0],[v,top,z1],.32,ex);m.beam([v,top,z0],[u,top,z1],.32,ex);}}
+ // 40 West 12th (68m) on east, Epicurean Hotel (59m) on north;
+ // exact roofs and relative tower placement from aerial.
+ for(const [xx,zz,w1,d1,y,col] of [[36.8,17.8,31,65.7,68,0x62747c],[-12,-39.5,72.4,21.5,59,0x727d7f]]){const r1=rectangle(w1,d1,xx,zz);m.prism(r1,sky,y-sky,col);facade(r1,sky,y-sky,{spacing:3.6,floor:3.75,trim:0xb4bab9,bands:0x777e80});}
+ for(const [xx,zz,ww,dd,yy] of [[36.8,17.8,31,65.7,68],[-12,-39.5,72.4,21.5,59]])m.box(xx,yy-.15,zz,ww,.15,dd,0xc9ccc6);
+ // Public shared Sky Terrace lawn and swimming pool match visible aerial
+ // layout; podium supports all geometry, no image textures.
+ m.box(1.5,sky,24,19,.12,31,0x788d5f);m.box(0,sky,-7.5,23,.17,9.2,0xc9ccc6);m.box(0,sky+.18,-7.5,19.7,.06,6.6,0x538c9b);
+ if(m.near)for(const [vx,vz] of [[-9,21],[12,21],[-9,38],[12,38]])m.box(vx,sky,vz,2.2,.55,2.2,0x788d5f);
 }
-function ey(m,f){const {ring,w,d}=f;const copper=0x86664e,glass=0x344c58,dark=0x37464e;
- m.prism(ring,0,28,dark);glazing(m,ring,1,26,{spacing:2.9,floor:4.25,trim:0x727b7c,bands:0x454b4e});
- const podium=rectangle(w*.94,d*.71,0,d*.10);m.prism(podium,9,18,copper);glazing(m,podium,9,18,{spacing:2.4,floor:6,trim:0xa47a5c,bands:0x69513d,width:.2});
- const tw=w*.83,td=d*.77,y=30;const half=td*.44,a=glassRect(m,0,-td*.25,tw,half,y,76,glass,0x88999f,2.5),b=glassRect(m,0,td*.25,tw*.96,half,y,76,glass,0x839aa3,2.5);
- m.box(0,y,0,tw*.74,76,td*.11,0x25373f);for(const h of [53,76,99]){band(m,a,h,0x6e858c,.25);band(m,b,h,0x6e858c,.25);}
- // Podium-top terrace and staggered balcony edges from architect references.
- m.box(0,28,-d*.28,w*.60,.35,d*.19,0x70865c);letters(m,'EY',-tw*.5-.17,100,-td*.25,3.8,'z',0xe7e2d8,0x25221e);for(let i=0;i<(m.near?13:4);i++){const yb=35+i*(m.near?5:16);m.box(i%2?-tw*.44:tw*.44,yb,0,1.15,.21,td*.16,0x939c94);}
+function ey(m,f){
+ const {ring,w,d}=f,bronze=0x84654c,lightBronze=0xb18d64,glass=0x416575,dark=0x2f424a,trim=0x879ca4;
+ // Current developer December 2026 exterior image shows Pinnacle on tower
+ // crown and EY on northwest podium corner, not rooftop EY signage.
+ // Primary architect describes two glass bars around a recessed central core;
+ // contractor measures 389 ft above Williams St.
+ const top=118.5672,podium=43.6,coreZ=-9.4,tw=w*.93,td=d*.72,half=(td-5.0)/2;
+ const q=(a,b,y,h,c)=>m.faces([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y,a[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]]],c);
+ const facade=(r,y,h,spacing=2.85,floor=4.4)=>edges(r,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,at=t=>[a[0]+dx*t+n[0]*.055,a[1]+dz*t+n[1]*.055];for(let t=spacing;t<len-.15;t+=spacing*(m.near?1:2.5))q(at(t-.075),at(t+.075),y,h,trim);for(let dy=floor;dy<h-.07;dy+=floor*(m.near?1:2.7))q(at(0),at(len),y+dy,.13,dark);});
+ // Distinctive broad car-park podium clad in tightly spaced vertical
+ // bronze/dark metal fins and glass ground floor. Upper terrace on deck.
+ m.prism(ring,0,8.3,glass);facade(ring,.15,8.15,3.1,4.0);
+ m.prism(ring,8.3,8.5,dark);m.prism(ring,16.8,4.2,glass);facade(ring,16.8,4.2,3.5,4.2);
+ m.prism(ring,21.0,podium-21.0,0x41433e);
+ const pFins=(y,h)=>edges(ring,(a,b,len,n)=>{if(len<1.1)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,step=m.near?1.12:2.75;for(let t=.3;t<len-.10;t+=step){const x=a[0]+dx*t+n[0]*.12,z=a[1]+dz*t+n[1]*.12;const angle=-Math.atan2(dz,dx);m.box(x,y,z,m.near?.21:.32,h,.24,(Math.floor(t/step)%4===0?lightBronze:bronze),angle);}});
+ pFins(8.3,8.5);pFins(21,podium-21);band(m,ring,podium-.18,trim,.24);band(m,ring,16.7,trim,.28);m.prism(ring,podium,.12,0xb4b8aa);
+ // Two glass tower bars set slightly back on north half of podium, with
+ // deep central seam and floor-by-floor balconies, warm wood soffits.
+ const north=rectangle(tw,half,0,coreZ-(half+5)/2),south=rectangle(tw*.985,half,0,coreZ+(half+5)/2);
+ for(const r of [north,south]){m.prism(r,podium,top-podium,glass);facade(r,podium,top-podium,2.48,4.37);band(m,r,top-.16,trim,.18);}
+ const cr=rectangle(tw*.73,7.1,0,coreZ);m.prism(cr,podium,top-podium-1.25,dark);facade(cr,podium,top-podium-1.25,2.8,4.4);
+ for(let i=0;i<(m.near?17:6);i++){const y=podium+1.1+i*(m.near?4.25:12.75),side=i%2?1:-1;if(y>top-2.6)break;const x=side*(tw/2-.18);
+ m.box(x,y,coreZ,1.55,.24,4.65,lightBronze);m.box(x+side*.57,y+.24,coreZ,.085,.77,4.44,glass);}
+ // Broad amenity terrace at north/west edge and upper midlevel terrace;
+ // visible landscape and slim glass railing, not generic floating blocks.
+ m.box(0,podium+.13,39.5,w*.78,.12,18.6,0x748a60);m.box(-w*.37,podium+.20,39.5,.10,1.0,18,glass);m.box(0,podium+3.25,39.1,w*.58,.14,8.8,trim);
+ for(let j=-1;j<=1;j++)m.beam([j*tw*.22,podium,39.5],[j*tw*.22+.88,podium+3.25,39.5],.16,trim);
+ const midY=78.2;for(const r of [north,south]){band(m,r,midY+.85,lightBronze,.26);edges(r,(a,b,len,n)=>{if(Math.abs(n[0])<.8)return;const p=[a[0]+n[0]*.105,a[1]+n[1]*.105],t=[b[0]+n[0]*.105,b[1]+n[1]*.105];q(p,t,midY-.1,.95,dark);});}
+ // Plain original geometric label in the podium location verified by
+ // Portman's December 2026 exterior presentation. An angle follows the
+ // public sign shape, not a downloaded corporate image.
+ varsityLetters(m,'EY',{x:-w/2-.20,y:podium-6.9,z:-d/2+8,h:2.65,span:3.75,axis:'z',direction:1},0xf1eddf);
+ m.beam([-w/2-.24,podium-3.75,-d/2+6.5],[-w/2-.24,podium-3.0,-d/2+9.5],.34,0xe0c149);
+ // Developer depicts Pinnacle branding at both upper exterior faces. Plain
+ // block-letter interpretation, no external logotype asset.
+ Object.assign(glyph,{P:[[0,0,0,1],[0,1,.9,1],[.9,1,.9,.55],[.9,.55,0,.55]],N:[[0,0,0,1],[0,1,1,0],[1,0,1,1]],L:[[0,1,0,0],[0,0,1,0]]});
+ varsityLetters(m,'PINNACLE',{x:-tw/2-.13,y:top-3.3,z:coreZ-(half+5)/2,h:1.68,span:14.5,axis:'z',direction:1},0xf1eddf);
+ varsityLetters(m,'PINNACLE',{x:0,y:top-3.3,z:coreZ-half-2.65,h:1.68,span:14.5,axis:'x',direction:-1},0xf1eddf);
 }
-function kendeda(m,f){const {ring,w,d}=f;const timber=0xa9774b; m.prism(ring,0,8.5,0x876f58);glazing(m,ring,.4,8,{spacing:3.4,floor:4.2,trim:timber,bands:0x976f49,width:.25});
- const rw=w*.92,rd=d*.95,r=rectangle(rw,rd);
- m.prism(r,11.7,.45,0xe1e0d5);
- const cols=m.near?12:4,rows=m.near?18:6,cw=rw/cols,cd=rd/rows;
- for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)m.box(-rw/2+(i+.5)*cw,12.15,-rd/2+(j+.5)*cd,cw*.92,.14,cd*.92,(i+j)%5===0?0x3e6077:0x274456);
- for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)m.box(i*rw*.41,0,j*rd*.41,.42,11.8,.42,timber);
+function kendeda(m,f){
+ const {ring}=f,timber=0xc49259,steel=0xd3d5cc,glass=0x4e7785,brick=0x5f6058,roof=0xcacbc0;
+ // The enclosed building is two stories rather than one oversized opaque
+ // mass. Warm recovered timber siding, dark masonry north wing, extensive
+ // glazing and west-facing open regenerative porch are visible in photos.
+ m.prism(ring,0,3.7,glass);m.prism(ring,3.7,4.6,timber);m.prism(ring,8.3,.15,roof);
+ // Public façade bays; use planar quads for clear large windows.
+ const quad=(a,b,y,h,color)=>m.faces([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y,a[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]]],color);
+ edges(ring,(a,b,len,n)=>{if(len<1.8)return;const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,at=(t,o=.075)=>[a[0]+dx*t+n[0]*o,a[1]+dz*t+n[1]*o],mid=(a[1]+b[1])/2,north=mid<-15;
+ if(north){quad(at(0),at(len),0,8.28,brick);for(let t=1.7;t<len-1.0;t+=m.near?4.6:8.5){quad(at(t-.95,.10),at(t+.95,.10),.65,2.75,glass);quad(at(t-.95,.10),at(t+.95,.10),4.35,2.99,glass);}}
+ else {const step=m.near?5.15:9.8;for(let t=step*.5;t<len-.65;t+=step){quad(at(t-step*.32,.10),at(t+step*.32,.10),4.15,3.66,glass);quad(at(t-step*.34,.10),at(t+step*.34,.10),.22,3.3,glass);}}
+ for(let t=.20;t<len-.18;t+=m.near?1.45:4.8){quad(at(t-.055,.145),at(t+.055,.145),.12,3.53,steel);if(!north)quad(at(t-.045,.145),at(t+.045,.145),4.15,3.60,0x91714d);}
+ if(m.near&&!north)for(let t=.25;t<len-.12;t+=.38)quad(at(t-.012,.055),at(t+.012,.055),3.75,4.45,0xb2814d);
+ });band(m,ring,3.69,timber,.14);band(m,ring,8.3,steel,.14);
+ // Public roof garden occupies north section, not under opaque solar
+ // canopy. Measured from the 2024 aerial photograph.
+ m.box(3.60,8.45,-25.8,18.2,.12,12.0,0x7b895d);m.box(3.60,8.58,-25.8,1.1,.04,11.7,roof);
+ // Overhead aerial measures canopy envelope about 49×53m extending ~13m
+ // west beyond the mapped enclosed structure; actual rows have open gaps,
+ // central rooftop mechanical/core void and narrow side panel bands.
+ const strips=[[-30.4,5.1,-17.6,-11.8],[-30.4,5.1,-11.1,-5.5],[-30.4,-9.3,-4.8,.8],[-30.4,-9.3,1.5,7.1],[-30.4,-9.3,7.8,13.4],[-30.4,-9.3,14.1,19.7],[9.9,18.3,1.2,6.8],[9.9,18.3,7.5,13.1],[9.9,18.3,13.8,19.4],[-30.4,18.3,20.8,26.4],[-30.4,18.3,27.7,33.5],[-5.6,4.2,0.6,17.0]];
+ for(let i=0;i<strips.length;i++){
+ const [x1,x2,z1,z2]=strips[i],width=x2-x1,depth=z2-z1,isRoof=i===strips.length-1;
+ const y=isRoof?8.70:11.88,tilt=isRoof?.025:.072,cols=Math.max(1,Math.round(width/(m.near?1.58:3.16))),rows=Math.max(1,Math.round(depth/(m.near?1.35:2.7))),cw=width/cols,cd=depth/rows;
+ const at=(x,z,dy=0)=>[x,y+(z-z1)*tilt+dy,z],slab=(a,b,c,d,col,dy=0)=>m.faces([at(a,c,dy),at(b,c,dy),at(b,d,dy),at(a,c,dy),at(b,d,dy),at(a,d,dy)],col);
+ for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){const x=x1+col*cw,z=z1+row*cd;slab(x+.026,x+cw-.026,z+.026,z+cd-.026,(row+col)%9===0?0x456378:0x324b62);if(!isRoof)slab(x+.026,x+cw-.026,z+.026,z+cd-.026,steel,-.045);}
+ // Visible slender white steel rail lattice beneath individual modules.
+ for(let row=0;row<=rows;row++)m.beam([x1,y+(row*cd)*tilt-.035,z1+row*cd],[x2,y+(row*cd)*tilt-.035,z1+row*cd],.065,steel);
+ if(m.near)for(let col=0;col<=cols;col++)m.beam([x1+col*cw,y-.05,z1],[x1+col*cw,y+depth*tilt-.05,z2],.048,steel);
+ }
+ // Structural grid: slender white columns and diagonal bracing over the
+ // actual west-facing campus porch, not chunky timber posts through the roof.
+ for(const x of [-29.7,-17.2,-6.4,15.1])for(let z of [-16.9,-5.0,7.1,19.3,32.5]){if(x>-18&&z>-5&&z<19&&x<0)continue;m.cylinder(x,0,z,.075,.10,11.8,steel,m.near?8:6);if(m.near){m.beam([x,9.1,z],[x+1.25,11.65,z],.07,steel);m.beam([x,9.1,z],[x,11.65,z+1.6],.07,steel);}}
+ for(let z of [-17,-5,1,7,13,19.4,26,33.1])m.beam([-30.4,11.66,z],[18.2,11.66,z],.12,steel);
 }
-function georgeScheller(m,f){const {ring,w,d}=f,dark=0x31556b,trim=0xafb6ba;
- m.prism(ring,0,13,0x35434a);glazing(m,ring,1,12,{spacing:2.7,floor:4.3,trim,bands:0x6c7d84,width:.32});
- const tw=w*.42,td=d*.68,x=w*.24;
- const tall=glassRect(m,-x,0,tw,td,13,65,dark,0x8096a3,2.2);
- const shorter=glassRect(m,x,d*.06,tw,td*.88,13,49,0x3a6077,trim,2.1);
- for(const y of [27,43,58,77])if(y<78)band(m,tall,y,trim,.35);
- for(const y of [27,43,60])band(m,shorter,y,trim,.35);
- for(let i=0;i<(m.near?21:7);i++){const tx=x-tw/2+(i+.5)*tw/(m.near?21:7);m.beam([tx,13,d*.06+td*.44+.1],[tx,61,d*.06+td*.44+.1],.36,trim);}
+function georgeScheller(m,f){
+ const {ring,w,d}=f,dark=0x31556b,trim=0xc1c9cb,silver=0xe0e1d9,glass=0x416a80;
+ // 2026 official Scheller exterior photographs from 5th/Spring,
+ // 5th/Peachtree and 6th/Peachtree: a dark 18-storey George volume,
+ // white-finned 14-storey Scheller volume and angular 3-storey podium.
+ const skirt=ring.map(([x,z])=>[x*.94,z*.89]);m.prism(skirt,0,4.1,glass);glazing(m,skirt,.2,3.9,{spacing:3.8,floor:3.9,trim:0xa2b2b4,bands:0x48646e});
+ for(let i=0;i<ring.length;i++){const j=(i+1)%ring.length,a=[skirt[i][0],4.10,skirt[i][1]],b=[skirt[j][0],4.10,skirt[j][1]],c=[ring[i][0],5.45,ring[i][1]],e=[ring[j][0],5.45,ring[j][1]];m.faces([a,b,e,a,e,c],silver);}
+ m.prism(ring,5.45,7.55,glass);
+ const q=(a,b,y,h,col)=>m.faces([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y+h,b[1]],[a[0],y,a[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]]],col);
+ const fins=(r,y,h,step=2.45)=>edges(r,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,at=(t,o=.09)=>[a[0]+dx*t+n[0]*o,a[1]+dz*t+n[1]*o];for(let i=0,t=step*.5;t<len-.26;i++,t+=step*(m.near?1:2.2)){const width=step*(i%3===0?.45:.30);q(at(t-width/2),at(t+width/2),y,h,i%4===0?trim:silver);if(m.near){const x=a[0]+dx*t+n[0]*.14,z=a[1]+dz*t+n[1]*.14;m.box(x,y,z,.085,h,.24,silver,-Math.atan2(dz,dx));}}});
+ fins(ring,5.45,7.55,2.65);band(m,ring,13,trim,.31);
+ // West/north George tower has deep blue panels and repeated narrow
+ // punched-looking windows, not the same façade as Scheller.
+ const gx=-w*.225,gz=-d*.13,gw=w*.402,gd=d*.66,gr=rectangle(gw,gd,gx,gz);
+ m.prism(gr,13,65,dark);
+ edges(gr,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,at=t=>[a[0]+dx*t+n[0]*.075,a[1]+dz*t+n[1]*.075],step=m.near?3.4:7.2;
+ for(let t=step*.55;t<len-.42;t+=step)for(let y=15;y<76;y+=m.near?3.85:7.7)q(at(t-.60),at(t+.60),y,2.3,0x223c4b);
+ });
+ // East/south Scheller's cantilevered lighter finned tower rides above a
+ // recessed glass connector, giving a readable dark slot for actual sign.
+ const sx=w*.225,sz=d*.09,sw=w*.416,sd=d*.66,sr=rectangle(sw,sd,sx,sz),recess=rectangle(sw*.88,sd*.88,sx,sz);
+ m.prism(recess,13,4.15,dark);m.prism(sr,17.15,44.85,glass);fins(sr,17.15,44.85,2.65);
+ for(const y of [17.15,31.9,46.7,61.8])band(m,sr,y,trim,.23);
+ m.prism(sr,17.00,.15,silver);m.prism(sr,61.87,.13,trim);m.prism(gr,77.87,.13,trim);
+ // White dimensional SCH ELLER lettering photographed in the recess; plain
+ // authored strokes, correctly oriented toward Fifth St and Peachtree.
+ Object.assign(glyph,{L:[[0,1,0,0],[0,0,1,0]],R:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[0,.55,1,0]]});
+ varsityLetters(m,'SCHELLER',{x:sx,y:13.45,z:sz+sd*.45,h:1.75,span:16.9,axis:'x',direction:1},silver);
+ varsityLetters(m,'SCHELLER',{x:sx+sw*.445,y:13.45,z:sz,h:1.75,span:16.9,axis:'z',direction:-1},silver);
 }
 function crum(m,f){const {ring,w,d}=f,brick=0x925a48,stone=0xc5b49e;
  m.prism(ring,0,10.3,brick);masonryWindows(m,ring,.8,8.5,3);band(m,ring,2.8,stone,.3);band(m,ring,9.6,stone,.34);m.roof(0,0,w*.85,d*.88,10.3,3.2,0x67443c);
