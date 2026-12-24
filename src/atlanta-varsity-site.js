@@ -16,3 +16,28 @@ export function varsityGroundPaint(elev){
  const v=ribbon(points,.11);for(let i=0;i<v.length;i+=3)v[i+1]=(elev(v[i],v[i+2])??0)-.17;out.push(...v);}
  return out;
 }
+
+// Connect the restaurant's actual North Avenue frontage to the shared road
+// edge. Three driveway cuts are mapped ways 619100946, 619100944, 562662277.
+// Widths and curb heights are modeled; aerial imagery confirms the apron.
+const frontageWays=new Set(['38976991','311764292','119882106']);
+const driveCuts=[{x:-223.3,w:5.5},{x:-203.1,w:5.5},{x:-163.1,w:5.0}];
+const curbRamp=x=>{const d=Math.min(...driveCuts.map(p=>Math.abs(x-p.x)-p.w/2));return Math.max(0,Math.min(1,d/.8));};
+export function varsityFrontageContains(x,z){return x>=-234&&x<=-149&&z>=-2479.15&&z<=-2471.9;}
+export function varsityFrontage(pieces,elev){
+ const sidewalk=[],driveway=[],curb=[],surface=[];
+ for(const p of pieces){
+  if(!frontageWays.has(String(p.way)))continue;
+  const a=p.vertices.slice(0,3),b=p.vertices.slice(6,9),dx=b[0]-a[0];
+  if(dx<=0||b[0]<-234||a[0]>-149)continue;
+  const f0=Math.max(0,(-234-a[0])/dx),f1=Math.min(1,(-149-a[0])/dx),n=Math.max(1,Math.ceil((f1-f0)*dx/.8));
+  const point=f=>{const x=a[0]+f*dx,z=a[2]+f*(b[2]-a[2]),y=a[1]+f*(b[1]-a[1]),h=.12*curbRamp(x),tz=-2479.0;
+   return {road:[x,y,z],inner:[x,y+h,z-.035],outer:[x,(elev(x,tz)??y)-.18,tz]};};
+  for(let i=0;i<n;i++){const u=point(f0+(f1-f0)*i/n),v=point(f0+(f1-f0)*(i+1)/n);if(u.inner[2]<=u.outer[2]||v.inner[2]<=v.outer[2])continue;
+   const triangles=[...u.inner,...v.inner,...u.outer,...u.outer,...v.inner,...v.outer];
+   (curbRamp((u.inner[0]+v.inner[0])/2)<.4?driveway:sidewalk).push(...triangles);surface.push(...triangles);
+   const wall=[...u.road,...v.road,...u.inner,...u.inner,...v.road,...v.inner];curb.push(...wall);surface.push(...wall);
+  }
+ }
+ return {sidewalk,driveway,curb,physical:{vertices:new Float32Array(surface),indices:Uint32Array.from({length:surface.length/3},(_,i)=>i)}};
+}

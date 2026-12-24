@@ -8,6 +8,7 @@ import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {laneSpec} from './atlanta-world-geometry.js';
 import {parkingGroundMesh} from './atlanta-parking-surface.js';
 import {siteAdjustedElevation,varsityRetainingWall} from './atlanta-site-grades.js';
+import {varsityFrontage} from './atlanta-varsity-site.js';
 const sq=(x,z)=>x*x+z*z;
 const inside=(r,cx,cz,radius)=>{const xs=r.points.map(p=>p[0]),zs=r.points.map(p=>p[1]);return Math.min(...xs)<cx+radius&&Math.max(...xs)>cx-radius&&Math.min(...zs)<cz+radius&&Math.max(...zs)>cz-radius};
 export function terrainPatch(elevation,cx,cz,radius,spacing=10){
@@ -29,7 +30,7 @@ export async function createAtlantaPilot({roads,paths=[],parking=[],buildings,te
  const network=buildRoadSurfaces(nearby,elev,{profiles,step:5});
  const pieces=network.nearby(start.x,start.z,radius);
  const bridges=buildBridgeGeometry(pieces,elev);
- const roadGround=mergeSurfaceTriangles(pieces);
+ const roadGround=mergeSurfaceTriangles(pieces),frontage=varsityFrontage(pieces,elev).physical;
  const land=terrainPatch(elev,start.x,start.z,radius,10);
  const lots=parkingGroundMesh(parking,elev,start.x,start.z,radius);
  const siteWall=Math.hypot(start.x+190,start.z+2517)<radius?varsityRetainingWall(rawElev,elev):[];
@@ -39,7 +40,7 @@ export async function createAtlantaPilot({roads,paths=[],parking=[],buildings,te
  const h0=elev(...a)+(profiles.offsets.get(r.nodes[0])||0),h1=elev(...b)+(profiles.offsets.get(r.nodes[1])||0);
  const y=startPiece?startPiece.vertices[1]+(startPiece.vertices[7]-startPiece.vertices[1])*(14-startPiece.station)/startPiece.length:h0+(h1-h0)*14/d+.06;
  await initRigidPhysics();
- const car=new RigidCar({x:start.x,z:start.z,y,yaw:start.yaw,carId,groundMeshes:[roadGround,land,...(lots.indices.length?[lots]:[]),...(bridges.groundMesh?[bridges.groundMesh]:[])],obstacleMeshes:[...(bridges.solidMesh?[bridges.solidMesh]:[]),...(wallMesh?[wallMesh]:[])]});
+ const car=new RigidCar({x:start.x,z:start.z,y,yaw:start.yaw,carId,groundMeshes:[roadGround,land,...(lots.indices.length?[lots]:[]),...(frontage.indices.length?[frontage]:[]),...(bridges.groundMesh?[bridges.groundMesh]:[])],obstacleMeshes:[...(bridges.solidMesh?[bridges.solidMesh]:[]),...(wallMesh?[wallMesh]:[])]});
  const visibleBuildings=buildings.filter(b=>b.ring.some(p=>sq(p[0]-start.x,p[1]-start.z)<radius*radius));
  const result={start:{...start,y},roadGround,land,lots,pieces,bridges,visibleBuildings,terrainAt:elev,rawTerrainAt:rawElev,car,step:(input,dt)=>car.step(input,dt),pose:()=>car.pose(),dispose:()=>car.dispose()};
  return result;
