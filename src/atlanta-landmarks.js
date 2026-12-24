@@ -1643,17 +1643,18 @@ function hamptonNorth(m,f){
    face(len/2,16.52,6.8,1.18,.42,trim,.30);
    for(let k=0;k<5;k++)face(len/2,3.10+k*2.60,len-1.1,.034,.045,shadow,.035);
   }else{
-   face(len/2,2.87,len*.30,14.15,.40,trim,.30);
+   face(len/2,2.87,len*.30,14.15,.13,trim,.14);
    for(let i=0;i<5;i++)window(len/2,3.4+i*2.60,1.05,1.65);
    for(const t of [1.15,len*.29,len*.71,len-1.15])face(t,2.83,.60,14.10,.30,trim,.24);
    for(let k=0;k<5;k++)face(len/2,3.1+2.60*k,len-.7,.03,.05,shadow,.04);
   }
   if(m.near){for(let y=.18;y<2.66;y+=.32)flat(len/2,y,len-.08,.035,brickDark,.03);}
-  // Small, original lettering on the public short and rear long facades.
-  // Exterior view right tangent (n.z,-n.x); not a reproduction of logo art.
-  if(n[0]<-.8||n[1]>.8){
-   const t=long?len/2:len*.24,cx=a[0]+dx*t+n[0]*.18,cz=a[1]+dz*t+n[1]*.18;
-   const word=['HAMPTON','INN'];for(let j=0;j<2;j++){const h=long?.43:.67,adv=long?.45:.62;for(let k=0;k<word[j].length;k++)for(const [x0,y0,x1,y1] of glyph[word[j][k]]??[]){const p=(x,y)=>[cx+n[1]*((k-(word[j].length-1)*.5)*adv+(x-.5)*.47),(long?16.33-j*.52:15.32-j*.76)+y*h,cz-n[0]*((k-(word[j].length-1)*.5)*adv+(x-.5)*.47)];m.beam(p(x0,y0),p(x1,y1),.075,red);}}
+  // Only the evidenced short-end lettering. Keep the inscription entirely
+  // below the cornice and between projecting pilasters; the unverified
+  // duplicate on the long canopy facade was partly hidden by the pediment.
+  if(!long&&n[0]<-.8){
+   const t=len*.18,cx=a[0]+dx*t+n[0]*.22,cz=a[1]+dz*t+n[1]*.22;
+   const word=['HAMPTON','INN'];for(let j=0;j<2;j++){const h=.68,adv=.55;for(let k=0;k<word[j].length;k++)for(const [x0,y0,x1,y1] of glyph[word[j][k]]??[]){const p=(x,y)=>[cx+n[1]*((k-(word[j].length-1)*.5)*adv+(x-.5)*.47),15.28-j*.76+y*h,cz-n[0]*((k-(word[j].length-1)*.5)*adv+(x-.5)*.47)];m.beam(p(x0,y0),p(x1,y1),.075,red);}}
   }
  });
  // The visually prominent dark public exterior canopy has a simple

@@ -11,7 +11,7 @@ This incremental pass treats the full immediate public-facing building cluster, 
 | 42831079 | Montgomery Knight Building; existing source-backed Historic Hill model/height. |
 | 42831083 | Guggenheim Building; existing source-backed Historic Hill model/height. |
 | 42831047 | John Saylor Coon Building; existing source-backed Historic Hill model/height. |
-| 103769592 | Hampton Inn Atlanta–Georgia Tech Downtown; exact public mapped way and measured extant exterior verified. Initial model replaces generic slab; integrated map visual QA pending. |
+| 103769592 | Hampton Inn Atlanta–Georgia Tech Downtown; exact public mapped way and measured extant exterior verified. Replaces generic slab; integrated views verified, clipped duplicate inscription removed after review. |
 | 536718216 | Nine-level adjacent office envelope; measured exterior mass and public-facing ribbon facade modeled this pass. Exact individual identity remains unresolved; no branding. |
 | 536718217 | Mapped adjoining exterior mass; identity and height unresolved; generic. |
 | 1450102600 | Mapped extended low adjoining exterior mass; identity and height unresolved; generic. |

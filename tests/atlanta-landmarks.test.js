@@ -299,6 +299,20 @@ test('Hampton Inn public exterior retains the measured hipped ridge, higher crow
   assert.ok(Math.abs(top(-f.w/2+2.8,0)-21.75)<.03,'western crown');
   assert.ok(Math.abs(top(0,f.d/2+3)-4.95)<.03,'visible rounded canopy');
   assert.ok(top(0,f.d*.45)<18,'roof slopes toward north/south eaves');
+  const signMeshes=[];m.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0x962c37)signMeshes.push(o);});
+  assert.equal(signMeshes.length,1,'one batched public facade inscription');
+  signMeshes[0].geometry.computeBoundingBox();const sign=signMeshes[0].geometry.boundingBox;
+  assert.ok(sign.max.x<-f.w*.47,'sign only on evidenced short end');
+  assert.ok(sign.max.y<16.5,'inscription clears the roof cornice');
+  assert.ok(sign.min.z>-f.d*.5&&sign.max.z<f.d*.5,'inscription fits on face');
+  // Each independent original letter stroke has to be visible from the
+  // short facade, not buried behind its projecting pilasters.
+  const vertices=signMeshes[0].geometry.getAttribute('position');assert.equal(vertices.count%36,0);
+  for(let i=0;i<vertices.count;i+=36){
+   const center=new THREE.Vector3();for(let j=0;j<36;j++)center.add(new THREE.Vector3().fromBufferAttribute(vertices,i+j));center.multiplyScalar(1/36);
+   const from=m.localToWorld(center.clone().add(new THREE.Vector3(-10,0,0))),to=m.localToWorld(center.clone());
+   ray.set(from,to.sub(from).normalize());assert.equal(ray.intersectObject(m,true)[0]?.object.material.color.getHex(),0x962c37,'every inscription stroke is unobstructed');
+  }
   // The public canopy does not become a solid additional building block.
   ray.set(m.localToWorld(new THREE.Vector3(0,1,f.d/2+6.2)),new THREE.Vector3(Math.sin(-f.angle),0,-Math.cos(-f.angle)).normalize());
   const hit=ray.intersectObject(m,true)[0];assert.ok(!hit||hit.distance>5.0);
