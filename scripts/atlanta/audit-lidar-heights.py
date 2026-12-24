@@ -102,6 +102,16 @@ def summarize(a,buildings,ids):
                     'all':{'count':int(reg.sum()),'p10P50P90P99Max':quantile(p[reg,2],[10,50,90,99,100])},
                     'class6':{'count':int((reg&(p[:,3]==6)).sum()),'p10P50P90P99Max':quantile(p[reg&(p[:,3]==6),2],[10,50,90,99,100])}
                 }
+        if id=='245699027':
+            p=a[inside];x=c*(p[:,0]-fx)+s*(p[:,1]-fz);z=-s*(p[:,0]-fx)+c*(p[:,1]-fz)
+            item['bowlCrossSections']={}
+            for label,coordinate,transverse,lo,hi in [('east',x,z,38,77),('north',-z,x,36,103),('south',z,x,82,101)]:
+                for start in range(lo,hi,3):
+                    reg=(coordinate>=start)&(coordinate<start+3)&(np.abs(transverse)<(38 if label=='east' else 18))
+                    item['bowlCrossSections'][f'{label}-{start}']={'count':int(reg.sum()),'p10P50P90P99Max':quantile(p[reg,2],[10,50,90,99,100])}
+        if id=='42706714':
+            p=a[inside];x=c*(p[:,0]-fx)+s*(p[:,1]-fz);z=-s*(p[:,0]-fx)+c*(p[:,1]-fz)
+            item['southRoofCrossSection']={str(lo):{'count':int(((z>=lo)&(z<lo+3)&(np.abs(x)<25)&(p[:,3]==6)).sum()),'p10P50P90P99Max':quantile(p[(z>=lo)&(z<lo+3)&(np.abs(x)<25)&(p[:,3]==6),2],[10,50,90,99,100])} for lo in range(-13,14,3)}
         results[id]=item
     # Separate public Holland stack: high, isolated class-6 cluster outside
     # the L-shaped building footprint. Confirm measured top and near ground.

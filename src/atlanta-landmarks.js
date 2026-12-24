@@ -12,6 +12,8 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '38977297':{name:'The Varsity',height:9.5,model:'varsity',heightSource:'estimated main building and North Avenue blade sign'},
  '234941899':{name:'The Varsity drive-in canopy and V sign',height:13.716,model:'varsityCanopy',heightSource:'official Varsity timeline (45 ft sign); canopy estimated',siteEnvelope:{west:15,east:1.2,north:1.2,south:4}},
  '234941900':{name:'The Varsity Parking Deck',height:4.4,model:'varsityParking',heightSource:'estimated raised parking deck from SAH and county orthophoto'},
+ '245699027':{name:'Bobby Dodd Stadium • north, east and south stands',height:40.25,model:'bobbyDoddBowl',heightSource:'USGS 2018-19 measured north stepped tier to315m and upper steel silhouette319.67m, field279.27m, center DEM279.42m',openStructure:true},
+ '42706714':{name:'William C. Wardlaw Center',height:25.06,model:'wardlaw',heightSource:'2018-19 USGS main roof297.4m, raised north roof301.25m and scoreboard-era high returns309.77m; center DEM284.71m'},
  '42706712':{name:'Bobby Dodd Stadium • west grandstand',height:36.56,model:'bobbyDoddWest',heightSource:'USGS measured stand cross-section: upper tier 314.45–304.85m, lower tier 294.18–279.23m, gantry 326.75m; center base290.19m',openStructure:true},
  '42831079':{name:'Montgomery Knight Building',height:18.79,model:'montgomeryKnight',heightSource:'USGS lidar north flat roof314.34m, center/south311.0m, west low wing304.01m, raised roof feature316.27m; center base297.48m'},
  '42831083':{name:'Daniel Guggenheim Building',height:15.74,model:'guggenheim',heightSource:'USGS lidar central roof313.5m and high edge314.43m, south approach298.69m'},
@@ -1079,6 +1081,94 @@ function engineeringMechanics(m,f){
  for(let j=0;j<5;j++)m.box(0.9,14.82,-13.5+j*6.4,1.2,.32,1.8,0x90958f);}
 }
 
+// Remaining three public grandstand sides. The mapped ring wraps the field
+// rather than filling it. Seating deck, field markings and roof silhouettes
+// are original geometry derived from 2024 overhead and classified USGS levels.
+function bobbyDoddBowl(m,f){
+ const base=279.41928,concrete=0xbcbdb5,riser=0x93968f,seat=0x767a74,trim=0xdeddd0,metal=0xd0d3d1,glass=0x4c6269;
+ const interp=(points,x)=>{for(let i=1;i<points.length;i++)if(x<=points[i][0]){const [a,b]=points[i-1],[c,d]=points[i];return b+(d-b)*(x-a)/(c-a)-base;}return points.at(-1)[1]-base;};
+ function tiers(points,lo,hi,width,axis,center,step){
+  const n=Math.ceil((hi-lo)/step),dx=(hi-lo)/n;
+  for(let j=0;j<n;j++){
+   const u=lo+(j+.5)*dx,y=interp(points,u),next=interp(points,u+dx);
+   const put=(v,y,q,a,b,c,col)=>axis==='east'?m.box(v,y,q,a,b,c,col):m.box(q,y,axis==='north'?-v:v,c,b,a,col);
+   put(u,y-.18,center,dx+.006,.18,width,concrete);
+   if(next>y+.025)put(u+dx/2-.024,y,center,.048,next-y,width,riser);
+   if(m.near){let sections=Math.max(3,Math.round(width/15));for(let k=0;k<sections;k++){
+    const q=center-width/2+(k+.5)*width/sections,span=width/sections-.9;
+    const rect=axis==='east'?rectangle(.19,span,u-.1,q):rectangle(span,.19,q,(axis==='north'?-1:1)*(u-.1));
+    const a=rect.map(([x,z])=>[x,y+.014,z]);m.faces([a[0],a[2],a[1],a[0],a[3],a[2]],seat);
+   }}
+  }
+ }
+ const eastLower=[[39,280.40],[42.5,281.05],[45.5,281.81],[48.5,282.72],[51.5,283.58],[54.5,284.51],[57,285.6]];
+ const eastUpper=[[58.5,291.85],[60.5,292.20],[63.5,293.74],[66.5,295.515],[69.5,297.635],[72.5,299.51],[75.5,301.30],[76,302.20]];
+ const northLower=[[36,280.45],[39.5,281.51],[42.5,282.41],[45.5,283.27],[48.5,284.18],[51.5,284.83],[54.5,285.73],[57.5,287.99],[60.5,289.07],[63.5,290.125],[66,291.08]];
+ const northUpper=[[68,297.45],[70.5,299.09],[73.5,300.29],[76.5,302.63],[79.5,304.3],[82.5,305.935],[85.5,307.48],[88.5,309.15],[91.5,310.67],[94.5,311.86],[97,314.19],[100.5,315.16]];
+ const south=[[83,280],[86.5,281.22],[89.5,281.91],[92.5,282.88],[95.5,283.75],[98.8,284.89]];
+ const step=m.near?.83:2.05;
+ tiers(eastLower,40,57,110,'east',23,step);tiers(eastUpper,58.5,75.5,115,'east',26,step);
+ tiers(northLower,36,66,54,'north',4.2,step);tiers(northUpper,68,100.5,69,'north',-6.0,step);
+ tiers(south,83,98.5,68,'south',4,step);
+ // Taper the two visible lower bowl corners, using triangle treads.
+ // Avoid covering the field or extending past the public footprint.
+ function corner(centerX,centerZ,sign){
+  const n=m.near?18:8;
+  for(let i=0;i<n;i++){const a=4+i*12/n,b=4+(i+1)*12/n,y=interp(eastLower,40+i*17/n);
+   m.prism([[centerX+a,centerZ],[centerX+b,centerZ],[centerX,centerZ+sign*b],[centerX,centerZ+sign*a]],y-.16,.16,concrete);
+  }
+ }
+ corner(39,-32,-1);corner(38,79,1);
+ // Northern west fan follows the real diagonal exterior envelope; tapered
+ // deck ends meet the west grandstand without a fictitious solid block.
+ for(let j=0;j<(m.near?24:12);j++){
+  const n=m.near?24:12,r=1+j*31/n,z=-67-r,x0=-39-r*1.05,x1=-40,top=interp(northUpper,Math.min(100,67+r));
+  const a=Math.max(-68,x0),b=Math.max(-68,x0-1.15);
+  if(a<x1&&b<x1)m.prism([[a,z],[x1,z],[x1,z-1.02],[b,z-1.02]],top-.16,.16,concrete);
+ }
+ // Separate horizontal east and north suite volumes, existing visible facade
+ // bands, exterior structure and aisle divisions (not interior layout).
+ for(const [y,x,w] of [[285.85,57.7,2.3],[288.5,57.7,2.3],[291.75,57.7,2.3]])m.box(x,y-base-.18,25.5,w,.18,112,trim);
+ for(let j=0;j<(m.near?15:7);j++){const z=-27+(j+.5)*112/(m.near?15:7);m.box(57.5,286-base,z,.65,5.5,5.8,glass);m.box(59.0,0,z,.6,12.18,.65,concrete);}
+ for(const y of [291.12,294.2,297.2]){m.box(-5,y-base-.17,-67,66,.17,3.2,trim);}
+ for(let j=0;j<(m.near?12:6);j++){const x=-36+(j+.5)*62/(m.near?12:6);m.box(x,291.24-base,-66.7,3.8,5.8,.52,glass);m.box(x,0,-71.8,.8,17.9,.8,concrete);}
+ for(let j=0;j<=(m.near?13:6);j++){const z=-29+j*112/(m.near?13:6);m.box(74.8,0,z,.8,21.5,.8,concrete);m.beam([60,291.65-base,z],[74.8,301.5-base,z],.66,concrete);}
+ for(let j=0;j<=(m.near?9:4);j++){const x=-38+j*65/(m.near?9:4);m.box(x,0,-96.0,.78,34,.78,concrete);m.beam([x,296.85-base,-69],[x,313.3-base,-96],.68,concrete);}
+ for(const x of [-31,-8,15,25]){m.box(x,315.0-base,-97.2,.44,4.33,.44,metal);m.box(x,319.15-base,-97.2,2.8,.50,.44,metal);}
+ // Flat athletic field, measured ground and dimensions. No advertising logos
+ // or copying the source photo. Generic ruled stripes and yard ticks.
+ const fieldY=279.30-base,fieldX=5.278237736,fieldZ=23.619398351,fieldW=65.1,fieldD=116.7,angle=.00898636;
+ // OSM pitch w42793716 orientation differs very slightly from the whole
+ // bowl's dominant angle. Keep regulated paint on the actual pitch frame.
+ const pt=(x,z)=>[fieldX+Math.cos(angle)*x-Math.sin(angle)*z,fieldZ+Math.sin(angle)*x+Math.cos(angle)*z];
+ function fieldBox(x,z,w,d,y,h,col){const [u,v]=pt(x,z);m.box(u,y,v,w,h,d,col,-angle);}
+ fieldBox(0,0,fieldW,fieldD,fieldY-.04,.04,0x66794e);
+ const playW=48.768,playD=109.728,white=0xd9dacf;
+ const paint=(x,z,w,d,y)=>{const a=rectangle(w,d,x,z).map(([x,z])=>{const p=pt(x,z);return[p[0],y,p[1]]});m.faces([a[0],a[2],a[1],a[0],a[3],a[2]],white);};
+ for(let i=0;i<12;i++)fieldBox(0,-playD/2+(i+.5)*playD/12,playW,playD/12,fieldY+.004,.008,i%2?0x677e4f:0x708450);
+ for(const z of [-playD/2,playD/2])paint(0,z,playW,.16,fieldY+.023);
+ for(const x of [-playW/2,playW/2])paint(x,0,.16,playD,fieldY+.023);
+ for(let i=1;i<12;i++)paint(0,-playD/2+i*9.144,playW,.10,fieldY+.023);
+ if(m.near)for(let i=11;i<110;i++){const z=-playD/2+i*.9144;for(const x of [-playW/2+1.2,-2.82,2.82,playW/2-1.2])paint(x,z,.40,.085,fieldY+.023);}
+}
+function wardlaw(m,f){
+ const base=284.71359,r=f.ring,brick=0x9f735e,stone=0xd5cfc1,glass=0x52676d,roof=0xd3d2c9;
+ // Curved North Avenue facade and flat pale roof from public overhead.
+ m.prism(r,0,297.40-base,brick);m.prism(r,297.40-base,.16,roof);
+ for(const y of [288.9,292.8,296.9])band(m,r,y-base,stone,.26);
+ edges(r,(a,b,l,n)=>{if(l<3)return;
+  const rot=Math.atan2(n[0],n[1]),num=Math.max(1,Math.round(l/(m.near?3.6:6.5)));
+  for(let i=0;i<num;i++){const t=(i+.5)/num,x=a[0]+(b[0]-a[0])*t+n[0]*.09,z=a[1]+(b[1]-a[1])*t+n[1]*.09;
+    for(const y of [289.6,293.5])hillWindow(m,x,z,y-base,Math.min(2.1,l/num*.66),2.05,rot,false,stone);
+  }
+ });
+ m.box(0,297.56-base,-8.1,69,3.66,6.9,stone);m.box(0,300.96-base,-10.2,68,.29,2.4,roof);
+ for(let j=0;j<(m.near?14:6);j++)m.box(-32+(j+.5)*64/(m.near?14:6),298.0-base,-11.67,2.45,2.18,.16,glass);
+ // Dec 18 2026 scoreboard replacement is active construction. Retain only
+ // the measured raised structural silhouette, not a claimed finished screen.
+ m.box(0,301.22-base,-10.9,22.0,8.55,.76,0x5d6464);
+ if(m.near)for(const x of [-30,-24,-18,18,24,30])m.box(x,297.56-base,-6.2,2.4,.8,2.0,0xb7b9b1);
+}
 // Stadium west stand only: public OSM way 42706712 is NOT the whole bowl.
 // Measured 2018-19 USGS cross-section, 2024 county overhead and Dec 18 2026
 // GT Athletics construction photos. Model existing tier structure; renovation
@@ -1184,7 +1274,7 @@ function guggenheim(m,f){
  for(let j=0;j<31;j++)m.box(-10.8+j*.72,12.59,z+.12,.25,.17,.22,stone);hillMortar(m,r,.15,10.65,0xb38d77,.19);}
 }
 
-const models={bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
+const models={bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

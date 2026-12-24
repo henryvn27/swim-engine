@@ -146,3 +146,16 @@ test('all initial Historic Hill footprint IDs have explicit authored or unresolv
  assert.equal(keys.length,21);for(const id of keys)assert(ATLANTA_LANDMARKS[id],id+' must not remain generic');
  assert(ATLANTA_LANDMARKS['42706712'].openStructure);
 });
+
+test('remaining public Bobby Dodd stands have distinct measured decks and unoccluded field at real scale',()=>{
+ const id='245699027',b=buildings.get(id),base=279.419279965;
+ assert.equal(ATLANTA_LANDMARKS[id].openStructure,true);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>base-300,{detail});m.updateMatrixWorld(true);
+  const hit=(x,z)=>new THREE.Raycaster(new THREE.Vector3(x,100,z).applyMatrix4(m.matrixWorld),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0].point.y+300;
+  for(const [x,z,e] of [[5.278,23.619,279.323],[0,0,279.312],[5.278,-30,279.312],[5.278,76,279.312],[45,20,281.81],[73,20,299.6],[0,-60,289.07],[0,-90,310.1],[0,90,282.0]])assert(Math.abs(hit(x,z)-e)<.8,`${detail}: ${x},${z}`);
+  // No accidental full-height block at the actual measured pitch center.
+  const world=new THREE.Raycaster(new THREE.Vector3(-515.915,100,-2595.165),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0];
+  assert(Math.abs(world.point.y+300-279.323)<.04);
+ }
+});
