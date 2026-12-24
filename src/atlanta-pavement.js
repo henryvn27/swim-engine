@@ -1,3 +1,4 @@
+import {northPathWidth,northPathDetailed} from './atlanta-north-path-ground.js';
 import {NORTH_PEDESTRIAN_BRIDGE_WAYS} from './atlanta-north-pedestrian-bridge.js';
 // OSM mapped footways and exact road edges form a shared render/physics mesh.
 // No invented walkways on an unmapped street. Widths, curb height and ramps
@@ -69,7 +70,8 @@ function pathSamples(r,spacing=1.5){
  const p=[];
  for(let i=0;i<r.points.length;i++){
   const q=r.points[i];if(i===0){p.push(q);continue;}const a=r.points[i-1],l=Math.hypot(q[0]-a[0],q[1]-a[1]);if(l<EPS)continue;
-  for(let j=1,n=Math.ceil(l/spacing);j<=n;j++)p.push(mix(a,q,j/n));
+  const local=northPathDetailed(...a)||northPathDetailed(...q)||northPathDetailed((a[0]+q[0])/2,(a[1]+q[1])/2),step=local?Math.min(spacing,.7):spacing;
+  for(let j=1,n=Math.ceil(l/step);j<=n;j++)p.push(mix(a,q,j/n));
  }return p;
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
@@ -154,7 +156,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   if(HILL_AUTHORED_STAIRS.has(id)||NORTH_PEDESTRIAN_BRIDGE_WAYS.has(id))return;
   const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,isCrossing(r)?1.5:3.5);if(points.length<2||onlyStairs&&!prof?.run)return;
   const a=offsetPolyline(points,-1),b=offsetPolyline(points,1);if(a.length!==b.length||a.length!==points.length)return;
-  for(let i=0;i<points.length;i++){const point=points[i],s=prof?.station[i]??0,w=style?.startWidth?width+(style.startWidth-width)*clamp(1-s/4,0,1):width;for(const rows of [a,b])rows[i]=[point[0]+(rows[i][0]-point[0])*w/2,point[1]+(rows[i][1]-point[1])*w/2];}
+  for(let i=0;i<points.length;i++){const point=points[i],s=prof?.station[i]??0,referenceWidth=northPathWidth(id,point[0],point[1],width),w=style?.startWidth?referenceWidth+(style.startWidth-referenceWidth)*clamp(1-s/4,0,1):referenceWidth;for(const rows of [a,b])rows[i]=[point[0]+(rows[i][0]-point[0])*w/2,point[1]+(rows[i][1]-point[1])*w/2];}
   const j0=pathJoins.get(String(r.id)+':start'),j1=pathJoins.get(String(r.id)+':end');
   if(j0)[a[0],b[0]]=j0;if(j1)[a[a.length-1],b[b.length-1]]=j1;
   if(!isGroundPath(r)){
@@ -207,7 +209,14 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    }else{
     if(onlyStairs)continue;
     const dest=style?.material==='brick'||style?.bands&&hillBand(mid)?brickWalkway:style?.material==='concrete'?concreteWalkway:walkway;
-    quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]));
+    if(northPathDetailed(...points[i-1])&&northPathDetailed(...points[i])){
+     // Drape the local path on the actual refined terrain across its full
+     // width. A single wide quad can cut through a 2m terrain crest even
+     // though both edge vertices were correctly elevated.
+     const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[i-1][0]-b[i-1][0],a[i-1][1]-b[i-1][1]),Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1]))/.6));
+     const sample=(k,f,s)=>{const p=mix(a[k],b[k],f),v=lift(p,s,points[k]);v[1]=Math.max(v[1],groundAt(v[0],v[2])+.065);return v;};
+     for(let j=0;j<n;j++)quad(dest,sample(i-1,j/n,s0),sample(i-1,(j+1)/n,s0),sample(i,j/n,s1),sample(i,(j+1)/n,s1));
+    }else quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]));
    }
   }
  };

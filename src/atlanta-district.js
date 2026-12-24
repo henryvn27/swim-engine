@@ -1,3 +1,4 @@
+import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND,pcmPavingForSite} from './atlanta-pcm-site.js';
 import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
 import {regradeHillServicePieces} from './atlanta-hill-service.js';
@@ -32,8 +33,8 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
 const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt,paths),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
- const site=terrain.hillGrid,within=[site,STADIUM_FIELD_GROUND,PCM_SITE_GROUND].some(g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius));
- const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,siteGrids:[STADIUM_FIELD_GROUND,PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
+ const site=terrain.hillGrid,within=[site,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND].some(g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius));
+ const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,siteGrids:[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
  let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
  if(adaptive)land=createPavementTerrainClipper(sidewalks)(land);

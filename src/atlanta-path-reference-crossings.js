@@ -35,3 +35,25 @@ export function northPathCrossingPaint(paths,pieces,elev){
  }
  return {paint,nodes};
 }
+
+// Original PATH designer photographs show a thin yellow broken cycle
+// centerline. Apply it to the two bounded mapped concrete bikeways only,
+// on their actual clipped pavement triangles (never paint across grass).
+export function northPathBikePaint(paths,pavement,elev){
+ const ids=new Set(['1222367318','1317656142']),chosen=paths.filter(p=>ids.has(String(p.osmWay??p.id)));
+ if(!chosen.length||!pavement?.walkway?.length)return [];
+ const local=[];for(let i=0;i<pavement.walkway.length;i+=9){
+  const t=pavement.walkway.slice(i,i+9),x=(t[0]+t[3]+t[6])/3,z=(t[2]+t[5]+t[8])/3;if(x>=-904&&x<=-746&&z>=-2527&&z<=-2387)local.push(...t);
+ }
+ if(!local.length)return [];
+ const mesh=prepareGroundIndex({vertices:Float32Array.from(local),indices:Uint32Array.from({length:local.length/3},(_,i)=>i)}),out=[];
+ const fit=(p)=>{const h=meshHeightNear([mesh],p[0],p[1],elev(...p),1.5);return h==null?null:[p[0],h+.025,p[1]];};
+ for(const p of chosen){let station=0;for(let i=1;i<p.points.length;i++){
+  const a=p.points[i-1],b=p.points[i],l=dist(a,b);if(l<.01)continue;const n=[-(b[1]-a[1])/l,(b[0]-a[0])/l];
+  for(let j=0;j<l;j+=.25){const s=station+j,t=station+Math.min(j+.25,l);if(s%3>=1.15||Math.floor(s/3)!==Math.floor(t/3))continue;const a0=interpolate(a,b,j/l),b0=interpolate(a,b,(t-station)/l);
+   if([a0,b0].some(([x,z])=>x< -900||x> -750||z< -2523||z> -2391))continue;
+   const points=[a0,b0].flatMap(q=>[[q[0]-n[0]*.045,q[1]-n[1]*.045],[q[0]+n[0]*.045,q[1]+n[1]*.045]]).map(fit);if(points.some(x=>!x))continue;out.push(...points[0],...points[1],...points[2],...points[2],...points[1],...points[3]);
+  }station+=l;
+ }}
+ return out;
+}
