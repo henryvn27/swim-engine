@@ -70,3 +70,10 @@ export const PCM_WEST_FORE_EDGE=Object.freeze([
  {material:'hedge',ring:[[398,829],[454,830],[454,836],[398,835]].map(world)},
  {material:'lowerConcrete',ring:[[397,845],[453,845],[453,855],[397,855]].map(world)}
 ]);
+
+// The same 2024 orthophoto's vegetated band between the traced hedge
+// and lower pale apron. Its two shared edges remain exactly coincident.
+export const PCM_WEST_SLOPE_RING=Object.freeze([
+ ...[PCM_WEST_FORE_EDGE[0].ring[3],PCM_WEST_FORE_EDGE[0].ring[2]],
+ ...[PCM_WEST_FORE_EDGE[1].ring[1],PCM_WEST_FORE_EDGE[1].ring[0]]
+]);

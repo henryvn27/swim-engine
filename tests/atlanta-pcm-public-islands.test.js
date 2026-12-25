@@ -172,8 +172,12 @@ test('lower apron shares a single measured-cross-grade plane and actual continuo
 test('actual clipped apron terrain wall faces the exposed lower side without sky holes',async()=>{
  const THREE=await import('three'),{pcmLowerApronGrade}=await import('../src/atlanta-pcm-apron-grade.js'),{PCM_WEST_FORE_EDGE}=await import('../src/atlanta-pcm-public-islands.js');
  const fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220}),grade=pcmLowerApronGrade(d.pieces);
- const {integratePcmTurfVisual}=await import('../src/atlanta-pcm-turf-mesh.js');
- const [a,b]=PCM_WEST_FORE_EDGE[1].ring,z=a[1],land=prepareGroundIndex(d.land),visual=integratePcmTurfVisual(d.land,d.sidewalks),g=new THREE.BufferGeometry();
+ const {integratePcmTurfVisual}=await import('../src/atlanta-pcm-turf-mesh.js'),{createAdaptiveGround,adaptiveGroundMesh}=await import('../src/atlanta-site-ground.js'),{PCM_SITE_GROUND}=await import('../src/atlanta-pcm-site.js'),{integratePcmTerraceLowerGround}=await import('../src/atlanta-pavement.js');
+ // Re-create the actual former coarse grade, excluding only the newly
+ // modeled slope so this regression still exercises the original hole.
+ const raw=adaptiveGroundMesh(createAdaptiveGround({baseGroundAt:(x,z)=>(d.terrainAt(x,z)??-20)-.85,cx:d.cx,cz:d.cz,radius:d.radius,spacing:10,siteGrids:[PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([d.roadGround],x,z,y,1.5)}));
+ const pavement={...d.sidewalks,pcmTerraceSlope:[]},oldLand=integratePcmTerraceLowerGround(raw,pavement);
+ const [a,b]=PCM_WEST_FORE_EDGE[1].ring,z=a[1],land=prepareGroundIndex(oldLand),visual=integratePcmTurfVisual(oldLand,pavement),g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.BufferAttribute(visual.vertices,3));g.setIndex(new THREE.BufferAttribute(visual.indices,1));g.computeVertexNormals();
  const front=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.FrontSide})),both=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));front.updateMatrixWorld();both.updateMatrixWorld();
  const stats={higherTerrain:0,higherApron:0,frontHits:0,doubleHits:0};
@@ -185,4 +189,23 @@ test('actual clipped apron terrain wall faces the exposed lower side without sky
  const n=stats.higherTerrain+stats.higherApron;assert.ok(stats.higherTerrain>=60&&stats.higherApron>=20,JSON.stringify(stats));
  assert.equal(stats.doubleHits,n,JSON.stringify(stats));assert.equal(stats.frontHits,n,JSON.stringify(stats));
  g.dispose();front.material.dispose();both.material.dispose();console.log('actual visible grade-interface rays',stats);
+});
+
+
+test('observed fore-edge grass grade joins the physical hedge and paved apron without a cliff or buried turf',async()=>{
+ const {PCM_WEST_SLOPE_RING}=await import('../src/atlanta-pcm-public-islands.js'),{integratePcmTurfVisual}=await import('../src/atlanta-pcm-turf-mesh.js');
+ const fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220});
+ const h=(m,x,z,y)=>meshHeightNear([m],x,z,y,5),land=prepareGroundIndex(d.land),slope=mesh(d.sidewalks.pcmTerraceSlope),hedge=mesh(d.sidewalks.pcmTerraceHedge),lower=mesh(d.sidewalks.pcmTerraceLower),visual=prepareGroundIndex(integratePcmTurfVisual(d.land,d.sidewalks)),ring=PCM_WEST_SLOPE_RING;
+ const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);let count=0,maxVisual=0,gap=0,overlap=0;
+ for(let x=Math.min(...xs)+.026;x<Math.max(...xs);x+=.10)for(let z=Math.min(...zs)+.026;z<Math.max(...zs);z+=.10){if(!inside(x,z,ring))continue;count++;const y=d.terrainAt(x,z),v=h(slope,x,z,y),r=h(d.roadGround,x,z,y),l=h(d.lots,x,z,y);if(v==null){gap++;continue;}if(r!=null||l!=null||h(land,x,z,v)!=null)overlap++;maxVisual=Math.max(maxVisual,Math.abs(h(visual,x,z,v)-v));}
+ assert.ok(count>5200&&gap===0&&overlap===0&&maxVisual<.002,JSON.stringify({count,gap,overlap,maxVisual}));
+ let lowerSeams=0,upperSeams=0,maxLower=0,maxUpper=0,maxStep=0,maxRise=0,badMonotone=0;
+ const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+ for(let i=1;i<64;i++){const u=i/64,a=mix(ring[0],ring[1],u),b=mix(ring[3],ring[2],u),y=d.terrainAt(...a),lo=h(lower,b[0],b[1]+.025,y),slo=h(slope,b[0],b[1]-.025,y),hi=h(hedge,a[0],a[1]-.025,y),shi=h(slope,a[0],a[1]+.025,y);
+  if(lo!=null&&slo!=null){lowerSeams++;maxLower=Math.max(maxLower,Math.abs(lo-slo));}
+  if(hi!=null&&shi!=null){upperSeams++;maxUpper=Math.max(maxUpper,Math.abs(hi-shi));}
+  let prior=null;for(let j=1;j<100;j++){const q=mix(a,b,j/100),v=h(slope,...q,y);if(v==null)continue;if(prior!=null){maxStep=Math.max(maxStep,Math.abs(v-prior));maxRise=Math.max(maxRise,v-prior);if(u>.08&&u<.92&&hi>lo+.1&&v-prior>.012)badMonotone++;}prior=v;}
+ }
+ assert.ok(lowerSeams>=60&&upperSeams>=60&&maxLower<.02&&maxUpper<.045&&badMonotone===0,JSON.stringify({lowerSeams,upperSeams,maxLower,maxUpper,maxStep,maxRise,badMonotone}));
+ console.log('continuous source grass slope',{count,gap,overlap,maxVisual,lowerSeams,upperSeams,maxLower,maxUpper,maxStep,maxRise,badMonotone});
 });

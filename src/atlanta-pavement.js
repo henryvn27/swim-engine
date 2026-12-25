@@ -11,7 +11,7 @@ import {bridgeSurfaceHeight,bridgeDeckTopTriangles} from './atlanta-bridge-geome
 import {createReviewedBridgeTopMask} from './atlanta-bridge-deck-mask.js';
 import {PCM_PUBLIC_PAVING,pcmGradeObservation} from './atlanta-pcm-site.js';
 import {planPcmPublicVerge} from './atlanta-pcm-verge.js';
-import {PCM_PLANTED_BEDS,PCM_BED_TIP_PAVING,PCM_MOUTH_TIES,PCM_WEST_TERRACE_BANDS,PCM_WEST_FORE_EDGE,insetPcmBed} from './atlanta-pcm-public-islands.js';
+import {PCM_PLANTED_BEDS,PCM_BED_TIP_PAVING,PCM_MOUTH_TIES,PCM_WEST_TERRACE_BANDS,PCM_WEST_FORE_EDGE,PCM_WEST_SLOPE_RING,insetPcmBed} from './atlanta-pcm-public-islands.js';
 import {PCM_UPPER_LOTS} from './atlanta-pcm-grade-data.js';
 import {pcmLowerApronGrade} from './atlanta-pcm-apron-grade.js';
 const EPS=1e-5,grid=12;
@@ -110,7 +110,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),crossingRoadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],pcmApproachApron=[],pcmPlant=[],pcmBedCurb=[],pcmTipAsphalt=[],pcmTipConcrete=[],pcmMouthConcrete=[],pcmTerraceLawn=[],pcmTerraceConcrete=[],pcmTerraceFaces=[],pcmTerraceHedge=[],pcmTerraceLower=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],pcmTurf=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,pcmRoadVergeStrips:0,pcmApproachApronTriangles:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
+ const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],pcmApproachApron=[],pcmPlant=[],pcmBedCurb=[],pcmTipAsphalt=[],pcmTipConcrete=[],pcmMouthConcrete=[],pcmTerraceLawn=[],pcmTerraceConcrete=[],pcmTerraceFaces=[],pcmTerraceHedge=[],pcmTerraceLower=[],pcmTerraceSlope=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],pcmTurf=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,pcmRoadVergeStrips:0,pcmApproachApronTriangles:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -752,6 +752,21 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    if(!hedge)for(let i=start;i<dest.length;i+=3)dest[i+1]=lift(dest[i],dest[i+2]);
    for(let i=start;i<dest.length;i+=9)track(occupied,[dest.slice(i,i+3),dest.slice(i+3,i+6),dest.slice(i+6,i+9)]);
   }
+  // Source-traced vegetated grade break. Join the actual crest support
+  // to the road-anchored lower apron, without a coarse terrain cliff.
+  // Interpolation is intentionally a continuous grade estimate, not a
+  // surveyed retaining wall, and only within the observed grass outline.
+  if(pcmTerraceLower.length&&pcmTerraceHedge.length){
+   const ring=PCM_WEST_SLOPE_RING,grade=pcmLowerApronGrade(pieces),block=new Spatial(),box=bounds(ring.map(p=>[p[0],0,p[1]]));
+   for(const t of occupied.query(box))block.add(t,t.box);
+   for(const lot of PCM_UPPER_LOTS){const r=lot.slice(0,-1);for(const ids of ShapeUtils.triangulateShape(r.map(p=>new Vector2(...p)),[]))track(block,ids.map(i=>[r[i][0],0,r[i][1]]));}
+   const m=64,n=20,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+   const row=u=>{const a=mix(ring[0],ring[1],u),b=mix(ring[3],ring[2],u);return {a,b,hi:groundAt(...a)+.060,lo:grade(...b)};};
+   const rows=Array.from({length:m+1},(_,i)=>row(i/m));
+   const p=(i,t)=>{const {a,b,hi,lo}=rows[i],[x,z]=mix(a,b,t),u=i/m,target=hi+(lo-hi)*smooth(t),g=groundAt(x,z),side=smooth(Math.min(u,1-u)*16),endpoint=smooth(Math.max(0,1-Math.min(t,1-t)*5)),w=Math.max(side,endpoint);return [x,g+(target-g)*w,z];};
+   for(let j=0;j<n;j++)for(let i=0;i<m;i++){const a=p(i,j/n),b=p(i+1,j/n),c=p(i,(j+1)/n),d=p(i+1,(j+1)/n);emit(pcmTerraceSlope,tri(a,b,c),block,false);emit(pcmTerraceSlope,tri(c,b,d),block,false);}
+   for(let i=0;i<pcmTerraceSlope.length;i+=9)track(occupied,[pcmTerraceSlope.slice(i,i+3),pcmTerraceSlope.slice(i+3,i+6),pcmTerraceSlope.slice(i+6,i+9)]);
+  }
   const inside=(p,x,z)=>{const q=[x,0,z],d=area(p[0],p[1],p[2]);if(Math.abs(d)<EPS)return false;return area(q,p[1],p[2])/d>=-1e-4&&area(p[0],q,p[2])/d>=-1e-4&&area(p[0],p[1],q)/d>=-1e-4;};
   const covered=(x,z)=>{for(const t of occupied.query([x-.01,z-.01,x+.01,z+.01]))if(inside(t.p,x,z))return true;return false;};
   // Bound work to the audited pedestrian core, not all city paths.
@@ -818,8 +833,8 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   }
  }
  stats.sidewalkTriangles=sidewalk.length/9;
- const batches=[sidewalk,curb,verge,midtownAsphaltApron,pcmApproachApron,pcmPlant,pcmBedCurb,pcmTipAsphalt,pcmTipConcrete,pcmMouthConcrete,pcmTerraceLawn,pcmTerraceConcrete,pcmTerraceFaces,pcmTerraceHedge,pcmTerraceLower,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,pcmTurf,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
- return {pcmMouthConcrete:new Float32Array(pcmMouthConcrete),pcmTerraceLawn:new Float32Array(pcmTerraceLawn),pcmTerraceConcrete:new Float32Array(pcmTerraceConcrete),pcmTerraceFaces:new Float32Array(pcmTerraceFaces),pcmTerraceHedge:new Float32Array(pcmTerraceHedge),pcmTerraceLower:new Float32Array(pcmTerraceLower),pcmTipAsphalt:new Float32Array(pcmTipAsphalt),pcmTipConcrete:new Float32Array(pcmTipConcrete),pcmPlant:new Float32Array(pcmPlant),pcmBedCurb:new Float32Array(pcmBedCurb),pcmTurf:new Float32Array(pcmTurf),pcmApproachApron:new Float32Array(pcmApproachApron),treePits,midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ const batches=[sidewalk,curb,verge,midtownAsphaltApron,pcmApproachApron,pcmPlant,pcmBedCurb,pcmTipAsphalt,pcmTipConcrete,pcmMouthConcrete,pcmTerraceLawn,pcmTerraceConcrete,pcmTerraceFaces,pcmTerraceHedge,pcmTerraceLower,pcmTerraceSlope,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,pcmTurf,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
+ return {pcmMouthConcrete:new Float32Array(pcmMouthConcrete),pcmTerraceLawn:new Float32Array(pcmTerraceLawn),pcmTerraceConcrete:new Float32Array(pcmTerraceConcrete),pcmTerraceFaces:new Float32Array(pcmTerraceFaces),pcmTerraceHedge:new Float32Array(pcmTerraceHedge),pcmTerraceLower:new Float32Array(pcmTerraceLower),pcmTerraceSlope:new Float32Array(pcmTerraceSlope),pcmTipAsphalt:new Float32Array(pcmTipAsphalt),pcmTipConcrete:new Float32Array(pcmTipConcrete),pcmPlant:new Float32Array(pcmPlant),pcmBedCurb:new Float32Array(pcmBedCurb),pcmTurf:new Float32Array(pcmTurf),pcmApproachApron:new Float32Array(pcmApproachApron),treePits,midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
 
 // Cut only the portions of the existing ground that would otherwise sit on
@@ -914,5 +929,5 @@ export const createPavementTerrainClipper=(...args)=>finishViewWork(createPaveme
 // Close the real edge interface; no changes to existing road surfaces.
 export function integratePcmTerraceLowerGround(land,pavement){
  if(!pavement?.pcmTerraceLower?.length)return land;
- return createPavementTerrainClipper(pavement,{west:1955,east:1975,north:-2534,south:-2527,forceClip:true,onlyTypes:['pcmTerraceLower'],exposedClosure:true})(land);
+ return createPavementTerrainClipper(pavement,{west:1955,east:1975,north:-2536,south:-2527,forceClip:true,onlyTypes:['pcmTerraceLower','pcmTerraceSlope'],exposedClosure:true,preserveVerticalOutsideSite:true})(land);
 }
