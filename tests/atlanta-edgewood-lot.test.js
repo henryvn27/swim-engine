@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,access} from 'node:fs/promises';
-import {EDGEWOOD_489_PAVED_RING,EDGEWOOD_489_PAVED_ID,EDGEWOOD_489_LOT_GROUND,edgewoodObservedPaving,edgewoodPavingDepth,edgewoodObservedLotHeight,edgewoodLotSurfaceGrade,repairEdgewood489Pavement} from '../src/atlanta-edgewood-lot.js';
+import {EDGEWOOD_489_PAVED_RING,EDGEWOOD_489_CORNER_WALK,EDGEWOOD_489_PAVED_ID,EDGEWOOD_489_LOT_GROUND,edgewoodObservedPaving,edgewoodPavingDepth,edgewoodObservedLotHeight,edgewoodLotSurfaceGrade,repairEdgewood489Pavement} from '../src/atlanta-edgewood-lot.js';
 import {createAdaptiveGround,adaptiveGroundMesh} from '../src/atlanta-site-ground.js';
 import {parkingGroundMesh} from '../src/atlanta-parking-surface.js';
 import {prepareGroundIndex,meshHeightNear} from '../src/atlanta-physical-region.js';
@@ -77,4 +77,20 @@ test('actual mapped Edgewood pavement matches observed grade, covers its ring an
  assert.ok(errors.length>1300&&slopes.length>2500);
  assert.ok(p95(errors)<.09&&Math.max(...errors)<.2,{errors:p95(errors)});
  assert.ok(p95(slopes)<.10&&Math.max(...slopes)<.32,{slopes:p95(slopes)});
+ // Exact public corner visible in the 2024 photograph. A former shared
+ // clipping edge had a 42cm step. Verify the two top meshes have continuous
+ // support and no overlapping surfaces, not a legal-access/ADA claim.
+ const ring=EDGEWOOD_489_CORNER_WALK,inside=(x,z)=>{let ok=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])ok=!ok;
+ }return ok;},keys=['sidewalk','walkway','concreteWalkway','road','curb'];
+ const top=(x,z)=>Math.max(...keys.map(k=>h(adjacent[k],x,z)??-Infinity));let corner=0,maxStep=0;const inc=[];
+ assert.ok(d.sidewalks.stats.edgewood489CornerWalkTriangles>0);
+ for(let x=1523.9;x<=1529.1;x+=.05)for(let z=-620.2;z<=-617.7;z+=.05){
+  if(!inside(x,z))continue;corner++;const y=top(x,z),land=h(d.land,x,z);assert.ok(Number.isFinite(y)&&y>=land-.002);
+  assert.equal([...keys,'verge'].filter(k=>Number.isFinite(h(adjacent[k],x,z))).length,1);
+  assert.equal(h(d.lots,x,z),null,'no corner extension of the adjacent lot');
+  for(const [dx,dz] of [[.05,0],[0,.05]])if(inside(x+dx,z+dz)){const step=Math.abs(y-top(x+dx,z+dz));maxStep=Math.max(maxStep,step);inc.push(step/.05);}
+ }
+ assert.equal(corner,1959);assert.ok(maxStep<.015,{maxStep});assert.ok(p95(inc)<.15);
+
 });

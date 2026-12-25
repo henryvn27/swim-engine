@@ -1,6 +1,6 @@
 import {weldMeasuredWalkBoundary} from './atlanta-measured-walk-seam.js';
 import {campusWalkGround} from './atlanta-campus-walk-ground.js';
-import {repairEdgewood489Pavement,edgewoodObservedLotHeight,edgewoodPavingDepth} from './atlanta-edgewood-lot.js';
+import {repairEdgewood489Pavement,edgewoodObservedLotHeight,edgewoodPavingDepth,EDGEWOOD_489_CORNER_WALK,reconcileEdgewood489Corner} from './atlanta-edgewood-lot.js';
 import {finishViewWork} from './atlanta-view-work.js';
 import {northPathWidth,northPathDetailed} from './atlanta-north-path-ground.js';
 import {NORTH_PEDESTRIAN_BRIDGE_WAYS} from './atlanta-north-pedestrian-bridge.js';
@@ -665,6 +665,38 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   for(let i=0;i<pcmApproachApron.length;i+=3){const q=nearRoad(pcmApproachApron[i],pcmApproachApron[i+2],true);if(q&&q.d<.06)pcmApproachApron[i+1]=q.p[1];}
   stats.pcmApproachApronTriangles=pcmApproachApron.length/9;
  }
+ // The source-visible short public corner walk is continuous here. Join
+ // only its missing portion: existing mapped road, curb, sidewalk, other
+ // paths and frontage take precedence through the exact clipping pass.
+ // Emit before the generic verge, so there is no second surface underneath.
+ if(edgewood489Ground){
+  const ring=EDGEWOOD_489_CORNER_WALK,P=ring.map(v=>new Vector2(...v)),faces=[];
+  for(const dest of [sidewalk,walkway,concreteWalkway])for(let i=0;i<dest.length;i+=9){
+   const t=[dest.slice(i,i+3),dest.slice(i+3,i+6),dest.slice(i+6,i+9)];
+   if(intersects(bounds(t),[1522.8,-621.2,1530.2,-616.5]))faces.push(t);
+  }
+  const lift=(x,z)=>{
+   let best=null;for(const t of faces)for(let i=0;i<3;i++){
+    const q=project(t[i],t[(i+1)%3],x,z);if(!best||q.d<best.d)best=q;
+   }
+   const ground=edgewood489Ground(x,z)+.045;
+   if(!best||best.d>=.65)return ground;
+   const u=clamp(best.d/.65,0,1),w=u*u*(3-2*u);
+   return Math.max(ground,best.p[1]+(ground-best.p[1])*w);
+  };
+  const start=walkway.length;
+  const subdiv=(a,b,c)=>{
+   if(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(b[0]-c[0],b[1]-c[1]),Math.hypot(c[0]-a[0],c[1]-a[1]))>.36){
+    const u=mix(a,b,.5),v=mix(b,c,.5),w=mix(c,a,.5);subdiv(a,u,w);subdiv(u,b,v);subdiv(w,v,c);subdiv(u,v,w);return;
+   }
+   const pos=p=>[p[0],lift(...p),p[1]];emit(walkway,tri(pos(a),pos(b),pos(c)));
+  };
+  for(const [a,b,c] of ShapeUtils.triangulateShape(P,[]))subdiv(ring[a],ring[b],ring[c]);
+  // Reconcile post-clipping vertices to the same measured or exact
+  // neighboring plane, not the pre-clipping triangle approximation.
+  for(let i=start;i<walkway.length;i+=3)walkway[i+1]=lift(walkway[i],walkway[i+2]);
+  stats.edgewood489CornerWalkTriangles=(walkway.length-start)/9;
+ }
  // Lowest priority apron fills the artificial terrain-road offset where no
  // actual sidewalk/path is present. Shared exact endpoints eliminate cracks.
  for(const [a,b,hillPromenade] of toeRows)quad(hillPromenade?promenadeVerge:verge,a.outer,b.outer,a.toe,b.toe);
@@ -865,6 +897,15 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  if(edgewood489Ground)for(const [surface,clearance] of [[verge,.03],[sidewalk,.045],[walkway,.045]]){
   const corrected=repairEdgewood489Pavement(surface,edgewood489Ground,{clearance,oldGroundAt:groundAt});
   surface.length=0;for(const v of corrected)surface.push(v);
+ }
+ if(edgewood489Ground){
+  // The two independently graded path ribbons meet here. Use one field
+  // on both sides of their exact clipped interface, anchored toward the
+  // existing curb and the measured fine land. The old road is too high
+  // locally to claim a surveyed ramp; retain it and distribute the
+  // difference rather than copy a 20cm step into the walk intersection.
+  const cornerGrade=(x,z)=>{const g=edgewood489Ground(x,z)+.052,q=nearRoad(x,z);return Math.max(g,q?q.p[1]+.12*rampFactor(q.p[0],q.p[2])-.14*Math.max(0,q.d-.13):g);};
+  for(const surface of [sidewalk,walkway,verge]){const corrected=reconcileEdgewood489Corner(surface,cornerGrade);surface.length=0;for(const v of corrected)surface.push(v);}
  }
  stats.sidewalkTriangles=sidewalk.length/9;
  const batches=[sidewalk,curb,verge,midtownAsphaltApron,pcmApproachApron,pcmPlant,pcmBedCurb,pcmTipAsphalt,pcmTipConcrete,pcmMouthConcrete,pcmTerraceLawn,pcmTerraceConcrete,pcmTerraceFaces,pcmTerraceHedge,pcmTerraceLower,pcmTerraceSlope,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,pcmTurf,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}

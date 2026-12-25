@@ -134,3 +134,60 @@ surface, not lot accessibility or authorized parking. Tests: 18/18
 including actual tiles, local grade/clipping/footprint, and existing
 pavement/curb continuity. A second matching browser visual review is
 required before this correction can be accepted.
+
+## Bounded corner seam follow-on (held for separate visual validation)
+
+Second actual browser review (`corrected-street.png`,
+`corrected-lotEast.png`, `corrected-overhead.png`) confirms the first
+candidate's raised angular berm is gone and the original lot surface is
+grounded. However the old independently clipped pedestrian ribbons
+still produced a narrow diagonal green gap/step at the public corner.
+Projection of the actual overhead screenshot into the world and 5cm
+CPU sampling localized the seam near x1524–1529,z−620–−618; previously
+adjacent path triangles could differ in height by ~0.42m over a 5cm
+probe, despite neither being covered by terrain.
+
+The independent county overhead shows a continuous public sidewalk
+turn there (original photo pixels ~224..264, y68..86). The added small
+conservative concrete-join envelope is clipped to the existing road,
+curb and other walks and emits 27 triangles only in uncovered portions.
+It does not reach or enlarge the adjacent paved lot. The existing
+right-of-way and all actual road geometry remain unchanged. Added
+source measurements are from a second bounded USGS crop
+x1521..1532,z−624..−615, 167 returns of which 111 class2, 3 EPT nodes,
+1,361,150 downloaded bytes, 90% valid 2m cells. Added only 17 distinct
+2m aggregate cells (197 total); where crops overlap the original
+broader-sample value remains authoritative. Ground in the new crop is
+313.57–314.18m. The modeled road at this corner is higher than the
+measured local source; correcting the broader road profile is a
+separate task, not something to conceal with fabricated terrain.
+
+Both actual pavement ribbons now share a local bounded grade field
+near their common clipping edge. This matches the retained curb-side
+height and slopes toward the measured land; resampling and blending
+are confined to x1522.3..1530.4,z−621.35..−616.45. Source ground and
+road clearance caps remain physical; no terrain mound was inserted to
+disguise the existing road discrepancy. At 1,959 strict interior 5cm
+corner probes in *both* physical and visual lattices, all are covered by
+exactly one road/curb/sidewalk/walkway surface, none overlap the lot or
+the verge, and none are terrain-covered. Across 3,769 5cm intervals,
+physical p95 grade 14.08%, maximum 27.36% (maximum adjacent increment
+1.37cm); visual p95 14.16%, maximum 27.33%. Higher grades reflect
+retaining the approximate road height; neither an accessible ramp nor
+surveyed engineering accuracy is claimed. Top clearance above actual
+land reaches 0.47m near the road. The surrounding visual scene must be
+inspected for unsupported or awkward exposed edges before accepting
+this corner join; if it still looks wrong the independently verified
+lot/berm improvement can be separated, and the road profile revisited
+using measured anchors rather than disguising mismatched heights.
+
+The original geometry checks retain identical road, curb, frontage,
+concrete/brick walkway, both building-wall/structure colliders. New
+physical pavement +1,570 triangles relative to the preceding berm fix;
+all changed triangles lie within x1517.64..1532.90,z−623.32..−614.96.
+The full adjacent 40m Edgewood and 25m Daniel real Rapier runs reproduce
+identical position, contact and no-impact results; both in-lot contact
+passes also unchanged. Targeted tests 18/18. The earlier 6,053 lot
+coverage checks and zero terrain clipping/road overlap remain valid.
+All source imagery and raw point data remain local. No driveway/access
+or new traffic path is created. Actual third browser review pending.
