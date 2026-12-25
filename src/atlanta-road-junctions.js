@@ -3,6 +3,7 @@
 // the visible road and wheel collider are one continuous paved surface.
 import {grade,laneSpec} from './atlanta-world-geometry.js';
 import {crosswalkStyle,crosswalkBands} from './atlanta-crosswalk-style.js';
+import {buildReviewedCrosswalk} from './atlanta-crosswalk-reach.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -223,6 +224,8 @@ export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes
     // receiving road cross-section and the actual junction triangle heights.
     const middle=sample(a.r,s,j.elevated);if(!middle)continue;
     const width=Math.hypot(middle[1][0]-middle[0][0],middle[1][2]-middle[0][2]);
+    const reviewed=crossing?buildReviewedCrosswalk({control,junction:j.id,roadWay:a.r.osmWay??a.r.id,layer:j.layer,elevated:j.elevated,style,sample:offset=>sample(a.r,s+offset,j.elevated),vertices}):null;
+    if(reviewed){paint.push({colour:'white',...reviewed,node,kind:'mapped-crosswalk',style:style.kind,styleSource:style.source});marked.add(node);continue;}
     const n=Math.max(1,Math.ceil(width/.45)),stopBand={lo:-.13,hi:.13,across:Array.from({length:n},(_,i)=>[.018+.964*i/n,.018+.964*(i+1)/n])};
     const bands=crossing?crosswalkBands(style,width):[stopBand],mark=[];
     for(const band of bands){const l=sample(a.r,s+band.lo,j.elevated),r=sample(a.r,s+band.hi,j.elevated);if(!l||!r)continue;
