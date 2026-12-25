@@ -159,9 +159,14 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const candidates=incident.map(s=>matched(v,s.out,s.tangent)).filter(Boolean).sort((a,b)=>a.score-b.score),m=candidates[0],h=m?.width&&!incident.some(q=>(q.piece.hillPromenade||q.piece.hillMeasuredService))? .12*rampFactor(v[0],v[2]):0;
   const curbWidth=m?.width? .13:0,walkWidth=m?.width??0,pt=(d,y)=>[v[0]+out[0]*d,y,v[2]+out[1]*d];
   const c=pt(curbWidth,v[1]+h),outer=pt(walkWidth,v[1]+h-.015*(m?1:0));
+  // Mapped ordinary walks must meet their real emitted terrain, even where
+  // the approximate road profile sits below a coarse terrain shoulder.
+  // Do not change the original road, curb height, ramps or authored sites.
+  const generic=!!m&&!HILL_PATH_STYLE[String(m.path)]&&!detailedPath(v[0],v[2])&&!incident.some(q=>q.piece.hillPromenade||q.piece.hillMeasuredService);
+  if(generic)outer[1]=Math.max(outer[1],groundAt(outer[0],outer[2])+.04);
   const rise=Math.abs(outer[1]-groundAt(outer[0],outer[2])),width=clamp(rise*2.3,.7,3.2);
   const toe=pt(walkWidth+width,0);toe[1]=groundAt(toe[0],toe[2])+.008;
-  const row={road:v,curb:c,outer,toe,mapped:!!m,h,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
+  const row={road:v,curb:c,outer,toe,mapped:!!m,h,generic,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
   if(isEnd)cache.set(k,row);return row;
  };
  const emit=(dest,t,block=occupied,register=true)=>{
@@ -460,7 +465,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // A mapped sidewalk has enough local samples to follow curb ramps, while
   // the bare graded shoulder is just a continuous road-edge strip.
   const first=sample(e.a,e,true),last=sample(e.b,e,true),mid=sample(mix(e.a,e.b,.5),e);
-  const smooth=[first,last,mid].every(v=>v.mapped===first.mapped&&Math.abs(v.h-first.h)<.004&&Math.abs(len(v.road,v.outer)-len(first.road,first.outer))<.12);
+  const smooth=[first,last,mid].every(v=>v.mapped===first.mapped&&Math.abs(v.h-first.h)<.004&&Math.abs(len(v.road,v.outer)-len(first.road,first.outer))<.12)&&(![first,last,mid].some(v=>v.generic)||Math.abs(mid.outer[1]-(first.outer[1]+last.outer[1])/2)<.01);
   const n=smooth?1:Math.ceil(len(e.a,e.b)/1.5),rows=[first];for(let i=1;i<n;i++)rows.push(sample(mix(e.a,e.b,i/n),e));rows.push(last);
   for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mapped||b.mapped){stats.matchedEdges++;quad(curb,a.road,b.road,a.curb,b.curb);quad(a.material==='brick'&&b.material==='brick'?brickWalkway:sidewalk,a.curb,b.curb,a.outer,b.outer);}toeRows.push([a,b,(e.piece.hillPromenade||e.piece.hillMeasuredService)]);}
  }
