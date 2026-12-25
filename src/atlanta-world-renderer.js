@@ -1,3 +1,4 @@
+import {redundantStackWindows} from './atlanta-stack-window-ownership.js';
 import {facadeCadencePartBounds,regularizeFacadeCadence} from './atlanta-facade-cadence.js';
 import {isCommercialRowPublicExterior,createCommercialRowPublicExterior,partitionCommercialRowVisual} from './atlanta-commercial-row-exterior.js';
 import {isRenaissancePublicExterior,createRenaissancePublicExterior} from './atlanta-renaissance-exterior.js';
@@ -125,7 +126,7 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield 'road:surface-batch';con
 }
 function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of b.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
 function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
- const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),raw=(!prebuiltVolumes||prebuiltVolumes.buildings.some(b=>['886034013','1456790600'].includes(String(b.id))))?visualBuildings(data.buildings):null,baseVolumes=prebuiltVolumes??resolveAtlantaBuildingVolumes(raw,ids),resolved=raw?partitionCommercialRowVisual(raw,partitionBiltmoreVisual(raw,baseVolumes)):baseVolumes,visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
+ const batches=new Map(),windows=new Map(),stackEntries=[],ids=new Set(Object.keys(ATLANTA_LANDMARKS)),raw=(!prebuiltVolumes||prebuiltVolumes.buildings.some(b=>['886034013','1456790600'].includes(String(b.id))))?visualBuildings(data.buildings):null,baseVolumes=prebuiltVolumes??resolveAtlantaBuildingVolumes(raw,ids),resolved=raw?partitionCommercialRowVisual(raw,partitionBiltmoreVisual(raw,baseVolumes)):baseVolumes,visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  // Keep common Lambert/optional physical material paths and shared textures.
  const cadenceParts=windowCadence?facadeCadencePartBounds(data.buildings):null;
  const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
@@ -155,8 +156,13 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
   else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+roofTop+.075,0);enqueue(s.roofColor,face,'roof')}
 
   const facadeRows=envelope.windows?facadeWindows(b,{distance,limit:450,style:s,roof,lightingMetadata:windowLighting}):[];
-  for(const w of windowCadence&&!authored?regularizeFacadeCadence(b,facadeRows,s,cadenceParts):facadeRows){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000)windows.get(w.profile).push({...w,y:w.y+base,...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})})}
+  const sharedStack=!authored&&b.stackBaseRing&&!envelope.roofOnly&&!shapedRoof?{building:b,base,minHeight,roofTop,style:s,windows:[]}:null;
+  for(const w of windowCadence&&!authored?regularizeFacadeCadence(b,facadeRows,s,cadenceParts):facadeRows){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000){const row={...w,y:w.y+base,...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})};windows.get(w.profile).push(row);sharedStack?.windows.push(row);}}
+  if(sharedStack?.windows.length)stackEntries.push(sharedStack);
  }
+ // Apply ownership after the original per-profile cap: no later unrelated
+ // windows are admitted by freed slots, and all surviving rows retain order.
+ const redundantWindows=redundantStackWindows(stackEntries);if(redundantWindows.size)for(const [profile,rows]of windows)windows.set(profile,rows.filter(w=>!redundantWindows.has(w)));
  for(const {color,finish,geos:a} of batches.values()){const geometry=mergeGeometries(a,false);if(geometry){const mesh=new THREE.Mesh(geometry,genericFacade(color,finish));mesh.userData.atlantaBuilding=true;g.add(mesh);}a.forEach(x=>x.dispose());yield 'building:material-merge';}
  for(const [profile,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),sceneFacadeWindowMaterial(profile),a.length),obj=new THREE.Object3D(),tone=new THREE.Color();mesh.userData.atlantaWindow=true;if(windowLighting)mesh.userData.atlantaWindowGlow={profile,codes:Uint8Array.from(a,w=>w.glow)};for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);const v=[.84,.94,1,1.08][w.variant];mesh.setColorAt(i,tone.setRGB(v,v,v));}g.add(mesh);yield 'building:window-instances';}
  const supplemental=createAtlantaSupplementalBuildings({cx,cz,radius:760,verticalOrigin:300,detail:"near"});if(supplemental.length)g.add(...supplemental);
