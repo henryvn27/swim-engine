@@ -46,10 +46,10 @@ function pathData(points,groundAt){const stations=[0],samples=[];for(let i=0;i<p
 // A bounded decorative run along one contiguous visible line in the game,
 // not a route graph or real-world operating schedule. No train assignment
 // unless the caller explicitly proves the modeled scene's clear ground.
-export function illustrativeFreightPaths(features,{cx=0,cz=0,radius=760,groundAt,isVisualGroundClear=()=>false,minLength=180,limit=4}={}){
+function illustrativeSurfacePaths(features,eligible,{cx=0,cz=0,radius=760,groundAt,isVisualGroundClear=()=>false,minLength=180,limit=4}={}){
  if(typeof groundAt!=='function')throw new TypeError('groundAt required');const out=[];
  for(const item of visibleMappedRail(features,{cx,cz,radius})){
-  if(!item.freightIllustration)continue;const pts=subdivide(item.feature.points,5);let span=[];
+  if(!eligible(item))continue;const pts=subdivide(item.feature.points,5);let span=[];
   function flush(){if(span.length>1){const path=pathData(span,groundAt);if(path&&path.length>=minLength)out.push({...path,fictional:true});}span=[];}
   for(const p of pts){const y=groundAt(...p),inside=d(p,[cx,cz])<=radius,previous=span.at(-1);
    if(!inside||!Number.isFinite(y)||!isVisualGroundClear(...p)||previous&&!visualClear(previous,p,isVisualGroundClear)){flush();continue;}
@@ -61,6 +61,13 @@ export function illustrativeFreightPaths(features,{cx=0,cz=0,radius=760,groundAt
   }flush();
  }
  return out.sort((a,b)=>b.length-a.length).slice(0,limit);
+}
+export function illustrativeFreightPaths(features,options){return illustrativeSurfacePaths(features,item=>item.freightIllustration,options);}
+export function illustrativeMetroPaths(features,options){
+ return illustrativeSurfacePaths(features,item=>{
+  const tags=item.feature.tags??{};
+  return item.category==='metro'&&item.visibility==='surface'&&(!tags.service||tags.service==='main')&&!['private','no'].includes(tags.access)&&!['industrial','military','tourism','test'].includes(tags.usage);
+ },options);
 }
 function sample(path,s){const a=path.stations;let lo=0,hi=a.length-1;while(lo+1<hi){const i=(lo+hi)>>>1;if(a[i]<=s)lo=i;else hi=i;}const t=(s-a[lo])/Math.max(.0001,a[lo+1]-a[lo]),p=path.samples[lo],q=path.samples[lo+1];return p.map((v,i)=>v+(q[i]-v)*t);}
 // Non-repeating, simulated movement only. The caller must start/end offscreen

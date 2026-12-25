@@ -117,3 +117,49 @@ the lower ribbing simplifies with distance while the silhouette, doors and
 windows are retained. Actual ray tests identify the front/side glazing, cab
 mask and rib materials. This is standalone model verification, not a claim
 that the legacy model is already running on the mapped district railways.
+
+## Local illustrative metro scene (separate from freight and schedules)
+
+The local-only neighborhood development viewer now offers
+`railPilot=metro` for deterministic older/newer exterior variety by scene
+cell, plus `railPilot=metroLegacy` and `railPilot=metroModern` for visual
+inspection of a particular neutral model. The earlier `railPilot=1` freight
+illustration is unchanged. These flags are unavailable in production and are
+not driving modes, transit routes or timetables. The modern exterior uses a
+neutral accent, not a real service-line assignment. No static GTFS is needed
+for this pilot, and no source schedule, operating date, live vehicle data,
+operator marks or vehicle identifiers are used.
+
+The separate metro pilot requires an explicit mapped `railway=subway` line
+classified as visible surface geometry; private, non-main service, hidden
+tunnel, elevated structure and incompatible rail categories are omitted.
+It uses the same conservative actual rendered ground/exclusion checks as the
+freight preview; never connect distinct lines into an inferred route or
+attempt to resolve grade-separated crossing/structure detail. Only one
+clear interval is selected. In auto mode, if the preferred exterior is too
+long for a clear interval, the other can be tried; explicit variants abstain
+instead. Animation is a finite 36m local illustration over six seconds,
+stopping at the interval end, not a predicted transit arrival or real-world
+pace. This is scenery only; normal driving, vehicle and physics code is
+unchanged.
+
+The actual local east-side public atlas CPU fixture builds the same
+road, pavement, terrain and tree bounds used by the viewer (optional local
+canopy additions off). Both neutral legacy and modern variants pass the
+swept scene clearance checks: 3,552 and 7,104 samples respectively, maximum
+ground errors 0.0199m and 0.0399m, with 127 scenic rail segments. This is one
+bounded illustrative surface scene, not evidence of network coverage.
+Reproduce with `node --test tests/atlanta-district-metro-pilot.test.js`
+and the existing local ODbL atlas. Without the local atlas, only the
+synthetic scene tests run. Existing freight scene tests still pass.
+
+Actual local Chromium inspection at both elapsed endpoints verified complete,
+unoccluded legacy and modern train silhouettes on the scenic ground ribbon,
+clear of visible adjacent scene geometry. The first framing attempt cropped
+the ends; a longer-distance frame then encountered building occlusion.
+Only the DEV inspection camera was changed, first requiring the full
+projected movement envelope and then choosing a conservative footprint-clear
+sightline (or withholding a frame). The scene geometry and measured preview
+motion remained identical. Both variants reproduced the CPU sample counts
+and ground error above in the actual viewer. This is a local illustration,
+not a screenshot of an actual service or public release.

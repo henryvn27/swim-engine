@@ -16,8 +16,9 @@ import {optionalCampusTrees} from './atlanta-campus-trees.js';
 import {siteAdjustedElevation} from './atlanta-site-grades.js';
 import {sampleDistrictGround} from './atlanta-pavement.js';
 import {asphaltTextures,groundTexture} from './world-textures.js';
-const railPilotEnabled=import.meta.env.DEV&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('railPilot')==='1';
-const railPilotModule=railPilotEnabled?await import('./atlanta-transit-district-pilot.js'):null;let railPilot=null;
+const railPilotMode=new URLSearchParams(location.search).get('railPilot');
+const railPilotEnabled=import.meta.env.DEV&&['localhost','127.0.0.1'].includes(location.hostname)&&['1','metro','metroLegacy','metroModern'].includes(railPilotMode);
+const railPilotModule=railPilotEnabled?railPilotMode==='1'?await import('./atlanta-transit-district-pilot.js'):await import('./atlanta-district-metro-pilot.js'):null;let railPilot=null;
 const places={varsity:[-189.63,-2517.36],tech:[-685.06,-2587.16],techsquare:[-151.75,-3086.32],ey:[-300.81,-3740.27],google:[-34.68,-4010.56],downtown:[150,400],paideia:[4419.11,-2829.04],ponce:[1990,-2649],emory:[5668,-4513],decatur:[8420.32,-3083.92]};
 await prepareAtlantaBillboardAds();
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
@@ -53,7 +54,9 @@ async function loadAt(cx,cz,resetCamera=true){
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
  const style=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(style.has(b.id))b.tags={...b.tags,...style.get(b.id)};
  const next=new THREE.Group();const pieces=surfaceAndPaint(data,next,cx,cz);next.add(land(cx,cz));const actual=landSurface();let visualTrees=[];const sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),pavement:pavementMeshes(),...(railPilotEnabled?{onVisualTreeBounds:t=>{visualTrees=t;}}:{}),landGrid:{radius:1000,spacing:12,offset:-.75,...(actual?{groundAt:actual.groundAt,refined:actual.refined,fineSpacing:actual.fineSpacing,contextGround:actual.contextGround}:{})}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
- railPilot=railPilotModule?.createDistrictRailPilot({world:data,scenery,roadPieces:roadPieces(),pavement:pavementMeshes(),trees:visualTrees,cx,cz,groundAt:actual?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75)})??null;if(railPilot)next.add(railPilot.group);
+ const railInput=railPilotModule?{world:data,scenery,roadPieces:roadPieces(),pavement:pavementMeshes(),trees:visualTrees,cx,cz,groundAt:actual?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75)}:null;
+ railPilot=railPilotModule?(railPilotMode==='1'?railPilotModule.createDistrictRailPilot(railInput):railPilotModule.createDistrictMetroPilot(railInput,{variant:railPilotMode==='metroLegacy'?'legacy':railPilotMode==='metroModern'?'modern':'auto'})):null;
+ if(railPilot)next.add(railPilot.group);
  if(facadeMaterial)upgradeAtlantaLandmarkMaterials(next,facadeMaterial);
  atlantaApplyStaticShadows(next,{enabled:rendered});
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
@@ -74,7 +77,7 @@ if(railPilotEnabled){
  window.atlantaRailPilotQA={
   status:()=>railPilot?.stats??null,
   async load(x,z){await loadAt(x,z);return railPilot?.stats??null;},
-  frame(side=1){if(!railPilot)return null;const f=railPilot.frame(side);camera.fov=f.fov;camera.updateProjectionMatrix();camera.position.set(...f.position);orbit.target.set(...f.target);camera.lookAt(orbit.target);draw();return f;},
+  frame(side=1){if(!railPilot)return null;const f=railPilot.frame(side);if(!f)return null;camera.fov=f.fov;camera.updateProjectionMatrix();camera.position.set(...f.position);orbit.target.set(...f.target);camera.lookAt(orbit.target);draw();return f;},
   setTime(t){if(!railPilot)return null;const state=railPilot.update(t);if(rendered)renderer.shadowMap.needsUpdate=true;draw();return state;},
   capture(t){if(!railPilot)return null;const state=railPilot.update(t);if(rendered)renderer.shadowMap.needsUpdate=true;draw();return{state,jpeg:renderer.domElement.toDataURL('image/jpeg',.93)};}
  };
