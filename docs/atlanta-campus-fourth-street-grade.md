@@ -129,4 +129,14 @@ geometry hashes are identical. The permanent actual atlas regression
 covers 7,478 samples in the affected narrow strip, zero burial or
 missing support. Separate synthetic tests cover clear-road/obscured-
 walk success and the protected bridge, absent-road, and unsupported
-site exclusions. Actual matched render verification pending.
+site exclusions. Actual matched Chromium 1280x800 baseline (88098ae)
+and candidate (939b743) neighborhood frames at identical street-eye,
+corner and close sidewalk cameras show the repeated right-side grass
+intrusions removed without a sky gap, changed grade, or floating piece.
+Actual manual low-speed browser fixture drives on the same road start
+both retain 363/363 all-four-wheel-contact RAF samples and zero impacts
+or page errors: baseline traveled 18.707 m, candidate 18.626 m (peak
+3.782 m/s). Actual driver start, middle and stop frames confirm the
+right sidewalk is exposed; surrounding turf is retained. No uncertain
+service driveway passage tested or authorized. The scoped geometry
+suite passed 9/9 with actual atlas restored.
