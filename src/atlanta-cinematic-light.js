@@ -8,7 +8,16 @@ const palettes={
  sunset:{horizon:0xf7a477,zenith:0x526fa5,fog:0x9d8291,hemiSky:0xc4ccec,hemiGround:0x6c4439,hemi:1.22,sunColor:0xffbd7e,sun:2.9,direction:[-.91,.25,-.33],glow:0xffc58a,disk:.016,lights:.23},
  night:{horizon:0x304367,zenith:0x071225,fog:0x202d48,hemiSky:0x7b9bc9,hemiGround:0x515663,hemi:.85,sunColor:0xc1d5ff,sun:.55,direction:[.39,.81,-.42],glow:0xc4d6f6,disk:.010,lights:.95}
 };
-export function makeAtlantaCinematicLight(scene,hemi,sun){
+// Match the existing static neighborhood light distance. A palette is a
+// direction relative to the district target, not an absolute world position.
+const STATIC_AIM_DISTANCE=Math.hypot(440,640,310);
+export function aimCinematicSun(sun,direction){
+ const d=new THREE.Vector3(...direction).normalize(),shadow=sun.shadow.camera;
+ const distance=Math.min(STATIC_AIM_DISTANCE,(shadow.near+shadow.far)/2);
+ sun.position.copy(sun.target.position).addScaledVector(d,distance);
+ sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);
+}
+export function makeAtlantaCinematicLight(scene,hemi,sun,{requestShadowUpdate=()=>{}}={}){
  const uniform={horizon:{value:new THREE.Color()},zenith:{value:new THREE.Color()},glow:{value:new THREE.Color()},sunDirection:{value:new THREE.Vector3()},disk:{value:.01}};
  const sky=new THREE.Mesh(new THREE.SphereGeometry(6800,32,16),new THREE.ShaderMaterial({
   uniforms:uniform,side:THREE.BackSide,depthWrite:false,fog:false,
@@ -41,11 +50,17 @@ export function makeAtlantaCinematicLight(scene,hemi,sun){
  }
  function set(mode,group){
   const p=palettes[mode];if(!p)throw Error('Unknown Atlanta cinematic lighting');
+  if(mode===activeMode&&group===activeGroup)return false;activeMode=mode;activeGroup=group;
   scene.fog.color.set(p.fog);scene.fog.density=mode==='night'?.00085:.00065;
   hemi.color.set(p.hemiSky);hemi.groundColor.set(p.hemiGround);hemi.intensity=p.hemi;
-  sun.color.set(p.sunColor);sun.intensity=p.sun;sun.position.set(...p.direction).multiplyScalar(8000);
+  sun.color.set(p.sunColor);sun.intensity=p.sun;aimCinematicSun(sun,p.direction);
   uniform.horizon.value.set(p.horizon);uniform.zenith.value.set(p.zenith);uniform.glow.value.set(p.glow);uniform.sunDirection.value.set(...p.direction).normalize();uniform.disk.value=p.disk;
   illuminate(group,p.lights);setAtlantaWindowGlow(group,p.lights);lightFox(group,p.lights);streetLights.set(group,p.lights);
+  requestShadowUpdate();return true;
  }
- return {set,position:camera=>{sky.position.copy(camera.position);streetLights.position(camera);}};
+ let activeMode=null,activeGroup=null;
+ // A district reload moves the sun target and replaces the rendered group.
+ // Keep the selected palette and refresh the shadow only for that new group.
+ const retarget=group=>activeMode!==null?set(activeMode,group):false;
+ return {set,retarget,position:camera=>{sky.position.copy(camera.position);streetLights.position(camera);}};
 }

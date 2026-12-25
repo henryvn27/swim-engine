@@ -42,7 +42,7 @@ const mat=c=>{if(!materialCache.has(c)){let m;
  else if(turfColors.has(c))m=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});
  else m=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
  applyStreetWear(m,c,renderer.capabilities.getMaxAnisotropy());materialCache.set(c,m);}return materialCache.get(c)};
-let group=new THREE.Group(),generation=0,loadedCenter=null;scene.add(group);
+let group=new THREE.Group(),generation=0,loadedCenter=null,cinematicFilm=null;scene.add(group);
 const draw=()=>{if(enhancedSky)enhancedSky.position.copy(camera.position);renderer.render(scene,camera)};
 orbit.addEventListener('change',draw);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);draw()}
@@ -61,9 +61,10 @@ async function loadAt(cx,cz,resetCamera=true){
  atlantaApplyStaticShadows(next,{enabled:rendered});
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
  if(rendered){aimAtlantaSun(sun,cx,elev(cx,cz)??0,cz);renderer.shadowMap.needsUpdate=true;}
+ const cinematicRetargeted=cinematicFilm?.retarget(group);
  if(resetCamera){const y=elev(cx,cz)??0;orbit.target.set(cx,y+18,cz);const special=place.value==='varsity'?[-100,80,110]:place.value==='google'?[100,130,180]:[190,185,250];camera.position.set(cx+special[0],y+special[1],cz+special[2]);orbit.update();}
  document.querySelector('#status').textContent=v.count.toLocaleString()+' buildings · '+v.landmarks+' custom landmarks · '+data.roads.length.toLocaleString()+' mapped road ways · '+sceneryStats.trees.toLocaleString()+' trees nearby'+(railPilotEnabled?(railPilot?' · illustrative rail pilot (not live)':' · no clear illustrative rail path'):'');
- window.atlantaNeighborhood={place:[cx,cz],count:v.count,landmarks:v.landmarks,pieces,sceneryStats,dataCounts:{roads:data.roads.length,paths:data.paths.length,controls:data.controls.length}};draw();
+ window.atlantaNeighborhood={place:[cx,cz],count:v.count,landmarks:v.landmarks,pieces,sceneryStats,dataCounts:{roads:data.roads.length,paths:data.paths.length,controls:data.controls.length}};if(cinematicRetargeted)cinematicFilm.position(camera);draw();
 }
 function varsityView(view){
  const views={street:[-186,-2450,-185,-2484],parking:[-140,-2515,-183,-2503],sign:[-230,-2448,-228,-2484]};
@@ -108,9 +109,9 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
 
 // Local filmmaking only. Normal neighborhood and driving lighting remain unchanged.
 if(new URLSearchParams(location.search).get('cinematic')==='1'&&['localhost','127.0.0.1'].includes(location.hostname)){
- const film=makeAtlantaCinematicLight(scene,hemi,sun);
+ const film=cinematicFilm=makeAtlantaCinematicLight(scene,hemi,sun,{requestShadowUpdate:()=>{if(rendered)renderer.shadowMap.needsUpdate=true;}});
  window.atlantaFilmQA={
-  light(mode){film.set(mode,group);},
+  light(mode){film.set(mode,group);film.position(camera);draw();},
   frame(x,y,z,tx,ty,tz,fov=48,format='png'){camera.fov=fov;camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(tx,ty,tz);film.position(camera);draw();return format==='jpeg'?renderer.domElement.toDataURL('image/jpeg',.97):renderer.domElement.toDataURL('image/png');},
   elevation(x,z){return elev(x,z)??0;}
  };
