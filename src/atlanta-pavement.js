@@ -13,6 +13,7 @@ import {PCM_PUBLIC_PAVING,pcmGradeObservation} from './atlanta-pcm-site.js';
 import {planPcmPublicVerge} from './atlanta-pcm-verge.js';
 import {PCM_PLANTED_BEDS,PCM_BED_TIP_PAVING,PCM_MOUTH_TIES,PCM_WEST_TERRACE_BANDS,PCM_WEST_FORE_EDGE,insetPcmBed} from './atlanta-pcm-public-islands.js';
 import {PCM_UPPER_LOTS} from './atlanta-pcm-grade-data.js';
+import {pcmLowerApronGrade} from './atlanta-pcm-apron-grade.js';
 const EPS=1e-5,grid=12;
 const xz=p=>[p[0],p[2]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
@@ -743,11 +744,9 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    for(const t of occupied.query(box))block.add(t,t.box);
    for(const lot of PCM_UPPER_LOTS){const r=lot.slice(0,-1);for(const ids of ShapeUtils.triangulateShape(r.map(p=>new Vector2(...p)),[]))track(block,ids.map(i=>[r[i][0],0,r[i][1]]));}
    const m=48,n=Math.ceil(Math.max(len([ring[0][0],0,ring[0][1]],[ring[3][0],0,ring[3][1]]),len([ring[1][0],0,ring[1][1]],[ring[2][0],0,ring[2][1]]))/.25);
-   const local=hedge?[]:pieces.filter(p=>groundRoad(p)&&!p.junction&&p.centre[0]>1950&&p.centre[0]<1978&&p.centre[1]>-2536&&p.centre[1]<-2525).flatMap(edgeData);
-   const lift=(x,z)=>{const g=groundAt(x,z)+(hedge?.060:.035);let q=null;
-    for(const [a,b] of local){const r=project(a,b,x,z);if(r.d<1.5&&(!q||r.d<q.d))q=r;}
-    if(!q)return g;const t=clamp((q.d-.045)/1.45,0,1),w=t*t*(3-2*t);return q.p[1]+(g-q.p[1])*w;
-   };
+   const grade=hedge?null:pcmLowerApronGrade(pieces);
+   if(!hedge&&(!grade||ring.some(([x,z])=>!Number.isFinite(grade(x,z)))))continue;
+   const lift=(x,z)=>hedge?groundAt(x,z)+.060:grade(x,z);
    const p=(u,v)=>{const [x,z]=mix(mix(ring[0],ring[1],u),mix(ring[3],ring[2],u),v);return [x,lift(x,z),z];};
    for(let j=0;j<n;j++)for(let i=0;i<m;i++){const a=p(i/m,j/n),b=p((i+1)/m,j/n),c=p(i/m,(j+1)/n),d=p((i+1)/m,(j+1)/n);emit(dest,tri(a,b,c),block,false);emit(dest,tri(c,b,d),block,false);}
    if(!hedge)for(let i=start;i<dest.length;i+=3)dest[i+1]=lift(dest[i],dest[i+2]);

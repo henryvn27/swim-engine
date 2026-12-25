@@ -147,3 +147,24 @@ test('public terrace fore-edge stays on measured terrain, excludes road and lot,
  for(const {x,y,z,radius} of shrubs)for(let i=0;i<8;i++){const t=i*Math.PI/4,a=x+radius*Math.cos(t),b=z+radius*Math.sin(t);assert.ok(meshHeightNear([surfaces[0]],a,b,y,.7)!=null);assert.equal(h(d.roadGround,a,b,y),null);assert.equal(h(d.lots,a,b,y),null);}
  console.log('source hedge mass segments',shrubs.length);
 });
+
+test('lower apron shares a single measured-cross-grade plane and actual continuous lower roadway',async()=>{
+ const {pcmLowerApronGrade,PCM_LOWER_APRON_CROSS_SLOPE,PCM_LOWER_APRON_SOURCE_ROWS}=await import('../src/atlanta-pcm-apron-grade.js');
+ const fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220});
+ const grade=pcmLowerApronGrade(d.pieces),v=d.sidewalks.pcmTerraceLower;assert.ok(grade&&v.length>1000);
+ assert.equal(PCM_LOWER_APRON_SOURCE_ROWS.length,20);assert.ok(Math.abs(PCM_LOWER_APRON_CROSS_SLOPE-.0025)<1e-8);
+ let maxVertexResidual=0,maxSlope=0,minSlope=Infinity,maxLong=-Infinity,minLong=Infinity,maxCross=-Infinity,minCross=Infinity,n=0;
+ for(let i=0;i<v.length;i+=9){
+  const [ax,ay,az,bx,by,bz,cx,cy,cz]=v.slice(i,i+9),dx=bx-ax,dz=bz-az,ex=cx-ax,ez=cz-az,det=dx*ez-dz*ex;
+  maxVertexResidual=Math.max(maxVertexResidual,...[[ax,ay,az],[bx,by,bz],[cx,cy,cz]].map(([x,y,z])=>Math.abs(y-grade(x,z))));
+  if(Math.abs(det)<.02)continue;
+  const gx=((by-ay)*ez-(cy-ay)*dz)/det,gz=(dx*(cy-ay)-ex*(by-ay))/det,slope=Math.hypot(gx,gz);
+  n++;maxSlope=Math.max(maxSlope,slope);minSlope=Math.min(minSlope,slope);
+  maxLong=Math.max(maxLong,gx);minLong=Math.min(minLong,gx);maxCross=Math.max(maxCross,gz);minCross=Math.min(minCross,gz);
+ }
+ const residuals=PCM_LOWER_APRON_SOURCE_ROWS.map(([x,z,y])=>Math.abs(grade(x,z)-(y-300))).filter(Number.isFinite);
+ assert.ok(n>900&&maxVertexResidual<.0001&&maxSlope<.10&&maxSlope-minSlope<.003,JSON.stringify({n,maxVertexResidual,maxSlope,minSlope}));
+ assert.ok(maxLong-minLong<.003&&maxCross-minCross<.003,JSON.stringify({minLong,maxLong,minCross,maxCross}));
+ assert.ok(Math.max(...residuals)<.55,JSON.stringify(residuals));
+ console.log('exact lower apron whole-plane slope',{n,maxVertexResidual,minSlope,maxSlope,minLong,maxLong,minCross,maxCross,sourceCount:residuals.length,sourceMean:residuals.reduce((a,b)=>a+b,0)/residuals.length,sourceMax:Math.max(...residuals)});
+});
