@@ -10,7 +10,8 @@ test('curated places use explicit mapped approach instead of business marker',()
 test('generic destination or nearby parking must not claim an exact mapped driveway',()=>{
  const place={id:'x',name:'Example',point:[1,2]};
  assert.equal(navigationDestination(place).approach,undefined);
- const nearby=navigationDestination(place,{point:[2,3]});assert.deepEqual(nearby.approach,{x:2,z:3});
- assert.equal(nearby.approachName,'Nearby parking candidate');assert.equal('way' in nearby.approach,false);
+ assert.throws(()=>navigationDestination(place,{point:[2,3]}),/parking/i);
+ const nearby=navigationDestination(place,{id:'w2',kind:'parking',category:'parking',access:'yes',point:[2,3]});assert.deepEqual(nearby.approach,{x:2,z:3});
+ assert.equal(nearby.approachName,'Public street near mapped parking');assert.equal('way' in nearby.approach,false);
  assert.throws(()=>navigationDestination({name:'Missing point'}));
 });

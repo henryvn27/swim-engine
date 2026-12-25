@@ -15,6 +15,23 @@ export const ATLANTA_SEARCH_CATEGORIES=Object.freeze([
 const categoryByQuery=new Map(ATLANTA_SEARCH_CATEGORIES.flatMap(c=>c.aliases.map(a=>[a,c])));
 export function atlantaSearchCategory(raw){return categoryByQuery.get(normalizePlaceText(raw).replace(/\s+near me$/,''))??null;}
 const addressText=x=>[x.address?.number,x.address?.street,x.address?.city,x.address?.postcode].filter(Boolean).join(' ');
+// Public parking suggestions are conservative OSM evidence, not live
+// availability/permission or verified entrances. Every motor-access tag is
+// checked: a restrictive tag cannot be hidden by an earlier permissive tag.
+export function parkingAccess(place,parking){
+ const result=(visible,routeAllowed,classification,label)=>({visible,routeAllowed,classification,label});
+ if(!parking||parking.kind!=='parking'||!/^([nwr])\d+$/.test(parking.id??'')||!pointOK(parking.point))return result(false,false,'invalid','Invalid parking record');
+ const tags=[parking.access,parking.motorcar,parking.motor_vehicle,parking.vehicle].flatMap(v=>String(v??'').toLowerCase().split(/[;,]/).map(t=>t.trim()).filter(Boolean));
+ const blocked=new Set(['no','private','permit','delivery','restricted','residents','staff','employee','employees','destination','emergency','official','military']);
+ if(tags.some(t=>blocked.has(t))||/\b(?:loading dock|loading bay|delivery only)\b/i.test(parking.name??'')||['valet','loading','loading_dock','delivery','motorcycle','bicycle','disabled'].includes(parking.parking))return result(false,false,'restricted','Restricted parking');
+ const linked=Array.isArray(place?.parkingLinks)&&place.parkingLinks.some(v=>v?.id===parking.id);
+ if(tags.includes('customers')&&!linked)return result(false,false,'restricted','Unconfirmed customer-only parking');
+ const publicTags=new Set(['yes','public','permissive','fee']);
+ if(tags.some(t=>!publicTags.has(t)&&t!=='customers'))return result(true,false,'unknown','Access unverified');
+ if(tags.includes('customers'))return result(true,true,'customers','Customers only · mapped association');
+ if(tags.some(t=>publicTags.has(t)))return result(true,true,'public','Mapped public access');
+ return result(true,false,'unknown','Access unverified');
+}
 export function createAtlantaPlaceIndex(catalog){
  if(catalog?.schema!==1||!Array.isArray(catalog.places)||!Array.isArray(catalog.parking))throw Error('Unsupported Atlanta places catalog');
  const ids=new Set();const checked=rows=>rows.filter(r=>{if(!r||!/^([nwr])\d+$/.test(r.id)||ids.has(r.id)||!pointOK(r.point)||!r.category||!r.kind)return false;ids.add(r.id);return true;});
@@ -35,7 +52,8 @@ export function createAtlantaPlaceIndex(catalog){
  function parkingFor(id,{maxDistance=250}={}){
   const p=byId.get(id);if(!p||p.kind==='parking')return [];
   const linked=new Set((p.parkingLinks??[]).map(v=>v.id));
-  return parking.filter(x=>!['no','private'].includes(x.access)&&!['no','private'].includes(x.motorcar??x.motor_vehicle??x.vehicle)).map(x=>({...x,distanceMetres:distance(p.point,x.point),association:linked.has(x.id)?'osm_relation':'nearby_candidate'})).filter(x=>x.association==='osm_relation'||x.distanceMetres<=maxDistance).sort((a,b)=>Number(b.association==='osm_relation')-Number(a.association==='osm_relation')||a.distanceMetres-b.distanceMetres||a.id.localeCompare(b.id));
+  const priority={public:2,customers:1,unknown:0};
+  return parking.map(x=>({...x,parkingAccess:parkingAccess(p,x),distanceMetres:distance(p.point,x.point),association:linked.has(x.id)?'osm_relation':'nearby_candidate'})).filter(x=>x.parkingAccess.visible&&(x.association==='osm_relation'||x.distanceMetres<=maxDistance)).sort((a,b)=>priority[b.parkingAccess.classification]-priority[a.parkingAccess.classification]||Number(b.association==='osm_relation')-Number(a.association==='osm_relation')||a.distanceMetres-b.distanceMetres||a.id.localeCompare(b.id));
  }
  return {search,parkingFor,byId,count:places.length,parkingCount:parking.length};
 }
