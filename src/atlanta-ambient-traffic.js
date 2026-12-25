@@ -13,7 +13,7 @@ function pose(a,s=a.station){return {...ambientLanePose(a.path,s),id:a.id,width:
 export class AtlantaAmbientTraffic{
  constructor(){this.actors=new Map();this.elapsed=0;this.nextId=1;this.policy=new AmbientJunctionPolicy();this.supportFaults=[];this.supportFaultCount=0;}
  poses(){return [...this.actors.values()].map(a=>pose(a));}
- spawn(path,{station=0,speed=0,id='ambient-'+this.nextId,height=1.445,obstacles=[]}={}){
+ spawn(path,{station=0,speed=0,id='ambient-'+this.nextId,height=path?.vehicleHeight??1.445,obstacles=[]}={}){
   if(!path||!Number.isFinite(station)||station<0||station>=path.distance||!Number.isFinite(speed)||speed<0||this.actors.has(id))return null;
   if((path.controls??[]).some(e=>station>e.station-4&&station<e.release+2))return null;
   const a={id,path,station,controlIndex:(path.controls??[]).filter(e=>e.release<=station).length,speed:Math.min(speed,ambientLanePose(path,station).speedLimit),height};
@@ -26,7 +26,13 @@ export class AtlantaAmbientTraffic{
  seed(paths,{seed=1,count=8,obstacles=[]}={}){
   let state=seed>>>0,rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};let added=0;
   if(!paths.length)return added;
-  for(let i=0;i<count*16&&added<count;i++){const p=paths[Math.floor(rand()*paths.length)],s=Math.max(0,rand()*(p.distance-18));
+  for(let i=0;i<count*16&&added<count;i++){
+   let pool=paths;
+   if(paths.some(p=>p.vehicleType)&&i<count*12){
+    const counts={};for(const a of this.actors.values())counts[a.path.vehicleType]=(counts[a.path.vehicleType]??0)+1;
+    const least=Math.min(...paths.map(p=>counts[p.vehicleType]??0));pool=paths.filter(p=>(counts[p.vehicleType]??0)===least);
+   }
+   const p=pool[Math.floor(rand()*pool.length)],s=Math.max(0,rand()*(p.distance-18));
    if(this.spawn(p,{station:s,speed:0,obstacles}))added++;
   }return added;
  }

@@ -1,3 +1,4 @@
+import {ambientWheelsFor} from './atlanta-ambient-catalog.js';
 import {AmbientLifecycle} from './atlanta-ambient-lifecycle.js';
 import {chooseDistrictAmbientPaths} from './atlanta-ambient-route-pool.js';
 import {compactAmbientRoute,compactSignalIndex,planAmbientHandoff} from './atlanta-ambient-handoff.js';
@@ -9,9 +10,9 @@ import {AtlantaAmbientTraffic} from './atlanta-ambient-traffic.js';
 import {AtlantaAmbientPhysics,stepAtlantaAmbient} from './atlanta-ambient-physics.js';
 export {chooseDistrictAmbientPaths} from './atlanta-ambient-route-pool.js';
 const heroObstacle=car=>{const p=car.pose();return {id:'player',x:p.x,y:p.y-.69,z:p.z,yaw:p.yaw,length:car.spec.length,width:car.spec.width,height:car.spec.height??1.45,speed:p.speed};};
-export function createDistrictAmbientSession({district,roads,relations,controls=[],car,view,wheels,seed=102,count=8}){
+export function createDistrictAmbientSession({district,roads,relations,controls=[],car,view,wheels,catalog=null,seed=102,count=8}){
  if(!view?.sync||wheels.length!==4)throw Error('Verified visible ambient model required');
- const hero=heroObstacle(car),chosen=chooseDistrictAmbientPaths({district,roads,relations,controls,wheels,hero,seed}),traffic=new AtlantaAmbientTraffic(),physics=new AtlantaAmbientPhysics(car.world);
+ const hero=heroObstacle(car),chosen=chooseDistrictAmbientPaths({district,roads,relations,controls,wheels,hero,catalog,seed}),traffic=new AtlantaAmbientTraffic(),physics=new AtlantaAmbientPhysics(car.world);
  // Start only after all wheel contact support is validated. Keep spawn
  // separation from player generous and no dense spawn directly at bumper.
  const paths=chosen.paths.filter(p=>p.distance>80),keepClear={...hero,length:hero.length+22,width:hero.width+10};
@@ -26,7 +27,7 @@ export function createDistrictAmbientSession({district,roads,relations,controls=
  near.sort((a,b)=>a.score-b.score);let n=0;for(const direction of [1,-1])for(const p of near){if(n>=count||p.direction!==direction)continue;if(traffic.spawn(p.path,{station:p.station,speed:direction===1?5:7,obstacles:[keepClear]})){n++;break;}}
  traffic.seed(paths,{seed,count:count-n,obstacles:[keepClear]});
  let activeRoadGround=district.roadGround,currentPool=chosen,currentIndex=compactSignalIndex(chosen.controlIndex),lastGood=[],pending=null,handoffId=0,handoffs=0,handoffRetirements=0,handoffBlocked=0,lastHandoff=null,replenishAtHandoff=0;
- const support=p=>ambientWheelSupport(p,activeRoadGround,wheels);
+ const support=p=>ambientWheelSupport(p,activeRoadGround,ambientWheelsFor(p,wheels,catalog));
  function sync(){const poses=traffic.poses().map(support);if(poses.some(p=>!p))throw Error('Initial ambient axle support invalid');view.sync(poses);physics.sync(poses);lastGood=poses;}
  try{sync();}catch(e){physics.dispose();view.sync([]);throw e;}
  let error=null;const lifecycle=new AmbientLifecycle(paths,{seed,count});
@@ -40,7 +41,7 @@ export function createDistrictAmbientSession({district,roads,relations,controls=
   if(pending)throw Error('Ambient handoff already pending');
   const token=++handoffId,actors=[...traffic.actors.values()],refs=new Map(actors.map(a=>[a.id,{path:a.path,station:a.station}]));
   pending={token,refs};
-  return {token,wheels:wheels.map(({id,x,z})=>({id,x,z})),hero:heroObstacle(car),seed:(seed+Math.imul(token,2654435761))>>>0,actors:actors.map(a=>({id:a.id,station:a.station,fault:!!a.fault,path:compactAmbientRoute(a.path)}))};
+  return {token,wheels:wheels.map(({id,x,z})=>({id,x,z})),...(catalog?{catalog}:{}),hero:heroObstacle(car),seed:(seed+Math.imul(token,2654435761))>>>0,actors:actors.map(a=>({id:a.id,station:a.station,fault:!!a.fault,path:compactAmbientRoute(a.path)}))};
  }
  function recordIdentity(id){
   const actor=traffic.actors.get(id),body=physics.bodies.get(id),model=view.vehicles?.get(id);
@@ -48,7 +49,7 @@ export function createDistrictAmbientSession({district,roads,relations,controls=
   return {actor,station:actor.station,bodyHandle:body.body.handle,colliderHandle:body.collider.handle,model,position:{...body.body.translation()},rotation:{...body.body.rotation()}};
  }
  function verifyHandoff(next,visible){
-  const plan=planAmbientHandoff({traffic,snapshot:pending,prepared:next.ambientPrepared,oldRoadGround:activeRoadGround,nextRoadGround:next.roadGround,nextObstacles:next.obstacles,wheels,hero:heroObstacle(car),visible});
+  const plan=planAmbientHandoff({traffic,snapshot:pending,prepared:next.ambientPrepared,oldRoadGround:activeRoadGround,nextRoadGround:next.roadGround,nextObstacles:next.obstacles,wheels,catalog,hero:heroObstacle(car),visible});
   if(plan.ok){
    plan.identity=new Map(plan.retain.map(q=>[q.id,recordIdentity(q.id)]));plan.clock=traffic.elapsed;plan.reservations=traffic.policy.owners;
    if([...plan.identity.values()].some(v=>!v)){handoffBlocked++;lastHandoff={ok:false,reason:'ambient-missing-body-or-model',issues:[]};return {ok:false,reason:lastHandoff.reason};}
@@ -74,7 +75,7 @@ export function createDistrictAmbientSession({district,roads,relations,controls=
   return lastHandoff;
  }
  return {step,beginHandoff,verifyHandoff,cancelHandoff,commitHandoff,
-  stats:()=>({paths:currentPool.paths.length,attempted:currentPool.attempted,actors:traffic.actors.size,bodies:physics.bodies.size,...lifecycle.stats(),error,controlEvents:lifecycle.paths.reduce((n,p)=>n+(p.controls?.length??0),0),signalCount:currentIndex.signalIds.length,controlStats:{...traffic.policy.stats},sweepRejectedRoutes:currentPool.sweepRejections.length,supportFaults:traffic.supportFaultCount,faultedActors:[...traffic.actors.values()].filter(a=>a.fault).length,lastSupportFault:traffic.supportFaults.at(-1)??null,graph:currentPool.graph,handoffPending:!!pending,handoffs,handoffRetirements,handoffBlocked,replenishedAfterHandoff:handoffs?lifecycle.replenished-replenishAtHandoff:0,lastHandoff}),
+  stats:()=>({...(catalog?{fleet:traffic.poses().reduce((m,p)=>(m[p.vehicleType]=(m[p.vehicleType]??0)+1,m),{}),fleetRoutes:currentPool.paths.reduce((m,p)=>(m[p.vehicleType]=(m[p.vehicleType]??0)+1,m),{})}:{}),paths:currentPool.paths.length,attempted:currentPool.attempted,actors:traffic.actors.size,bodies:physics.bodies.size,...lifecycle.stats(),error,controlEvents:lifecycle.paths.reduce((n,p)=>n+(p.controls?.length??0),0),signalCount:currentIndex.signalIds.length,controlStats:{...traffic.policy.stats},sweepRejectedRoutes:currentPool.sweepRejections.length,supportFaults:traffic.supportFaultCount,faultedActors:[...traffic.actors.values()].filter(a=>a.fault).length,lastSupportFault:traffic.supportFaults.at(-1)??null,graph:currentPool.graph,handoffPending:!!pending,handoffs,handoffRetirements,handoffBlocked,replenishedAfterHandoff:handoffs?lifecycle.replenished-replenishAtHandoff:0,lastHandoff}),
   dispose:()=>{physics.dispose();view.dispose();traffic.actors.clear();pending=null;},traffic,
   get controlIndex(){return currentIndex;},get sweepRejections(){return currentPool.sweepRejections;}};
 }

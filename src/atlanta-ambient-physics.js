@@ -13,7 +13,7 @@ export class AtlantaAmbientPhysics{
    if(!n){const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(position.x,position.y,position.z).setRotation(rotation).setCcdEnabled(true));
     // group 4 participates with player group 2 and ambient group 4.
     // No injection in old highway NPC controller or ground contact groups.
-    const collider=this.world.createCollider(colliderFootprint('tesla',p.width,p.length,p.height).setFriction(.7).setRestitution(.05).setCollisionGroups((4<<16)|2|4),body);
+    const collider=this.world.createCollider(colliderFootprint(p.vehicleType&&p.vehicleType!=='sedan'?p.vehicleType:'tesla',p.width,p.length,p.height).setFriction(.7).setRestitution(.05).setCollisionGroups((4<<16)|2|4),body);
     n={body,collider};this.bodies.set(p.id,n);
    }else{n.body.setNextKinematicTranslation(position);n.body.setNextKinematicRotation(rotation);}
   }

@@ -13,7 +13,7 @@ import {mountTouchControls} from './touch-controls.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND} from './atlanta-pcm-site.js';
 import {AtlantaAmbientSignalView} from './atlanta-ambient-signal-view.js';
-import {AtlantaAmbientFleetView,buildAmbientModelFactory} from './atlanta-ambient-fleet-view.js';
+import {AtlantaAmbientFleetView,buildAmbientModelFactory,buildVariedAmbientFactory} from './atlanta-ambient-fleet-view.js';
 import {createDistrictAmbientSession} from './atlanta-ambient-session.js';
 import ambientModelUrl from './assets/low-model3-surface-lamps-reviewed.glb?url';
 import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
@@ -99,9 +99,10 @@ const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(mo
 let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(ATLANTA_MODEL3.mirrorWidth/size.x,ATLANTA_MODEL3.height/size.y,ATLANTA_MODEL3.length/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
 let ambient=null,ambientError=null,ambientSignals=null,lastFaultCount=0;
 if(ambientRequested)try{
- const [asset,relations]=await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ambientModelUrl),fetch(paths.relations).then(r=>{if(!r.ok)throw Error('Atlanta restrictions unavailable');return r.arrayBuffer()}).then(decodeGeoTile)]);
- const factory=buildAmbientModelFactory(asset.scene),view=new AtlantaAmbientFleetView(scene,factory);
- try{ambient=createDistrictAmbientSession({district:runtime,roads:data.roads,relations,controls:data.controls,car:runtime.car,view,wheels:factory.wheels,seed:102,count:8});ambientSignals=new AtlantaAmbientSignalView(scene,ambient.controlIndex,runtime,runtime.pose());}catch(e){if(ambient){ambient.dispose();ambient=null;}else view.dispose();throw e;}
+ const varied=import.meta.env.DEV&&search.get('fleet')==='varied';
+ const [asset,relations]=await Promise.all([varied?import('./atlanta-ambient-varied-assets.js').then(m=>m.loadVariedAmbientSources()):new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ambientModelUrl),fetch(paths.relations).then(r=>{if(!r.ok)throw Error('Atlanta restrictions unavailable');return r.arrayBuffer()}).then(decodeGeoTile)]);
+ const factory=varied?buildVariedAmbientFactory(asset):buildAmbientModelFactory(asset.scene),view=new AtlantaAmbientFleetView(scene,factory);
+ try{ambient=createDistrictAmbientSession({district:runtime,roads:data.roads,relations,controls:data.controls,car:runtime.car,view,wheels:factory.wheels,catalog:factory.catalog??null,seed:102,count:8});ambientSignals=new AtlantaAmbientSignalView(scene,ambient.controlIndex,runtime,runtime.pose());}catch(e){if(ambient){ambient.dispose();ambient=null;}else view.dispose();throw e;}
 }catch(e){ambientError=String(e);console.warn('Optional ambient preview unavailable',e);}
 addEventListener('pagehide',()=>{ambientSignals?.dispose();ambient?.dispose();},{once:true});
 const visibleAmbient=p=>{const w=(p.width??1.85)/2,l=(p.length??4.695)/2,h=p.height??1.445,sy=Math.sin(p.yaw),cy=Math.cos(p.yaw);for(const a of [-w,0,w])for(const b of [-l,0,l])for(const y of [0,h]){const v=new THREE.Vector3(p.x+cy*a+sy*b,p.y+y,p.z-sy*a+cy*b).project(camera);if(v.z>=-1&&v.z<=1&&Math.abs(v.x)<1.18&&Math.abs(v.y)<1.18)return true;}return false;};

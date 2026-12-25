@@ -13,7 +13,9 @@ export class AmbientLifecycle{
   if(!allowSpawn||traffic.actors.size>=this.count||!this.paths.length||traffic.elapsed-this.lastSpawn<2)return;
   this.lastSpawn=traffic.elapsed;
   for(let attempt=0;attempt<12;attempt++){
-   const path=this.paths[Math.floor(this.rand()*this.paths.length)],station=Math.min(path.distance-20,Math.max(0,this.rand()*Math.min(140,path.distance-20))),p={...ambientLanePose(path,station),width:path.width,length:path.length,height:1.445};
+   let pool=this.paths;
+   if(pool.some(p=>p.vehicleType)&&attempt<8){const counts={};for(const a of traffic.actors.values())counts[a.path.vehicleType]=(counts[a.path.vehicleType]??0)+1;const least=Math.min(...pool.map(p=>counts[p.vehicleType]??0));pool=pool.filter(p=>(counts[p.vehicleType]??0)===least);}
+   const path=pool[Math.floor(this.rand()*pool.length)],station=Math.min(path.distance-20,Math.max(0,this.rand()*Math.min(140,path.distance-20))),p={...ambientLanePose(path,station),width:path.width,length:path.length,height:path.vehicleHeight??1.445};
    if(!hidden(p)||!support(p))continue;
    if(traffic.spawn(path,{station,speed:0,obstacles:[hero]})){this.replenished++;break;}
   }
