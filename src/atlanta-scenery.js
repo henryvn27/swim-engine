@@ -1,3 +1,4 @@
+import {streetFurnitureGroundWork,planAtlantaStreetFurnitureWork,addAtlantaStreetFurniture} from './atlanta-street-furniture.js';
 import {pcmPavingForSite,pcmParkingSurfaceOptions} from './atlanta-pcm-site.js';
 import {shadeTurf,turfColors} from './atlanta-ground-material.js';
 import {drapeLandcoverWork} from './atlanta-landcover-drape.js';
@@ -77,9 +78,12 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g){if(turfColors.has(c))shadeTurf(g);group.add(new THREE.Mesh(g,mat(c)));}geos.forEach(x=>x.dispose());yield;}
  const baseTreeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);const treeGround=(x,z)=>pavement?.treePits?.find(p=>Math.hypot(p.x-x,p.z-z)<.15)?.y??baseTreeGround(x,z);yield* treeMeshWork(trees,group,treeGround,mat,cx,cz);
- const lamps=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&f.tags.highway==='street_lamp'&&nearby(...f.point));
- if(lamps.length){const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.1,6,6),mat('#77817d'),lamps.length),heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.65,.15,.26),mat('#deddd1'),lamps.length),o=new THREE.Object3D();for(let i=0;i<lamps.length;i++){const [x,z]=lamps[i].point,y=elev(x,z)??0;o.position.set(x,y+3,z);o.updateMatrix();poles.setMatrixAt(i,o.matrix);o.position.set(x,y+6,z);o.updateMatrix();heads.setMatrixAt(i,o.matrix)}heads.userData.atlantaLampHead=true;group.add(poles,heads)}
- return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:lamps.length,areaLayers:batches.size};
+ const furniturePoints=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&Array.isArray(f.point)&&nearby(...f.point)).map(f=>f.point);
+ const furnitureGround=yield* streetFurnitureGroundWork(pavement,baseTreeGround,furniturePoints);
+ const furnitureTrunks=treeSpacing(trees,.32);
+ const furniturePlan=yield* planAtlantaStreetFurnitureWork(data.streetFurniture,{walkways:data.walkways,roads:world.roads,groundAt:furnitureGround,blocked:(x,z)=>blocked(x,z)||blockedEstimated(x,z)||furnitureTrunks.near(x,z),cx,cz,radius});
+ const furniture=addAtlantaStreetFurniture(furniturePlan,group,mat);yield;
+ return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:furniture.lamps,streetFurniture:furniture,areaLayers:batches.size};
 }
 export const addScenery=(...args)=>finishViewWork(sceneryWork(...args));
 export const addSceneryAsync=(...args)=>finishViewWorkAsync(sceneryWork(...args));
