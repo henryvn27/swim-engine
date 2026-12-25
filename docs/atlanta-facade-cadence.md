@@ -40,3 +40,36 @@ mesh counts. Four-run ABBA timing cold/noisy, not proof of speed improvement.
 initial candidate allowing a 6.39m shift was deliberately narrowed by the
 bounded movement guard. No visual/performance improvement claim until actual
 unobstructed before/after scenes are inspected. Held pending GPU validation.
+
+## Actual unobstructed visual verification
+
+Immutable isolated baseline 4306d26 and candidate fe4b031 served identical
+dated source fixtures through the actual neighborhood renderer, desktop
+materials day mode, Chromium 1280×800. Third Street NE commercial footprint
+269998913 is the accepted unobstructed witness, visible from a normal public
+street view and two opposite public-road obliques. The source continuous wall
+run is 48.2984m, with intermediate offsets 3.344mm/3.953mm from the chord;
+old 7+4+2 bays per row reset twice. Largest old center gap 6.2401m, new
+3.4499m. At the actual loaded center the complete building retains 315
+original window bays, 65 projected transforms changed (same 13 bays × 5
+rows along this straight wall). The three actual views clearly remove
+the oversized blank vertical bands without altering the wall silhouette,
+actual corner, other surrounding facades, ground or existing roof. Existing
+sidewalk grade/terrain defects visible in both remain outside scope.
+This corrects the synthetic window placement algorithm, not the real
+building's exact observed window arrangement.
+
+All valid views have identical 1,001 buildings/30 landmarks/1,975 roads/
+2,546 paths/2,148 controls. Changed screenshot pixels (nonzero RGB delta):
+354,870 front, 304,721 east oblique, 205,336 west oblique, expected only
+glazing/cadence region. No GPU performance claim. Other preflight views of
+retail and commercial source fixtures were blocked by neighboring roofs,
+trees, near geometry or camera-inside-building, or showed only partial
+windows. They are excluded from visual proof. The retail south actual
+geometry remains separately CPU-verified, not an unobstructed view.
+
+Artifacts in persistent local freeway-terrain/facade-cadence-images:
+before/after-third-street.png, before/after-third-oblique-east.png,
+before/after-third-oblique-west.png; exact camera and source counts in
+facade-cadence-visual.log and facade-cadence-oblique.log. All four isolated
+Vite/browser runs closed normally, no page errors, no release/deployment.
