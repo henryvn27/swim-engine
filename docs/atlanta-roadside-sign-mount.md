@@ -58,3 +58,24 @@ physical sidewalk buffers hash identically before/after in each district.
 - The bounded CPU helper observations were 3–14.6ms in these five
   diagnostic patches, not full scene performance claims. Actual browser
   visual proof is pending separately.
+
+## Actual matched visual proof
+
+Chrome/Metal 1280×800 captured the immutable 4306d26 baseline and a407562
+candidate from identical normal road approaches and close base views at
+both source-tagged stop signs. The two complete sign faces rise from the
+visibly short baseline to a coherent mounting height; close views show
+the pole's unchanged XY base still meeting the same pavement without
+visible floating. The raised face is partially cropped at the top of
+the deliberately base-focused close framing; the normal driving
+approach shots show each complete face. No signal or surrounding road
+surface change was observed. Pixel differences: Park Place approach
+2,627 and close base 23,192; 13th approach 4,400 and close base 17,334
+(including another ordinary sign in the wider field). Existing
+surrounding curb/terrain approximations remain outside scope.
+
+Matched scene counts: Park Place 2,077 roads, 2,799 paths, 2,378 controls,
+9,376 pieces; 13th Street 1,795 roads, 2,580 paths, 1,994 controls, 9,965
+pieces. All eight captures had zero page/console errors. Browser and
+local preview servers were closed after checking. No performance
+or exact real-world surveyed sign-position claim.
