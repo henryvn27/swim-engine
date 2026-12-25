@@ -1,3 +1,4 @@
+import {planPeachtreeHotelExterior,createPeachtreeHotelExterior} from './atlanta-peachtree-hotel.js';
 import {createOneGeorgiaCenterFacade} from './atlanta-one-georgia-center.js';
 import {distantFacadeSpec,distantFacadeUV} from './atlanta-distant-facade.js';
 import {redundantStackWindows} from './atlanta-stack-window-ownership.js';
@@ -130,6 +131,7 @@ function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vecto
 function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
  const batches=new Map(),windows=new Map(),stackEntries=[],ids=new Set(Object.keys(ATLANTA_LANDMARKS)),raw=(!prebuiltVolumes||prebuiltVolumes.buildings.some(b=>['886034013','1456790600'].includes(String(b.id))))?visualBuildings(data.buildings):null,baseVolumes=prebuiltVolumes??resolveAtlantaBuildingVolumes(raw,ids),resolved=raw?partitionCommercialRowVisual(raw,partitionBiltmoreVisual(raw,baseVolumes)):baseVolumes,visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  // Keep common Lambert/optional physical material paths and shared textures.
+ const hotelPlan=planPeachtreeHotelExterior(visual,elev);
  const cadenceParts=windowCadence?facadeCadencePartBounds(data.buildings):null;
  const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
  let landmarks=0,workCount=0,unsupportedRoofCaps=0,omittedInvalidVolumes=0;yield 'building:prepare-volumes';
@@ -149,25 +151,26 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
   const enqueue=(color,geometry,role='wall',eligibleFlatCap=false,distant=null)=>{const finish=distant?.finish??facadeFinish(s,role,{flatRoofDetail:flatRoofDetail&&eligibleFlatCap}),key=color+'|'+finish;if(distant)distantFacadeUV(geometry,base,distant);else facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
   const flatCap=shapedRoof?null:splitFlatRoofCap(geo);
-  const oneGeorgia=flatCap?createOneGeorgiaCenterFacade(b,base,envelope,{near:distance<300}):null;
-  if(shapedRoof){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else if(flatCap){if(oneGeorgia){flatCap.wall.dispose();g.add(oneGeorgia);}else enqueue(s.wallColor,flatCap.wall,'wall',false,distantFacadeSpec(b,s,envelope,distance));geo.dispose();}else enqueue(s.wallColor,geo);
+  const oneGeorgia=flatCap?createOneGeorgiaCenterFacade(b,base,envelope,{near:distance<300}):null,hotel=flatCap?createPeachtreeHotelExterior(hotelPlan,b,{near:distance<300}):null;
+  if(shapedRoof){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else if(flatCap){if(oneGeorgia||hotel){flatCap.wall.dispose();g.add(oneGeorgia??hotel);}else enqueue(s.wallColor,flatCap.wall,'wall',false,distantFacadeSpec(b,s,envelope,distance));geo.dispose();}else enqueue(s.wallColor,geo);
   if(envelope.supports){for(const [x,z] of b.ring.slice(0,-1).filter((_,i)=>i%2===0)){const ground=elev(x,z)??base,top=base+minHeight,height=Math.max(.3,top-ground);const post=new THREE.BoxGeometry(.18,height,.18).toNonIndexed();post.translate(x,ground+height/2,z);enqueue('#777a75',post);}}
   const emittedGround=buildingGroundAt??actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75);
   const foundation=envelope.foundation?buildingFoundationVertices(b,base,emittedGround):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g,'foundation');}
   if(shapedRoof){enqueue(s.roofColor,triangleGeo(roof.vertices),'roof');if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
+  else if(hotel)flatCap.roof.dispose();
   else if(flatCap)enqueue(s.roofColor,flatCap.roof,'roof',!envelope.roofOnly&&['retail','office','hospitality','institutional'].includes(s.type)&&(!b.tags?.['roof:material']||['bitumen','tar_paper','asphalt','rubber'].includes(b.tags['roof:material'])));
   else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+roofTop+.075,0);enqueue(s.roofColor,face,'roof')}
 
   const facadeRows=envelope.windows?facadeWindows(b,{distance,limit:450,style:s,roof,lightingMetadata:windowLighting}):[];
   const sharedStack=!authored&&b.stackBaseRing&&!envelope.roofOnly&&!shapedRoof?{building:b,base,minHeight,roofTop,style:s,windows:[]}:null;
-  for(const w of windowCadence&&!authored?regularizeFacadeCadence(b,facadeRows,s,cadenceParts):facadeRows){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000){const row={...w,y:w.y+base,...(oneGeorgia?{oneGeorgiaReplaced:true}:{}),...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})};windows.get(w.profile).push(row);sharedStack?.windows.push(row);}}
+  for(const w of windowCadence&&!authored?regularizeFacadeCadence(b,facadeRows,s,cadenceParts):facadeRows){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000){const row={...w,y:w.y+base,...(oneGeorgia||hotel?{sourceExteriorReplaced:true}:{}),...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})};windows.get(w.profile).push(row);sharedStack?.windows.push(row);}}
   if(sharedStack?.windows.length)stackEntries.push(sharedStack);
  }
  // Apply ownership after the original per-profile cap: no later unrelated
  // windows are admitted by freed slots, and all surviving rows retain order.
  const redundantWindows=redundantStackWindows(stackEntries);if(redundantWindows.size)for(const [profile,rows]of windows)windows.set(profile,rows.filter(w=>!redundantWindows.has(w)));
  for(const {color,finish,geos:a} of batches.values()){const geometry=mergeGeometries(a,false);if(geometry){const mesh=new THREE.Mesh(geometry,genericFacade(color,finish));mesh.userData.atlantaBuilding=true;g.add(mesh);}a.forEach(x=>x.dispose());yield 'building:material-merge';}
- for(const [profile,rows] of windows){const a=rows.filter(w=>!w.oneGeorgiaReplaced);if(!a.length)continue;const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),sceneFacadeWindowMaterial(profile),a.length),obj=new THREE.Object3D(),tone=new THREE.Color();mesh.userData.atlantaWindow=true;if(windowLighting)mesh.userData.atlantaWindowGlow={profile,codes:Uint8Array.from(a,w=>w.glow)};for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);const v=[.84,.94,1,1.08][w.variant];mesh.setColorAt(i,tone.setRGB(v,v,v));}g.add(mesh);yield 'building:window-instances';}
+ for(const [profile,rows] of windows){const a=rows.filter(w=>!w.sourceExteriorReplaced);if(!a.length)continue;const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),sceneFacadeWindowMaterial(profile),a.length),obj=new THREE.Object3D(),tone=new THREE.Color();mesh.userData.atlantaWindow=true;if(windowLighting)mesh.userData.atlantaWindowGlow={profile,codes:Uint8Array.from(a,w=>w.glow)};for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);const v=[.84,.94,1,1.08][w.variant];mesh.setColorAt(i,tone.setRGB(v,v,v));}g.add(mesh);yield 'building:window-instances';}
  const supplemental=createAtlantaSupplementalBuildings({cx,cz,radius:760,verticalOrigin:300,detail:"near"});if(supplemental.length)g.add(...supplemental);
  return {count:visual.length-unsupportedRoofCaps-omittedInvalidVolumes+supplemental.length,landmarks:landmarks+supplemental.length,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts,unsupportedRoofCaps,omittedInvalidVolumes};
 }
