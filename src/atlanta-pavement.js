@@ -9,6 +9,7 @@ import {HILL_PATH_STYLE,HILL_PAVEMENT_CONNECTORS,HILL_AUTHORED_STAIRS,hillPathAn
 import {grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {bridgeSurfaceHeight,bridgeDeckTopTriangles} from './atlanta-bridge-geometry.js';
 import {createReviewedBridgeTopMask} from './atlanta-bridge-deck-mask.js';
+import {PCM_PUBLIC_PAVING} from './atlanta-pcm-site.js';
 const EPS=1e-5,grid=12;
 const xz=p=>[p[0],p[2]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
@@ -63,6 +64,9 @@ const isCrossing=r=>r.tags.crossing&&r.tags.crossing!=='no'||r.tags.footway==='c
 // Public ground-level concrete apron around the Fox/Georgian Terrace block.
 // These mapped ways were visibly raised on straight foundation walls; their
 // road edges can use the same clipped graded transition as an ordinary street.
+// Public PCM approach crossings: same existing road and mapped footway
+// geometry, graded together without widening the road or creating access.
+const pcmCrossingPath='1387080007',pcmCrossingRoads=new Set(['334574750','334574752']);
 const midtownApronWays=new Set(['1218234743','1341948166','1342535128','1341948168']);
 export function isRoadsidePiece(p){
  return !p.structure&&!p.tunnel&&p.layer===0&&(p.hillMeasuredService||p.hillPromenade||p.junction||!(/motorway|_link/.test(p.highway))&&!(p.highway==='trunk'&&p.spec?.oneWay!==0)&&(p.highway!=='service'||midtownApronWays.has(String(p.way))))&&(p.terrainGap??0)<2.2;
@@ -98,8 +102,8 @@ function pathSamples(r,spacing=1.5){
  }return p;
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
- const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
+ const occupied=new Spatial(),roadEdges=new Spatial(),crossingRoadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
+ const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -122,6 +126,12 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    if(out[0]*(mid[0]-p.centre[0])+out[1]*(mid[2]-p.centre[1])<0){out[0]*=-1;out[1]*=-1}
    const e={a,b,out,tangent,piece:p};edges.push(e);roadEdges.add(e,bounds([a,b]));for(const v of [a,b]){const k=xyzKey(v);if(!nodes.has(k))nodes.set(k,[]);nodes.get(k).push(e);}
   }
+ }
+ // These service ribbons connect the mapped public crossing, but unlike
+ // ordinary streets they do not justify automatic sidewalks on each edge.
+ // Include their original edges only for the crossing's elevation solver.
+ for(const p of pieces)if(groundRoad(p)&&!p.junction&&pcmCrossingRoads.has(String(p.way))){
+  for(const [a,b] of edgeData(p))if(len(a,b)>EPS)crossingRoadEdges.add({a,b,piece:p},bounds([a,b]));
  }
  const matched=(v,out,tangent)=>{
   let best=null;
@@ -311,7 +321,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    }
   }
  }
- const toeRows=[];
+ const toeRows=[],pcmWalkRange=[];
  for(const e of edges){
   // A mapped sidewalk has enough local samples to follow curb ramps, while
   // the bare graded shoulder is just a continuous road-edge strip.
@@ -349,16 +359,16 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   stats.elevatedRibbonClips++;
  }
 
- const nearRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-4,z-4,x+4,z+4])){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
+ const nearRoad=(x,z,pcmCrossing=false)=>{let best=null;const box=[x-4,z-4,x+4,z+4];for(const e of pcmCrossing?[...roadEdges.query(box),...crossingRoadEdges.query(box)]:roadEdges.query(box)){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
  const anchors=hillPathAnchors(paths),hill=paths.some(r=>String(r.osmWay??r.id)==='240798169');
- const liftBase=(x,z)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z);if(!q)return ground;const target=q.p[1]+((q.e.piece.hillPromenade||q.e.piece.hillMeasuredService)?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
+ const liftBase=(x,z,pcmCrossing=false)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z,pcmCrossing);if(!q)return ground;const target=q.p[1]+((q.e.piece.hillPromenade||q.e.piece.hillMeasuredService)?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
  const liftHill=(x,z)=>{const h=hillApproachHeight(x,z,liftBase(x,z),anchors),r=nearRoad(x,z);if(!(r?.e.piece.hillPromenade||r?.e.piece.hillMeasuredService))return h;
   const t=clamp(r.d/.85,0,1);return r.p[1]+(h-r.p[1])*t;};
  const pathJoins=hillPathEndpointJoins(paths);
  const emitPath=(r,onlyStairs=false)=>{
-  const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id],width=sidewalkWidth(r);
+  const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id],width=sidewalkWidth(r),pcmCrossing=id===pcmCrossingPath&&isCrossing(r)&&isGroundPath(r);
   if(HILL_AUTHORED_STAIRS.has(id)||NORTH_PEDESTRIAN_BRIDGE_WAYS.has(id))return;
-  const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,isCrossing(r)?1.5:3.5);if(points.length<2||onlyStairs&&!prof?.run)return;
+  const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,pcmCrossing ? .5 : isCrossing(r) ? 1.5 : 3.5);if(points.length<2||onlyStairs&&!prof?.run)return;
   const a=offsetPolyline(points,-1),b=offsetPolyline(points,1);if(a.length!==b.length||a.length!==points.length)return;
   for(let i=0;i<points.length;i++){const point=points[i],s=prof?.station[i]??0,referenceWidth=northPathWidth(id,point[0],point[1],width),w=style?.startWidth?referenceWidth+(style.startWidth-referenceWidth)*clamp(1-s/4,0,1):referenceWidth;for(const rows of [a,b])rows[i]=[point[0]+(rows[i][0]-point[0])*w/2,point[1]+(rows[i][1]-point[1])*w/2];}
   const j0=pathJoins.get(String(r.id)+':start'),j1=pathJoins.get(String(r.id)+':end');
@@ -382,7 +392,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // anchors or any road/terrain elevations.
   const run=prof?.run;
   if(run&&onlyStairs)stats.hillStairFlights++;
-  const lift=(p,s,center)=>{const x=p[0],z=p[1];let y=style||hill?liftHill(x,z):liftBase(x,z);
+  const lift=(p,s,center)=>{const x=p[0],z=p[1];let y=pcmCrossing?liftBase(x,z,true):style||hill?liftHill(x,z):liftBase(x,z);
    const endpoint=anchors.find(a=>Math.hypot(a[0]-center[0],a[1]-center[1])<.025);if(endpoint&&(style||hill))y=endpoint[2];
    if(run){if(Math.abs(s-run.s0)<1e-5)y=run.y0;else if(Math.abs(s-run.s1)<1e-5)y=run.y1;}
    return [x,y,z];};
@@ -421,14 +431,16 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    }else{
     if(onlyStairs)continue;
     const dest=style?.material==='brick'||style?.bands&&hillBand(mid)?brickWalkway:style?.material==='concrete'?concreteWalkway:walkway;
-    if(detailedPath(...points[i-1])&&detailedPath(...points[i])){
+    const start=dest.length;
+    if(pcmCrossing||detailedPath(...points[i-1])&&detailedPath(...points[i])){
      // Drape the local path on the actual refined terrain across its full
      // width. A single wide quad can cut through a 2m terrain crest even
      // though both edge vertices were correctly elevated.
      const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[i-1][0]-b[i-1][0],a[i-1][1]-b[i-1][1]),Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1]))/.6));
-     const sample=(k,f,s)=>{const p=mix(a[k],b[k],f),v=lift(p,s,points[k]);v[1]=Math.max(v[1],groundAt(v[0],v[2])+.065);return v;};
+     const sample=(k,f,s)=>{const p=mix(a[k],b[k],f),v=lift(p,s,points[k]),r=pcmCrossing?nearRoad(v[0],v[2],true):null;if(!r||r.d>1.5)v[1]=Math.max(v[1],groundAt(v[0],v[2])+.065);return v;};
      for(let j=0;j<n;j++)quad(dest,sample(i-1,j/n,s0),sample(i-1,(j+1)/n,s0),sample(i,j/n,s1),sample(i,(j+1)/n,s1));
     }else quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]));
+    if(pcmCrossing)pcmWalkRange.push(...dest.slice(start));
    }
   }
  };
@@ -471,17 +483,24 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  // sloped, wheel-supporting verge to the sampled ground. This is not a
  // painted cover or a substitute pavement: endpoints share the real edge,
  // toes sit on the exact underlying terrain, and all overlaps are clipped.
- if(hill){
+ if(hill||pcmWalkRange.length){
+  // Only the surveyed existing PCM approach paving envelopes mask the
+  // graded turf. Their asphalt is already physically supplied by the
+  // parking mesh. Do not add a second surface over it.
+  if(pcmWalkRange.length)for(const f of PCM_PUBLIC_PAVING)for(const {outer,holes} of f.polygons){
+   const ring=outer.slice(0,-1),inners=holes.map(h=>h.slice(0,-1)),verts=[...ring,...inners.flat()];
+   for(const t of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),inners.map(h=>h.map(p=>new Vector2(...p)))))track(occupied,t.map(i=>[verts[i][0],0,verts[i][1]]));
+  }
   const inside=(p,x,z)=>{const q=[x,0,z],d=area(p[0],p[1],p[2]);if(Math.abs(d)<EPS)return false;return area(q,p[1],p[2])/d>=-1e-4&&area(p[0],q,p[2])/d>=-1e-4&&area(p[0],p[1],q)/d>=-1e-4;};
   const covered=(x,z)=>{for(const t of occupied.query([x-.01,z-.01,x+.01,z+.01]))if(inside(t.p,x,z))return true;return false;};
   // Bound work to the audited pedestrian core, not all city paths.
   const active=(x,z)=>x>=-742&&x<=-600&&z>=-2645&&z<=-2468;
-  for(const batch of [brickWalkway,concreteWalkway,sitePlant,siteBorder,walkway]){
+  for(const batch of [...(hill?[brickWalkway,concreteWalkway,sitePlant,siteBorder,walkway]:[]),...(pcmWalkRange.length?[pcmWalkRange]:[])]){
    for(let i=0;i<batch.length;i+=9){
     const t=[batch.slice(i,i+3),batch.slice(i+3,i+6),batch.slice(i+6,i+9)];
     for(let j=0;j<3;j++){
      const a=t[j],b=t[(j+1)%3],c=t[(j+2)%3],l=len(a,b);if(l<.025)continue;
-     const m=mix(a,b,.5);if(!active(m[0],m[2]))continue;
+     const m=mix(a,b,.5),pcm=batch===pcmWalkRange;if(!pcm&&!active(m[0],m[2]))continue;
      let nx=-(b[2]-a[2])/l,nz=(b[0]-a[0])/l;
      if(nx*(c[0]-m[0])+nz*(c[2]-m[2])>0){nx*=-1;nz*=-1;}
      for(let u=0,n=Math.ceil(l/.7);u<n;u++){
@@ -491,10 +510,10 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
       if(nz<-.5&&(x>-690.7&&x<-683.2&&Math.abs(z+2570.93)<.23||x>-651.4&&x<-643.9&&Math.abs(z+2575.68)<.23))continue;
       if(covered(x+nx*.035,z+nz*.035))continue;
       const dh=Math.max(Math.abs(p[1]-groundAt(p[0],p[2])),Math.abs(q[1]-groundAt(q[0],q[2])));
-      if(dh<.018)continue;
+      if(dh<(pcm ? .10 : .018))continue;
       const toe=v=>{const width=clamp(Math.abs(v[1]-groundAt(v[0],v[2]))*1.65,.14,1.65),px=v[0]+nx*width,pz=v[2]+nz*width;return [px,groundAt(px,pz)+.008,pz];};
       const before=siteSeam.length;quad(siteSeam,p,q,toe(p),toe(q));
-      if(siteSeam.length>before)stats.hillSeams++;
+      if(siteSeam.length>before)stats[pcm?'pcmCrossingSeams':'hillSeams']++;
      }
     }
    }

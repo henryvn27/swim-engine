@@ -45,3 +45,31 @@ test('aerial-traced PCM stall rows lie on the same physical parking triangles',a
  for(let i=0;i<paint.vertices.length;i+=3){const [x,y,z]=paint.vertices.slice(i,i+3),base=meshHeightNear([mesh],x,z,y,1.8);assert.ok(Number.isFinite(base)&&Math.abs(y-base-.032)<1e-5);}
  console.log('reference parking divider lines',paint.lines,'excluded',paint.skipped);
 });
+
+test('mapped PCM pedestrian crossing meets both original service-road edges without an invented raised curb',async()=>{
+ const {buildAtlantaPavements}=await import('../src/atlanta-pavement.js');
+ const a=createAdaptiveGround({baseGroundAt:(x,z)=>e(x,z)-.85,cx:1995.3,cz:-2518.38,radius:220,spacing:10,siteGrids:[PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([road],x,z,y,1.5)});
+ const existing=roads.filter(r=>['334574750','334574752'].includes(r.id));
+ assert.equal(existing.length,2);
+ const oldRoad=road.vertices.slice();
+ const pavement=buildAtlantaPavements(pieces,paths,e,{groundAt:a.groundAt});
+ const walk=prepareGroundIndex({vertices:pavement.walkway,indices:Uint32Array.from({length:pavement.walkway.length/3},(_,i)=>i)});
+ let seams=0,maxGap=0;
+ // Follow the existing marked line across the two public drive ribbons;
+ // the actual triangulated edge determines location, not a guessed width.
+ for(const z of [-2518.8,-2518.5,-2518.3,-2518,-2517.8]){
+  for(let x=1980;x<2000;x+=.025){
+   const before=meshHeightNear([road],x,z,e(x,z),4),after=meshHeightNear([road],x+.025,z,e(x,z),4);
+   if((before==null)===(after==null))continue;
+   const px=before==null?x:x+.025,rd=before??after,wy=meshHeightNear([walk],px,z,rd,4);
+   if(wy==null)continue;
+   seams++;maxGap=Math.max(maxGap,Math.abs(wy-rd));
+  }
+ }
+ console.log('PCM crossing seam samples',seams,'max gap',maxGap,'graded verges',pavement.stats.pcmCrossingSeams);
+ assert.ok(seams>=16);assert.ok(maxGap<.045);
+ assert.ok(pavement.stats.pcmCrossingSeams>0);assert.deepEqual(road.vertices,oldRoad);
+ // The existing road remains authoritative and path paint is not emitted
+ // as another physical slab in the roadway.
+ for(const [x,z] of [[1985.16,-2518.2],[1995.3,-2518.38]])assert.equal(meshHeightNear([walk],x,z,e(x,z),4),null);
+});

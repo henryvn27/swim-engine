@@ -30,3 +30,29 @@ Tests independently sample real North/Spring road/pavement interiors and a
 synthetic crossing; verify curb edge, grade, and terrain endpoints; protect
 explicit frontage; and exercise an actual Rapier car from the east mapped
 crosswalk into the sidewalk with no terrain collider underneath.
+
+### Ponce City Market mapped crossing grade
+
+The North Avenue public crossing (OSM footway 1387080007) crosses two
+existing mapped service-road ribbons (334574750 and 334574752). In the
+integrated parking approach view, clipping the sidewalk to these actual
+road triangles revealed a discontinuity: the pedestrian ribbon could sit
+roughly 0.55–0.66 m below the adjoining asphalt, because service roads
+were intentionally excluded from ordinary sidewalk edge generation and
+the crossing used only that same ordinary edge index for grade.
+
+The original service edges are now eligible solely for this marked
+ground-level crossing's grade. The crossing is sampled at 0.5 m intervals
+and across its existing width; asphalt remains authoritative. The
+adjacent exposed pedestrian surface is joined to ground with clipped
+graded turf, excluding the existing reference-traced paved approach
+envelopes. No new routes, access, road widths, building sites, or legal
+controls are introduced. The crossing is still a modeled approximation
+of the current public OSM and 2024 Fulton aerial references.
+
+The real PCM regression fixture gives 20 road/footway edge samples with
+a maximum 3.81 mm discontinuity, 43 graded side transitions, unchanged
+road vertices, and no extra sidewalk triangles at either road center.
+The museum corner separately exhibits a generic sidewalk and depressed
+terrain grade mismatch; a reliable source-backed frontage reconstruction
+is still required there.
