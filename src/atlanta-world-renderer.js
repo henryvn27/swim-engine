@@ -3,6 +3,7 @@ import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
+import {EDGEWOOD_489_LOT_GROUND} from './atlanta-edgewood-lot.js';
 import {applyAtlantaBillboardAd} from './atlanta-billboard-ads.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND} from './atlanta-pcm-site.js';
@@ -39,7 +40,7 @@ import {regradeHillPromenadePieces,HILL_PROMENADE_WAYS} from './atlanta-hill-pro
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,dynamicLandmarkLOD=false,windowLighting=false}={}){
-let latestPieces=[],latestPavement=null,latestGround=null,latestSignalRows=[];
+let latestPieces=[],latestPavement=null,latestGround=null,contextGround=null,latestSignalRows=[];
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  let source;
@@ -63,7 +64,13 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
  latestPieces=pieces;
  const signalCuts=signalPaintExclusions(roads,data.controls),pathPaint=northPathCrossingPaint(data.paths??[],pieces,elev);
- if(!prebuilt&&[siteGrid,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND].some(g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000))){const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces));latestGround=createAdaptiveGround({baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,siteGrids:[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)});}else latestGround=null;
+ const siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND],near=g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000);
+ if(!prebuilt&&[siteGrid,...siteGrids,EDGEWOOD_489_LOT_GROUND].some(near)){
+  const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces)),options={baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)};
+  contextGround=[siteGrid,...siteGrids].some(near)?createAdaptiveGround({...options,siteGrids}):null;
+  latestGround=near(EDGEWOOD_489_LOT_GROUND)?createAdaptiveGround({...options,siteGrids:[...siteGrids,EDGEWOOD_489_LOT_GROUND]}):contextGround;
+ }else latestGround=contextGround=null;
+
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
 let i=0;for(const piece of pieces){if(++i%128===0)yield 'road:surface-batch';const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece,signalCuts.get(piece.roadId),pathPaint.nodes))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
  for(const m of mappedStripCrossings(roads,pieces,data.controls,pathPaint.nodes))add('#edede1',m.vertices);
@@ -72,7 +79,7 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield 'road:surface-batch';con
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridges.visual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
- const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:latestGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
+ const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:contextGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
  latestPavement=sidewalk;add('#636664',sidewalk.midtownAsphaltApron??[]);add('#797a76',sidewalk.pcmApproachApron??[]);add('#657747',sidewalk.pcmTerraceLawn??[]);add('#c2bcaf',sidewalk.pcmTerraceConcrete??[]);add('#a9a69c',sidewalk.pcmTerraceFaces??[]);add('#657747',sidewalk.pcmTerraceHedge??[]);add('#c2bcaf',sidewalk.pcmTerraceLower??[]);add('#797a76',sidewalk.pcmTipAsphalt??[]);add('#c2bcaf',sidewalk.pcmTipConcrete??[]);add('#c2bcaf',sidewalk.pcmMouthConcrete??[]);add('#93816b',sidewalk.pcmPlant??[]);add('#c2bfb5',sidewalk.pcmBedCurb??[]);add('#dfbc51',northPathBikePaint(data.paths??[],sidewalk,elev));add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);add('#8b8a77',sidewalk.promenadeVerge??[]);add('#ad8a70',sidewalk.brickWalkway??[]);add('#c2bcaf',sidewalk.concreteWalkway??[]);add('#a9a69c',sidewalk.stairWalls??[]);add('#c0bdb0',sidewalk.stairCheekTop??[]);add('#a8a69c',sidewalk.stairCheekWalls??[]);add('#657747',sidewalk.sitePlant??[]);add('#c2bfb5',sidewalk.siteBorder??[]);add('#869578',sidewalk.siteSeam??[]);add('#aaa79d',sidewalk.siteInterfaces??[]);
  for(const [c,v] of batches){if(v.length)g.add(triangles(v,c));yield 'road:material-geometry';}
  const signGround=prepareGroundIndex(mergeSurfaceTriangles(pieces)),signDistrict={roadGround:signGround,terrainAt:externalGroundAt??latestGround?.groundAt??((x,z)=>(elev(x,z)??0)-(prebuilt ? .85 : .75))};yield 'road:signal-ground-index';
@@ -122,5 +129,5 @@ function signals(data,g,cx,cz){
  g.add(createAtlantaStaticSignalView(latestSignalRows));
 }
 
-return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces,pavementMeshes:()=>latestPavement,landSurface:()=>latestGround};
+return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces,pavementMeshes:()=>latestPavement,landSurface:()=>latestGround?{...latestGround,contextGround}:null};
 }

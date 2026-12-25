@@ -4,6 +4,7 @@ import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
+import {EDGEWOOD_489_LOT_GROUND,EDGEWOOD_489_PAVED_ID,edgewoodObservedPaving,edgewoodLotSurfaceGrade} from './atlanta-edgewood-lot.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND,pcmPavingForSite} from './atlanta-pcm-site.js';
 import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
@@ -44,16 +45,21 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
 const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt),pcmGrade=pcmMeasuredParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt,paths),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
- const site=terrain.hillGrid,within=[site,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND].some(g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius));
- const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,siteGrids:[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
- const fanGrade=serviceFanParkingGrade(pieces,genericGrade),pcmFanGrade=serviceFanParkingGrade(pieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,terrainAt,adaptive);
- let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
- const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
+ const site=terrain.hillGrid,siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND],near=g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius);
+ const groundOptions={baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)};
+ // Existing pavement, other lots and collision walls keep their original
+ // terrain sampler. The new measured public lot affects only land support
+ // and its own shared physical/visual pavement, clipped to old sidewalks.
+ const contextAdaptive=[site,...siteGrids].some(near)?createAdaptiveGround({...groundOptions,siteGrids}):null;
+ const adaptive=near(EDGEWOOD_489_LOT_GROUND)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,EDGEWOOD_489_LOT_GROUND]}):contextAdaptive;
+ const fanGrade=serviceFanParkingGrade(pieces,genericGrade),pcmFanGrade=serviceFanParkingGrade(pieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,terrainAt,contextAdaptive);
+ let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(edgewoodObservedPaving(pcmPavingForSite(parking,cx,cz,radius),cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>f.id===EDGEWOOD_489_PAVED_ID?edgewoodLotSurfaceGrade(adaptive?.groundAt,supportedGrade):isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
+ const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:contextAdaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
  sidewalks.pcmOvalLandscape=buildPcmOvalLandscape(lots,pieces,terrainAt,cx,cz,radius);
  if(adaptive)land=integratePcmTerraceLowerGround(createPavementTerrainClipper(sidewalks)(land),sidewalks);
  const roadTerrain=reconcileRoadTerrain(land,pieces,sidewalks);land=roadTerrain.land;sidewalks.roadTerrainCuts=roadTerrain.cuts;
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
- const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({id:b.id,ring:b.ring,holes:[],tags:{building:"yes"}}));const buildingVolumes=resolveAtlantaBuildingVolumes(buildings,new Set(Object.keys(ATLANTA_LANDMARKS)));const buildingWalls=buildingWallMesh([...buildingVolumes.buildings,...supplemental],adaptive?.groundAt??terrainAt,cx,cz,radius);
+ const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({id:b.id,ring:b.ring,holes:[],tags:{building:"yes"}}));const buildingVolumes=resolveAtlantaBuildingVolumes(buildings,new Set(Object.keys(ATLANTA_LANDMARKS)));const buildingWalls=buildingWallMesh([...buildingVolumes.buildings,...supplemental],contextAdaptive?.groundAt??terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;
 const ground=[roadGround,land,lots,frontage,sidewalks.physical,sidewalks.pcmOvalLandscape.plant,sidewalks.pcmOvalLandscape.curb,bridges.groundMesh].filter(m=>m?.indices.length).map(m=>m.sampleIndex?m:prepareGroundIndex(m)),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
  const parkedVehicles=parked?buildPCMParkedPopulation({parking,lots,roadGround,obstacles,elev:terrainAt,cx,cz,radius}):[];

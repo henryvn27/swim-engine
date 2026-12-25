@@ -2,6 +2,7 @@ import {ATLANTA_WIRE_PILOT_ROAD_IDS,ATLANTA_WIRE_PILOT_LAYOUT,illustrativeWireRo
 import {planPublicBarriersWork,addPublicBarriers} from './atlanta-public-barriers.js';
 import {streetFurnitureGroundWork,planAtlantaStreetFurnitureWork,addAtlantaStreetFurniture} from './atlanta-street-furniture.js';
 import {pcmPavingForSite,pcmParkingSurfaceOptions} from './atlanta-pcm-site.js';
+import {EDGEWOOD_489_PAVED_ID,edgewoodObservedPaving,edgewoodLotSurfaceGrade} from './atlanta-edgewood-lot.js';
 import {shadeTurf,turfColors} from './atlanta-ground-material.js';
 import {drapeLandcoverWork} from './atlanta-landcover-drape.js';
 import {sampleDistrictGround,createPavementTerrainClipperWork} from './atlanta-pavement.js';
@@ -29,7 +30,7 @@ function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2
 function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null,pavement=null,onVisualTreeBounds=null}={}){
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
- const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev),pcmGrade=parkingMesh?null:pcmMeasuredParkingGrade(roadPieces,elev),fanGrade=parkingMesh?null:serviceFanParkingGrade(roadPieces,genericGrade),pcmFanGrade=parkingMesh?null:serviceFanParkingGrade(roadPieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,elev,landGrid?{...landGrid,cx,cz}:null),pavedLots=pcmPavingForSite(data.parking,cx,cz,radius);
+ const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev),pcmGrade=parkingMesh?null:pcmMeasuredParkingGrade(roadPieces,elev),fanGrade=parkingMesh?null:serviceFanParkingGrade(roadPieces,genericGrade),pcmFanGrade=parkingMesh?null:serviceFanParkingGrade(roadPieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,elev,landGrid?landGrid.contextGround??{...landGrid,cx,cz}:null),pavedLots=edgewoodObservedPaving(pcmPavingForSite(data.parking,cx,cz,radius),cx,cz,radius);
  const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({polygons:[{outer:b.ring,holes:[]}]}));const allBuildings=[...(world.buildings??[]),...supplemental];yield 'scenery:site-prep';// Separate the existing index builders so costly synchronous insertions
  // cannot monopolize district staging. Their finished query closures
  // retain the same source order and are never used while partial.
@@ -88,7 +89,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  }
  for(const f of data.water??[])for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z)))yield* polygon(p,'#6d9cab',-.26);
  if(parkingMesh?.vertices?.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(parkingMesh.vertices,3));g.setIndex(new THREE.BufferAttribute(parkingMesh.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(parkingMesh.uv,2));g.setAttribute("normal",new THREE.BufferAttribute(parkingMesh.normals,3));const mesh=new THREE.Mesh(g,mat("#737570"));mesh.receiveShadow=true;group.add(mesh);yield 'scenery:parking-mesh';}
- else if(!parkingMesh)for(const f of pavedLots)if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade,...pcmParkingSurfaceOptions(f.id)}));}
+ else if(!parkingMesh)for(const f of pavedLots)if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:f.id===EDGEWOOD_489_PAVED_ID?edgewoodLotSurfaceGrade(landGrid?.groundAt,supportedGrade):isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade,...pcmParkingSurfaceOptions(f.id)}));}
 
  // Shared exact physical raised island mesh; the inspector fallback
  // derives the same original source geometry from its own rendered lot.
