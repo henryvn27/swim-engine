@@ -58,6 +58,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ 'r18436011:0':{name:'Redeemer Lutheran · public exterior',height:17.43,model:'redeemerExterior',heightSource:'USGS 2018–19 public roof max328.13m; nave326.03m, secondary324.22m; upper ground310.7m. 2024/2019 exterior views and county aerial'},
  '234938418':{name:'Tech Corner · 754 Peachtree',height:74.04,model:'techCorner754',heightSource:'USGS 2018–19 main roof374.14m, crown377.49m, max380.78m, public street coarse datum306.74m; CBRE confirmed 16 floors and current exterior photos'},
  '1300601309':{name:'Rambler Atlanta',height:63.1,model:'ramblerAtlanta',heightSource:'2025 completed exterior; Niles Bolton architect confirms 19 floors; 63.1m estimated from public exterior proportions, not preconstruction lidar'},
  '234938413':{name:'Circa 730',height:46.38,model:'circa730',heightSource:'USGS 2018–19 main roof median349.19m, max354.96m; public east terrace ground308.58m (USGS 2018–19 near terrace about308.6m); renovated 2019 office exterior owner/architect photographs and county 2024 aerial'},
@@ -2602,7 +2603,73 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+// Exterior-only original model. Public photos show quartzite masonry,
+// a stepped west tower, narrow blue glass and pale carved-stone surrounds.
+// Source roof planes and the small open courtyard are retained.
+function redeemerExterior(m,f){
+ const r=f.ring,wall=0xb39776,light=0xc1a482,mortar=0xc4b697,trim=0xc3bdb0,roof=0x555b5c,dark=0x38505f;
+ const rect=(a,b,c,d)=>[[a,c],[b,c],[b,d],[a,d]];
+ const part=(a,b,c,d)=>campusClipZ(campusClipX(r,a,b),c,d);
+ const north=part(-40,40,-40,-10);
+ const south=part(-40,40,-6.7,40);
+ const west=part(-40,-14.14,-10,-6.7),east=part(7.6,40,-10,-6.7);
+ for(const q of [south,west,east])if(q.length>=3){m.prism(q,0,7.75,wall);m.prism(q,7.75,.20,roof);band(m,q,7.95,trim,.16);}
+ m.prism(north,0,10.28,wall);
+ const gable=(a,b,c,d,ridge,height)=>{
+  const y=10.28,p=[a,y,c],q=[b,y,c],v=[b,y,d],w=[a,y,d],u=[a,height,ridge],t=[b,height,ridge];
+  m.faces([p,q,t,p,t,u,u,t,v,u,v,w],roof);
+  m.faces([p,u,w,q,v,t],wall);
+ };
+ gable(-15.99,7.94,-21.69,-11.20,-16.44,15.33);
+ gable(7.94,18.65,-21.69,-11.20,-16.44,13.52);
+ const tower=rect(-24.67,-17.1,-19.3,-12.63);
+ m.prism(tower,0,16.48,wall);m.prism(tower,16.48,.19,trim);
+ m.box(-24.64,16.6,-15.97,.46,.83,1.28,wall);
+ for(const z of [-18.62,-13.3]){
+  m.box(-24.76,.03,z,.43,16.35,.48,light);m.box(-24.94,15.58,z,.60,.72,.65,trim);
+ }
+ m.box(-24.85,4.9,-15.96,.24,11.49,1.16,trim);
+ m.box(-24.99,6.04,-15.96,.055,9.54,.58,dark);
+ for(const y of [8,10.1,12.2,14.3])m.box(-25.03,y,-15.96,.06,.055,.59,trim);
+ m.box(-25.01,14.2,-15.96,.05,.18,1.05,trim);
+ for(const z of [-18.15,-17.25,-14.65,-13.75]){
+  m.box(-24.91,15.55,z,.10,.85,.56,trim);
+  if(m.near)m.beam([-25,15.67,z-.18],[-25,16.18,z+.18],.055,mortar);
+ }
+ // Characteristic public tower portal and scalloped pale stone decoration.
+ // These are opaque exterior ornamental surfaces, not an interior model.
+ const portal=(x,z,base,w,h,red=false)=>{
+  const rad=w*.5,sy=base+h-rad*.57;
+  const arch=(rw,ry)=>Array.from({length:13},(_,i)=>[x,sy+Math.sin(i*Math.PI/12)*ry,z+Math.cos(i*Math.PI/12)*rw]);
+  hillWindow(m,x-.13,z,base,w,h,-Math.PI/2,true,trim);
+  const a=arch(rad+.24,rad*.57+.12);
+  for(let i=1;i<a.length;i++)m.beam(a[i-1],a[i],.19,trim);
+  for(const dz of [-rad-.22,rad+.22])m.box(x,base,z+dz,.34,h-rad*.45,.34,trim);
+  if(red){for(const dz of [-.38,.38]){m.box(x-.27,base,z+dz,.18,1.95,.72,0xa83231);if(m.near)for(const y of [.16,.85,1.45])m.box(x-.39,base+y,z+dz,.035,.38,.54,0xb23c39);}}
+ };
+ portal(-25.03,-15.96,.15,3.1,4.6);
+ portal(-29.24,1.46,.12,3.95,6.4,true);
+ for(const z of [-1.12,4.08]){
+  m.box(-29.18,.02,z,.40,8.6,.56,light);
+  m.box(-29.38,8.48,z,.6,.23,.68,trim);
+ }
+ m.box(-29.08,7.7,1.46,.40,.88,4.75,wall);
+ m.box(-29.35,8.54,1.46,.60,.20,4.95,trim);
+ // Source-confirmed narrow tall windows on sanctuary flanks.
+ for(const z of [-20.5,-11.3]) if(m.near)hillWindow(m,-17.21,z,2.1,.9,4.6,-Math.PI/2,true,trim);
+ // Flat masonry roofs retain the broad observed exterior silhouette;
+ // modest window rhythm is illustrative rather than an exact survey.
+ edges(south,(a,b,len,n)=>{if(len<3)return;const count=Math.max(1,Math.round(len/(m.near?3.1:6.3)));for(let i=0;i<count;i++){const q=(i+.5)/count,x=a[0]+(b[0]-a[0])*q+n[0]*.06,z=a[1]+(b[1]-a[1])*q+n[1]*.06;if(x<-28.7&&z>-1.7&&z<4.6)continue;hillWindow(m,x,z,2.5,Math.min(1.25,len/count*.5),3.15,Math.atan2(n[0],n[1]),true,trim);}});
+ // Broad horizontal mortar relief from original geometric courses, no
+ // external texture copied. Lower detail drops minor relief.
+ if(m.near){hillMortar(m,north,.14,10.13,mortar,.30);hillMortar(m,tower,.12,16.31,mortar,.29);hillMortar(m,south,.14,7.63,mortar,.30);
+  // Staggered joints and muted varying quartzite faces, limited to the visible
+  // western masonry planes. Offset behind frames; avoid z-fighting.
+  const blocks=(x,z0,z1,top)=>{const shades=[0xa99170,0xbba17f,0xc1ab8e,0x9f896e];for(let row=0;row<Math.floor(top/.30);row++){const y=.10+row*.30;for(let z=z0+((row%2)*.46);z<z1-.16;z+=.93){const n=(row*17+Math.round((z-z0)*11))%13;if(n<5){const w=Math.min(.84,z1-z);m.box(x-.018,y,z+w*.5,.024,.245,w,shades[n%4]);}}}};
+  blocks(-24.67,-19.25,-12.70,16.35);blocks(-29.10,-1.51,4.44,7.55);
+ }
+}
+const models={redeemerExterior,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

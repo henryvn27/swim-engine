@@ -521,3 +521,15 @@ test('Tech Corner public name is unobstructed by projecting crown columns',()=>{
   assert.equal(h0?.object.material.color.getHex(),0x333b40,'visible '+word[i]+' at '+i);
  }
 });
+
+test('Redeemer public exterior retains measured tower and lower separate roof silhouette',()=>{
+ const b=buildings.get('r18436011:0'),m=createAtlantaLandmark(b,()=>10.7,{detail:'near'});
+ const box=measure(m).box;
+ assert(Math.abs(box.max.y-(10.7+17.43))<.12);
+ // Source-supported tall tower and two shorter ridges, measured in local coordinates.
+ const ys=[];m.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++)ys.push(a.getY(i));}});
+ assert(ys.some(y=>Math.abs(y-15.33)<.015));
+ assert(ys.some(y=>Math.abs(y-13.52)<.015));
+ assert(ys.some(y=>Math.abs(y-7.95)<.015));
+ assert(m.userData.heightSource.includes('USGS'));
+});

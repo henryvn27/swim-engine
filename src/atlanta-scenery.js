@@ -85,5 +85,5 @@ export const addScenery=(...args)=>finishViewWork(sceneryWork(...args));
 export const addSceneryAsync=(...args)=>finishViewWorkAsync(sceneryWork(...args));
 export function removeCoveredLandmarkParts(buildings,landmarkIds){
  const models=buildings.filter(b=>landmarkIds.has(String(b.id)));
- return buildings.filter(b=>{if(!b.tags['building:part'])return true;const p=centroid(b.ring);return !models.some(m=>pointInRing(...p,m.ring)&&b.ring.every(([x,z])=>pointInRing(x,z,m.ring)||Math.hypot(x-p[0],z-p[1])<2))});
+ return buildings.filter(b=>{if(!b.tags['building:part'])return true;if(models.some(m=>String(m.id)==='r18436011:0')&&['1343480984','1343480985','1343480986','1343480988','1343480989','1343480990','1343480991','1343481000'].includes(String(b.id)))return false;const p=centroid(b.ring);return !models.some(m=>pointInRing(...p,m.ring)&&b.ring.every(([x,z])=>pointInRing(x,z,m.ring)||Math.hypot(x-p[0],z-p[1])<2))});
 }
