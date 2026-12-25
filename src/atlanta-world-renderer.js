@@ -24,6 +24,8 @@ import {roadMarkings,mappedStripCrossings,signalPaintExclusions} from './atlanta
 import {collectAtlantaSignalSites,createAtlantaStaticSignalView} from './atlanta-ambient-signal-view.js';
 import {planAtlantaRoadsideSigns,createAtlantaRoadsideSignView} from './atlanta-roadside-signs.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
+import {buildingVerticalEnvelope,buildingBaseHeight,elevatedRoofSupport} from './atlanta-building-envelope.js';
+import {buildingFoundationVertices} from './atlanta-building-foundation.js';
 import {windowGlowCode} from './atlanta-window-glow.js';
 import {facadeFinish,facadeUV,sceneFacadeMaterial,scenePhysicalFacadeMaterial,sceneFacadeWindowMaterial} from './atlanta-facade-material.js';
 import {roofProfile,withoutRoofTopCap} from './atlanta-building-roof.js';
@@ -34,7 +36,7 @@ import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js'
 import {regradeHillPromenadePieces} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
-export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,facadeMaterial=null,dynamicLandmarkLOD=false,windowLighting=false}={}){
+export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,dynamicLandmarkLOD=false,windowLighting=false}={}){
 let latestPieces=[],latestPavement=null,latestGround=null,latestSignalRows=[];
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
@@ -72,27 +74,31 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
  const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),resolved=prebuiltVolumes??resolveAtlantaBuildingVolumes(visualBuildings(data.buildings),ids),visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  // Keep common Lambert/optional physical material paths and shared textures.
  const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
- let landmarks=0,workCount=0;yield;
+ let landmarks=0,workCount=0,unsupportedRoofCaps=0,omittedInvalidVolumes=0;yield;
  for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,publicFrontage=['173532783','108693219','108693220','108693212'].includes(String(b.id)),landmarkElev=publicFrontage?(actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75)):(HILL_APPROACH_POINTS[String(b.id)]||String(b.id)==='r18436011:0')&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:dynamicLandmarkLOD?'lod':distance<300?'near':'far'});
   if(landmark){
    if(!landmark.userData.openStructure&&!landmark.userData.authoredFoundation&&!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,actualGround??elev,actualGround?0:.85);if(v.length)g.add(triangles(v,'#918b83'));}
    applyAtlantaBillboardAd(landmark);g.add(landmark);landmarks++;continue;
   }
-  const heights=b.ring.map(v=>elev(...v)??0).sort((a,b)=>a-b),base=heights[Math.floor(heights.length/2)],roof=roofProfile(b,s,{detail:distance<300?"near":"far"}),shape=shapeFor(b),isRoof=['roof','carport','canopy'].includes(b.tags['building:part']??b.tags.building),rawMin=parseFloat(b.tags.min_height),hasTallRoof=isRoof&&(Number(b.tags['building:levels'])>2||Number(b.tags.height)>7||Number.isFinite(rawMin)&&rawMin>6),openRoof=isRoof&&!hasTallRoof,roofTop=openRoof?Math.min(5,Number.isFinite(parseFloat(b.tags.height))?Math.max(2.8,parseFloat(b.tags.height)):3.8):roof.eave,minHeight=Math.max(0,Math.min(roofTop-.2,openRoof?roofTop-.3:Number.isFinite(rawMin)?rawMin:0)),geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.2,roofTop-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
+  const base=buildingBaseHeight(b,elev),roof=roofProfile(b,s,{detail:distance<300?"near":"far"}),shape=shapeFor(b),envelope=buildingVerticalEnvelope(b,s,roof);
+  if(!envelope.valid){if(envelope.roofOnly)unsupportedRoofCaps++;else omittedInvalidVolumes++;continue;}
+  if(envelope.elevatedRoof&&!elevatedRoofSupport(b,envelope,base,visual,elev).supported){unsupportedRoofCaps++;continue;}
+  const {roofTop,minHeight,shapedRoof}=envelope,geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.05,roofTop-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
   const enqueue=(color,geometry,role='wall')=>{const finish=facadeFinish(s,role),key=color+'|'+finish;facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
-  if(!openRoof&&roof.vertices.length){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else enqueue(s.wallColor,geo);
-  if(openRoof){for(const [x,z] of b.ring.slice(0,-1).filter((_,i)=>i%2===0)){const ground=elev(x,z)??base,top=base+minHeight,height=Math.max(.3,top-ground);const post=new THREE.BoxGeometry(.18,height,.18).toNonIndexed();post.translate(x,ground+height/2,z);enqueue('#777a75',post);}}
-  const foundation=minHeight<.1?foundationVertices(b.ring,base,actualGround??elev,actualGround?0:.85):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g,'foundation');}
-  if(!openRoof&&roof.vertices.length){enqueue(s.roofColor,triangleGeo(roof.vertices),'roof');if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
-  else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+(openRoof?roofTop:s.height)+.075,0);enqueue(s.roofColor,face,'roof')}
+  if(shapedRoof){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else enqueue(s.wallColor,geo);
+  if(envelope.supports){for(const [x,z] of b.ring.slice(0,-1).filter((_,i)=>i%2===0)){const ground=elev(x,z)??base,top=base+minHeight,height=Math.max(.3,top-ground);const post=new THREE.BoxGeometry(.18,height,.18).toNonIndexed();post.translate(x,ground+height/2,z);enqueue('#777a75',post);}}
+  const emittedGround=buildingGroundAt??actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75);
+  const foundation=envelope.foundation?buildingFoundationVertices(b,base,emittedGround):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g,'foundation');}
+  if(shapedRoof){enqueue(s.roofColor,triangleGeo(roof.vertices),'roof');if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
+  else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+roofTop+.075,0);enqueue(s.roofColor,face,'roof')}
 
-  for(const w of openRoof?[]:facadeWindows(b,{distance,limit:450,style:s,roof,lightingMetadata:windowLighting})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000)windows.get(w.profile).push({...w,y:w.y+base,...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})})}
+  for(const w of !envelope.windows?[]:facadeWindows(b,{distance,limit:450,style:s,roof,lightingMetadata:windowLighting})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000)windows.get(w.profile).push({...w,y:w.y+base,...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})})}
  }
  for(const {color,finish,geos:a} of batches.values()){const geometry=mergeGeometries(a,false);if(geometry){const mesh=new THREE.Mesh(geometry,genericFacade(color,finish));mesh.userData.atlantaBuilding=true;g.add(mesh);}a.forEach(x=>x.dispose());yield;}
  for(const [profile,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),sceneFacadeWindowMaterial(profile),a.length),obj=new THREE.Object3D(),tone=new THREE.Color();mesh.userData.atlantaWindow=true;if(windowLighting)mesh.userData.atlantaWindowGlow={profile,codes:Uint8Array.from(a,w=>w.glow)};for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);const v=[.84,.94,1,1.08][w.variant];mesh.setColorAt(i,tone.setRGB(v,v,v));}g.add(mesh);yield;}
  const supplemental=createAtlantaSupplementalBuildings({cx,cz,radius:760,verticalOrigin:300,detail:"near"});if(supplemental.length)g.add(...supplemental);
- return {count:visual.length+supplemental.length,landmarks:landmarks+supplemental.length,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts};
+ return {count:visual.length-unsupportedRoofCaps-omittedInvalidVolumes+supplemental.length,landmarks:landmarks+supplemental.length,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts,unsupportedRoofCaps,omittedInvalidVolumes};
 }
 function signals(data,g,cx,cz){
  // Static scenery uses the same physically cleared roadside placement as
