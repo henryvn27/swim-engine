@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {buildRoadSurfaces,mergeSurfaceTriangles} from '../src/atlanta-road-network.js';
+import {treeExclusions} from '../src/atlanta-tree-placement.js';
 import {buildAtlantaPavements,sampleDistrictGround} from '../src/atlanta-pavement.js';
 import {elevationSampler} from '../src/atlanta-terrain.js';
 import {siteAdjustedElevation} from '../src/atlanta-site-grades.js';
@@ -195,5 +196,19 @@ test('754 Peachtree public hardscape follows mapped east and Fourth paths agains
  const paths=[foot('1054088655',[[282.72,-2737.08],[237.34,-2739.21]],{surface:'concrete'}),foot('1049120439',[[229.77,-2888.18],[227.4,-2892.33],[229.88,-2932.88]],{surface:'concrete'}),foot('1345268672',[[149.77,-2897.24],[227.4,-2892.33]],{surface:'concrete'})];
  const world=buildRoadSurfaces(local,()=>0,{paths,controls}),pieces=world.nearby(x,z,110),p=buildAtlantaPavements(pieces,paths,()=>0),t=triangleList(p.concreteWalkway),physical=triangleList(p.physical.vertices);
  for(const [a,b] of [[227,-2910],[229,-2916],[231,-2920],[175,-2896.5],[190,-2895.8]]){const h=surfaces(t,a,b);assert.ok(h.length,JSON.stringify({a,b}));assert.ok(surfaces(physical,a,b).some(v=>Math.abs(v-h[0])<.001));}
+ // The exact OSM tree nodes remain open to the soil surface, not clipped
+ // through by concrete or rendered with a root below the raised sidewalk.
+ assert.equal(p.treePits.length,3);
+ const excluded=treeExclusions({pavement:p,roadPieces:pieces}),soil=triangleList(p.sitePlant);
+ for(const pit of p.treePits){assert.equal(excluded(pit.x,pit.z),false,pit.id);
+  assert.ok(surfaces(soil,pit.x,pit.z).some(y=>Math.abs(y-pit.y)<1e-4));
+  assert.equal(surfaces(t,pit.x,pit.z,true).length,0);
+ }
+ // Previously all these are turf or a raised road-side verge. The new
+ // pavement spans them at sidewalk grade without widening the travel lane.
+ for(const [a,b] of [[234,-2906],[234.5,-2916],[235,-2926]]){
+  assert.ok(surfaces(t,a,b).length,JSON.stringify([a,b]));
+  assert.equal(excluded(a,b),true);
+ }
  assert.ok(pieces.some(q=>q.way==='959690884'&&q.spec.width===6.3&&q.spec.lanes===2));
 });

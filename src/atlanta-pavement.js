@@ -82,7 +82,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
+ const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -206,7 +206,40 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     [[224.56,-2901.69],[226.05,-2929.43],[227.8,-2901.4],[229.7,-2929.9]],
     [[227.8,-2901.4],[229.7,-2929.9],[232.0,-2901.1],[233.4,-2929.8]]
    ];
-   for(const q of east754)strip(...q,concreteWalkway,(x,z)=>Math.max(groundAt(x,z)+.055,frontageRoad(x,z)+.065));
+   // County 2024 orthophoto: a continuous concrete east frontage, with
+   // individual trees in small curbside openings rather than a broad lawn.
+   // Exact tree centers are mapped OSM nodes; pit width/depth are estimated.
+   const frontHeight=(x,z)=>Math.max(groundAt(x,z)+.055,frontageRoad(x,z)+.065);
+   for(const [id,x,z] of [['n12445683919',232.44,-2929.38],['n12445683920',231.91,-2920.2],['n12445683921',231.33,-2910.11]]){
+    const h=frontHeight(x,z)-.035,ring=(half,floor)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const px=x+a*half,pz=z+b*half;return [px,floor?h:frontHeight(px,pz),pz];});
+    const outer=ring(.69,false),inner=ring(.56,true);
+    quad(sitePlant,inner[0],inner[1],inner[3],inner[2]);
+    for(let j=0;j<4;j++){const k=(j+1)%4;quad(sitePlant,inner[j],inner[k],outer[j],outer[k]);}
+    treePits.push({id,x,z,y:h});
+   }
+   for(const q of east754)strip(...q,concreteWalkway,frontHeight);
+   // Join the mapped frontage's east border to the exact west edge of the
+   // existing Peachtree road cross section. Follow the actual road grade;
+   // the road mesh stays authoritative, without adding navigation lanes.
+   const roadEdgeAt=z=>{
+    let best=null;
+    for(const e of roadEdges.query([230,z-.1,245,z+.1])){
+     if(String(e.piece.way)!=='959690884'||e.out[0]>-.5)continue;
+     const dz=e.b[2]-e.a[2];if(Math.abs(dz)<EPS)continue;
+     const t=(z-e.a[2])/dz;if(t<-.00001||t>1.00001)continue;
+     const v=mix(e.a,e.b,clamp(t,0,1));if(!best||v[0]<best[0])best=v;
+    }
+    return best;
+   };
+   const from= -2929.8,to=-2901.1,n=Math.ceil((to-from)/.9);
+   let prev=null;
+   for(let i=0;i<=n;i++){
+    const z=from+(to-from)*i/n,t=(z-from)/(to-from),x=233.4+(232-233.4)*t,r=roadEdgeAt(z);
+    if(!r||r[0]-x<.25||r[0]-x>8){prev=null;continue;}
+    const inner=[x,frontHeight(x,z),z],outer=[r[0]-.13,r[1]+.08,z],row={inner,outer,r};
+    if(prev){quad(concreteWalkway,prev.inner,inner,prev.outer,outer);quad(curb,prev.outer,outer,prev.r,r);}
+    prev=row;
+   }
    const south754=[
     [[149.88,-2899.29],[209.67,-2896.11],[149.77,-2897.24],[209.7,-2894.0]],
     [[209.67,-2896.11],[224.56,-2901.69],[227.4,-2892.33],[229.2,-2901.4]]
@@ -448,7 +481,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  }
  stats.sidewalkTriangles=sidewalk.length/9;
  const batches=[sidewalk,curb,verge,midtownAsphaltApron,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
- return {midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ return {treePits,midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
 
 // Cut only the portions of the existing ground that would otherwise sit on
