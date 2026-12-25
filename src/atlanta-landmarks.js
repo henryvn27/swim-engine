@@ -2700,18 +2700,18 @@ function redeemerExterior(m,f){
   if(red){for(const dz of [-.38,.38]){m.box(x-.27,base,z+dz,.18,1.95,.72,0xa83231);if(m.near)for(const y of [.16,.85,1.45])m.box(x-.39,base+y,z+dz,.035,.38,.54,0xb23c39);}}
  };
  portal(-25.03,-15.96,.15,3.1,4.6);
- portal(-29.24,1.46,.12,3.95,6.4,true);
- for(const z of [-1.12,4.08]){
-  m.box(-29.18,.02,z,.40,8.6,.56,light);
-  m.box(-29.38,8.48,z,.6,.23,.68,trim);
+ portal(-27.20,-4.20,.12,3.35,5.7,true);
+ for(const z of [-6.21,-2.20]){
+  m.box(-27.18,.02,z,.40,8.6,.56,light);
+  m.box(-27.38,8.48,z,.6,.23,.68,trim);
  }
- m.box(-29.08,7.7,1.46,.40,.88,4.75,wall);
- m.box(-29.35,8.54,1.46,.60,.20,4.95,trim);
+ m.box(-27.08,7.7,-4.20,.40,.88,4.12,wall);
+ m.box(-27.35,8.54,-4.20,.60,.20,4.30,trim);
  // Source-confirmed narrow tall windows on sanctuary flanks.
  for(const z of [-20.5,-11.3]) if(m.near)hillWindow(m,-17.21,z,2.1,.9,4.6,-Math.PI/2,true,trim);
  // Flat masonry roofs retain the broad observed exterior silhouette;
  // modest window rhythm is illustrative rather than an exact survey.
- edges(south,(a,b,len,n)=>{if(len<3)return;const count=Math.max(1,Math.round(len/(m.near?3.1:6.3)));for(let i=0;i<count;i++){const q=(i+.5)/count,x=a[0]+(b[0]-a[0])*q+n[0]*.06,z=a[1]+(b[1]-a[1])*q+n[1]*.06;if(x<-28.7&&z>-1.7&&z<4.6)continue;hillWindow(m,x,z,2.5,Math.min(1.25,len/count*.5),3.15,Math.atan2(n[0],n[1]),true,trim);}});
+ edges(south,(a,b,len,n)=>{if(len<3)return;const count=Math.max(1,Math.round(len/(m.near?3.1:6.3)));for(let i=0;i<count;i++){const q=(i+.5)/count,x=a[0]+(b[0]-a[0])*q+n[0]*.06,z=a[1]+(b[1]-a[1])*q+n[1]*.06;if(x<-26.8&&z>-6.3&&z<-2.1)continue;hillWindow(m,x,z,2.5,Math.min(1.25,len/count*.5),3.15,Math.atan2(n[0],n[1]),true,trim);}});
  // Broad horizontal mortar relief from original geometric courses, no
  // external texture copied. Lower detail drops minor relief.
  if(m.near){hillMortar(m,north,.14,10.13,mortar,.30);hillMortar(m,tower,.12,16.31,mortar,.29);hillMortar(m,south,.14,7.63,mortar,.30);
