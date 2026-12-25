@@ -1,3 +1,4 @@
+import {applyStreetWear} from './atlanta-road-wear.js';
 import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {createFacadeMaterialCache} from './atlanta-facade-material.js';
@@ -53,7 +54,7 @@ if(facadeMaterial)atlantaEnvironment(renderer,scene);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.32,1800);
 const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=atlantaTurfTexture(renderer.capabilities.getMaxAnisotropy());grass.repeat.set(1,1);
 const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','#737570'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
- else if(turfColors.has(c)){material=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});}else material=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});cache.set(c,material)}return cache.get(c)};
+ else if(turfColors.has(c)){material=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});}else material=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});applyStreetWear(material,c,renderer.capabilities.getMaxAnisotropy());cache.set(c,material)}return cache.get(c)};
 async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged=false){
  const group=new THREE.Group(),landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(region.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(region.land.indices,1));const uv=new Float32Array(region.land.vertices.length/3*2);for(let i=0;i<region.land.vertices.length;i+=3){uv[i/3*2]=region.land.vertices[i]/5;uv[i/3*2+1]=region.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(shadeTurf(landGeo),mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
  const localGround=region.siteGround?(x,z)=>meshHeightNear([region.land],x,z,region.terrainAt(x,z)??0,9)??((region.terrainAt(x,z)??0)-.85):null;

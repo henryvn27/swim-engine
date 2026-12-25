@@ -1,3 +1,4 @@
+import {applyStreetWear} from './atlanta-road-wear.js';
 import {makeSky} from './sky.js';
 import {createFacadeMaterialCache} from './atlanta-facade-material.js';
 import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows,atlantaEnvironment,upgradeAtlantaLandmarkMaterials} from './atlanta-render-quality.js';
@@ -36,7 +37,7 @@ const mat=c=>{if(!materialCache.has(c)){let m;
  if(['#42474a','#797a76','#636664','#737570'].includes(c))m=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});
  else if(turfColors.has(c))m=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});
  else m=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
- materialCache.set(c,m);}return materialCache.get(c)};
+ applyStreetWear(m,c,renderer.capabilities.getMaxAnisotropy());materialCache.set(c,m);}return materialCache.get(c)};
 let group=new THREE.Group(),generation=0,loadedCenter=null;scene.add(group);
 const draw=()=>{if(enhancedSky)enhancedSky.position.copy(camera.position);renderer.render(scene,camera)};
 orbit.addEventListener('change',draw);
