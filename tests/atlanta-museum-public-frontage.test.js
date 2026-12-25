@@ -50,6 +50,26 @@ test('museum public ground uses reduced exterior class-2 observations and preser
   }
   assert.ok(curbChecks>120);assert.ok(maxCurb<.16,JSON.stringify({maxCurb}));
   assert.equal(meshHeightNear([concrete],1473,-741,e(1473,-741),4),null);
+  // Close the public corner's two adjacent hardscape boundaries and
+  // verify that the tiny curb face lands on the same original planes.
+  let joinChecks=0,maxJoin=0,verticalFaces=0;
+  for(const [a,b] of [[[1457.35,-747.27],[1462.21,-747.27]],[[1462.21,-752],[1462.21,-747.27]]]){
+   const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len;
+   for(let t=.08;t<.93;t+=.025){
+    const x=a[0]+dx*t,z=a[1]+dz*t,y=e(x,z),l=meshHeightNear([concrete],x+nx*.007,z+nz*.007,y,4),r=meshHeightNear([concrete],x-nx*.007,z-nz*.007,y,4);
+    assert.ok(Number.isFinite(l)&&Number.isFinite(r),JSON.stringify({x,z,l,r}));maxJoin=Math.max(maxJoin,Math.abs(l-r));joinChecks++;
+   }
+  }
+  for(let i=0;i<pav.curb.length;i+=9){
+   const a=Array.from(pav.curb.slice(i,i+3)),b=Array.from(pav.curb.slice(i+3,i+6)),c=Array.from(pav.curb.slice(i+6,i+9)),flatArea=Math.abs((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]));
+   if(flatArea>1e-5||Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<.005)continue;
+   const x=(a[0]+b[0]+c[0])/3,z=(a[2]+b[2]+c[2])/3;
+   if(x<1457.1||x>1484.6||z<-752.6||z>-734.2)continue;
+   const h=meshHeightNear([road],x,z,e(x,z),4);
+   assert.ok(h==null||Math.max(a[1],b[1],c[1])<=h+.005,JSON.stringify({x,z,h,a,b,c}));verticalFaces++;
+  }
+  assert.ok(maxJoin<.02,JSON.stringify({maxJoin}));assert.ok(verticalFaces>120);
+  console.log('museum shared edges',joinChecks,'max step',maxJoin,'curb riser faces',verticalFaces);
   console.log('curb samples',curbChecks,'max modeled step',maxCurb);
   console.log('historic museum source exterior',config.spacing,'support',supports,'road checks',roadChecks,'min gap',minGap,'hardscape',frontageChecks,'max modeled rise',maxRise);
  }

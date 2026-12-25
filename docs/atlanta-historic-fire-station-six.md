@@ -54,3 +54,15 @@ samples. The steepest modeled sidewalk-to-soil separation remains
 about 0.46 m in places because the existing road planes must remain
 continuous; the sidewalk links these differences as a graded apron.
 These measurements are not a guarantee of exact surveyed elevations.
+
+The first matched corner render removed the broad grass strip but
+identified a narrow diagonal seam where two apron parameterizations
+met, and an exposed green strip beneath separated asphalt/sidewalk
+planes. The corrected corner shares the exact edge subdivision and
+height parameters of both adjoining strips. A modeled curb riser now
+connects the two planes, with its line clipped against the original
+junction/road triangles before any vertical face is emitted. Both
+terrain fixtures verify 68 shared edge comparisons with maximum 1.56
+mm discrepancy, 143 actual curb face triangles outside the road, and
+the same original road mesh. This addresses the scoped frontage tie,
+not every surrounding intersection's sidewalk geometry.

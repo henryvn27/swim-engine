@@ -177,10 +177,10 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    if(!['9262788','507030160','525762027','563533861'].includes(String(e.piece.way)))continue;
    const q=project(e.a,e.b,x,z);if(!best||q.d<best.d)best=q;
   }return best?.p[1]??groundAt(x,z)+.03;};
-  const strip=(a,b,c,d,dest,fn)=>{
-   const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/.5));
-   const m=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-c[0],a[1]-c[1]),Math.hypot(b[0]-d[0],b[1]-d[1]))/.5));
-   const p=(t,u)=>{const [x,z]=mix(mix(a,b,t),mix(c,d,t),u);return [x,fn(x,z,u),z];};
+  const strip=(a,b,c,d,dest,fn,divisions={})=>{
+   const n=divisions.n??Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/.5));
+   const m=divisions.m??Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-c[0],a[1]-c[1]),Math.hypot(b[0]-d[0],b[1]-d[1]))/.5));
+   const p=(t,u)=>{const [x,z]=mix(mix(a,b,t),mix(c,d,t),u);return [x,fn(x,z,u,t),z];};
    for(let i=0;i<n;i++)for(let j=0;j<m;j++)quad(dest,p(i/n,j/m),p((i+1)/n,j/m),p(i/n,(j+1)/m),p((i+1)/n,(j+1)/m));
   };
   const westCurb0=[1457.35,-747.27],westCurb1=[1457.25,-734.29],northCurb0=[1462.21,-752.0],northCurb1=[1484.51,-752.5];
@@ -193,9 +193,52 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // The curb is modeled at 12cm, lowering near mapped crosswalks.
   // The facade end follows the independently measured public ground.
   const concrete=(x,z,u)=>Math.max(groundAt(x,z)+.045,(frontageRoad(x,z)+.12*rampFactor(x,z))*(1-u)+(groundAt(x,z)+.045)*u);
-  strip(westCurb0,westCurb1,westWall0,westWall1,concreteWalkway,concrete);
-  strip(northCurb0,northCurb1,westWall0,northWall1,concreteWalkway,concrete);
-  strip(corner,northCurb0,westCurb0,westWall0,concreteWalkway,concrete);
+  const div=(a,b,c,d)=>Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/.5);
+  const westAcross=div(westCurb0,westWall0,westCurb1,westWall1),northAcross=div(northCurb0,westWall0,northCurb1,northWall1);
+  strip(westCurb0,westCurb1,westWall0,westWall1,concreteWalkway,concrete,{m:westAcross});
+  strip(northCurb0,northCurb1,westWall0,northWall1,concreteWalkway,concrete,{m:northAcross});
+  // The corner has two inward directions. The shared edge of each
+  // adjoining strip must use the same elevation parameter to avoid a
+  // green diagonal seam where terrain shows through adjacent planes.
+  strip(corner,northCurb0,westCurb0,westWall0,concreteWalkway,(x,z,u,t)=>concrete(x,z,Math.min(u,t)),{n:westAcross,m:northAcross});
+  // Model the real vertical curb face, not just separated asphalt and
+  // concrete top planes. Grade and crosswalk ramp height are the same
+  // functions used by the original strip and are sampled at 0.5m.
+  const curbRoadFaces=[];
+  for(const piece of pieces)if(groundRoad(piece))for(let j=0;j<piece.vertices.length;j+=9){
+   const t=[piece.vertices.slice(j,j+3),piece.vertices.slice(j+3,j+6),piece.vertices.slice(j+6,j+9)];
+   if(Math.abs(area(...t))>EPS&&intersects(bounds(t),[1456,-754,1486,-732]))curbRoadFaces.push(t);
+  }
+  const subtractRoadIntervals=(a,b)=>{
+   let ranges=[[0,1]];const p=[a[0],0,a[1]],q=[b[0],0,b[1]];
+   for(const t of curbRoadFaces){
+    const sign=area(...t)>0?1:-1;let lo=0,hi=1;
+    for(let j=0;j<3;j++){
+     const A=t[j],B=t[(j+1)%3],u=sign*area(A,B,p),v=sign*area(A,B,q);
+     if(u<0&&v<0){lo=1;hi=0;break;}
+     if(u<0)lo=Math.max(lo,u/(u-v));else if(v<0)hi=Math.min(hi,u/(u-v));
+    }
+    if(hi<=lo+EPS)continue;
+    ranges=ranges.flatMap(([x,y])=>hi<=x||lo>=y?[[x,y]]:[...(lo>x?[[x,lo]]:[]),...(hi<y?[[hi,y]]:[])]);
+    if(!ranges.length)break;
+   }
+   return ranges;
+  };
+  const closeCurb=(a,b,flip)=>{
+   // Where the original junction extends past the traced curb, the
+   // original road still takes precedence. Clip the *vertical* curb's
+   // line to actual asphalt triangles before emitting any solid face.
+   for(const [start,end] of subtractRoadIntervals(a,b)){
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*(end-start)/.5);
+    for(let i=0;i<n;i++){const p=mix(a,b,start+(end-start)*i/n),q=mix(a,b,start+(end-start)*(i+1)/n),lo=[p[0],asphalt(...p),p[1]],hi=[p[0],concrete(...p,0),p[1]],lo2=[q[0],asphalt(...q),q[1]],hi2=[q[0],concrete(...q,0),q[1]];
+     if(Math.max(hi[1]-lo[1],hi2[1]-lo2[1])<.003)continue;
+     if(flip)curb.push(...lo,...hi,...lo2,...hi,...hi2,...lo2);
+     else curb.push(...lo,...lo2,...hi,...hi,...lo2,...hi2);
+    }
+   }
+  };
+  closeCurb(westCurb0,westCurb1,false);closeCurb(northCurb0,northCurb1,true);
+  closeCurb(corner,westCurb0,false);closeCurb(corner,northCurb0,true);
  }
  // In the public 2024 orthophoto the paved curbside area continues farther
  // than the two estimated travel lanes at the Third/Peachtree corner.
