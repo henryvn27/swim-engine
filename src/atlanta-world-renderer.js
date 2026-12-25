@@ -6,6 +6,7 @@ import {applyAtlantaBillboardAd} from './atlanta-billboard-ads.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND} from './atlanta-pcm-site.js';
 import {integratePcmTurfVisual} from './atlanta-pcm-turf-mesh.js';
+import {reconcileRoadTerrain} from './atlanta-road-terrain.js';
 import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
 import {regradeHillServicePieces} from './atlanta-hill-service.js';
 import {createAdaptiveGround,adaptiveGroundMesh,siteGridIntersects} from './atlanta-site-ground.js';
@@ -40,10 +41,20 @@ export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,e
 let latestPieces=[],latestPavement=null,latestGround=null,latestSignalRows=[];
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
- if(latestGround){const source=adaptiveGroundMesh(latestGround),m=integratePcmTurfVisual(integratePcmTerraceLowerGround(createPavementTerrainClipper(latestPavement)(source),latestPavement),latestPavement),g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(m.uv,2));g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat("#869578"));}
- const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx-r+i*spacing,z=cz-r+j*spacing;vs.push(x,(elev(x,z)??0)-.75,z);if(i&&j){const a=j*n+i;idx.push(a-n-1,a-1,a-n,a-n,a-1,a)}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));const uv=new Float32Array(vs.length/3*2);for(let i=0;i<vs.length;i+=3){uv[i/3*2]=vs[i]/5;uv[i/3*2+1]=vs[i+2]/5}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat('#869578'));
+ let source;
+ if(latestGround)source=integratePcmTerraceLowerGround(createPavementTerrainClipper(latestPavement)(adaptiveGroundMesh(latestGround)),latestPavement);
+ else{
+  const n=Math.ceil(2*r/spacing)+1,vs=[],idx=[];
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx-r+i*spacing,z=cz-r+j*spacing;vs.push(x,(elev(x,z)??0)-.75,z);if(i&&j){const a=j*n+i;idx.push(a-n-1,a-1,a-n,a-n,a-1,a)}}
+  source={vertices:new Float32Array(vs),indices:new Uint32Array(idx)};
+ }
+ const corrected=reconcileRoadTerrain(source,latestPieces,latestPavement);
+ if(latestPavement)latestPavement.roadTerrainCuts=corrected.cuts;
+ const m=integratePcmTurfVisual(corrected.land,latestPavement),g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));
+ const uv=m.uv??new Float32Array(m.vertices.length/3*2);
+ if(!m.uv)for(let i=0;i<m.vertices.length;i+=3){uv[i/3*2]=m.vertices[i]/5;uv[i/3*2+1]=m.vertices[i+2]/5;}
+ g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat('#869578'));
 }
 function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));

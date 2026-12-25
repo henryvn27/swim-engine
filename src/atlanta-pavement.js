@@ -841,7 +841,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // top of the surveyed/modelled paved surfaces. This avoids masking terrace
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
-export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true,forceClip=false,onlyTypes=null,exposedClosure=false,preserveVerticalOutsideSite=false}={}){
+export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true,forceClip=false,onlyTypes=null,exposedClosure=false,preserveVerticalOutsideSite=false,preserveAllVertical=false}={}){
  const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=onlyTypes??['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
  // Reject out-of-site triangles using their identical numeric bounds before
  // allocating points/boxes. Yield bounded index construction in staged views;
@@ -912,7 +912,7 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
    // A later horizontal surface subtraction must not discard a real
    // vertical interface previously closed outside its own site. Keep the
    // exact indexed triangle and winding, not a second duplicate wall.
-   if(preserveVerticalOutsideSite&&Math.abs(area(...tri0))<EPS&&!inSite(box)){indices.push(...tri0.map(vertex));continue;}
+   if(Math.abs(area(...tri0))<EPS&&(preserveAllVertical||preserveVerticalOutsideSite&&!inSite(box))){indices.push(...tri0.map(vertex));continue;}
    if(inSite(box)){const height=Math.max(...tri0.map(p=>p[1]));candidates=[...index.query([box[0]-.008,box[1]-.008,box[2]+.008,box[3]+.008])];
     for(const other of candidates){if(!forceClip&&height<other.minY-.025||!intersects(box,other.box))continue;const next=[];for(const p of polys){const before=polygonArea(p),parts=subtract(p,other.p);if(parts.reduce((s,x)=>s+polygonArea(x),0)<before-EPS)cuts++;next.push(...parts);}polys=next;if(!polys.length)break;}
    }
