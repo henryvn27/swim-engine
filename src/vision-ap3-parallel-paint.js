@@ -34,7 +34,11 @@ export function recoverParallelPaint(bundle,primary,prior){
   const matched=(a,b)=>a.filter(v=>b.some(p=>Math.abs(v.g.z-p.g.z)<=2));
   const mn=matched(near,far),mf=matched(far,near),span=points=>Math.max(...points.map(v=>v.g.z))-Math.min(...points.map(v=>v.g.z));
   if(rows(mn)<4||rows(mf)<4||span(mn)<4||span(mf)<4)return null;
-  return recoverDepthAlignedPaint(near,far,narrowOuter,outer,n,f,sign);
+  const balanced=recoverDepthAlignedPaint(near,far,narrowOuter,outer,n,f,sign);
+  if(balanced)return balanced;
+  const shared=trimIsolatedNearGlare(near,far,main);
+  const trimmed=shared&&recoverDepthAlignedPaint(shared,far,narrowOuter,outer,n,f,sign);
+  return trimmed?{...trimmed,nearGlareTrimmed:true}:null;
  }
  // Association uses measured widths, not an assumed lane-center position.
  // Refuse inconsistent or competing clusters across the two native cameras.
@@ -82,13 +86,53 @@ export function recoverParallelPaint(bundle,primary,prior){
 // genuinely changing measured width by comparing independent width medians.
 // Both observed inner tracks and the native outside must agree; no prior
 // samples or unobserved boundaries enter the output.
-function recoverDepthAlignedPaint(main,narrow,narrowOuter,outer,n,f,sign){
- const fit=points=>{
+const depthFit=points=>{
   const z=points.reduce((a,v)=>a+v.g.z,0)/points.length,x=points.reduce((a,v)=>a+v.g.x,0)/points.length,den=points.reduce((a,v)=>a+(v.g.z-z)**2,0);
   if(!den)return null;
   const slope=points.reduce((a,v)=>a+(v.g.z-z)*(v.g.x-x),0)/den,at=d=>x+slope*(d-z),lo=Math.min(...points.map(v=>v.g.z)),hi=Math.max(...points.map(v=>v.g.z)),error=Math.max(...points.map(v=>Math.abs(v.g.x-at(v.g.z))));
   return Math.abs(slope)<=.25&&error<=.12&&hi-lo>=8?{at,slope,lo,hi,error}:null;
  };
+// A single close pixel outside the independently observed shared-depth
+// interval may be a specular response rather than a stripe. Keep only
+// actual shared support if both metric fits independently agree and its
+// local broad warm reflection is visible in the original main image.
+// Never judge that near pixel from an extrapolated narrow image.
+function trimIsolatedNearGlare(main,narrow,frame){
+ const n=depthFit(narrow);if(!n)return null;
+ const shared=main.filter(v=>v.g.z>=n.lo&&v.g.z<=n.hi),rows=a=>new Set(a.map(v=>v.p.y)).size;
+ if(rows(shared)<7||rows(narrow)<12||shared.length+narrow.length<19)return null;
+ const m=depthFit(shared);if(!m||Math.abs(m.slope-n.slope)>.025)return null;
+ const lo=Math.max(m.lo,n.lo),hi=Math.min(m.hi,n.hi);
+ if(hi-lo<8||[lo,hi].some(z=>Math.abs(m.at(z)-n.at(z))>.12))return null;
+ // Require actual nearby depth correspondences, not just two overlapping
+ // extrapolated intervals. These use the same sample budget as the balanced
+ // branch and must remain supported after selecting the shared region.
+ const matched=(a,b)=>a.filter(v=>b.some(p=>Math.abs(v.g.z-p.g.z)<=2));
+ const span=a=>Math.max(...a.map(v=>v.g.z))-Math.min(...a.map(v=>v.g.z));
+ const a=matched(shared,narrow),b=matched(narrow,shared);
+ if(rows(a)<4||rows(b)<4||span(a)<4||span(b)<4)return null;
+ // A conflicting run, second outlier, or disagreement within shared
+ // depth is ambiguous. The extrapolated MAIN fit here is only a veto on
+ // other candidate pixels, not evidence or output for unseen near paint.
+ const conflicts=main.filter(v=>Math.abs(v.g.x-m.at(v.g.z))>.12);
+ if(conflicts.length!==1)return null;
+ const e=conflicts[0];
+ if(e.g.z>=lo-1||main.some(v=>v!==e&&Math.abs(v.p.y-e.p.y)<=8))return null;
+ const x=Math.round(e.p.x),y=e.p.y,{width,height,rgba}=frame;
+ if(x<14||x>=width-14||y<3||y>=height-3)return null;
+ const rgb=(xx,yy)=>{const i=(yy*width+xx)*4;return [rgba[i],rgba[i+1],rgba[i+2]];};
+ const lum=p=>.2126*p[0]+.7152*p[1]+.0722*p[2],warm=p=>p[0]-p[2],center=rgb(x,y);
+ // The two seven-by-seven flanks distinguish a broad asymmetric bright
+ // warm bloom from a narrow light-colored stripe surrounded by dark road.
+ // Color alone is insufficient: require both spatial and metric isolation.
+ const flank=sign=>{const pixels=[];for(let j=-3;j<=3;j++)for(let k=7;k<=13;k++)pixels.push(rgb(x+sign*k,y+j));
+  return {lum:median(pixels.map(lum)),warm:median(pixels.map(warm)),bright:pixels.filter(p=>lum(p)>165).length/pixels.length};};
+ const sides=[flank(-1),flank(1)].sort((a,b)=>a.lum-b.lum),[dark,bright]=sides;
+ if(lum(center)<160||warm(center)<25||bright.lum<175||bright.lum-dark.lum<40||bright.warm<28||bright.warm-dark.warm<20||bright.bright<.90)return null;
+ return shared;
+}
+function recoverDepthAlignedPaint(main,narrow,narrowOuter,outer,n,f,sign){
+ const fit=depthFit;
  const a=fit(main),b=fit(narrow),no=fit(narrowOuter),slope=(f.x-n.x)/(f.z-n.z),outside=z=>n.x+slope*(z-n.z);
  if(!a||!b||!no||Math.abs(a.slope-b.slope)>.025||Math.abs(no.slope-slope)>.025)return null;
  const lo=Math.max(a.lo,b.lo,n.z),hi=Math.min(a.hi,b.hi,f.z),olo=Math.max(no.lo,n.z),ohi=Math.min(no.hi,f.z);
