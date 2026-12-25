@@ -114,7 +114,10 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
    const n=q.i+sign;if(n<0||n>=q.r.points.length)continue;const next=q.r.points[n];if(dist(q.point,next)<.02)continue;
    arms.push({...q,sign,d:unit(q.point,next),width:laneSpec(q.r.tags).width});
   }
-  if(arms.length<3||arms.length>6||arms.every(a=>a.r.tags.highway==='service'))continue;
+  // Only shared source nodes between distinct service ways. Ordinary
+  // streets retain precedence over additional parking-aisle fans.
+  const services=arms.every(a=>a.r.tags.highway==='service');
+  if(arms.length<(services?2:3)||arms.length>6||services&&new Set(arms.map(a=>a.r.id)).size<2)continue;
   const layer=elevatedLayer(arms[0].r),elevated=layer>0&&arms.every(a=>elevatedLayer(a.r)===layer);
   if(!elevated&&arms.some(a=>!eligible(a.r)))continue;
   if(elevated){
@@ -135,13 +138,13 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
    if(Math.sign(dx)===a.sign&&Math.abs(dx)<=18&&t?.highway==='crossing'&&t.crossing!=='unmarked'&&t['crossing:markings']!=='no')radius=Math.max(radius,Math.abs(dx)+1.5);
   }}
   if(radius>23||arms.some(a=>a.sign>0?a.total-a.s<radius+.08:a.s<radius+.08))continue;
-  proposed.push({id,point:rows[0].point,arms,radius,elevated,layer:elevated?layer:0});
+  proposed.push({id,point:rows[0].point,arms,radius,elevated,services,layer:elevated?layer:0});
  }
  // Do not merge adjacent short intersections into an invented super-junction.
  // Deterministic highest-degree/traffic-signal priority; remaining close
  // junctions retain their prior strips rather than creating a gap.
  const cuts=new Map(),junctions=[];
- proposed.sort((a,b)=>b.arms.length-a.arms.length||Number(crossingByNode.get(b.id)?.tags.highway==='traffic_signals')-Number(crossingByNode.get(a.id)?.tags.highway==='traffic_signals')||a.id.localeCompare(b.id));
+ proposed.sort((a,b)=>Number(a.services)-Number(b.services)||b.arms.length-a.arms.length||Number(crossingByNode.get(b.id)?.tags.highway==='traffic_signals')-Number(crossingByNode.get(a.id)?.tags.highway==='traffic_signals')||a.id.localeCompare(b.id));
  const sample=(r,s,elevated=false)=>{const p=(byRoad.get(r.id)??[]).find(p=>s>=p.station-1e-5&&s<=p.station+p.length+1e-5);return p&&!p.tunnel&&(elevated?p.structure?.kind==='bridge'&&p.structure.thickness===1.05:!p.structure)?rowAt(p,s):null};
  for(const j of proposed){const mouths=[],ranges=[],centerHeights=[];
   let bad=false;
@@ -158,6 +161,9 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
   if(bad)continue;
   const center=[j.point[0],centerHeights.reduce((s,v)=>s+v,0)/centerHeights.length,j.point[1]];
   if(Math.max(...centerHeights)-Math.min(...centerHeights)>.10)continue;
+  // Low-speed service connections still need a bounded physical grade;
+  // do not use a fan to span an unresolved height discontinuity.
+  if(j.services&&mouths.some(m=>m.ends.some(v=>Math.abs(v[1]-center[1])>.22*Math.hypot(v[0]-center[0],v[2]-center[2]))))continue;
   const rim=mouths.flatMap((m,i)=>m.ends.map(v=>({v,i,angle:angle([v[0]-center[0],v[2]-center[2]])}))).sort((a,b)=>a.angle-b.angle);
   if(mouths.some((_,i)=>{const inds=rim.flatMap((r,k)=>r.i===i?[k]:[]);return inds.length!==2||!(inds[1]-inds[0]===1||inds[0]===0&&inds[1]===rim.length-1)}))continue;
   const vertices=[],boundaryEdges=[];

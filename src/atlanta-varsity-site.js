@@ -22,7 +22,9 @@ export function varsityGroundPaint(elev,siteHeight=null){
 // Widths and curb heights are modeled; aerial imagery confirms the apron.
 const frontageWays=new Set(['38976991','311764292','119882106']);
 const driveCuts=[{x:-223.3,w:5.5},{x:-203.1,w:5.5},{x:-163.1,w:5.0}];
-const serviceWays=new Set(['619100946','619100944','562662277','619100945','562662280']);
+// Include the three directly connected continuation strips that traverse
+// the existing authored grade. No new route/access permissions are added.
+const serviceWays=new Set(['619100946','619100944','562662277','619100945','562662280','562662281','619100947','562662279']);
 export const isVarsityServiceWay=way=>serviceWays.has(String(way));
 const lotEdgeZ=x=>x>=-199.35&&x<=-170.35?-2478.9:-2480.55;
 function frontageGrade(pieces,elev){
@@ -42,8 +44,11 @@ export const isVarsityParkingLot=id=>['w234941898','w234941901'].includes(String
 export function varsityParkingGrade(pieces,elev){const grade=frontageGrade(pieces,elev).height;grade.detailAt=(p,q,r)=>Math.max(p[1],q[1],r[1])>-2486;return grade}
 export function regradeVarsityServicePieces(pieces,elev){
  const {height}=frontageGrade(pieces,elev);
- for(const p of pieces){if(!isVarsityServiceWay(p.way))continue;
-  for(let i=0;i<p.vertices.length;i+=3){const x=p.vertices[i],z=p.vertices[i+2],y=height(x,z);if(y!=null)p.vertices[i+1]=y+.006;}
+ for(const p of pieces){if(!isVarsityServiceWay(p.way)||(p.layer??0)!==0||p.tunnel||p.structure)continue;
+  // The eastern continuation exits the authored modeled grade. Fade the
+  // existing correction over its last 4 m rather than step at the edge.
+  for(let i=0;i<p.vertices.length;i+=3){const x=p.vertices[i],z=p.vertices[i+2],y=height(x,z);
+   if(y!=null){const w=String(p.way)==='562662279'?Math.max(0,Math.min(1,(-149.3-x)/4)):1;p.vertices[i+1]+=(y+.006-p.vertices[i+1])*w;}}
  }
 }
 const curbRamp=x=>{const d=Math.min(...driveCuts.map(p=>Math.abs(x-p.x)-p.w/2));return Math.max(0,Math.min(1,d/.8));};
