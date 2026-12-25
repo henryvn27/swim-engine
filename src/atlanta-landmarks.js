@@ -3124,15 +3124,16 @@ function edgewoodCorbeledRetail(m,f){
 // Original public exteriors at Fifth/Spring: actual OSM relation rings,
 // 2018–19 roof plateau returns and 2024 overhead verify unequal masses.
 // Street-facing glazing and roof rails are original geometry, not photo textures.
-const techSquarePalette={brick:0x97664c,brickLight:0xa77556,trim:0xd2d4cd,roof:0xd9d8d0,glass:0x56727e,glassDark:0x354d59,mullion:0x9ba8ab,base:0xb8b9ac};
-function techSquareWindows(m,r,y,h,levels,{spacing=4.25,ground=false}={}){
+const techSquarePalette={brick:0x97664c,brickLight:0xa77556,trim:0xd2d4cd,windowTrim:0xd0d3cc,roof:0xd9d8d0,glass:0x56727e,glassDark:0x354d59,mullion:0x9ba8ab,windowMullion:0x98a6ab,base:0xb8b9ac};
+function techSquareWindows(m,r,y,h,levels,{spacing=4.25,ground=false,avoid=null}={}){
  const c=techSquarePalette,step=h/levels;
  edges(r,(a,b,len,n)=>{
   if(len<3.1)return;
-  const count=Math.max(1,Math.round(len/(m.near?spacing:spacing*2.25))),angle=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+  const count=Math.max(1,Math.round(len/(m.near?spacing:spacing*2.25)));
   for(let k=0;k<count;k++){
    const t=(k+.5)/count,px=a[0]+(b[0]-a[0])*t,pz=a[1]+(b[1]-a[1])*t;
    const w=Math.min(ground?3.3:3.05,len/count*.70);
+   if(avoid?.(px,pz,w))continue;
    for(let l=0;l<levels;l++){
     const by=y+l*step+step*(ground?.12:.21),wh=step*(ground?.77:.57);
     // Each visible window is a pair of layered planar original meshes
@@ -3142,9 +3143,9 @@ function techSquareWindows(m,r,y,h,levels,{spacing=4.25,ground=false}={}){
      const q=(u,v)=>[px+n[0]*offset+ux*u,bottom+v,pz+n[1]*offset+uz*u];
      m.faces([q(-width/2,0),q(width/2,0),q(width/2,height),q(-width/2,0),q(width/2,height),q(-width/2,height)],color);
     };
-    patch(w+.24,wh+.22,by-.10,.075,c.trim);
+    patch(w+.24,wh+.22,by-.10,.075,c.windowTrim);
     patch(w,wh,by,.16,ground?c.glassDark:c.glass);
-    if(m.near)m.box(px+n[0]*.25,by,pz+n[1]*.25,.085,wh,.07,c.mullion,angle);
+    if(m.near)patch(.085,wh,by,.25,c.windowMullion);
    }
   }
  });
@@ -3175,20 +3176,21 @@ function techSquareRoofRails(m,r,y){
 }
 function techSquareHotel(m,f){
  const r=f.ring,c=techSquarePalette;
+ const east=r[11][0]-.16,north=r[11][1]-.08,x=r[10][0]+.12,z=north+9.3;
+ const avoid=(px,pz,width)=>px+width*.5>=x&&pz-width*.5<=z;
  // Relation 3321072: the north and east hotel wings wrap around a lower
  // public-facing complex. Keep the original concave courtyard recess.
  const high=[r[7],r[8],r[9],r[10],r[11],r[12],r[13],[r[13][0],r[6][1]],r[6]];
  const lowSouth=[r[0],r[1],r[2],r[3],r[4],[r[0][0],r[4][1]]];
- m.prism(r,0,10.40,c.brick);techSquareWindows(m,r,0,6.9,2,{ground:true});
- band(m,r,6.92,c.trim,.25);m.prism(r,10.4,.045,c.roof);
+ m.prism(r,0,10.40,c.brick);techSquareWindows(m,r,0,6.9,2,{ground:true,avoid});
+ band(m,r,6.92,c.trim,.25);techSquareWindows(m,r,7.0,3.4,1,{avoid});m.prism(r,10.4,.045,c.roof);
  m.prism(lowSouth,10.44,4.10,c.brickLight);m.prism(lowSouth,14.54,.13,c.roof);
  techSquareWindows(m,lowSouth,10.44,3.9,1);
- m.prism(high,10.44,15.81,c.brick);techSquareWindows(m,high,10.44,12.2,4);
- m.prism(high,22.64,3.62,c.trim);techSquareWindows(m,high,22.56,3.7,1);
+ m.prism(high,10.44,15.81,c.brick);techSquareWindows(m,high,10.44,12.2,4,{avoid});
+ m.prism(high,22.64,3.62,c.trim);techSquareWindows(m,high,22.56,3.7,1,{avoid});
  band(m,high,26.25,c.trim,.2);m.prism(high,26.26,.055,c.roof);techSquareRoofRails(m,high,27.18);
  // Thin prominent glass lantern at the photographed northeast corner.
  // Keep it inside the mapped corner outline, with pale side piers.
- const east=r[11][0]-.16,north=r[11][1]-.08,x=r[10][0]+.12,z=north+9.3;
  m.prism([[x,north],[east,north],[east,z],[x,z]],0,26.85,c.trim);
  const faceZ=north-.17,faceX=east+.17;
  techSquareGlassFace(m,[x,faceZ],[east,faceZ],4.2,27.76,{columns:m.near?5:2,floors:8,pointed:true});
@@ -3198,18 +3200,19 @@ function techSquareHotel(m,f){
 }
 function techSquareGLC(m,f){
  const r=f.ring,c=techSquarePalette;
+ const a=r[26],b=r[27],v=r[25],glassEnd=[a[0]+(b[0]-a[0])*.26,a[1]+(b[1]-a[1])*.26];
+ const avoid=(px,pz,width)=>px-width*.5<=glassEnd[0]&&pz-width*.5<=Math.max(v[1],glassEnd[1]);
  // Actual 306–314m roof contrast: low southern mass, taller narrow
  // western/northern core; original facade outline and corner blade.
  const high=[...r.slice(7,29),[18.5,23.9]];
- m.prism(r,0,13.53,c.brick);techSquareWindows(m,r,0,8.5,2,{ground:true,spacing:4.8});
- band(m,r,8.57,c.trim,.22);techSquareWindows(m,r,8.6,4.85,1);
+ m.prism(r,0,13.53,c.brick);techSquareWindows(m,r,0,8.5,2,{ground:true,spacing:4.8,avoid});
+ band(m,r,8.57,c.trim,.22);techSquareWindows(m,r,8.6,4.85,1,{avoid});
  m.prism(r,13.53,.07,c.roof);
- m.prism(high,13.6,7.75,c.brick);techSquareWindows(m,high,13.6,3.9,1,{spacing:4.2});
- m.prism(high,17.5,3.85,c.trim);techSquareWindows(m,high,17.5,3.8,1);
+ m.prism(high,13.6,7.75,c.brick);techSquareWindows(m,high,13.6,3.9,1,{spacing:4.2,avoid});
+ m.prism(high,17.5,3.85,c.trim);techSquareWindows(m,high,17.5,3.8,1,{avoid});
  m.prism(high,21.35,.09,c.roof);band(m,high,21.43,c.trim,.22);
  // The northwest elongated triangular corner is a glazed lantern,
  // not an opaque tall rectangle. Pale horizontal sunshades follow it.
- const a=r[26],b=r[27],v=r[25],glassEnd=[a[0]+(b[0]-a[0])*.26,a[1]+(b[1]-a[1])*.26];
  const frontA=[a[0]-.08,a[1]-.13],frontB=[glassEnd[0],glassEnd[1]-.13];
  m.prism([a,glassEnd,[glassEnd[0],glassEnd[1]+3.8],v],0,21.5,c.trim);
  techSquareGlassFace(m,frontA,frontB,2.4,22.94,{columns:m.near?6:3,floors:8,pointed:true});

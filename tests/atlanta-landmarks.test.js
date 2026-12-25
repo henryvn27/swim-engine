@@ -776,3 +776,17 @@ test('original Tech Square public exteriors preserve measured unequal roof masse
   model.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
  }
 });
+
+test('Tech Square glass lanterns do not contain competing masonry-window frame triangles',()=>{
+ for(const id of ['r3321072:0','r3321073:0'])for(const detail of ['near','far']){
+  const b=buildings.get(id),f=landmarkFrame(b.ring),r=f.ring,m=createAtlantaLandmark(b,()=>0,{detail});
+  const excluded=id==='r3321072:0'?(x,z)=>x>=r[10][0]+.12+.2&&z<=r[11][1]-.08+9.3-.2:(x,z)=>x<=r[26][0]+(r[27][0]-r[26][0])*.26-.2&&z<=Math.max(r[25][1],r[26][1]+(r[27][1]-r[26][1])*.26)-.2;
+  let frames=0;
+  m.traverse(o=>{if(o.isMesh&&[0xd0d3cc,0x98a6ab].includes(o.material.color.getHex())){
+   const p=o.geometry.attributes.position;frames+=p.count/3;
+   for(let i=0;i<p.count;i++)assert(!excluded(p.getX(i),p.getZ(i)),id+' frame appears in lantern span');
+  }});
+  assert.ok(frames>0,'ordinary facade frames remain');
+  m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+ }
+});
