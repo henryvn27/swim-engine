@@ -54,3 +54,27 @@ test('existing ground ribbon collider and source region rendering stay unchanged
   assert(hits>=16,hits);console.log({actualOuterRayCount:hits,maxVisualDelta,groundRibbon:sig});
  }finally{world.free();}
 });
+
+test('complete loaded source pair survives render-radius fringe; only eligible member emitted, unrelated mesh bytes and ground-ribbon unchanged',()=>{
+ const cx=-880,cz=-2353,min=b=>Math.min(...b.ring.map(([x,z])=>Math.hypot(x-cx,z-cz)));
+ assert(min(p.podium)<760&&min(p.tower)>760);
+ const nearby={id:'unrelated-visible-fixture',ring:[[-850,-2335],[-835,-2335],[-835,-2325],[-850,-2325],[-850,-2335]],holes:[],tags:{building:'retail','building:levels':'2'}};
+ const all={...res,buildings:[...res.buildings,nearby]},mat=c=>new THREE.MeshLambertMaterial({color:c}),builder=createAtlantaSceneBuilder(elev,mat),group=new THREE.Group(),other=new THREE.Group(),incomplete=new THREE.Group();
+ const before=buildingWallMesh(all.buildings,elev,cx,cz,1100);
+ builder.buildings({buildings:[]},group,cx,cz,all);
+ const authored=group.children.filter(o=>o.userData.peachtreeHotelExterior);
+ assert.equal(authored.length,1);assert.equal(authored[0].userData.osmId,p.podium.id);assert.equal(authored[0].userData.y1,p.podiumTop);
+ // The original low building is retained, without visually adding the
+ // out-of-radius tower. Truly incomplete source pair must still abstain.
+ builder.buildings({buildings:[]},incomplete,cx,cz,{...all,buildings:[p.podium,nearby]});
+ assert(!incomplete.children.some(o=>o.userData.peachtreeHotelExterior));
+ builder.buildings({buildings:[]},other,cx,cz,{...all,buildings:[nearby]});
+ // Generic foundations share a material bin, so compare exact triangle
+ // attributes belonging to the unrelated fixture, not entire merged buffers.
+ const signature=root=>{const triangles=[],instances=[];root.traverse(o=>{if(!o.isMesh)return;
+  if(o.userData.atlantaBuilding){const attrs=o.geometry.attributes,pos=attrs.position;for(let i=0;i<pos.count;i+=3){if([i,i+1,i+2].every(j=>pos.getX(j)>=-851&&pos.getX(j)<=-834&&pos.getZ(j)>=-2336&&pos.getZ(j)<=-2324)){triangles.push(JSON.stringify(Object.keys(attrs).sort().map(k=>{const a=attrs[k];return Array.from(a.array.subarray(i*a.itemSize,(i+3)*a.itemSize));})));}}}
+  if(o.userData.atlantaWindow){const m=new THREE.Matrix4();for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);if(m.elements[12]>=-851&&m.elements[12]<=-834&&m.elements[14]>=-2336&&m.elements[14]<=-2324)instances.push(JSON.stringify(m.elements));}}
+ });return {triangles:triangles.sort(),instances:instances.sort()};};
+ const nearbySignature=signature(other);assert(nearbySignature.triangles.length&&nearbySignature.instances.length);assert.deepEqual(signature(group),nearbySignature);
+ const after=buildingWallMesh(all.buildings,elev,cx,cz,1100);assert.deepEqual([hash(after.vertices),hash(after.indices)],[hash(before.vertices),hash(before.indices)]);assert.deepEqual(source,copy);
+});

@@ -131,7 +131,9 @@ function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vecto
 function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
  const batches=new Map(),windows=new Map(),stackEntries=[],ids=new Set(Object.keys(ATLANTA_LANDMARKS)),raw=(!prebuiltVolumes||prebuiltVolumes.buildings.some(b=>['886034013','1456790600'].includes(String(b.id))))?visualBuildings(data.buildings):null,baseVolumes=prebuiltVolumes??resolveAtlantaBuildingVolumes(raw,ids),resolved=raw?partitionCommercialRowVisual(raw,partitionBiltmoreVisual(raw,baseVolumes)):baseVolumes,visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  // Keep common Lambert/optional physical material paths and shared textures.
- const hotelPlan=planPeachtreeHotelExterior(visual,elev);
+ // Plan from the full loaded resolved pair before the view-radius filter. A
+ // visible podium remains low even when the narrower tower crosses the fringe.
+ const hotelPlan=planPeachtreeHotelExterior(resolved.buildings,elev);
  const cadenceParts=windowCadence?facadeCadencePartBounds(data.buildings):null;
  const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
  let landmarks=0,workCount=0,unsupportedRoofCaps=0,omittedInvalidVolumes=0;yield 'building:prepare-volumes';
