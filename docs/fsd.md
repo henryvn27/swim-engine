@@ -19,7 +19,7 @@ The controller uses these observations; it does not receive the simulation's exa
 
 This version shows eight live virtual camera feeds. Forward camera observations contribute to lane estimation, and selected side and rear observations are used by applicable features. Views that are not consumed by the active perception system are previews. Radar and ultrasonic observations support traffic and close-range clearance checks. The simulated parking exercises estimate painted boundaries and nearby obstacles rather than receiving the location of a parking space.
 
-The controller uses classical image processing and geometric methods, not Tesla's firmware or a trained neural network. Virtual radar and ultrasound are geometric approximations, not full electromagnetic or acoustic simulations. See the [sensor-only contract](sensor-boundary.md) for the exact boundary between the simulation and the controller.
+The driving controller uses classical image processing and geometric methods. AP2 also carries a small neural classifier trained on synthetic side-camera images to supplement nearby-vehicle detection. A negative classification is not proof that a lane is clear. This is not an end-to-end learned driving policy or Tesla firmware. Virtual radar and ultrasound are geometric approximations, not full electromagnetic or acoustic simulations. See the [sensor-only contract](sensor-boundary.md) for the exact boundary between the simulation and the controller.
 
 ## Try it
 

@@ -28,7 +28,7 @@ SWIM FSD lets you experiment with the technology behind historical driver assist
 
 The first playable prototype recreates concepts from the 2015 Autopilot 7.0 era: lane assistance from one forward camera, radar-based adaptive cruise, nearby-object sensing, and experimental driver-requested lane changes. You can change the set speed and following distance, take control yourself, and trigger different traffic situations during a drive. The sensor views show what the simulated system is reading as it runs.
 
-The 2017 Enhanced Autopilot version adds eight visible camera feeds, expanded perception, and experimental parking and summon exercises. The versions use classical image processing, geometric sensor models and feedback control rather than a trained neural network. Later navigation and full self-driving versions are not publicly released. Either playable version can lose tracking or disengage.
+The 2017 Enhanced Autopilot version adds eight visible camera feeds, expanded perception, and experimental parking and summon exercises. The driving policy uses classical image processing, geometric sensor models and feedback control. AP2 also uses a small neural classifier trained on synthetic camera pixels to supplement side-occupancy checks; it is not an end-to-end driving network. Later navigation and full self-driving versions are not publicly released. Either playable version can lose tracking or disengage.
 
 [Try SWIM FSD →](https://henryvanness.com/swim-fsd/simulator) · [Project write-up](https://henryvanness.com/swim-fsd) · [Sensors, controls and versions](docs/fsd.md)
 
