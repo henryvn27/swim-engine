@@ -32,11 +32,15 @@ export class AtlantaTileStore{
   for(let i=Math.floor((x-radius)/n);i<=Math.floor((x+radius)/n);i++)for(let j=Math.floor((z-radius)/n);j<=Math.floor((z+radius)/n);j++)if(this.index.has(key(i,j)))cells.push([i,j]);
   cells.sort((a,b)=>Math.hypot((a[0]+.5)*n-x,(a[1]+.5)*n-z)-Math.hypot((b[0]+.5)*n-x,(b[1]+.5)*n-z));
   const tables=Object.fromEntries(this.layers.map(k=>[k,new Map()]));
-  for(let i=0;i<cells.length;i+=this.batchSize){
-   for(const tile of await Promise.all(cells.slice(i,i+this.batchSize).map(([u,v])=>this.tile(u,v)))){
-    if(!tile)continue;for(const [kind,table] of Object.entries(tables))for(const feature of tile[kind]??[])table.set(feature.id,feature);
-   }
-  }
+  // Refill a completed fetch/decoder slot immediately instead of waiting
+  // for the slowest member of a batch. Keep the original distance-sorted
+  // merge order, so duplicate feature selection and graph order are stable.
+  const loaded=new Array(cells.length);let cursor=0,failed=false;
+  const consume=async()=>{
+   while(!failed&&cursor<cells.length){const i=cursor++;try{loaded[i]=await this.tile(...cells[i]);}catch(err){failed=true;throw err;}}
+  };
+  await Promise.all(Array.from({length:Math.min(cells.length,this.batchSize)},consume));
+  for(const tile of loaded){if(!tile)continue;for(const [kind,table] of Object.entries(tables))for(const feature of tile[kind]??[])table.set(feature.id,feature);}
   return Object.fromEntries(Object.entries(tables).map(([kind,table])=>[kind,[...table.values()]]));
  }
 }
