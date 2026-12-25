@@ -278,8 +278,9 @@ test('Ponce City Market rooftop name reads from the evidenced outside face in bo
   const m=createAtlantaLandmark(buildings.get('184803195'),()=>0,{detail});
   m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
   const signs=[];m.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0xa83332)signs.push(o);});
-  // Observer on z-negative side sees positive world X to their left.
-  const sample=(i,u,v)=>new THREE.Raycaster(new THREE.Vector3(-27-(start+i*step+u*w),y0+v*h,-100),new THREE.Vector3(0,0,1)).intersectObjects(signs).length>0;
+  // Public courtyard photograph: observer on +Z sees increasing X to
+  // their right, irrespective of the negative local Z of the sign itself.
+  const sample=(i,u,v)=>new THREE.Raycaster(new THREE.Vector3(-27+start+i*step+u*w,y0+v*h,100),new THREE.Vector3(0,0,-1)).intersectObjects(signs).length>0;
   assert(sample(0,0,.25)&&!sample(0,1,.25),detail+' first letter P has left stem only below its bowl');
   assert(sample(word.length-1,.5,.25)&&!sample(word.length-1,0,.25),detail+' final letter T has central stem');
  }

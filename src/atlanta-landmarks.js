@@ -145,7 +145,7 @@ const glyph=Object.freeze(Object.fromEntries(Object.entries({
  Y:[[0,1,.5,.5],[1,1,.5,.5],[.5,.5,.5,0]],
  Z:[[0,1,1,1],[1,1,0,0],[0,0,1,0]]
 }).map(([ch,strokes])=>[ch,Object.freeze(strokes.map(stroke=>Object.freeze(stroke)))])));
-function letters(m,word,x,y,z,h,axis,color,emissive=0,direction=1){const w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const point=(u,v)=>axis==='x'?[x+direction*(start+i*step+u*w),y+v*h,z]:[x,y+v*h,z+direction*(start+i*step+u*w)];m.beam(point(a,b),point(c,d),h*.12,color,emissive);}}
+function letters(m,word,x,y,z,h,axis,color,emissive=0){const w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const point=(u,v)=>axis==='x'?[x+start+i*step+u*w,y+v*h,z]:[x,y+v*h,z+start+i*step+u*w];m.beam(point(a,b),point(c,d),h*.12,color,emissive);}}
 // Drive-in exterior reference angles: SAH Archipedia 001/002/003/006,
 // 2020 Urbanize apron photograph, official 45-foot chrome-and-red sign.
 // Dimensions except the freestanding pylon height are visual estimates.
@@ -544,13 +544,14 @@ function ponceCityMarket(m,f){
  }
  if(m.near)for(const [x0,z0,y] of [[-83,-22,westH],[30,55,eastH],[67,70,eastH]])for(let i=0;i<8;i++)m.box(x0+(i%4)*2.05,y+.20,z0+Math.floor(i/4)*2.5,1.40,.65,1.82,0xb9b8ad);
  // Correct designer-verified 16ft original stroke lettering along the
- // actual south-facing roof edge, not duplicated on the separate canopy.
+ // actual courtyard-facing roof edge: public sign installer photograph
+ // establishes the viewer at local +Z, not the back of the roof sign.
  for(let i=0;i<10;i++)m.beam([-56+i*6.6,northH+.15,-38.56],[-56+i*6.6,northH+1.45,-38.56],.15,0x656363);
  m.beam([-62,northH+1.35,-38.56],[8,northH+1.35,-38.56],.15,0x656363);
  const signH=4.8768/1.12;
- if(m.near)letters(m,'PONCE CITY MARKET',-27,northH+1.45,-38.65,signH,'x',signRed,0x551c14,-1);
+ if(m.near)letters(m,'PONCE CITY MARKET',-27,northH+1.45,-38.65,signH,'x',signRed,0x551c14);
  else {const word='PONCE CITY MARKET',h=signH,w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;
-  for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const x=-27-(start+i*step+a*w),y=northH+1.45+b*h,xx=-27-(start+i*step+c*w),yy=northH+1.45+d*h,len=Math.hypot(xx-x,yy-y),dx=(yy-y)/len*h*.06,dy=-(xx-x)/len*h*.06,z=-38.65;const q=[[x+dx,y+dy,z],[xx+dx,yy+dy,z],[xx-dx,yy-dy,z],[x-dx,y-dy,z]];m.faces([q[0],q[1],q[2],q[0],q[2],q[3]],signRed);}
+  for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const x=-27+start+i*step+a*w,y=northH+1.45+b*h,xx=-27+start+i*step+c*w,yy=northH+1.45+d*h,len=Math.hypot(xx-x,yy-y),dx=(yy-y)/len*h*.06,dy=-(xx-x)/len*h*.06,z=-38.65;const q=[[x+dx,y+dy,z],[xx+dx,yy+dy,z],[xx-dx,yy-dy,z],[x-dx,y-dy,z]];m.faces([q[0],q[1],q[2],q[0],q[2],q[3]],signRed);}
  }
 }
 function pcmCourtyard(m,f){
