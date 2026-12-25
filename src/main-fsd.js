@@ -137,11 +137,12 @@ if(visionMode){
  if(visionRadar){
   const {sampleUltrasonic,deriveSideOccupancy}=await import('./vision-ap1-ultrasonic.js');const {plotUltrasonic}=await import('./vision-ap1-ultrasonic-view.js');visionUltrasonic={sampleUltrasonic,deriveSideOccupancy,plotUltrasonic};const sonarToggle=$('#vision-ultrasonic-toggle'),choose=()=>setUltrasonicPrimary(!visionUltrasonicPrimary);sonarToggle.addEventListener('click',choose);sonarToggle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose();}});
   const trigger=$('#vision-scenario-button'),menu=$('#vision-scenario-menu');trigger.hidden=false;
-  const show=open=>{menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){for(const b of menu.querySelectorAll('[data-scenario]'))b.setAttribute('aria-pressed',String(b.dataset.scenario===(sim.visionEvent?.kind||'normal')));}};
+  const show=open=>{if(open){setVisionEras(false);setVisionGuide(false);clearInput();}menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){for(const b of menu.querySelectorAll('[data-scenario]'))b.setAttribute('aria-pressed',String(b.dataset.scenario===(sim.visionEvent?.kind||'normal')));}};
   trigger.onclick=()=>show(menu.hidden);$('#vision-scenario-close').onclick=()=>{show(false);trigger.focus({preventScroll:true});};
   for(const b of menu.querySelectorAll('[data-scenario]'))b.onclick=()=>{if(b.dataset.scenario==='parking'){if(!ap2)return;show(false);switchVisionParking(true);return;}if(!sim.requestVisionEvent(b.dataset.scenario))return;show(false);syncVision();trigger.focus({preventScroll:true});};
   const parkingButton=menu.querySelector('[data-scenario=parking]');if(parkingButton)parkingButton.hidden=!ap2;
   if(ap2){
+   $('#vision-parking-entry').onclick=()=>{show(false);setVisionEras(false);setVisionGuide(false);switchVisionParking(true);$('#vision-parking-back').focus({preventScroll:true});};
    $('#vision-parking-back').onclick=()=>switchVisionParking(false);
    for(const b of document.querySelectorAll('[data-park-mode]'))b.onclick=()=>{if(b.dataset.parkMode!==visionParkingMode)switchVisionParking(true,b.dataset.parkMode);};
    $('#vision-autopark-start').onclick=()=>{if(!visionAutopark)return;const mode=visionParkingMode;if(visionParkingManual||visionAutopark.state==='ready'){visionParkingManual=false;visionParkingHold=true;visionAutopark.start();schedule();}else if(['complete','blocked','cancelled','not centered','no space'].includes(visionAutopark.state)){switchVisionParking(true,mode);visionParkingHold=true;visionAutopark.start();schedule();}else{visionAutopark.cancel();visionParkingHold=true;}syncVision();};
@@ -180,10 +181,19 @@ if(visionMode){
   syncVision();
  };
  $('#vision-era').onclick=()=>setVisionEras($('#vision-eras').hidden);
+ $('#vision-era-close').onclick=()=>{setVisionEras(false);$('#vision-era').focus({preventScroll:true});};
+ $('#vision-guide-button').onclick=()=>setVisionGuide($('#vision-guide').hidden);
+ $('#vision-guide-close').onclick=()=>{setVisionGuide(false);$('#vision-guide-button').focus({preventScroll:true});};
+ const guide=$('#vision-guide');
+ document.addEventListener('pointerdown',event=>{if(!guide.hidden&&!guide.contains(event.target)&&!$('#vision-guide-button').contains(event.target))setVisionGuide(false);});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!guide.hidden){event.preventDefault();event.stopPropagation();setVisionGuide(false);$('#vision-guide-button').focus({preventScroll:true});}});
+ // Let keyboard scrolling and normal controls work in the open navigation panels without driving.
+ for(const panel of [guide,$('#vision-eras'),$('#vision-scenario-menu'),$('.header-right')])panel.addEventListener('keydown',event=>{if(event.key==='Tab'&&panel.id)moveMenuFocus(event,'#'+panel.id);if(event.key!=='Escape')event.stopPropagation();});
+
  const era2=$('#vision-era-hw2');
  if(ap2Available){
   era2.hidden=false;era2.setAttribute('aria-pressed',String(ap2));$('#vision-era-early').setAttribute('aria-pressed',String(!ap2));
-  $('#vision-era-detail').textContent='Switching versions restarts the drive. '+(ap2?'HW2-era simulation: eight cameras, three forward cameras used for lane perception, simulated radar and ultrasound.':'AP1 simulation: one forward camera, simulated radar and ultrasound.');
+  $('#vision-era-detail').textContent=(ap2?'HW2-era simulation: eight cameras, three forward cameras used for lane perception, simulated radar and ultrasound.':'AP1 simulation: one forward camera, simulated radar and ultrasound.');
   era2.onclick=()=>{if(ap2){setVisionEras(false);return;}const url=new URL(location.href);url.searchParams.set('ap','2');location.assign(url.href);};
  }
  $('#vision-era-early').onclick=()=>{
@@ -205,9 +215,17 @@ if(visionMode){
   if(!$('#vision-eras').hidden&&!$('#vision-shelf').contains(event.target))setVisionEras(false);
  });
 }
+function closeVisionScenarios(){const menu=$('#vision-scenario-menu'),trigger=$('#vision-scenario-button');if(!menu.hidden){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}}
 function setVisionEras(open){
+ if(open){setVisionGuide(false);closeVisionScenarios();clearInput();}
  $('#vision-eras').hidden=!open;
  $('#vision-era').setAttribute('aria-expanded',String(open));
+ if(open){$('#vision-eras').scrollTop=0;$('#vision-era-close').focus({preventScroll:true});}
+}
+function setVisionGuide(open){
+ if(open){setVisionEras(false);closeVisionScenarios();clearInput();}
+ $('#vision-guide').hidden=!open;$('#vision-guide-button').setAttribute('aria-expanded',String(open));
+ if(open){$('#vision-guide').scrollTop=0;$('#vision-guide-close').focus({preventScroll:true});}
 }
 function targetRadarEvidence(target,sourceTime){
  if(!target?.available||!visionRadarReport)return {status:'unresolved',reason:'no target camera or radar evidence'};const pose=visionLaneChange?.pilot.active&&!target.partial?visionLaneChange.measuredLanePose(target):null;const finishCentering=!!pose&&Math.abs(pose.offset)<.75&&Math.abs(pose.heading)<.12;const [l,r]=target.inner.far.x<target.outer.far.x?[target.inner,target.outer]:[target.outer,target.inner];return visionRadar.associateLaneChangeConflict(visionRadarReport.packet,{status:'visible',sourceTime,lane:{farLeft:l.far,farRight:r.far,left:l.near,right:r.near,confidence:target.confidence}},visionTime,visionEgo.speed,{followingSeconds:visionRadar.followingSeconds(visionFollowingDistance),finishCentering});
@@ -294,7 +312,7 @@ function syncVision(){
  if(document.activeElement!==speedInput)speedInput.value=String(cruise.targetMph);$('#vision-cluster-set').textContent=String(cruise.targetMph);$('#vision-cluster-speed').textContent=String(Math.round(visionEgo.speed*2.23694));
  const active=vision.active,available=state?.status==='visible';
  const shelf=$('#vision-shelf'),ready=readyForVision()&&current.state!=='crashed';
- shelf.hidden=!(ready&&!visionParking);const parkingShelf=$('#vision-parking-shelf');parkingShelf.hidden=!(ready&&visionParking);$('#vision-scenario-button').hidden=!!visionParking;if(visionParking){
+ shelf.hidden=!(ready&&!visionParking);const parkingShelf=$('#vision-parking-shelf');parkingShelf.hidden=!(ready&&visionParking);$('#vision-scenario-button').hidden=!(ready&&visionRadar&&!visionParking);$('#vision-guide-button').hidden=!ready;$('#vision-parking-entry').hidden=!(ready&&visionSummon&&!visionParking);if(visionParking){
   $('#vision-parking-speed').textContent=(visionEgo.speed*2.23694).toFixed(1);
   const summon=visionParkingMode==='summon',status=visionParkingManual?'manual':summon?visionSummonReport?.state:visionAutoparkReport?.state;
   for(const b of document.querySelectorAll('[data-park-mode]'))b.setAttribute('aria-pressed',String(b.dataset.parkMode===visionParkingMode));
@@ -311,7 +329,7 @@ function syncVision(){
   if(evidence.textContent!==detail)evidence.textContent=detail;evidence.hidden=!detail;
   for(const b of document.querySelectorAll('[data-summon]'))b.setAttribute('aria-pressed',String(b.dataset.summon===visionSummonDirection));
  }
- if(!ready&&!$('#vision-eras').hidden)setVisionEras(false);
+ if(!ready){if(!$('#vision-eras').hidden)setVisionEras(false);if(!$('#vision-guide').hidden)setVisionGuide(false);closeVisionScenarios();}
  $('#vision-sensors').hidden=!ready;$('#vision-drive-inputs').hidden=!ready;$('#vision-ultrasonic').hidden=!(visionUltrasonic&&ready);$('#vision-ultrasonic-primary').hidden=!(visionUltrasonicPrimary&&ready);const eventText=$('#vision-event-status'),event=sim.visionEvent;eventText.hidden=!event||!ready;const labels={stopgo:'Stop and go',cutin:'Cut-in',side:'Side proximity'};eventText.textContent=event?labels[event.kind]+': '+({waiting:'Preparing scenario',active:'In progress',complete:'Complete',canceled:'Merge canceled'}[event.status]||event.status):'';
  $('#vision-radar').hidden=!(visionRadar&&ready);$('#vision-radar-primary').hidden=!(visionRadarPrimary&&ready);document.body.classList.toggle('vision-radar-visible',!!visionRadar&&ready);
  $('#vision-follow-gap').hidden=!visionRadar;if(visionRadar){const seconds=visionRadar.followingSeconds(visionFollowingDistance);$('#vision-gap-seconds').textContent=seconds.toFixed(1)+' s';const feet=Math.round((6+seconds*visionEgo.speed)*3.28084);$('#vision-gap-distance').textContent=visionEgo.speed>1?'About '+feet+' ft at current speed':'Gap increases with speed';for(const b of document.querySelectorAll('#vision-follow-distance button'))b.setAttribute('aria-pressed',String(Number(b.dataset.gap)===visionFollowingDistance));}
@@ -322,7 +340,7 @@ function syncVision(){
  btn.disabled=!(ready&&(active||centered));
  const action=active?'Autosteer on':'Autosteer off';
  const engageLabel=$('#vision-engage-label');if(engageLabel.textContent!==action)engageLabel.textContent=action;btn.setAttribute('aria-label',action);
- btn.setAttribute('aria-pressed',String(active));const startAP=$('#vision-start-ap'),both=active&&cruise.active;startAP.disabled=!(ready&&(both||active||centered));startAP.setAttribute('aria-pressed',String(both));startAP.textContent=both?'Stop Autopilot':'Start Autopilot';startAP.title=both?'Disengage both systems':'Enable cruise and automatic steering';
+ btn.setAttribute('aria-pressed',String(active));const startAP=$('#vision-start-ap'),both=active&&cruise.active;startAP.disabled=!(ready&&(both||active||centered));startAP.setAttribute('aria-pressed',String(both));startAP.textContent=both?'Stop Autopilot':'Start Autopilot';startAP.title=both?'Disengage both systems':'Enable cruise and automatic steering';$('#vision-start-hint').hidden=both;
  const [kind,status]=visionSafetyResult?.emergency?['warning','Emergency braking']:visionSafetyResult?.departure?['warning','Lane departure'] : active?['active',vision.status==='Driver steering · assist armed'?'Driver steering · armed':vision.status==='Reacquiring lanes'?'Reacquiring lanes':state?.lane?.partial?'One boundary tracked':'Steering active']:
    available&&!centered?['warning','Center the car first']:
   centered&&vision.status==='Driver took control'?['ready','You took control']:
@@ -423,12 +441,13 @@ function rearView(){world.rearView=rearToggle||keys.has('v');$('#rearview').setA
 $('#rearview').onpointerdown=e=>e.preventDefault();$('#rearview').onclick=()=>{rearToggle=!rearToggle;rearView()};
 $('#start').onclick=()=>begin(sim.state==='crashed');$('#pause').onclick=pause;$('#camera').onclick=()=>{if(visionMode){const lab=world.sensorLab,index=lab.rig.indexOf(lab.primaryView);lab.selectView(lab.rig[index+1]?.config.id??null);return;}world.camType=(world.camType+1)%2;$('#camera').textContent=['Chase','Hood'][world.camType];schedule()};
 function moveMenuFocus(e,selector,vertical=false){
- const all=[...$(selector).querySelectorAll('button,select')].filter(b=>!b.disabled&&b.getClientRects().length);
+ const all=[...$(selector).querySelectorAll('button,select,a[href]')].filter(b=>!b.disabled&&b.getClientRects().length);
  if(!all.length)return;
  const index=all.indexOf(document.activeElement),k=e.key.toLowerCase();
  if(vertical&&(k==='arrowup'||k==='arrowdown')){
   e.preventDefault();all[index<0?0:(index+(k==='arrowdown'?1:all.length-1))%all.length].focus();return;
  }
+ if(k==='tab'&&visionMode&&(selector==='#pause-menu'||selector.startsWith('#vision-'))){e.preventDefault();all[index<0?0:(index+(e.shiftKey?all.length-1:1))%all.length].focus();return;}
  if(k==='tab'&&(index<0||(e.shiftKey?index===0:index===all.length-1))){
   e.preventDefault();all[e.shiftKey?all.length-1:0].focus();
  }

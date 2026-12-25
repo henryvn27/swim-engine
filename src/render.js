@@ -1041,15 +1041,19 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }
   const h=menuPreview?carHeading:this.cameraHeading,dist=this.camType===1?-Math.max(1.70,this.heroSpec.fleetType?this.heroSpec.length*.38:1.70):this.camType===2?-.20:Math.max(6.7,this.heroSpec.fleetType?this.heroSpec.length*1.13:6.7)+s.speed*.013, height=this.camType===1?Math.max(1.43,this.heroSpec.fleetType?this.heroSpec.height*.94:1.43):this.camType===2?1.18:Math.max(2.82,this.heroSpec.fleetType?this.heroSpec.height+1.12:2.82)+s.speed*.004;
   const visionChase=this.visionFleet&&this.camType===0&&!this.rearView;
-  const chaseDist=parking&&visionChase?(this.deviceTouch?8.6:7.4):visionChase?dist+(this.deviceTouch?2.9:1.6):dist;
+  const visionPortrait=visionChase&&this.camera.aspect<.86&&!parking;
+  const compactVisionPortrait=visionPortrait&&this.renderer.domElement.clientHeight<700;
+  const chaseDist=parking&&visionChase?(this.deviceTouch?8.6:7.4):visionChase?dist+(this.deviceTouch?2.9:1.6)+(compactVisionPortrait?12:visionPortrait?1.7:0):dist;
   const chaseHeight=parking&&visionChase?(this.deviceTouch?11.0:8.0):visionChase?height+(this.deviceTouch?.8:.5):height;
   this.camera.position.set(px-Math.sin(h)*chaseDist,chaseHeight+(s.rideHeight||0)*.25,pz+Math.cos(h)*chaseDist);
   if(this.camType===2&&this.cockpit){const eye=new T.Vector3(-.34,1.10,.32).applyQuaternion(this.player.quaternion).add(this.player.position);this.camera.position.copy(eye);}
 
   // Aim at a short look-ahead on the filtered travel direction; horizon stays level.
   const look=parking&&visionChase?1.2:this.camType?20:10;
-  this.cameraAim.set(px+Math.sin(h)*look,this.camType===1?1.07:this.camType===2?1.12:visionChase?.85:1.36,pz-Math.cos(h)*look);
-  const arrive=arrivalBlend(s,{enabled:!parking&&this.arrivalEnabled!==false,hood:this.camType!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
+  this.cameraAim.set(px+Math.sin(h)*look,this.camType===1?1.07:this.camType===2?1.12:visionChase?(compactVisionPortrait?2.55:visionPortrait?-1.45:.85):1.36,pz-Math.cos(h)*look);
+  // The desktop arrival orbit projects the car beyond a narrow portrait frame.
+  // Keep the established centered chase composition in portrait FSD only; sensor cameras are separate.
+  const arrive=arrivalBlend(s,{enabled:!parking&&this.arrivalEnabled!==false&&!(visionChase&&this.camera.aspect<.86),hood:this.camType!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
   if(arrive){
    const side=3.85,back=5.25;
    this.arrivalPosition??=new T.Vector3();this.arrivalAim??=new T.Vector3();
