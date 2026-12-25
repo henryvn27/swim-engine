@@ -172,8 +172,9 @@ test('lower apron shares a single measured-cross-grade plane and actual continuo
 test('actual clipped apron terrain wall faces the exposed lower side without sky holes',async()=>{
  const THREE=await import('three'),{pcmLowerApronGrade}=await import('../src/atlanta-pcm-apron-grade.js'),{PCM_WEST_FORE_EDGE}=await import('../src/atlanta-pcm-public-islands.js');
  const fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220}),grade=pcmLowerApronGrade(d.pieces);
- const [a,b]=PCM_WEST_FORE_EDGE[1].ring,z=a[1],land=prepareGroundIndex(d.land),g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.BufferAttribute(d.land.vertices,3));g.setIndex(new THREE.BufferAttribute(d.land.indices,1));g.computeVertexNormals();
+ const {integratePcmTurfVisual}=await import('../src/atlanta-pcm-turf-mesh.js');
+ const [a,b]=PCM_WEST_FORE_EDGE[1].ring,z=a[1],land=prepareGroundIndex(d.land),visual=integratePcmTurfVisual(d.land,d.sidewalks),g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.BufferAttribute(visual.vertices,3));g.setIndex(new THREE.BufferAttribute(visual.indices,1));g.computeVertexNormals();
  const front=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.FrontSide})),both=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));front.updateMatrixWorld();both.updateMatrixWorld();
  const stats={higherTerrain:0,higherApron:0,frontHits:0,doubleHits:0};
  for(let x=a[0]+.1;x<b[0]-.1;x+=.15){
