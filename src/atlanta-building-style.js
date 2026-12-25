@@ -17,6 +17,10 @@ const palette={
 };
 const colors={white:'#f1eee8',cream:'#e5ddc8',red:'#9f564c',brown:'#8b6451',grey:'#acb0af',gray:'#acb0af',beige:'#bfb29d',black:'#36393c',blue:'#738eaa',green:'#899b81',yellow:'#e3cf87'};
 function colorTag(raw){return typeof raw==='string'&&/^#[\da-f]{6}$/i.test(raw)?raw:colors[String(raw??'').toLowerCase()]??null;}
+// Two public commercial envelopes independently confirmed in the exterior
+// photographs/aerial in the 485 Edgewood brochure (see docs). This is not a
+// near-POI or footprint-size inference, and makes no current tenant claim.
+const observedFlatStorefronts=Object.freeze(['108693218','665458584']);
 export function buildingStyle(building){
  const t=building.tags??{}, kind=t.building??'yes',use=t['building:use']??kind;
  let h=buildingHeight(t);
@@ -33,14 +37,15 @@ export function buildingStyle(building){
  const office=use==='office'||kind==='yes'&&h.height>22;
  // Explicit mapped use wins over height-based fallback. A 25-storey
  // apartment is not a glass office simply because it is tall.
- const type=parking?'parking':industrial?'industrial':institutional?'institutional':residential?'residential':retail?'retail':hospitality?'hospitality':office?'office':'residential';
+ const observedStorefront=kind==='yes'&&!t['building:use']&&!t['building:part']&&observedFlatStorefronts.includes(String(building.id));
+ const type=observedStorefront?'retail':parking?'parking':industrial?'industrial':institutional?'institutional':residential?'residential':retail?'retail':hospitality?'hospitality':office?'office':'residential';
  const material=t['building:material'];
  const choices=palette[material==='masonry'?'stone':material]??palette[type], col=colorTag(t['building:colour']??t['building:color']);
  const levelsRaw=Number(t['building:levels']),levels=Number.isFinite(levelsRaw)&&levelsRaw>=1?Math.floor(levelsRaw):Math.max(1,Math.round(h.height/(type==='office'?3.7:type==='residential'||type==='hospitality'?3.0:3.5)));
  const explicitRoof=t['roof:shape'];
  const smallHome=(residential||kind==='yes'&&area>15&&area<320)&&type==='residential'&&levels<=2;
- const roofShape=explicitRoof??(smallHome?'gabled':'flat'),roofChoices=smallHome?['#555553','#62605b','#61534d','#494e50']:['#626760','#6f716b','#5b6062','#72736b'];
- return {height:h.height,heightSource:h.source,levels,levelsSource:levelsRaw>=1?'osm':'estimated',type,material:material??(type==='office'&&h.height>32?'glass':type==='industrial'?'metal':type==='parking'?'concrete':type==='residential'?'mixed':type==='institutional'?'brick':'masonry'),materialSource:material?'osm':'estimated',wallColor:col??choices[hash(building.id)%choices.length],colorSource:col?'osm':'estimated',roofShape,roofSource:explicitRoof?'osm':'estimated',roofColor:colorTag(t['roof:colour']??t['roof:color'])??roofChoices[hash(building.id+'roof')%roofChoices.length],glassColor:type==='office'?'#527180':'#465460'};
+ const roofShape=explicitRoof??(observedStorefront?'flat':smallHome?'gabled':'flat'),roofChoices=smallHome?['#555553','#62605b','#61534d','#494e50']:['#626760','#6f716b','#5b6062','#72736b'];
+ return {height:h.height,heightSource:h.source,levels,levelsSource:levelsRaw>=1?'osm':'estimated',type,...(observedStorefront?{typeSource:'observed public exterior'}:{}),material:material??(type==='office'&&h.height>32?'glass':type==='industrial'?'metal':type==='parking'?'concrete':type==='residential'?'mixed':type==='institutional'?'brick':'masonry'),materialSource:material?'osm':'estimated',wallColor:col??choices[hash(building.id)%choices.length],colorSource:col?'osm':'estimated',roofShape,roofSource:explicitRoof?'osm':observedStorefront?'observed public exterior':'estimated',roofColor:colorTag(t['roof:colour']??t['roof:color'])??roofChoices[hash(building.id+'roof')%roofChoices.length],glassColor:type==='office'?'#527180':'#465460'};
 }
 // Window bay geometry follows actual footprint edges. All style choices are
 // deterministic visual estimates; no untagged business entrance is claimed.

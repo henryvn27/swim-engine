@@ -20,3 +20,31 @@ test('bounded facade bays distribute windows around every real edge rather than 
 test('ground retail glazing and institutional window shapes differ; industrial clerestory stays sparse',()=>{
  const r={...building,tags:{building:'retail',height:'12','building:levels':'3'}},w=facadeWindows(r);assert(w.some(v=>v.profile==='storefront'&&v.y<3));assert(w.some(v=>v.profile==='punched'&&v.y>4));const i=facadeWindows({...r,tags:{building:'university',height:'12','building:levels':'3'}});assert(i.every(v=>v.profile==='institutional'));const ind=facadeWindows({...r,tags:{building:'warehouse',height:'12'}});assert(ind.length>0&&ind.length<w.length&&ind.every(v=>v.profile==='clerestory'&&v.y>7));
 });
+
+import fs from 'node:fs';
+import {roofProfile} from '../src/atlanta-building-roof.js';
+import {buildingWallMesh} from '../src/atlanta-building-colliders.js';
+test('two source-observed public storefronts use flat roofs and retail glass, without changing the original volume',()=>{
+ const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
+ for(const id of ['108693218','665458584']){
+  const b=records.find(b=>b.id===id);assert(b,'real public footprint');
+  const generic={...b,id:'unreviewed-'+id},s=buildingStyle(b),old=buildingStyle(generic);
+  assert.equal(old.roofShape,'gabled');assert.equal(old.type,'residential');
+  assert.equal(s.type,'retail');assert.equal(s.typeSource,'observed public exterior');
+  assert.equal(s.roofShape,'flat');assert.equal(s.roofSource,'observed public exterior');
+  assert.equal(s.height,old.height);assert.equal(s.heightSource,old.heightSource);
+  assert.equal(s.levels,old.levels);
+  assert(facadeWindows(b).some(w=>w.profile==='storefront'));
+  for(const detail of ['near','far']){
+   const p=roofProfile(b,s,{detail});assert.equal(p.eave,s.height);assert.equal(p.vertices.length,0);assert.equal(p.gableWalls.length,0);
+  }
+  assert.deepEqual(buildingWallMesh([b],()=>0,1494,-606,100),buildingWallMesh([generic],()=>0,1494,-606,100));
+  const explicit={...b,tags:{...b.tags,building:'house','roof:shape':'hipped',height:'8 m'}};
+  assert.equal(buildingStyle(explicit).type,'residential');assert.equal(buildingStyle(explicit).roofShape,'hipped');assert.equal(buildingStyle(explicit).height,8);
+  const knownRoof={...b,tags:{...b.tags,'roof:shape':'hipped'}};
+  assert.equal(buildingStyle(knownRoof).roofSource,'osm');assert.equal(buildingStyle(knownRoof).roofShape,'hipped');
+  const knownUse={...b,tags:{...b.tags,'building:use':'office'}};
+  assert.equal(buildingStyle(knownUse).type,'office');
+  assert.equal(buildingStyle({...b,tags:{...b.tags,height:'8 m'}}).height,8);
+ }
+});
