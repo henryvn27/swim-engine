@@ -89,3 +89,73 @@ or add `--bounded` for the previous service-node pilot, with the existing
 Atlanta world/scenery data installed. This is a held candidate pending
 matched actual browser visual and driving QA; it does not claim all
 rejected raw strip interfaces or every city road is repaired.
+
+## Actual browser comparison and wheel-support diagnosis
+
+The matched rendered Edgewood service junction (source node 5411680066)
+compared the same guarded road fan with the original strip-only parking
+grade versus the exact shared parking partition. The road geometry, camera,
+materials and source data were held constant. At low eye height the former
+central tan raised slab and dark discontinuity disappear; thin legacy
+slivers along the adjacent original strips and terrain remain and are not
+claimed repaired by this fan-specific change.
+
+Actual manual keyboard driving across both fan/lot edges at full throttle
+showed baseline 12.945 m, 130/159 four-wheel animation samples, and candidate
+13.291 m, 147/159 four-wheel samples. Peak speeds were 21.05 and 21.84 mph
+respectively. Both had zero impacts and browser errors. The actual ordinary
+low-speed candidate crossing is the meaningful parking test: 10.826 m,
+maximum 7.275 mph, all 261/261 animation samples and 76/76 polled samples
+with four wheel contacts, zero impacts and browser errors. The additional
+actual PCM drive traveled 69.958 m, all 34/34 polled samples but 351/352
+continuous animation samples, again zero impacts and errors. This is
+slightly farther than the earlier 68.288 m four-contact regression.
+
+To distinguish a remaining physical surface gap from suspension unloading,
+a 120 Hz Rapier CPU replay used the exact browser starting locations and
+final throttle positions, then independently queried a longer ground-only
+ray at each actual wheel hardpoint after the physics step. The query is
+diagnostic only; it never affects motion. Split collider triangle vertices
+are compared to their shared source mesh (the actual drive renderer uses
+`runtime.pieces` and `runtime.lots`), including the ordinary physical land
+support. The normal simulated wheel ray length is 0.37 m suspension rest
+length plus 0.335 m wheel radius, approximately 0.705 m. A contact loss
+with a valid deeper ground hit does not demonstrate a missing road.
+
+| CPU replay | Four-wheel steps | Missed wheel rays | Long-ray distance during misses | Missing ground / visual-collider mismatch |
+| --- | ---: | ---: | ---: | ---: |
+| Edgewood, 13.366 m | 293/317 | 44 | 0.705095–0.738169 m | 0 / 0 |
+| PCM, 69.958 m | 698/701 | 3 | 0.705917–0.707022 m | 0 / 0 |
+
+All missed rays find actual continuous road or lot geometry within the
+longer diagnostic ray, but beyond the modeled normal ray reach. The
+simulation reports full rest length and zero suspension force in those
+frames. At Edgewood the missed front/rear axle crossings occur while the
+car is moving at roughly 8–9 m/s along the descending lot transition,
+whose measured face slopes reach about 0.20 rise/run. Maximum wheel-ray
+shortfall was 3.32 cm. The PCM CPU run reproduces the exact browser stop
+position and the same right-front miss at z=-2563.609: the three 120 Hz
+events progress through z=-2563.421, -2563.609 and -2563.796, speed
+22.64–22.46 m/s, shortfall 0.09–0.20 cm. Those are on the continuous
+measured lot, not the original driveway boundary. Actual long ray hit
+height versus source mesh differs by less than 0.000001 m in both runs.
+
+Dense support sampling between each measured wheel ray intersection at
+at most 2.5 cm spacing yielded Edgewood 2,810 and PCM 12,612 samples.
+There are zero holes in the combined road/lot surface on either exact
+swept path and zero differences between source-ground and split-collider
+mesh heights. Maximum adjacent sampled elevation difference is 0.61 cm
+and 1.73 cm, respectively. This is evidence against a missing/stacked
+pavement explanation for these observed high-speed contact events. It
+does not establish that every route in the city is free of geometry
+defects, nor does it guarantee four wheel contacts at arbitrary speed.
+No suspension parameter, road-height smoothing or terrain flattening
+was changed to make a contact metric pass.
+
+Reproduce the CPU diagnostic using
+`node scripts/audit-service-fan-wheel-support.mjs` with the existing
+public atlas data installed. It records the matched traces and dense
+sweep in an OS temporary directory (override with `SWIM_AUDIT_OUT`).
+The actual ordinary-speed browser pass, visual before/after and exact
+high-speed axle diagnosis support the shared interface; the broader
+city release decision still belongs to integrated QA.
