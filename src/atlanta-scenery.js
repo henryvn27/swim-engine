@@ -1,3 +1,4 @@
+import {ATLANTA_WIRE_PILOT_ROAD_IDS,ATLANTA_WIRE_PILOT_LAYOUT,illustrativeWireRoad,decorativeWireTreeClear,planIllustrativeWiresWork,addIllustrativeWires} from './atlanta-decorative-wires.js';
 import {streetFurnitureGroundWork,planAtlantaStreetFurnitureWork,addAtlantaStreetFurniture} from './atlanta-street-furniture.js';
 import {pcmPavingForSite,pcmParkingSurfaceOptions} from './atlanta-pcm-site.js';
 import {shadeTurf,turfColors} from './atlanta-ground-material.js';
@@ -83,7 +84,16 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const furnitureTrunks=treeSpacing(trees,.32);
  const furniturePlan=yield* planAtlantaStreetFurnitureWork(data.streetFurniture,{walkways:data.walkways,roads:world.roads,groundAt:furnitureGround,blocked:(x,z)=>blocked(x,z)||blockedEstimated(x,z)||furnitureTrunks.near(x,z),cx,cz,radius});
  const furniture=addAtlantaStreetFurniture(furniturePlan,group,mat);yield;
- return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:furniture.lamps,streetFurniture:furniture,areaLayers:batches.size};
+ // Only the one bounded ordinary-road illustration can add invented silhouettes.
+ let estimatedOverhead={estimatedPoles:0,estimatedSpans:0,groups:0,considered:0,rejected:0};
+ if(world.roads?.some(r=>illustrativeWireRoad(r)&&ATLANTA_WIRE_PILOT_ROAD_IDS.has(String(r.osmWay??r.id)))){
+  const wireTreeClear=decorativeWireTreeClear(trees);
+  const wireSpanClear=(x,z)=>!blocked(x,z)&&!blockedEstimated(x,z)&&clearance(x,z,2).d>.45&&wireTreeClear(x,z);
+  const wirePoleClear=(x,z)=>[[0,0],[-.3,0],[.3,0],[0,-.3],[0,.3]].every(([a,b])=>wireSpanClear(x+a,z+b)&&!pavingBlocked(x+a,z+b))&&!furniturePlan.items.some(f=>Math.hypot(x-f.x,z-f.z)<1.7);
+  const wirePlan=yield* planIllustrativeWiresWork(world.roads,{cx,cz,radius,groundAt:baseTreeGround,poleClear:wirePoleClear,spanClear:wireSpanClear,pilotRoadIds:ATLANTA_WIRE_PILOT_ROAD_IDS,pilotLayout:ATLANTA_WIRE_PILOT_LAYOUT});
+  estimatedOverhead=addIllustrativeWires(wirePlan,group,mat);yield;
+ }
+ return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:furniture.lamps,streetFurniture:furniture,estimatedOverhead,areaLayers:batches.size};
 }
 export const addScenery=(...args)=>finishViewWork(sceneryWork(...args));
 export const addSceneryAsync=(...args)=>finishViewWorkAsync(sceneryWork(...args));
