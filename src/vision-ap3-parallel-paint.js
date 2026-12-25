@@ -86,12 +86,48 @@ export function recoverParallelPaint(bundle,primary,prior){
 // genuinely changing measured width by comparing independent width medians.
 // Both observed inner tracks and the native outside must agree; no prior
 // samples or unobserved boundaries enter the output.
-const depthFit=points=>{
+const depthFit=(points,minSpan=8)=>{
   const z=points.reduce((a,v)=>a+v.g.z,0)/points.length,x=points.reduce((a,v)=>a+v.g.x,0)/points.length,den=points.reduce((a,v)=>a+(v.g.z-z)**2,0);
   if(!den)return null;
   const slope=points.reduce((a,v)=>a+(v.g.z-z)*(v.g.x-x),0)/den,at=d=>x+slope*(d-z),lo=Math.min(...points.map(v=>v.g.z)),hi=Math.max(...points.map(v=>v.g.z)),error=Math.max(...points.map(v=>Math.abs(v.g.x-at(v.g.z))));
-  return Math.abs(slope)<=.25&&error<=.12&&hi-lo>=8?{at,slope,lo,hi,error}:null;
+  return Math.abs(slope)<=.25&&error<=.12&&hi-lo>=minSpan?{at,slope,lo,hi,error}:null;
  };
+// A sparse FULL crossing target may contain exactly one observed far pixel
+// above the calibrated metric horizon. Keep only the finite measured
+// outside samples, not a projection of the impossible far endpoint.
+// Require fresh native optical corroboration of both stripes before reuse
+// of existing compact parallel-paint recovery. No inferred far extension.
+export function recoverFiniteHorizonSupport(bundle,primary,prior){
+ const outer=primary?.outer,inner=primary?.inner,valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<320&&p.y>=0&&p.y<180;
+ if(!primary?.available||primary.partial||!measuredLaneWidth(primary)||!Array.isArray(inner?.samples)||inner.samples.length<6||inner.samples.length>=10||!Array.isArray(outer?.samples)||!valid(outer.near)||!valid(outer.far)||!outer.samples.every(valid)||!inner.samples.every(valid)||!valid(inner.near)||!valid(inner.far)||pixelGround(outer.far,AP2_MAIN)||!pixelGround(outer.near,AP2_MAIN))return null;
+ const main=bundle.frames?.find(f=>f.id==='front-main'),narrow=bundle.frames?.find(f=>f.id==='front-narrow');
+ if(!main||!narrow||[main,narrow].some(f=>f.width!==320||f.height!==180||f.rgba?.length!==320*180*4))return null;
+ const white=frame=>pixelsByRow(frame,true,true).rows.flatMap(r=>r.hits).filter(p=>p.color==='white');
+ const mh=white(main),nh=white(narrow),observed=p=>mh.some(v=>v.x===p.x&&v.y===p.y);
+ if(!outer.samples.every(observed)||!inner.samples.every(observed))return null;
+ const q=outer.samples.map(p=>({p,g:pixelGround(p,AP2_MAIN)})),invalid=q.filter(v=>!v.g),finite=q.filter(v=>v.g),rows=points=>new Set(points.map(v=>v.p.y)).size;
+ if(invalid.length!==1||invalid[0].p.y!==outer.far.y||Math.abs(invalid[0].p.x-outer.far.x)>1||finite.some(v=>v.p.y<=outer.far.y||v.p.y>outer.near.y)||rows(finite)<15||!finite.some(v=>v.p.y===outer.near.y&&Math.abs(v.p.x-outer.near.x)<=1))return null;
+ const fit=depthFit(finite,10);if(!fit||fit.lo>10)return null;
+ const near=groundPixel({x:fit.at(fit.lo),z:fit.lo},AP2_MAIN),far=groundPixel({x:fit.at(fit.hi),z:fit.hi},AP2_MAIN);
+ if(!valid(near)||!valid(far))return null;
+ const clipped={...primary,outer:{...outer,near,far,samples:finite.map(v=>v.p)}};
+ const result=recoverParallelPaint(bundle,clipped,prior);
+ if(!result?.compactOverlap||result.outer!==clipped.outer||!Array.isArray(result.mainSamples?.inner)||!Array.isArray(result.sourceSamples?.inner)||!Array.isArray(result.sourceSamples?.outer))return null;
+ // The preexisting compact recovery allows shorter real dashes. Apply its
+ // strict native sparse-fit minimum 12+12 rows and 4m shared depth, and
+ // independently certify the measured outer stripe. Never extrapolate a
+ // narrow near hit or a discarded horizon sample.
+ const project=(samples,optics)=>samples.map(p=>({p,g:pixelGround(p,optics)}));
+ const a=project(result.mainSamples.inner,AP2_MAIN),b=project(result.sourceSamples.inner,AP2_NARROW),o=project(result.sourceSamples.outer,AP2_NARROW);
+ if([a,b,o].some(v=>v.some(p=>!p.g)||rows(v)<12))return null;
+ if(!result.sourceSamples.inner.concat(result.sourceSamples.outer).every(p=>nh.some(v=>v.x===p.x&&v.y===p.y)))return null;
+ const x=depthFit(a,4),y=depthFit(b,4),z=depthFit(o);
+ const agree=(u,v,span)=>{if(!u||!v||Math.abs(u.slope-v.slope)>.025)return false;const lo=Math.max(u.lo,v.lo),hi=Math.min(u.hi,v.hi);return hi-lo>=span&&[lo,hi].every(d=>Math.abs(u.at(d)-v.at(d))<=.12);};
+ if(!agree(x,y,4)||!agree(fit,z,8))return null;
+ const width=measuredLaneWidth(result),pose=measuredLanePose(result);
+ if(!width||!pose||Math.min(width.near,width.far)<3.45||Math.max(width.near,width.far)>4.2||Math.abs(width.near-width.far)>.25)return null;
+ return {...result,finiteHorizonSupport:true};
+}
 // A single close pixel outside the independently observed shared-depth
 // interval may be a specular response rather than a stripe. Keep only
 // actual shared support if both metric fits independently agree and its

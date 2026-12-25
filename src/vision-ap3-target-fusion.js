@@ -2,7 +2,7 @@
 // target boundary using synchronized independent forward camera pixels.
 // The prior is only a track association gate; it never supplies paint.
 import {AP2_MAIN,AP2_WIDE,AP2_NARROW,createWideRectifier,pixelGround,groundPixel} from './vision-ap2-fusion.js';
-import {recoverParallelPaint,recoverSparseInnerPaint} from './vision-ap3-parallel-paint.js';
+import {recoverParallelPaint,recoverSparseInnerPaint,recoverFiniteHorizonSupport} from './vision-ap3-parallel-paint.js';
 import {compactGroundLane} from './vision-ap3-compact-lane.js';
 import {trackTargetLane,pixelsByRow} from './vision-ap1-adjacent-lanes.js';
 import {measuredLanePose,measuredLaneWidth} from './vision-ap1-lane-change.js';
@@ -85,7 +85,9 @@ export function createAP3TargetTracker(){
   const invalidPose=!!primary?.available&&!measuredLanePose(primary);
   if(primary?.available&&!primary.partial&&!invalidPose){
    const w=measuredLaneWidth(primary);
-   if(w&&primary.inner?.samples?.length>=6&&primary.inner.samples.length<10&&bundle&&Number.isFinite(bundle.time)&&Number.isFinite(now)&&now>=bundle.time&&now-bundle.time<=.25&&Number.isFinite(lastFullTime)&&bundle.time>=lastFullTime&&bundle.time-lastFullTime<=.75){const recovered=recoverSparseInnerPaint(bundle,primary);if(recoveredAgrees(recovered,prior))return recovered;}
+   if(w&&primary.inner?.samples?.length>=6&&primary.inner.samples.length<10&&bundle&&Number.isFinite(bundle.time)&&Number.isFinite(now)&&now>=bundle.time&&now-bundle.time<=.25&&Number.isFinite(lastFullTime)&&bundle.time>=lastFullTime&&bundle.time-lastFullTime<=.75){const recovered=recoverSparseInnerPaint(bundle,primary);if(recoveredAgrees(recovered,prior))return recovered;
+    const finite=recoverFiniteHorizonSupport(bundle,primary,prior);if(recoveredAgrees(finite,prior))return finite;
+   }
    // A real short common dash may already yield a pose but not a full
    // measured width. Preserve its compact observed geometry for crossing
    // radar association; compact targets cannot initiate or finish a merge.
