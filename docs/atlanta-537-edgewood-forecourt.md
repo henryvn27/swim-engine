@@ -107,3 +107,25 @@ front/oblique/overhead street frames are still required on the exact
 candidate; if old road elevation still causes visibly awkward grade or
 unsupported edges, hold this site until a broader measured shared road
 profile is coherent. No live release, publication, or access claim.
+
+### Actual matched browser review: held
+
+Matched baseline `34ee183` and candidate `e0a2a0e` at identical
+1280×800 Chromium street, near-front, east-oblique, west-oblique and
+roof cameras, plus a wider candidate roof camera. All five candidate
+street/oblique/front/wide-roof views framed the full modeled envelope;
+first roof camera was too tight (corrected by the wider roof view).
+No page errors. Source-comparable facade clearly displays the three
+industrial bays, grounded frontage, red brick, charcoal railing and
+pale flat roof. The broad real grey paved apron and short brick join
+are continuous and the glazing is not buried. No current-brand claim.
+However the rendered east and west margins of the forecourt retain
+unsightly angular green depression/transition shapes where corrected
+source support fades into older coarse ground. The source exterior
+shows rectangular raised planting beds and continuous paved/landscape
+edges, not angular green troughs. The adjacent unmodeled buildings
+remain generic pitched/multi-storey masses rather than the actual
+connected low flat-roof row. The source-backed roof/facade and core
+paved support are a substantial improvement over baseline, but this
+site is **held** for a bounded margin/neighbor-grade correction and
+further visual inspection; no integration, deployment or access claim.
