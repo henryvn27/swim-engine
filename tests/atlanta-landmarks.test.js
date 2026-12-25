@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as THREE from 'three';
-import {ATLANTA_LANDMARKS,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
+import {ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
 const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
 const buildings=new Map([...records,...outside].map(b=>[b.id,b]));
@@ -688,5 +688,27 @@ test('corrected public Edgewood frontage lattices keep absolute source roof elev
  for(const [id,bases,roof] of references)for(const base of bases)for(const detail of ['near','far']){
   const model=createAtlantaLandmark(buildings.get(id),()=>base,{detail});
   assert(Math.abs(measure(model).box.max.y+300-roof)<.012,id+' '+detail+' absolute roof');
+ }
+});
+
+test('485 Edgewood holds measured public frontage datum and roof independently, with clear glazing and neighbor bounds',()=>{
+ const id='665458583',b=buildings.get(id),frame=landmarkFrame(b.ring),source=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-485-edgewood-frontage-ground.json',import.meta.url)));
+ const measured=source.elevations[4][4];assert.equal(measured,312.76);assert.equal(source.sampleCounts[4][4],5);assert.equal(source.p10p90SpreadMetres[4][4],.05);
+ assert.ok(Math.abs(EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM-(measured-300))<1e-8);
+ const near=createAtlantaLandmark(b,()=>EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,{detail:'near'}),far=createAtlantaLandmark(b,()=>EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,{detail:'far'}),n=measure(near),f=measure(far);
+ assert(Math.abs(near.position.y-12.76)<1e-8);assert(Math.abs(n.box.max.y-21.37)<.001);
+ assert(Math.abs(f.box.max.y-n.box.max.y)<.001&&n.triangles>f.triangles&&n.triangles<2000);
+ const west=buildings.get('108693218'),east=buildings.get('665458584');
+ assert(n.box.min.x>=Math.max(...west.ring.map(p=>p[0]))-.35);
+ assert(n.box.max.x<=Math.min(...east.ring.map(p=>p[0]))+.35);
+ assert.equal(near.userData.publicFrontage,'north');
+ for(const m of [near,far]){
+  m.updateMatrixWorld(true);
+  // Actual geometry of the lower glazed bays, not merely predicted style.
+  const xx=frame.x-frame.w*.85/3,zz=frame.z-frame.d*.5-.35;
+  const r=new THREE.Raycaster(new THREE.Vector3(xx,13.9,zz-10),new THREE.Vector3(0,0,1)).intersectObject(m,true)[0];
+  assert.equal(r?.object.material.color.getHex(),0x546974,'ground-floor glass remains readable');
+  const glass=[];m.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0x546974){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++)glass.push(a.getY(i)+m.position.y);}});
+  assert.ok(Math.min(...glass)>=12.76+.42,'lower glazing sits above documented grade, not clipped by the curb');
  }
 });

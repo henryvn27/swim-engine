@@ -9,7 +9,9 @@ import exteriorFont from './atlanta-exterior-font.json' with {type:'json'};
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 import {peachtree715Parking,circa730Parking} from './atlanta-parking-exteriors.js';
 
+export const EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM=12.76; // 2018–19 USGS bounded class-2 exterior estimate; NAVD88 minus 300m.
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '665458583':{name:'485 Edgewood · public commercial exterior',height:8.61,model:'edgewoodWhiteRetail',publicFrontage:'north',heightSource:'2018–19 USGS B2 roof median321.1m / max321.37m above measured public frontage proxy312.76m; 2025 Ackerman street and aerial exterior photos'},
  '108693212':{name:'488 Edgewood · public commercial exterior',height:8.68,model:'edgewoodTurquoiseRetail',heightSource:'USGS B2 2018–19 roof median320.68m, 1m inset p99 321.11m, 0.4m inset p99 321.547m above corrected public frontage proxy312.87m; Colliers/LoopNet public exterior photos'},
  '108693220':{name:'Edgewood · public one-storey storefront exterior',height:5.02,model:'edgewoodPlantRetail',heightSource:'2018–19 USGS B2 class6 1m inset roof core max317.52m above corrected south frontage proxy312.50m; 2026 official retailer and 2022 mural artist exterior photos'},
  '108693219':{name:'Edgewood–Boulevard corner retail exterior',height:8.86,model:'edgewoodCornerRetail',heightSource:'2018–19 USGS B2 class6 roof median 320.09m, edge max 320.86m above corrected public frontage proxy312.00m; CBRE 2026 two-storey exterior'},
@@ -2982,7 +2984,48 @@ function edgewoodTurquoiseRetail(m,f){
   }
  }
 }
-const models={edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+function edgewoodWhiteRetail(m,f){
+ const {w,d}=f,r=f.ring,north=-d/2-.015,brick=0x8e6553,paint=0xcecec8,trim=0xb8b9b4,black=0x353a3b,glass=0x546974,roof=0xa8a294;
+ const top=8.61,upper=y=>4.11+Math.max(0,y-4.11)*(top-4.11)/(9.19-4.11);
+ m.prism(r,0,top-.30,brick);m.prism(r,top-.30,.13,roof);
+ // North facade white-painted brick, muted black shopfront and flat coping.
+ m.box(0,.0,north+.025,w,top-.12,.10,paint);
+ m.box(0,top-.12,north+.035,w,.12,.20,black);
+ const face=(x,y,width,h,c,off=.08)=>{const map=v=>v<=4.11?v:upper(v);return m.box(x,map(y),north-off,width,map(y+h)-map(y),.03,c);};
+ // Three double sash groups, broad, tall and rectangular.
+ for(const x of [-w*.32,0,w*.32]){
+  const width=w*.251;
+  face(x,4.54,width,2.65,black,.09);
+  face(x,4.65,width-.15,2.43,glass,.11);
+  face(x,4.65,.075,2.43,black,.14);
+  face(x,5.85,width-.12,.07,black,.15);
+  face(x,4.45,width+.09,.10,trim,.09);
+ }
+ // Continuous dark painted first-floor entablature and three glazed bays.
+ const lower=w*.85;
+ face(0,3.78,lower+.20,.18,black,.12);
+ face(0,3.99,lower+.20,.12,black,.18);
+ face(0,.08,lower,3.65,black,.10);
+ for(let j=0;j<3;j++){
+  const x=(j-1)*lower/3,width=lower*.30;
+  face(x,.28,width,3.22,black,.13);
+  face(x,.43,width-.16,2.91,glass,.155);
+  face(x,2.33,width-.12,.09,black,.185);
+  face(x,.23,width-.10,.20,black,.17);
+  for(let k=0;k<2;k++)face(x+(k-.5)*width*.34,2.43,.046,.92,black,.19);
+  if(m.near)face(x,.42,.07,1.91,black,.18);
+ }
+ // Closed generic central facade door-panel; no interaction or interior.
+ face(0,.13,.95,2.64,black,.205);
+ face(0,.60,.73,2.01,glass,.23);
+ face(0,.14,.74,.33,black,.24);
+ face(-.29,1.24,.065,.19,trim,.26);
+ if(m.near){
+  // Brick relief is deliberately subtle and confined to white-painted area.
+  for(let y=4.15;y<9.0;y+=.16)if(y<4.4||y>7.27)face(0,y,w-.07,.014,trim,.04);
+ }
+}
+const models={edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
