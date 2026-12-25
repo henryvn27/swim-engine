@@ -49,5 +49,13 @@ zero support faults, impacts or overlaps. No controller game-world truth.
 
 Focused test suite includes default fleet/handoff regression and actual
 source model/typed fleet tests: 8/8 passed.
-Browser-rendered varied fleet and short actual manual progress remain
-a separate gate; no deployment.
+Actual local Chromium/Metal 1280×720 proof on 564004c, using
+\`?place=tech&traffic=1&fleet=varied&graphics=materials\`: 61.76m manual
+drive, peak 20.74mph, minimum four wheel contacts, zero impacts or support
+faults, eight models/bodies throughout, one hidden replacement. All 528
+measured frames had median and p95 16.7ms, max 16.8ms. Start screenshot
+shows same-road lead SUV and differently shaped oncoming cars; motion
+screenshot shows SUV visibly turning right at the public junction.
+No JavaScript errors; existing Rapier initialization deprecation warning
+only. No claim that all six silhouettes are simultaneously visible.
+No deployment.
