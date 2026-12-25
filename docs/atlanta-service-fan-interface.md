@@ -252,3 +252,32 @@ fixture start was supplied only by an isolated temporary QA server
 adapter; steering, throttle, braking and physical motion were actual
 browser gameplay. No controller inputs used map-truth pose; diagnostic
 pose was observed to release manual throttle and score the crossing.
+
+## Preserve dedicated measured Hill edges
+
+The full gate exposed an actual interaction with the existing measured
+Hill promenade grade solver, not an obsolete assertion. Generic service
+fans at OSM nodes 1895809729, 5416381276, and 5416381277 trimmed the
+four dedicated measured promenade strips before their site-ground pass.
+The strip regrade subsequently moved six fan mouths away from their
+coarse fan height by 0.289–1.689 m, and the three original exact joins
+were lost. The generic builder now accepts a source-way reservation for
+an existing specialized grade owner; both district physics and the
+neighborhood inspector reserve only the four measured promenade ways
+when the Hill grid is available. All 31 original promenade strips,
+including their stations, lengths, complete vertex arrays, and three
+shared edge sections, are byte-for-byte identical to 5c0a507. There is
+no change to the measured grade function or old regression assertion.
+An unrelated service junction remains eligible in the synthetic gate.
+
+Focused 11/11 tests passed (Hill, generic service/parking interface,
+PCM physical fixture). Repeated actual five-district audit is unchanged:
+150 fans, 34,380 fan interior probes, all 4,698 mapped parking-edge
+supports, zero significant fan conflicts. Hill is distinct from those
+crops. The matched actual source/Rapier diagnostic replays confirm
+Edgewood (13.3651m, 2,811 dense probes) and PCM (69.9583m, 12,624 dense
+probes) zero impacts, holes, missing pavement, or visual/collider
+height disagreements. At the high-throttle speed the 44 and 7 unloaded
+wheel rays respectively find actual ground beyond their finite normal
+reach (no missed ray within reach). The ordinary-speed browser
+crossings remain documented at ff2543f; this follow-up is CPU-only.

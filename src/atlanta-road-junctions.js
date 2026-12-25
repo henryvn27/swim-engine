@@ -117,7 +117,7 @@ function triangleOverlapArea(subject,clip){
 const triangleBounds=t=>[Math.min(...t.map(p=>p[0])),Math.min(...t.map(p=>p[2])),Math.max(...t.map(p=>p[0])),Math.max(...t.map(p=>p[2]))];
 const pieceTriangles=p=>Array.from({length:p.vertices.length/9},(_,i)=>[p.vertices.slice(i*9,i*9+3),p.vertices.slice(i*9+3,i*9+6),p.vertices.slice(i*9+6,i*9+9)]);
 const boundsMeet=(a,b)=>a[0]<b[2]+1e-8&&a[2]>b[0]-1e-8&&a[1]<b[3]+1e-8&&a[3]>b[1]-1e-8;
-export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes=new Set()}={}){
+export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes=new Set(),reservedServiceWays=null}={}){
  const nodes=new Map(),byRoad=new Map(),stations=new Map(),crossingByNode=new Map(controls.map(c=>[String(c.id),c]));
  for(const p of pieces){if(!byRoad.has(p.roadId))byRoad.set(p.roadId,[]);byRoad.get(p.roadId).push(p);}
  for(const r of roads){let s=0;const ss=[];for(let i=0;i<r.points.length;i++){if(i)s+=dist(r.points[i-1],r.points[i]);ss.push(s)}stations.set(r.id,ss);
@@ -133,6 +133,9 @@ export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes
   // Only shared source nodes between distinct service ways. Ordinary
   // streets retain precedence over additional parking-aisle fans.
   const services=arms.every(a=>a.r.tags.highway==='service');
+  // Dedicated measured grade/edge solvers own their source strips.
+  // Do not cut them into a generic fan before that solver runs.
+  if(services&&reservedServiceWays&&arms.some(a=>reservedServiceWays.has(String(a.r.osmWay??a.r.id))))continue;
   if(arms.length<(services?2:3)||arms.length>6||services&&(serviceJunctionNodes&&!serviceJunctionNodes.has(id)||new Set(arms.map(a=>a.r.id)).size<2))continue;
   const layer=elevatedLayer(arms[0].r),elevated=layer>0&&arms.every(a=>elevatedLayer(a.r)===layer);
   // The new service-only interface is explicitly at grade. Existing

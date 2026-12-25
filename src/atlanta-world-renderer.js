@@ -33,7 +33,7 @@ import {createAtlantaLandmark,ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DAT
 import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {buildAtlantaPavements,isRoadsidePiece,sampleDistrictGround,createPavementTerrainClipper,integratePcmTerraceLowerGround} from './atlanta-pavement.js';
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
-import {regradeHillPromenadePieces} from './atlanta-hill-promenade.js';
+import {regradeHillPromenadePieces,HILL_PROMENADE_WAYS} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,dynamicLandmarkLOD=false,windowLighting=false}={}){
@@ -47,7 +47,7 @@ function land(cx,cz,r=1000,spacing=12){
 }
 function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
- const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls}).nearby(cx,cz,radius),batches=new Map();
+ const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls,reservedServiceWays:siteGrid?HILL_PROMENADE_WAYS:null}).nearby(cx,cz,radius),batches=new Map();
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
  latestPieces=pieces;
  const signalCuts=signalPaintExclusions(roads,data.controls),pathPaint=northPathCrossingPaint(data.paths??[],pieces,elev);

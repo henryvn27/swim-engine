@@ -7,7 +7,7 @@ import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND,pcmPavingForSite} from './atlanta-pcm-site.js';
 import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
 import {regradeHillServicePieces} from './atlanta-hill-service.js';
-import {regradeHillPromenadePieces} from './atlanta-hill-promenade.js';
+import {regradeHillPromenadePieces,HILL_PROMENADE_WAYS} from './atlanta-hill-promenade.js';
 import {ATLANTA_HILL_SUPPLEMENTAL,ATLANTA_LANDMARKS} from './atlanta-landmarks.js';
 import {createAdaptiveGround,adaptiveGroundMesh,siteGridIntersects} from './atlanta-site-ground.js';
 import {meshHeightNear} from './atlanta-physical-region.js';
@@ -38,7 +38,7 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  const rawTerrainAt=elevationSampler(terrain,300),terrainAt=siteAdjustedElevation(rawTerrainAt);
  if(terrainAt(cx,cz)==null)throw Error('District outside available terrain');
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
- const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls,serviceJunctionNodes}).nearby(cx,cz,radius);
+ const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls,serviceJunctionNodes,reservedServiceWays:terrain.hillGrid?HILL_PROMENADE_WAYS:null}).nearby(cx,cz,radius);
  const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
 const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt),pcmGrade=pcmMeasuredParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt,paths),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));

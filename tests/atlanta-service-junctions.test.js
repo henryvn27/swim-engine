@@ -38,5 +38,11 @@ test('service-only intersections require shared same-level nodes and retain the 
  const opted={serviceJunctionNodes:new Set(['j'])};
  assert.equal(buildRoadSurfaces([host,child],()=>0,{serviceJunctionNodes:new Set()}).junctions.length,0);
  assert.ok(buildRoadSurfaces([host,child],()=>0,opted).junctions.some(p=>p.junctionId==='j'));
+ // An existing specialized measured-grade owner can reserve its source
+ // strip without globally disabling generic service fans.
+ const reserved=buildRoadSurfaces([host,child],()=>0,{...opted,reservedServiceWays:new Set(['child'])});
+ assert.equal(reserved.junctions.filter(p=>p.junctionId==='j').length,0);
+ assert.deepEqual(reserved.pieces,buildRoadSurfaces([host,child],()=>0,{serviceJunctionNodes:new Set()}).pieces);
+ assert.ok(buildRoadSurfaces([host,child],()=>0,{...opted,reservedServiceWays:new Set(['other'])}).junctions.some(p=>p.junctionId==='j'));
  for(const no of [{...child,nodes:['other','c']},{...child,tags:{...child.tags,bridge:'yes',layer:'1'}},{...child,tags:{...child.tags,tunnel:'yes',layer:'-1'}}])assert.equal(buildRoadSurfaces([host,no],()=>0,opted).junctions.filter(p=>p.junctionId==='j').length,0);
 });
