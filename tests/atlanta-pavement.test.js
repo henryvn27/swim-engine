@@ -116,3 +116,22 @@ test('Midtown mapped service apron has shared sloping road-edge geometry, not a 
   console.log('Actual Rapier drive along mapped apron',steps,contacts,'four-wheel frames, zero impacts');
  }finally{c.dispose()}
 });
+
+test('public lilli Third/Peachtree visual apron keeps actual road and walkway meshes disjoint without inventing a travel lane',async()=>{
+ const load=async file=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+file+'.json',import.meta.url)));
+ const roads=await load('roads'),controls=await load('controls');const x=240,z=-2736;
+ const local=roads.filter(r=>r.points.some(p=>Math.hypot(p[0]-x,p[1]-z)<130));
+ const paths=[foot('1054088655',[[282.72,-2737.08],[237.34,-2739.21]],{surface:'concrete'}),foot('1038078352',[[237.34,-2739.21],[235.91,-2713.3]],{surface:'concrete'})];
+ const world=buildRoadSurfaces(local,()=>0,{paths,controls}),pieces=world.nearby(x,z,65);
+ const p=buildAtlantaPavements(pieces,paths,()=>0);
+ assert.ok(p.midtownAsphaltApron.length>100);assert.ok(p.concreteWalkway.length>100);
+ const roadTriangles=pieces.filter(q=>!q.tunnel&&!q.structure&&q.layer===0).flatMap(q=>triangleList(q.vertices)),pave=triangleList(p.physical.vertices),asphalt=triangleList(p.midtownAsphaltApron),concrete=triangleList(p.concreteWalkway);
+ assert.ok(surfaces(asphalt,233.5,-2727).length,'source-backed paved curbside area');
+ assert.ok(surfaces(concrete,238.2,-2727).length,'public concrete walkway to building');
+ assert.ok(pieces.some(q=>q.way==='959690884'&&q.spec.lanes===2&&q.spec.width===6.3),'original travel lane geometry retained');
+ let checked=0;
+ for(let xx=230.21;xx<243;xx+=.32)for(let zz=-2742.17;zz<-2714;zz+=.43){
+  const a=surfaces(roadTriangles,xx,zz,true),b=surfaces(pave,xx,zz,true);
+  assert.ok(!(a.length&&b.length),JSON.stringify({xx,zz,a,b}));assert.ok(b.length<=1,JSON.stringify({xx,zz,b}));checked++;
+ }assert.ok(checked>1900);
+});

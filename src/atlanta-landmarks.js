@@ -1156,7 +1156,12 @@ function lilliMidtown(m,f){
  // Roofline photographed as a taller glazed portion and a lower terrace.
  const crown=campusClipZ(tower,-14,-.5);
  m.prism(crown,roofTop+.45,5.39,glass);m.prism(crown,89.04,.82,frame);
- m.prism(campusClipZ(campusClipX(crown,-17.8,17.8),-12.2,-2.1),89.86,.64,recess);
+ // Photographed pale rooftop cap rather than a featureless black rectangle.
+ m.prism(campusClipZ(campusClipX(crown,-17.8,17.8),-12.2,-2.1),89.86,.64,roof);
+ // Only generalized visible silhouette/service volumes, not a roof access layout.
+ for(const x of [-12,0,12])m.box(x,88.82,-8.3,5.3,.48,4.1,0xb8b9b2);
+ m.box(10,84.04,3.7,6.3,.72,3.4,0xc0beb6);
+ m.box(-6,84.02,3.4,10.0,.68,4.3,0xc5c3ba);
  const paint=(a,b,n,l,r,y0,y1,offset,col)=>{
   const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(r<=l||y1<=y0||len<.01)return;
   const q=(t,y,o=offset)=>[a[0]+(b[0]-a[0])*t/len+n[0]*o,y,a[1]+(b[1]-a[1])*t/len+n[1]*o];
@@ -1211,6 +1216,18 @@ function lilliMidtown(m,f){
   paint(a,b,n,0,len,5.40,6.0,.065,frame);
   const pitch=m.near?1.8:4.0;for(let t=pitch;t<len-.05;t+=pitch)paint(a,b,n,t-.045,t+.045,.24,5.56,.055,glassDark);
   paint(a,b,n,.08,len-.08,2.8,2.93,.055,glassDark);
+  // Published actual corner photograph: pale structural storefront
+  // surrounds, a separate dark transom and uninterrupted dark glazing.
+  // Original exterior treatment only; no tenant interior or signage guess.
+  if(len>8&&(n[0]<-.8||n[1]<-.8)){
+   const l=len*.19,r=len*.74;
+   paint(a,b,n,l,r,4.36,5.41,.10,frame);
+   paint(a,b,n,l,l+1.08,.18,4.37,.10,frame);
+   paint(a,b,n,r-1.18,r,.18,4.37,.10,frame);
+   paint(a,b,n,l+1.08,r-1.18,3.82,4.36,.10,glassDark);
+   paint(a,b,n,0,len,5.34,5.6,.12,glassDark);
+   for(let t=l+1.3;t<r-1.15;t+=1.34)paint(a,b,n,t,t+.065,.18,3.81,.09,glassDark);
+  }
  });
  edges(crown,(a,b,len,n)=>{if(len<2)return;
   for(let t=.10;t<len-.10;t+=m.near?1.6:4.0)paint(a,b,n,t,t+.052,84.0,89.38,.05,glassDark);

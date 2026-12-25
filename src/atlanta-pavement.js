@@ -80,7 +80,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const sidewalk=[],curb=[],verge=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0};
+ const sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -136,6 +136,41 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;dest.push(...q.flat());if(register)track(occupied,q);}
  };
  const quad=(dest,a,b,c,d)=>{emit(dest,tri(a,b,c));emit(dest,tri(c,b,d));};
+ // In the public 2024 orthophoto the paved curbside area continues farther
+ // than the two estimated travel lanes at the Third/Peachtree corner.
+ // This original, bounded apron is not a new traffic lane: the route graph,
+ // lane layout and lane paint still use the existing mapped way geometry.
+ // Sample the physical existing road edge and match its height at each
+ // longitudinal section; source-mapped sidewalk and road remain distinct.
+ const lilliStreet=paths.some(r=>String(r.osmWay??r.id)==='1054088655');
+ if(lilliStreet){
+  const frontageRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-10,z-10,x+10,z+10])){
+    if(!['959690884','42507974'].includes(String(e.piece.way)))continue;
+    const q=project(e.a,e.b,x,z);if(!best||q.d<best.d)best=q;
+   }return best?.p[1]??groundAt(x,z)+.04;};
+  const strip=(a,b,c,d,dest,lift)=>{
+   const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/2));
+   for(let i=0;i<n;i++){
+    const q=(x,y,t)=>{const [xx,zz]=mix(x,y,t);return [xx,lift(xx,zz),zz];};
+    quad(dest,q(a,b,i/n),q(a,b,(i+1)/n),q(c,d,i/n),q(c,d,(i+1)/n));
+   }
+  };
+  // The west curb edge is ~1.35m roadward of the mapped path centerline;
+  // on Third the photo shows a continuous asphalt edge and concrete strip.
+  // Ends lie at source path bends; no fake extensions into private property.
+  const curbside=[
+   [[230.9,-2737.8],[229.6,-2713.5],[235.98,-2737.8],[234.55,-2713.5]],
+   [[237.2,-2745.0],[282.7,-2742.7],[237.3,-2740.55],[282.7,-2738.42]],
+   [[230.9,-2742.6],[237.2,-2745.0],[235.98,-2737.8],[237.3,-2740.55]],
+  ];
+  for(const q of curbside)strip(...q,midtownAsphaltApron,(x,z)=>Math.max(frontageRoad(x,z),groundAt(x,z)+.025));
+  const pedestrian=[
+   [[235.98,-2737.8],[234.55,-2713.5],[240.95,-2736.79],[240.15,-2713.17]],
+   [[237.3,-2740.55],[282.7,-2738.42],[240.95,-2736.79],[280.28,-2735.48]],
+   [[234.3,-2740.6],[237.3,-2740.55],[235.98,-2737.8],[240.95,-2736.79]]
+  ];
+  for(const q of pedestrian)strip(...q,concreteWalkway,(x,z)=>Math.max(frontageRoad(x,z)+.08,groundAt(x,z)+.06));
+ }
  const toeRows=[];
  for(const e of edges){
   // A mapped sidewalk has enough local samples to follow curb ramps, while
@@ -244,7 +279,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  // between the already-mapped public sidewalk and the lilli tower's north
  // and west exterior lines. Fill only that visible strip; the clipping
  // pass keeps road and existing sidewalk triangles authoritative.
- if(paths.some(r=>String(r.osmWay??r.id)==='1054088655')){
+ if(lilliStreet){
   const frontage=[
    [[237.34,-2739.21],[282.72,-2737.08],[280.28,-2735.48],[240.95,-2736.79]],
    [[237.34,-2739.21],[235.91,-2713.3],[240.15,-2713.17],[240.95,-2736.79]]
@@ -322,8 +357,8 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   }
  }
  stats.sidewalkTriangles=sidewalk.length/9;
- const batches=[sidewalk,curb,verge,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
- return {sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ const batches=[sidewalk,curb,verge,midtownAsphaltApron,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
+ return {midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
 
 // Cut only the portions of the existing ground that would otherwise sit on

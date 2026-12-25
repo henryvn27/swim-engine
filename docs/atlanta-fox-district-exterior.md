@@ -107,3 +107,25 @@ close street views crop the roof and some opposing views are occluded by
 adjacent masses. The overly broad green strip at the public road edge,
 corner pavement seams, adjacent generic blocks, and finer storefront
 facade remain open; this is not visual acceptance of the block.
+
+Second public-ground pass: the [restaurant's actual opposite-corner photograph](https://images.squarespace-cdn.com/content/v1/5c3ca60d50a54f1affeca0ee/1626886883274-9HM1UG0MISQMKR4RYR4M/Outside%2Bat%2Bnight.jpg)
+is a closer match to the game street-eye review than the developer's design
+rendering. It shows pale storefront surrounds, a dark transom, and continuous
+paving to the curb. Both are now represented by original geometry. The
+2024 orthophoto-backed bounded paved apron fills the space beyond the
+estimated travel lanes and connects to the mapped concrete paths. It is
+rendered and used by the shared physical mesh; no new traffic lane, legal
+parking status, or tenant details are inferred. The actual v6 corner view
+removes the big continuous grass wedges, although a small edge seam and
+adjacent generic frontages remain. The roof cap color was corrected to a
+light neutral, with generalized external relief. No individual residential
+or roof-access reconstruction. Actual six views completed without browser
+errors; 38 focused tests passed, including disjoint aperture/road/pavement
+coverage over >1,900 strict interior samples and unchanged two-lane width.
+The [Midtown streetscape design matrix](https://ctycms.com/ga-midtown/docs/midtown-streetscape-plan-matrix-20190219.pdf)
+is useful for the next street-material pass but is not a measured as-built survey.
+
+The extended actual browser manual-driving check traversed 145.2 m northbound,
+past the lilli frontage and Third Street junction. All 1,127 collected
+frame samples retained four wheel contacts; zero impacts/browser errors,
+p95/p99/max 16.8 ms. No city Autopilot or general parking capability claimed.
