@@ -19,6 +19,18 @@ const rows=[
  {north:[[372,783],[390,783]],south:[[370,840],[388,840]],slots:7}
 ];
 const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+// Centers and dimensions from the same source-traced stall dividers. The
+// rendering/physics population uses these only to place fictional parked
+// objects, not to pass true slot geometry to a driver-assistance controller.
+export function pcmParkingSlots(){
+ const out=[];
+ for(const [rowIndex,row] of rows.entries())for(let i=0;i<row.slots;i++){
+  const divider=t=>[world(lerp(row.north[0],row.south[0],t)),world(lerp(row.north[1],row.south[1],t))];
+  const [a,b]=divider(i/row.slots),[c,d]=divider((i+1)/row.slots),midA=lerp(a,c,.5),midB=lerp(b,d,.5),center=lerp(midA,midB,.5),dx=midB[0]-midA[0],dz=midB[1]-midA[1],length=Math.hypot(dx,dz),width=Math.min(Math.hypot(c[0]-a[0],c[1]-a[1]),Math.hypot(d[0]-b[0],d[1]-b[1]));
+  out.push({id:'pcm-r'+rowIndex+'-s'+i,row:rowIndex,index:i,x:center[0],z:center[1],yaw:Math.atan2(-dx,-dz),length,width});
+ }
+ return out;
+}
 export function pcmParkingPaint(mesh,elev){
  if(!mesh?.vertices?.length)return {vertices:[],lines:0,skipped:0};
  const indexed=mesh.sampleIndex?mesh:prepareGroundIndex(mesh),vertices=[];let lines=0,skipped=0;

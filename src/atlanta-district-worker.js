@@ -9,7 +9,7 @@ const transferSet=object=>{const found=new Set(),seen=new Set();const walk=v=>{i
 self.onmessage=async({data:m})=>{
  if(m.kind==='init'){
   const paths=atlantaDataPaths(m.dataRoot);
-  setup=Promise.all([AtlantaTileStore.open(paths.world),AtlantaTileStore.open(paths.scenery),m.canopy?CanopyPreview.open(paths.canopy).catch(()=>null):null,m.campus?CampusTreePreview.open(paths.campus).catch(()=>null):null]).then(([worldStore,sceneryStore,canopyStore,campusTreeStore])=>({worldStore,sceneryStore,canopyStore,campusTreeStore,terrain:m.terrain}));
+  setup=Promise.all([AtlantaTileStore.open(paths.world),AtlantaTileStore.open(paths.scenery),m.canopy?CanopyPreview.open(paths.canopy).catch(()=>null):null,m.campus?CampusTreePreview.open(paths.campus).catch(()=>null):null]).then(([worldStore,sceneryStore,canopyStore,campusTreeStore])=>({worldStore,sceneryStore,canopyStore,campusTreeStore,terrain:m.terrain,parked:!!m.parked}));
   return;
  }
  if(m.kind!=='load'||!setup)return;

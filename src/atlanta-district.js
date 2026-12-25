@@ -1,3 +1,4 @@
+import {buildPCMParkedPopulation,parkedVehicleObstacleMesh} from './atlanta-parked-vehicles.js';
 import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
@@ -27,7 +28,7 @@ export function districtTerrain(elevation,cx,cz,radius,spacing=10){
 const inside=(r,cx,cz,radius)=>{const xs=r.points.map(p=>p[0]),zs=r.points.map(p=>p[1]);return Math.min(...xs)<cx+radius&&Math.max(...xs)>cx-radius&&Math.min(...zs)<cz+radius&&Math.max(...zs)>cz-radius};
 // One finite patch. All inputs are public world data used solely by the scene
 // and static physics, not by any Autopilot controller.
-export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buildings=[],terrain,cx,cz,radius=720}){
+export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buildings=[],terrain,cx,cz,radius=720,parked=false}){
  const rawTerrainAt=elevationSampler(terrain,300),terrainAt=siteAdjustedElevation(rawTerrainAt);
  if(terrainAt(cx,cz)==null)throw Error('District outside available terrain');
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
@@ -44,12 +45,14 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({id:b.id,ring:b.ring,holes:[],tags:{building:"yes"}}));const buildingWalls=buildingWallMesh([...buildings,...supplemental],adaptive?.groundAt??terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;
 const ground=[roadGround,land,lots,frontage,sidewalks.physical,bridges.groundMesh].filter(m=>m?.indices.length).map(m=>m.sampleIndex?m:prepareGroundIndex(m)),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
+ const parkedVehicles=parked?buildPCMParkedPopulation({parking,lots,roadGround,obstacles,elev:terrainAt,cx,cz,radius}):[];
+ if(parkedVehicles.length)obstacles.push(parkedVehicleObstacleMesh(parkedVehicles));
  const colliderGround=ground.flatMap(m=>splitColliderMesh(m)),colliderObstacles=obstacles.flatMap(m=>splitColliderMesh(m));
- return {cx,cz,radius,ground,obstacles,colliderGround,colliderObstacles,roadGround,land,siteGround:!!adaptive,hillPromenade,hillService,lots,frontage,sidewalks,pieces,bridges,profiles,terrainAt,rawTerrainAt};
+ return {cx,cz,radius,ground,obstacles,parkedVehicles,colliderGround,colliderObstacles,roadGround,land,siteGround:!!adaptive,hillPromenade,hillService,lots,frontage,sidewalks,pieces,bridges,profiles,terrainAt,rawTerrainAt};
 }
-export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,campusTreeStore=null,terrain,cx,cz,radius=720}){
+export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,campusTreeStore=null,terrain,cx,cz,radius=720,parked=false}){
  const [data,scenery,canopy,campusTrees]=await Promise.all([worldStore.around(cx,cz,radius+350),sceneryStore.around(cx,cz,radius+200),canopyStore?.around(cx,cz,radius).catch(()=>[])??[],campusTreeStore?.around(cx,cz,radius).catch(()=>[])??[]]);
  const styles=new Map((scenery.buildingStyle??[]).map(s=>[s.id,s.tags]));
  for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
- return {data,scenery,canopy,campusTrees,...buildAtlantaDistrict({roads:data.roads,paths:data.paths,controls:data.controls,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,cx,cz,radius})};
+ return {data,scenery,canopy,campusTrees,...buildAtlantaDistrict({roads:data.roads,paths:data.paths,controls:data.controls,parking:scenery.parking,buildings:visualBuildings(data.buildings),terrain,cx,cz,radius,parked})};
 }
