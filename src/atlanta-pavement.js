@@ -1,3 +1,5 @@
+import {EDGEWOOD_537_FORECOURT_RING,EDGEWOOD_537_WALK_JOIN_RING,edgewood537ObservedHeight,edgewood537SupportsPoint,edgewood537GroundBlend,repairEdgewood537Pavement} from './atlanta-edgewood-537-forecourt.js';
+import {parkingPolygonGeometry} from './atlanta-parking-surface.js';
 import {weldMeasuredWalkBoundary} from './atlanta-measured-walk-seam.js';
 import {campusWalkGround} from './atlanta-campus-walk-ground.js';
 import {repairEdgewood489Pavement,edgewoodObservedLotHeight,edgewoodPavingDepth,EDGEWOOD_489_CORNER_WALK,reconcileEdgewood489Corner} from './atlanta-edgewood-lot.js';
@@ -114,7 +116,7 @@ function pathSamples(r,spacing=1.5){
   for(let j=1,n=Math.ceil(l/step);j<=n;j++)p.push(mix(a,q,j/n));
  }return p;
 }
-export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[],edgewood489Ground=null}={}){
+export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[],edgewood489Ground=null,edgewood537Ground=null}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),crossingRoadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
  const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],pcmApproachApron=[],pcmPlant=[],pcmBedCurb=[],pcmTipAsphalt=[],pcmTipConcrete=[],pcmMouthConcrete=[],pcmTerraceLawn=[],pcmTerraceConcrete=[],pcmTerraceFaces=[],pcmTerraceHedge=[],pcmTerraceLower=[],pcmTerraceSlope=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],pcmTurf=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,pcmRoadVergeStrips:0,pcmApproachApronTriangles:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p,owner=null)=>idx.add({p,owner},bounds(p));
@@ -191,6 +193,14 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    outer[1]+=(target-outer[1])*w;
   }
   if(local(toe[0],toe[2]))toe[1]=edgewood489Ground(toe[0],toe[2])+.02;
+  // Independently measured eastern commercial forecourt. The existing
+  // curb/road endpoints and original toe width remain authoritative.
+  const local537=(x,z)=>!!edgewood537Ground&&edgewood537SupportsPoint(x,z);
+  if(m&&local537(outer[0],outer[2])){
+   const measured=edgewood537ObservedHeight(outer[0],outer[2]),target=Math.max(measured+.035,edgewood537Ground(outer[0],outer[2])+.045),w=edgewood537GroundBlend(outer[0],outer[2]);
+   outer[1]+=(target-outer[1])*w;
+  }
+  if(local537(toe[0],toe[2]))toe[1]=edgewood537Ground(toe[0],toe[2])+.02;
   const row={road:v,curb:c,outer,toe,mapped:!!m,h,generic,oldOuterY,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
   if(isEnd)cache.set(k,row);return row;
  };
@@ -736,6 +746,30 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   }
   stats.cafeFrontageTriangles=(concreteWalkway.length-start)/9;
  }
+ // Public 537 exterior pavers, shape independently traced from the
+ // current public overhead. Reuse the shared adaptive surface tessellator
+ // then clip it to already emitted travel and pedestrian surfaces. This
+ // creates only the missing exterior concrete, no driveway or route.
+ if(edgewood537Ground){
+  const level=(x,z)=>edgewood537Ground(x,z)+.048;level.detailAt=()=>true;level.supportAt=edgewood537Ground;
+  const joinLevel=(x,z)=>{
+   const g=level(x,z);let best=null;
+   for(const item of occupied.query([x-.65,z-.65,x+.65,z+.65]))if(item.owner==='sidewalk')for(let i=0;i<3;i++){
+    const q=project(item.p[i],item.p[(i+1)%3],x,z);if(q.d<=.65&&(!best||q.d<best.d))best=q;
+   }
+   if(!best||Math.abs(best.p[1]-g)>.25)return g;
+   const t=clamp(1-best.d/.65,0,1),w=t*t*(3-2*t);return Math.max(edgewood537Ground(x,z)+.035,g+(best.p[1]-g)*w);
+  };joinLevel.detailAt=()=>true;joinLevel.supportAt=edgewood537Ground;
+  for(const [ring,dest,key,gradeAt] of [[EDGEWOOD_537_FORECOURT_RING,concreteWalkway,'edgewood537ForecourtTriangles',level],[EDGEWOOD_537_WALK_JOIN_RING,brickWalkway,'edgewood537WalkJoinTriangles',joinLevel]]){
+   const g=parkingPolygonGeometry({outer:ring,holes:[]},elev,{surfaceHeight:gradeAt,fineSpacing:dest===brickWalkway?.65:1.6}),a=g.attributes.position,index=g.index.array,start=dest.length;
+   for(let i=0;i<index.length;i+=3){const t=[0,1,2].map(j=>{const k=index[i+j];return [a.getX(k),a.getY(k),a.getZ(k)];});emit(dest,tri(...t));}
+   g.dispose();
+   // Shared 537 exterior sidewalk boundary: same-level photo-supported
+   // plane only; the owner sidewalk and all road/curb triangles are fixed.
+   if(dest===brickWalkway)for(let i=start;i<dest.length;i+=3){const v=dest.slice(i,i+3),p=weldMeasuredWalkBoundary(v,occupied.query([v[0]-.002,v[2]-.002,v[0]+.002,v[2]+.002]),1);dest[i+1]=p[1];}
+   stats[key]=(dest.length-start)/9;
+  }
+ }
  // Lowest priority apron fills the artificial terrain-road offset where no
  // actual sidewalk/path is present. Shared exact endpoints eliminate cracks.
  for(const [a,b,hillPromenade] of toeRows)quad(hillPromenade?promenadeVerge:verge,a.outer,b.outer,a.toe,b.toe);
@@ -1003,6 +1037,9 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    for(const v of spring760Apron)concreteWalkway.push(v);
    stats.spring760ApronTriangles=spring760Apron.length/9;stats.spring760UnsupportedRows=apron.unsupported;
   }
+ }
+ if(edgewood537Ground)for(const [surface,clearance] of [[verge,.03],[sidewalk,.045],[walkway,.045]]){
+  const corrected=repairEdgewood537Pavement(surface,edgewood537Ground,groundAt,clearance);surface.length=0;for(const v of corrected)surface.push(v);
  }
  stats.sidewalkTriangles=sidewalk.length/9;
  const batches=[sidewalk,curb,verge,midtownAsphaltApron,pcmApproachApron,pcmPlant,pcmBedCurb,pcmTipAsphalt,pcmTipConcrete,pcmMouthConcrete,pcmTerraceLawn,pcmTerraceConcrete,pcmTerraceFaces,pcmTerraceHedge,pcmTerraceLower,pcmTerraceSlope,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,pcmTurf,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}

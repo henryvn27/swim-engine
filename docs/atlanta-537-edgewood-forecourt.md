@@ -1,0 +1,109 @@
+# 537 Edgewood public-facing exterior forecourt
+
+This is a separate local grade/paving proposal for the measured
+[537 public commercial shell](atlanta-537-edgewood-exterior.md). It is
+not a mapped lot, a route, a claim that an entrance is accessible or
+permitted, or a model of a tenant's operations. Source photographs
+show the street-facing facade adjoining a grey paved plaza, shallow
+planting beds, railings and a brick sidewalk (actual [July 2021
+Urbanize exterior photos](https://atlanta.urbanize.city/post/images-next-brewery-near-atlanta-beltline-wraps-building-conversion)). Current
+[Fulton County 2024 public orthophoto](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer/export?bbox=743540,3737960,743620,3738040&bboxSR=26916&imageSR=26916&size=640,640&layers=show:3&format=jpg&f=image)
+confirms the broad hard surface, adjoining plant margins and actual
+building outline. At 8px/m in EPSG26916 the world alignment is
+x=1587.989519+px/8 and z=−648.639884+py/8. The original conservative
+polygon follows the paved frontage within the photo, with a short
+separate source-visible brick join to the existing sidewalk. Trimmed
+the observed west portion at the inter-shell level transition instead
+of fabricating a set of steps or retaining wall. This models 160.65m²
+of grey frontage and 10.35m² nominal brick-join envelope; clipping to
+existing road/walk/curb geometry occurs before emitting the shared
+physical/visual triangles. The polygon is deliberately incomplete, not
+a property boundary or surveyed dimensions. Some true paved and
+landscaped public-facing areas outside the ring remain generic.
+
+## Source-based grade
+
+Original 2018–19 [USGS GA_Statewide_B2_2018 public EPT](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json)
+crop documented in exterior study. Second bounded public grade crop
+x1631..1655,z−627..−617, 404 returns of which 287 class2, 78.33% valid
+2m samples, three local nodes, 1,372,221 downloaded bytes. Retain only
+116 distinct source-ground aggregate cells in the public frontage
+vicinity, no raw point cloud. Absolute NAVD88/GEOID12B minus 300m. The
+west/center public frontage is ~317.7m before the building, rising to
+~317.9m east; previous coarse emitted grass was 316.35–316.98m. The
+model threshold proxy is refined from317.72m to317.84m (upper observed
+frontage sample around the bays, not a surveyed sill). Reduce the
+relative membrane/parapet/rail heights by the same 0.12m, so the actual
+absolute roof membrane322.65m, front masonry323.34m and estimated
+visible rail top324.18m stay the same. Adjacent high surface may rise
+0.096m into plain east masonry but cannot cover the glazing which starts
+0.18m above proxy floor. The street is still too high in the existing
+model by roughly0.3–0.4m relative to source; its road and curb are not
+modified. The sidewalk's bounded outer edge and existing verge toe
+follow measured support while preserving their original XZ outlines.
+
+The source-informed land mask uses only x1628..1658,z−625..−604 with
+actual observed-neighbor support; broader transitions fade to the
+existing land and cap against the real emitted road surface. A full
+site must fit the loaded district before emitting the added surfaces.
+The new grey/brick surfaces share the actual emitted terrain sample,
+use the existing adaptive surface tessellator, clip any existing
+pedestrian geometry, and are emitted into the common render/collider
+pavement arrays. The short brick join blends to the exact existing
+sidewalk plane near the same-level source-visible cut edge (existing
+owner and curb unchanged). No retaining edges, stairs, planter details,
+roof access, or fake geometry to disguise an unsupported slab. Source
+actual planted/retaining surroundings are future separate landscape
+fidelity tasks; do not infer a gate, facility layout, or accessibility.
+
+## CPU geometry/physics verification (actual local tiles)
+
+Both physical10m and standalone visual12m adaptive grains use identical
+measured exterior support. 2,705 samples at 0.25m spacing across the
+traced paved polygons have 100% coverage; two sample points on the
+exact concrete/brick shared boundary register both touching triangles,
+not an interior overlap. Offset strict-interior independent test has
+exactly one emitted support and zero lot/road/verge intersections.
+Wider sampled public frontage has zero terrain-covered surfaces.
+
+| Actual 0.25m sampling | Physical | Visual |
+| --- | ---: | ---: |
+| Surface minus measured source, range | −0.104..+0.091m | −0.097..+0.086m |
+| P95 surface incremental grade | 6.65% | 6.65% |
+| P99 surface incremental grade | 11.13% | 11.00% |
+| Maximum local grade | 16.81% | 15.87% |
+| Local verge p95 grade | 10.67% | 10.47% |
+| Maximum adjacent step in 114 brick/concrete cross-seam probes (6cm span) | 5.25mm | 5.25mm |
+| Maximum 5cm increment in 3,990 sidewalk/brick-join probes | 8.03mm | 7.65mm |
+
+The first unreconciled north join had a 3.8cm step at a 5cm interval;
+welding/gradual blending to the exact existing sidewalk removes the
+step. These figures are simulator mesh checks, not surveyed or legally
+accessible ramp standards. Actual road/curb, existing frontage/lot
+meshes and building obstacle buffer hashes before vs after are exact.
+No road widening, travel route or parking availability is introduced.
+
+Real Rapier already-existing eastbound Edgewood 42m drive matches
+before/after exactly, 722/722 four-wheel-contact ticks, zero impacts,
+end x1662.014404,z−626.805054. Already-inside exterior support-only
+passes: 12m transverse paved plaza 332/332 contact frames and no
+impacts; 5.5m inside central paved strip 174/174, no impacts. An initial
+7.5m overlong inside-strip run contacted the existing building wall,
+consistent with the retained solid footprint; it was not a road-to-lot
+access test. No actual road-to-site driving is asserted. Geometry cost:
+1,200 concrete +471 brick triangles in the physical mesh, plus 306
+walkway and 741 verge refinements, 2,718 additional triangles total;
+13 sidewalk triangles only regraded in place. Changed triangle bounds
+x1623.92..1663.64,z−624.93..−607.05, all remaining triangles unchanged.
+The standalone 12m view uses 1,147 concrete and 471 brick triangles.
+Targets: 81/81 tests including previous mapped Edgewood, existing
+landmark, campus grade, pavement and road-terrain guard suites.
+
+## Pending actual visual acceptance
+
+CPU supports the original exterior and paved public plaza, with explicit
+source uncertainty and a preserved high-road caveat. Actual matching
+front/oblique/overhead street frames are still required on the exact
+candidate; if old road elevation still causes visibly awkward grade or
+unsupported edges, hold this site until a broader measured shared road
+profile is coherent. No live release, publication, or access claim.

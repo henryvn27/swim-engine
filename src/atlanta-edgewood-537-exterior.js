@@ -3,11 +3,11 @@
 // outline, source roof height and photo-observed proportions stay separate
 // from the public forecourt grade, which has its own physical geometry.
 export const EDGEWOOD_537_ID='881635249';
-export const EDGEWOOD_537_PUBLIC_FRONTAGE_DATUM=17.72;
-export const EDGEWOOD_537_ROOF_MEMBRANE=4.93;
-export const EDGEWOOD_537_MASONRY_TOP=5.62;
-export const EDGEWOOD_537_RAIL_TOP=6.46; // exterior photograph estimate, post-2018 renovation.
-export const EDGEWOOD_537_PROFILE=Object.freeze({name:'537 Edgewood · public commercial exterior',height:EDGEWOOD_537_RAIL_TOP,model:'edgewood537IndustrialRetail',publicFrontage:'north',heightSource:'2018–19 USGS B2 roof core median322.65m, parapet max323.34m above measured frontage proxy317.72m; visible upper rail estimated from actual July 2021 public street views and 2024 county overhead'});
+export const EDGEWOOD_537_PUBLIC_FRONTAGE_DATUM=17.84;
+export const EDGEWOOD_537_ROOF_MEMBRANE=4.81;
+export const EDGEWOOD_537_MASONRY_TOP=5.50;
+export const EDGEWOOD_537_RAIL_TOP=6.34; // exterior photograph estimate, post-2018 renovation.
+export const EDGEWOOD_537_PROFILE=Object.freeze({name:'537 Edgewood · public commercial exterior',height:EDGEWOOD_537_RAIL_TOP,model:'edgewood537IndustrialRetail',publicFrontage:'north',heightSource:'2018–19 USGS B2 roof core median322.65m, parapet max323.34m above measured upper frontage proxy317.84m; visible upper rail estimated from actual July 2021 public street views and 2024 county overhead'});
 export const EDGEWOOD_537_PALETTE=Object.freeze({brick:0x9f614b,brickShade:0x8a5140,mortar:0xb38b77,roof:0xd6d3c5,cap:0x92786a,frame:0x303638,glass:0x425864,glassLight:0x506773,transom:0x3d474c,rail:0x323738});
 export function edgewood537IndustrialRetail(m,f){
  const r=f.ring,c=EDGEWOOD_537_PALETTE,roof=EDGEWOOD_537_ROOF_MEMBRANE,top=EDGEWOOD_537_MASONRY_TOP;

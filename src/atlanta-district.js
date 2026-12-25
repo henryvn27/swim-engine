@@ -1,3 +1,4 @@
+import {EDGEWOOD_537_FORECOURT_GROUND,edgewood537ForecourtWithin} from './atlanta-edgewood-537-forecourt.js';
 import {CAMPUS_WALK_SITE_GROUND} from './atlanta-campus-walk-ground.js';
 import {buildPCMParkedPopulation,parkedVehicleObstacleMesh} from './atlanta-parked-vehicles.js';
 import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
@@ -54,10 +55,11 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  // lot-side pedestrian/verge grades use the corrected measured ground.
  const contextAdaptive=[site,...siteGrids].some(near)?createAdaptiveGround({...groundOptions,siteGrids}):null;
  const cafeAdaptive=near(CAFE_SITE_GROUND)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,CAFE_SITE_GROUND]}):contextAdaptive;
- const adaptive=near(EDGEWOOD_489_LOT_GROUND)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_489_LOT_GROUND]}):cafeAdaptive;
+ const full537=edgewood537ForecourtWithin(cx,cz,radius),measuredExteriors=[EDGEWOOD_489_LOT_GROUND,...(full537?[EDGEWOOD_537_FORECOURT_GROUND]:[])];
+ const adaptive=measuredExteriors.some(near)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,CAFE_SITE_GROUND,...measuredExteriors]}):cafeAdaptive;
  const fanGrade=serviceFanParkingGrade(pieces,genericGrade),pcmFanGrade=serviceFanParkingGrade(pieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,terrainAt,contextAdaptive);
  let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(edgewoodObservedPaving(pcmPavingForSite(parking,cx,cz,radius),cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>f.id===EDGEWOOD_489_PAVED_ID?edgewoodLotSurfaceGrade(adaptive?.groundAt,supportedGrade):isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
- const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:cafeAdaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?adaptive?.groundAt:null});
+ const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:cafeAdaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?adaptive?.groundAt:null,edgewood537Ground:full537?adaptive?.groundAt:null});
  sidewalks.pcmOvalLandscape=buildPcmOvalLandscape(lots,pieces,terrainAt,cx,cz,radius);
  if(adaptive)land=integratePcmTerraceLowerGround(createPavementTerrainClipper(sidewalks)(land),sidewalks);
  land=createSpring760TerrainClipper(sidewalks)(land);

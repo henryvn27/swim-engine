@@ -64,3 +64,10 @@ source-supported paved/grade correction and actual matched angle
 verification. The landscape, curb/walk and adjacent roads are not
 changed by this model. Do not infer access, parking, legal accessibility,
 or indoor routes. No source photos or raw lidar are in the repo.
+
+**Follow-up:** the separate [public exterior forecourt correction](atlanta-537-edgewood-forecourt.md)
+uses a refined upper frontage proxy317.84m rather than317.72m, preserving
+absolute roof/parapet/rail elevations by subtracting 0.12m from each
+relative height. The source-backed physical paving and shared sidewalk
+tie pass CPU geometry/contact tests; actual matched visual acceptance
+is still pending for both together.
