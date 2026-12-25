@@ -95,7 +95,8 @@ export function sampleDistrictGround(elev,cx,cz,radius,spacing=10,offset=-.85){
 const detailedMidtown=(x,z)=>x>=85&&x<=350&&z>=-2840&&z<=-2575;
 const pcmPublicApproach=(x,z)=>x>=1977.4&&x<=2008&&z>=-2526&&z<=-2506;
 const museumPublicApproach=(x,z)=>x>=1436&&x<=1506&&z>=-773&&z<=-722&&(z<=-746.4||x<=1463.5);
-const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z)||pcmPublicApproach(x,z)||museumPublicApproach(x,z);
+const edgewoodPublicApproach=(x,z)=>x>=1457.5&&x<=1505.5&&z>=-637.5&&z<=-618;
+const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z)||pcmPublicApproach(x,z)||museumPublicApproach(x,z)||edgewoodPublicApproach(x,z);
 function pathSamples(r,spacing=1.5){
  const p=[];
  for(let i=0;i<r.points.length;i++){
@@ -168,6 +169,61 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;dest.push(...q.flat());if(register)track(occupied,q);}
  };
  const quad=(dest,a,b,c,d)=>{emit(dest,tri(a,b,c));emit(dest,tri(c,b,d));};
+ // Three Edgewood public storefronts: the 2024 overhead locates a
+ // continuous concrete walk and its curb, the exterior photo confirms
+ // thresholds directly on concrete (only isolated planting openings).
+ // Do not invent tree pits, redefine travel lanes, or remove arbitrary
+ // nearby grass. Preserve the original travel road's exact edge grade.
+ if(paths.some(r=>String(r.osmWay??r.id)==='857688322')){
+  const x0=1461.3,x1=1501.78,curbZ=x=>-632.84+(-633.27+632.84)*(x-x0)/(x1-x0),wallZ=x=>{
+   if(x<1478.52)return -636.10+(-636.25+636.10)*(x-x0)/(1478.52-x0);
+   if(x<1494.08)return -636.25+(-636.09+636.25)*(x-1478.52)/(1494.08-1478.52);
+   return -636.09+(-636+636.09)*(x-1494.08)/(x1-1494.08);
+  };
+  const edgeAt=x=>{
+   let best=null;
+   for(const e of roadEdges.query([x-.015,-636,x+.015,-624])){
+    if(String(e.piece.way)!=='44163840'&&!e.piece.junction||e.out[1]>-.45)continue;
+    const dx=e.b[0]-e.a[0];if(Math.abs(dx)<EPS)continue;
+    const t=(x-e.a[0])/dx;if(t<-.00001||t>1.00001)continue;
+    const v=mix(e.a,e.b,clamp(t,0,1));if(!best||v[2]<best[2])best=v;
+   }
+   return best;
+  };
+  // The apron is generated from the exact authoritative road boundary,
+  // not the estimated width. Existing asphalt still clips all overlaps.
+  const xs=[x0,1478.52,1494.08,x1];
+  for(const e of roadEdges.query([x0,-636,x1,-624])){
+   if(String(e.piece.way)!=='44163840'&&!e.piece.junction||e.out[1]>-.45)continue;
+   for(const p of [e.a,e.b])if(p[0]>x0&&p[0]<x1)xs.push(p[0]);
+  }
+  xs.sort((a,b)=>a-b);
+  const samples=[];
+  for(let i=1;i<xs.length;i++){let a=xs[i-1],b=xs[i];if(b-a<EPS)continue;const n=Math.ceil((b-a)/.45);for(let j=0;j<n;j++)samples.push(a+(b-a)*j/n);}
+  samples.push(x1);
+  const at=x=>{
+   const base=edgeAt(x),z=curbZ(x),wall=wallZ(x);
+   if(!base||z>base[2]+.01)return null;
+   const curbTop=Math.max(base[1]+.12*rampFactor(x,z),groundAt(x,z)+.045);
+   const roadCurb=Math.max(base[1],curbTop-.12*rampFactor(x,z));
+   return {x,base,z,wall,roadCurb,curbTop,wallTop:groundAt(x,wall)+.045};
+  };
+  const roadV=(row,u)=>{const z=row.base[2]+(row.z-row.base[2])*u,y=row.base[1]+(row.roadCurb-row.base[1])*u;return [row.x,y,z];};
+  const walkV=(row,u)=>{const z=row.z+(row.wall-row.z)*u,y=row.curbTop+(row.wallTop-row.curbTop)*u;return [row.x,Math.max(y,groundAt(row.x,z)+.04),z];};
+  for(let i=1;i<samples.length;i++){
+   const a=at(samples[i-1]),b=at(samples[i]);if(!a||!b)continue;
+   // Equal transverse subdivisions share every boundary vertex.
+   const ar=12,sw=9;
+   for(let j=0;j<ar;j++)quad(midtownAsphaltApron,roadV(a,j/ar),roadV(b,j/ar),roadV(a,(j+1)/ar),roadV(b,(j+1)/ar));
+   for(let j=0;j<sw;j++)quad(concreteWalkway,walkV(a,j/sw),walkV(b,j/sw),walkV(a,(j+1)/sw),walkV(b,(j+1)/sw));
+   // These source curb points are beyond the exact existing road edge;
+   // at the crossing fan the edge test above leaves the road primary.
+   if(a.base[2]-a.z>.02&&b.base[2]-b.z>.02){
+    const p=roadV(a,1),q=roadV(b,1),P=walkV(a,0),Q=walkV(b,0);
+    if(Math.max(P[1]-p[1],Q[1]-q[1])>.003)curb.push(...p,...q,...P,...P,...q,...Q);
+   }
+  }
+ }
  // The preserved public museum at Auburn/Boulevard has a continuously
  // concrete-paved public frontage. The 2024 Fulton aerial locates the
  // actual curb outside the narrower estimated travel-lane ribbons; the
