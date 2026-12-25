@@ -32,3 +32,16 @@
  #atlanta-passive-sensors .city-sensor-grid{grid-template-columns:1fr 1fr}
  #atlanta-passive-sensors .city-camera{grid-column:1/-1}
 }
+/* Short viewports cannot fit the portrait two-row dock above the car;
+   use the smaller-height row there, not a vertically clipped canvas. */
+@media(orientation:portrait) and (max-height:700px) and (max-width:700px){
+ #atlanta-passive-sensors[open]{width:min(248px,calc(100vw - 16px))}
+ #atlanta-passive-sensors[open] summary{line-height:22px;padding:11px 2px}
+ #atlanta-passive-sensors[open] summary span{float:right;display:inline;padding:0;line-height:22px}
+ #atlanta-passive-sensors .city-sensor-grid{grid-template-columns:2fr 1fr 1fr}
+ #atlanta-passive-sensors .city-camera{grid-column:auto}
+}
+/* Landscape throttle/brake are 96px tall at the tested 844px width. */
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ #atlanta-passive-sensors{bottom:max(142px,calc(env(safe-area-inset-bottom) + 130px))}
+}
