@@ -10,9 +10,9 @@ import {landmarkBaseHeight} from './atlanta-site-grades.js';
 import {peachtree715Parking,circa730Parking} from './atlanta-parking-exteriors.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
- '108693212':{name:'488 Edgewood · public commercial exterior',height:9.12,model:'edgewoodTurquoiseRetail',heightSource:'USGS B2 2018–19 roof median320.68m, 1m inset p99 321.11m, 0.4m inset p99 321.547m above rendered frontage proxy312.43m; Colliers/LoopNet public exterior photos'},
- '108693220':{name:'Edgewood · public one-storey storefront exterior',height:5.55,model:'edgewoodPlantRetail',heightSource:'2018–19 USGS B2 class6 1m inset roof core max317.52m above rendered south frontage proxy311.97m; 2026 official retailer and 2022 mural artist exterior photos'},
- '108693219':{name:'Edgewood–Boulevard corner retail exterior',height:9.52,model:'edgewoodCornerRetail',heightSource:'2018–19 USGS B2 class6 roof median 320.09m, edge max 320.86m above rendered public frontage proxy 311.34m; CBRE 2026 two-storey exterior'},
+ '108693212':{name:'488 Edgewood · public commercial exterior',height:8.68,model:'edgewoodTurquoiseRetail',heightSource:'USGS B2 2018–19 roof median320.68m, 1m inset p99 321.11m, 0.4m inset p99 321.547m above corrected public frontage proxy312.87m; Colliers/LoopNet public exterior photos'},
+ '108693220':{name:'Edgewood · public one-storey storefront exterior',height:5.02,model:'edgewoodPlantRetail',heightSource:'2018–19 USGS B2 class6 1m inset roof core max317.52m above corrected south frontage proxy312.50m; 2026 official retailer and 2022 mural artist exterior photos'},
+ '108693219':{name:'Edgewood–Boulevard corner retail exterior',height:8.86,model:'edgewoodCornerRetail',heightSource:'2018–19 USGS B2 class6 roof median 320.09m, edge max 320.86m above corrected public frontage proxy312.00m; CBRE 2026 two-storey exterior'},
  '173532783':{name:'Historic Fire Station No. 6 · public museum exterior',height:11.43,model:'historicFireStationSix',heightSource:'NPS 2019 Historic Structure Report exterior: approximately 37 ft 6 in first-floor to rooftop; OSM mapped footprint'},
  'r4041025:0':{name:'North Avenue Apartments • north exterior',height:39.56,model:'northAvenueNorth',heightSource:'2018–19 USGS public roof p99 333.50m, ground DEM293.984m; source-supported mixed-height roof, exterior style estimates'},
  '43891014':{name:'North Avenue Apartments • east exterior',height:48.28,model:'northAvenueEast',heightSource:'2018–19 USGS public roof p99 336.05m, ground DEM287.943m; exterior style estimates'},
@@ -1868,6 +1868,12 @@ function hollandStack(m,f){
  m.cylinder(x,base+49.80,z,1.96,1.91,.25,0xb09a80,m.near?24:12);
 }
 const heightCalibration={
+ // New source-backed public frontage ground sample is higher than the old
+ // coarse terrain proxy. Retain the absolute measured roof and closed
+ // ground-floor scale (not a uniform model rescale).
+ edgewoodCornerRetail:[[0,0],[3.45,3.45],[9.52,8.86]],
+ edgewoodPlantRetail:[[0,0],[2.77,2.77],[5.55,5.02]],
+ edgewoodTurquoiseRetail:[[0,0],[3.6,3.6],[9.12,8.68]],
  carnegie:[[0,0],[3.2,3.2],[9.95,9.15],[11.1,9.84]],
  french:[[0,0],[3.2,3.2],[11.96,11.61],[13.15,12.80]],
  lyman:[[0,0],[3.2,3.2],[12.6427,12.41]],

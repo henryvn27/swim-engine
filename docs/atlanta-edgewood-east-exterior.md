@@ -4,7 +4,7 @@ The OSM envelope 108693212 (7.70×18.61m) is the narrow public commercial buildi
 
 The original model follows public façade massing only. Publicly visible east wall artwork, logo/branding, access/security features and interiors are expressly omitted. No reference imagery or proprietary textures are redistributed. The other neighboring public footprints remain separate and unchanged.
 
-The 2018–19 USGS B2 classified roof crop covers 24×39m, 2,159 classed points in 3 EPT nodes, 1.36 MB downloaded. 271 roof class-6 samples at 0.4m inset have median320.68m and p99 321.547m; the 1m inset samples have median320.675m/p99 321.11m. Sparse peaks to322.29m are not modeled as a false building story. The existing DEM south frontage proxy (after shared rendered terrain offset) is312.43m, yielding 9.12m modeled parapet height. Nearby class2 median313.49m suggests grade proxy uncertainty and may leave ordinary sidewalk seams; source datum NAVD88/GEOID12B, EPSG:26916 horizontal coordinates. Derived aggregate metrics only are retained (atlanta-edgewood-east-roof-metrics.json). Absolute façade proportions are approximate, not surveyed CAD.
+The 2018–19 USGS B2 classified roof crop covers 24×39m, 2,159 classed points in 3 EPT nodes, 1.36 MB downloaded. 271 roof class-6 samples at 0.4m inset have median320.68m and p99 321.547m; the 1m inset samples have median320.675m/p99 321.11m. Sparse peaks to322.29m are not modeled as a false building story. The original DEM south frontage proxy (after shared rendered terrain offset) was312.43m. The corrected source class-2 public frontage terrain produces312.86821m and312.87321m at the 10m and12m game lattices. Height8.68m retains the same robust 321.547m roof p99 (within 0.012m numerical consistency, not a survey accuracy claim). Lower storefront dimensions through3.6m are retained; upper facade adjusts piecewise. Nearby class2 median313.49m suggests grade proxy uncertainty and may leave ordinary sidewalk seams; source datum NAVD88/GEOID12B, EPSG:26916 horizontal coordinates. Derived aggregate metrics only are retained (atlanta-edgewood-east-roof-metrics.json). Absolute façade proportions are approximate, not surveyed CAD.
 
 The model is anchored to the existing rendered public south frontage, not a new pavement or road surface. Far detail retains same roof silhouette. Three actual streamed-city public street views passed near-LOD full framing with zero page errors. Visual inspection confirmed distinct black brick/teal trim, shallow paired window arches, five storefront transoms, continuous grounded silhouette and appropriate height relative to the previous low adjoining storefront. The protected side mural is intentionally not reproduced; the side stays plain charcoal and the shared sidewalk/parking patch remains approximate. This is a source-supported stylized first pass, not a photoreal reconstruction.
 
@@ -57,6 +57,6 @@ district 0.125 m grid verified 8,427 road and 9,294 apron sites without
 terrain penetration or buried concrete samples. The source-corrected
 building bases at 311.996/312.499/312.868 m NAVD88 (drive lattice)
 and 312.001/312.505/312.873 m (neighborhood lattice) are public-frontage
-proxies, not surveyed thresholds. Existing landmark profiles must
-retain their measured absolute roof heights when using these better
-bases; this hardscape change does not edit landmark profiles.
+proxies, not surveyed thresholds. The combined landmark recalibration retains measured absolute roof heights with these better bases.
+
+Recalibration is CPU-verified at both supplied corrected terrain lattices. Prior screenshots document the preceding model, not the final corrected streetscape; integrated visual verification remains pending the shared ground change.

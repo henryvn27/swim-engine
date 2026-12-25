@@ -604,32 +604,46 @@ test('historic museum uses public west frontage grade instead of raised center t
 });
 
 test('Edgewood corner public retail uses its actual footprint and measured roof, not neighbor volume',()=>{
- const id='108693219',record=buildings.get(id),frame=landmarkFrame(record.ring),elev=(x,z)=>11.34+(z-frame.z-frame.d*.5)*.04;
- const near=createAtlantaLandmark(record,elev,{detail:'near'}),far=createAtlantaLandmark(record,elev,{detail:'far'});assert.equal(near.position.y,11.34);
+ const id='108693219',record=buildings.get(id),frame=landmarkFrame(record.ring),elev=(x,z)=>12.00+(z-frame.z-frame.d*.5)*.04;
+ const near=createAtlantaLandmark(record,elev,{detail:'near'}),far=createAtlantaLandmark(record,elev,{detail:'far'});assert(Math.abs(near.position.y-12.00)<1e-8);
  const n=measure(near),f=measure(far),next=buildings.get('108693220');
- assert(Math.abs(n.box.max.y-near.position.y-9.52)<.001);
+ assert(Math.abs(n.box.max.y-near.position.y-8.86)<.001);
  assert(Math.abs(f.box.max.y-n.box.max.y)<.001&&n.triangles<f.triangles*3);
  assert(n.box.max.x<Math.min(...next.ring.map(p=>p[0]))+.25);
  assert(near.userData.name.includes('retail')&&near.userData.footprint===record.ring);
 });
 
 test('Edgewood one-storey public exterior uses robust roof core and both neighboring bounds',()=>{
- const id='108693220',b=buildings.get(id),frame=landmarkFrame(b.ring),elev=(x,z)=>11.97+(z-frame.z-frame.d*.5)*.04;
+ const id='108693220',b=buildings.get(id),frame=landmarkFrame(b.ring),elev=(x,z)=>12.50+(z-frame.z-frame.d*.5)*.04;
  const near=createAtlantaLandmark(b,elev,{detail:'near'}),far=createAtlantaLandmark(b,elev,{detail:'far'}),n=measure(near),f=measure(far);
- assert(Math.abs(near.position.y-11.97)<1e-8);assert(Math.abs(n.box.max.y-17.52)<.001);assert(Math.abs(f.box.max.y-n.box.max.y)<.001);
+ assert(Math.abs(near.position.y-12.50)<1e-8);assert(Math.abs(n.box.max.y-17.52)<.001);assert(Math.abs(f.box.max.y-n.box.max.y)<.001);
  assert(n.triangles>f.triangles&&n.triangles<3000);
- const west=measure(createAtlantaLandmark(buildings.get('108693219'),()=>11.34,{detail:'near'})).box;
+ const west=measure(createAtlantaLandmark(buildings.get('108693219'),()=>12.00,{detail:'near'})).box;
  assert(west.max.y-n.box.max.y>3.3);
  assert(n.box.min.x>=west.max.x-.25);
  assert(n.box.max.x<=Math.min(...buildings.get('108693212').ring.map(p=>p[0]))+.25);
 });
 
 test('488 Edgewood narrow commercial block has measured two-storey silhouette and no adjacent overlap',()=>{
- const id='108693212',b=buildings.get(id),frame=landmarkFrame(b.ring),elev=(x,z)=>12.43+(z-frame.z-frame.d*.5)*.05;
+ const id='108693212',b=buildings.get(id),frame=landmarkFrame(b.ring),elev=(x,z)=>12.87+(z-frame.z-frame.d*.5)*.05;
  const near=createAtlantaLandmark(b,elev,{detail:'near'}),far=createAtlantaLandmark(b,elev,{detail:'far'}),n=measure(near),f=measure(far);
- assert(Math.abs(near.position.y-12.43)<1e-8);assert(Math.abs(n.box.max.y-21.55)<.001);
+ assert(Math.abs(near.position.y-12.87)<1e-8);assert(Math.abs(n.box.max.y-21.55)<.001);
  assert(Math.abs(f.box.max.y-n.box.max.y)<.001&&n.triangles>f.triangles&&n.triangles<4000);
- const neighbor=measure(createAtlantaLandmark(buildings.get('108693220'),()=>11.97,{detail:'near'})).box;
+ const neighbor=measure(createAtlantaLandmark(buildings.get('108693220'),()=>12.50,{detail:'near'})).box;
  assert(n.box.min.x>=neighbor.max.x-.25&&n.box.max.y-neighbor.max.y>4);
  assert(near.children[0].children.some(o=>o.material.color.getHex()===0x3696a2));
+});
+
+test('corrected public Edgewood frontage lattices keep absolute source roof elevation, near and far',()=>{
+ // Bridge owner measured actual public frontage terrain output at both
+ // supported lattice sizes (class2-derived, not surveyed thresholds).
+ const references=[
+  ['108693219',[11.99557,12.00143],320.86],
+  ['108693220',[12.49910,12.50519],317.52],
+  ['108693212',[12.86821,12.87321],321.547]
+ ];
+ for(const [id,bases,roof] of references)for(const base of bases)for(const detail of ['near','far']){
+  const model=createAtlantaLandmark(buildings.get(id),()=>base,{detail});
+  assert(Math.abs(measure(model).box.max.y+300-roof)<.012,id+' '+detail+' absolute roof');
+ }
 });
