@@ -26,6 +26,9 @@ const driveCuts=[{x:-223.3,w:5.5},{x:-203.1,w:5.5},{x:-163.1,w:5.0}];
 // Include the three directly connected continuation strips that traverse
 // the existing authored grade. No new route/access permissions are added.
 const serviceWays=new Set(['619100946','619100944','562662277','619100945','562662280','562662281','619100947','562662279']);
+// Audited shared source nodes only. Wider service fan integration awaits
+// generic parking/lot partition validation outside this context.
+export const VARSITY_AUDITED_SERVICE_JUNCTIONS=new Set(['5850811864','5850811865','5424016563','12434761159']);
 export const isVarsityServiceWay=way=>serviceWays.has(String(way));
 const lotEdgeZ=x=>x>=-199.35&&x<=-170.35?-2478.9:-2480.55;
 function frontageGrade(pieces,elev){

@@ -101,7 +101,7 @@ export function weldEndpointAprons(roads,pieces,junctions=[]){
  return pieces.flatMap(p=>replacements.has(p)?[replacements.get(p)]:removed.has(p)?[]:[p]);
 }
 
-export function joinRoadJunctions(roads,pieces,controls=[]){
+export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes=new Set()}={}){
  const nodes=new Map(),byRoad=new Map(),stations=new Map(),crossingByNode=new Map(controls.map(c=>[String(c.id),c]));
  for(const p of pieces){if(!byRoad.has(p.roadId))byRoad.set(p.roadId,[]);byRoad.get(p.roadId).push(p);}
  for(const r of roads){let s=0;const ss=[];for(let i=0;i<r.points.length;i++){if(i)s+=dist(r.points[i-1],r.points[i]);ss.push(s)}stations.set(r.id,ss);
@@ -117,7 +117,7 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
   // Only shared source nodes between distinct service ways. Ordinary
   // streets retain precedence over additional parking-aisle fans.
   const services=arms.every(a=>a.r.tags.highway==='service');
-  if(arms.length<(services?2:3)||arms.length>6||services&&new Set(arms.map(a=>a.r.id)).size<2)continue;
+  if(arms.length<(services?2:3)||arms.length>6||services&&(!serviceJunctionNodes.has(id)||new Set(arms.map(a=>a.r.id)).size<2))continue;
   const layer=elevatedLayer(arms[0].r),elevated=layer>0&&arms.every(a=>elevatedLayer(a.r)===layer);
   if(!elevated&&arms.some(a=>!eligible(a.r)))continue;
   if(elevated){
@@ -196,7 +196,7 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
    }
   }
   for(const {road,range} of ranges){if(!cuts.has(road))cuts.set(road,[]);cuts.get(road).push(range)}
-  junctions.push({junction:true,junctionId:j.id,roadId:'junction:'+j.id,way:null,highway:'junction',centre:j.point,width:j.radius*2,vertices,layer:j.layer,structure:j.elevated?{kind:'elevated-junction',thickness:1.05}:null,paint,boundaryEdges,mouths:mouths.map(m=>({roadId:m.a.r.id,station:m.target,ends:m.ends,...(j.elevated?{deckExtra:(Math.max(m.a.width+1.1,m.a.r.tags.swimReferenceDeckWidth)-m.a.width)/2}:{})}))});
+  junctions.push({junction:true,serviceJunction:j.services||undefined,junctionId:j.id,roadId:'junction:'+j.id,way:null,highway:'junction',centre:j.point,width:j.radius*2,vertices,layer:j.layer,structure:j.elevated?{kind:'elevated-junction',thickness:1.05}:null,paint,boundaryEdges,mouths:mouths.map(m=>({roadId:m.a.r.id,station:m.target,ends:m.ends,...(j.elevated?{deckExtra:(Math.max(m.a.width+1.1,m.a.r.tags.swimReferenceDeckWidth)-m.a.width)/2}:{})}))});
  }
  const result=[];
  for(const p of pieces){const ranges=cuts.get(p.roadId);if(!ranges?.length){result.push(p);continue}

@@ -32,3 +32,37 @@ road reconciliation. The district lot triangle count is 89,274 vs.
 samples and unrelated pavement conflicts were unchanged. The road-road
 grade conflict and pre-existing terrain overlap are unresolved, so this
 candidate is not a complete visual/physics pass or a release.
+
+## Bounded connected-service reconciliation
+
+Four existing shared-node service-road connections were separately audited.
+The three worst conflicts (30.6, 26.2 and 23.4 cm between the two road
+ribbons) were caused by the existing modeled site grade being applied to
+only five service ways, not their directly connected continuations. The
+fourth (10.9 cm) was an ordinary same-level T where raw strips overlapped
+despite agreeing at the center node. The missing three continuation strips
+now share the existing bounded grade; the eastern continuation blends back
+to its original grade over the last 4 m of the modeled site's support.
+Connections and access tags are unchanged.
+
+The common intersection builder can join distinct service ways at their
+shared source node using exact mouth edges and a bounded grade. It is
+enabled only at the four audited source nodes, while ordinary junctions
+retain priority and all layer/bridge/tunnel/center-height gates are retained.
+The Varsity lot partition also recognizes these actual service fan triangles.
+A broader experiment enabling service fans everywhere found 158 new
+external fan/lot overlap samples above 15 cm, so that global activation
+is not included; broader generic parking/fan partitioning needs its own
+proof before expanding the explicit service-junction pilot.
+
+Actual 10 cm local grid audit at the four repaired nodes: 11,802 supported
+samples, zero coincident grade discrepancy, exact shared mouth edges.
+All four conflicting road pairs disappear in the original full-atlas
+overlap audit. Three small original overlaps elsewhere in the local
+service grid remain no higher than 2.09 cm. Combined lot-interface audit:
+4,275/4,275 exposed-edge probes supported; 4,274 within 5 cm and one
+11.48 cm terminal edge residual (different point from the original
+road-road conflicts). No authored Varsity lot/road overlap exceeds 15 cm.
+The same four pre-existing external generic lot/road conflicts remain,
+with zero new junction/lot discrepancies. Final visual QA is held;
+this does not claim all city road/lot seams are solved.

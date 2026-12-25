@@ -38,7 +38,7 @@ export function createVarsityLotInterface(pieces,base){
  for(const piece of pieces){
   // Only actual ground-level service triangles. The existing North Avenue
   // curb/apron tie remains authored and unchanged; this cannot extend access.
-  if(piece.layer!==0||piece.highway!=='service'||piece.tunnel||piece.structure||!piece.centre||Math.abs(piece.centre[0]+192)>=55||piece.centre[1]>=-2486||piece.centre[1]<=-2593)continue;
+  if(piece.layer!==0||piece.highway!=='service'&&!piece.serviceJunction||piece.tunnel||piece.structure||!piece.centre||Math.abs(piece.centre[0]+192)>=55||piece.centre[1]>=-2486||piece.centre[1]<=-2593)continue;
   const v=Float32Array.from(piece.vertices);
   for(let i=0;i<v.length;i+=9){const f=[Array.from(v.slice(i,i+3)),Array.from(v.slice(i+3,i+6)),Array.from(v.slice(i+6,i+9))];if(Math.abs(cross(...f))<EPS)continue;const b=box(f),r={f,b};forCells(b,k=>{if(!cells.has(k))cells.set(k,[]);cells.get(k).push(r);});}
  }

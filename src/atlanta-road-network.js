@@ -3,7 +3,7 @@ import {HILL_PROMENADE_WIDTH} from './atlanta-hill-paving.js';
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {joinRoadJunctions} from './atlanta-road-junctions.js';
 import {buildLaneLayouts,laneLayoutAt} from './atlanta-lane-layout.js';
-import {isVarsityServiceWay,regradeVarsityServicePieces} from './atlanta-varsity-site.js';
+import {isVarsityServiceWay,regradeVarsityServicePieces,VARSITY_AUDITED_SERVICE_JUNCTIONS} from './atlanta-varsity-site.js';
 // Coarse public roadway/deck measurements from county's 2024 aerial. Use
 // only where source width/lane count is absent; preserve current OSM direction.
 const publicBridgeWidths=Object.freeze({
@@ -222,7 +222,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths
  const offsets=new Map();for(const [id,h] of height)offsets.set(id,h-base.get(id));
  return {offsets,coords,height,samples,spans:new Map([...byRoad].map(([id,v])=>[id,v.spans])),crossings:constraints};
 }
-export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[],controls=[]}={}){
+export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[],controls=[],serviceJunctionNodes=VARSITY_AUDITED_SERVICE_JUNCTIONS}={}){
  roads=hillRoads(roads);
  const p=profiles??buildGradeProfiles(roads,{elevation,paths}),{offsets,coords}=p;
  const pieces=[],tiles=new Map(),laneLayouts=buildLaneLayouts(roads);
@@ -275,7 +275,7 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=
   }
  }
  regradeVarsityServicePieces(pieces,elevation);
- const joined=joinRoadJunctions(roads,pieces,controls);pieces.length=0;tiles.clear();for(const piece of [...joined.pieces,...joined.junctions])insert(piece);
+ const joined=joinRoadJunctions(roads,pieces,controls,{serviceJunctionNodes});pieces.length=0;tiles.clear();for(const piece of [...joined.pieces,...joined.junctions])insert(piece);
  function nearby(x,z,radius=128){const ids=new Set();for(let i=Math.floor((x-radius)/tileSize);i<=Math.floor((x+radius)/tileSize);i++)for(let j=Math.floor((z-radius)/tileSize);j<=Math.floor((z+radius)/tileSize);j++)for(const id of tiles.get(i+','+j)||[])ids.add(id);return [...ids].map(i=>pieces[i]).filter(p=>dist([x,z],p.centre)<=radius+p.width+step)}
  return {pieces,tiles,nearby,offsets,coords,tileSize,profiles:p,junctions:joined.junctions};
 }
