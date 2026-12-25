@@ -1,3 +1,5 @@
+import {weldMeasuredWalkBoundary} from './atlanta-measured-walk-seam.js';
+import {campusWalkGround} from './atlanta-campus-walk-ground.js';
 import {finishViewWork} from './atlanta-view-work.js';
 import {northPathWidth,northPathDetailed} from './atlanta-north-path-ground.js';
 import {NORTH_PEDESTRIAN_BRIDGE_WAYS} from './atlanta-north-pedestrian-bridge.js';
@@ -99,19 +101,20 @@ const detailedMidtown=(x,z)=>x>=85&&x<=350&&z>=-2840&&z<=-2575;
 const pcmPublicApproach=(x,z)=>x>=1977.4&&x<=2008&&z>=-2526&&z<=-2506;
 const museumPublicApproach=(x,z)=>x>=1436&&x<=1506&&z>=-773&&z<=-722&&(z<=-746.4||x<=1463.5);
 const edgewoodPublicApproach=(x,z)=>x>=1457.5&&x<=1505.5&&z>=-637.5&&z<=-618;
+const campusDetailed=(x,z)=>(campusWalkGround(x,z)?.w??0)>.8;
 const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z)||pcmPublicApproach(x,z)||museumPublicApproach(x,z)||edgewoodPublicApproach(x,z);
 function pathSamples(r,spacing=1.5){
  const p=[];
  for(let i=0;i<r.points.length;i++){
   const q=r.points[i];if(i===0){p.push(q);continue;}const a=r.points[i-1],l=Math.hypot(q[0]-a[0],q[1]-a[1]);if(l<EPS)continue;
-  const local=detailedPath(...a)||detailedPath(...q)||detailedPath((a[0]+q[0])/2,(a[1]+q[1])/2),step=local?Math.min(spacing,.7):spacing;
+  const local=detailedPath(...a)||detailedPath(...q)||detailedPath((a[0]+q[0])/2,(a[1]+q[1])/2)||campusDetailed(...a)||campusDetailed(...q)||campusDetailed((a[0]+q[0])/2,(a[1]+q[1])/2),step=local?Math.min(spacing,.7):spacing;
   for(let j=1,n=Math.ceil(l/step);j<=n;j++)p.push(mix(a,q,j/n));
  }return p;
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),crossingRoadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
  const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],pcmApproachApron=[],pcmPlant=[],pcmBedCurb=[],pcmTipAsphalt=[],pcmTipConcrete=[],pcmMouthConcrete=[],pcmTerraceLawn=[],pcmTerraceConcrete=[],pcmTerraceFaces=[],pcmTerraceHedge=[],pcmTerraceLower=[],pcmTerraceSlope=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],pcmTurf=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,pcmRoadVergeStrips:0,pcmApproachApronTriangles:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
- const track=(idx,p)=>idx.add({p},bounds(p));
+ const track=(idx,p,owner=null)=>idx.add({p,owner},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
  // Explicit reference-modeled frontage/driveway meshes take priority.
@@ -165,18 +168,28 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // Do not change the original road, curb height, ramps or authored sites.
   const generic=!!m&&!HILL_PATH_STYLE[String(m.path)]&&!detailedPath(v[0],v[2])&&!incident.some(q=>q.piece.hillPromenade||q.piece.hillMeasuredService);
   if(generic)outer[1]=Math.max(outer[1],groundAt(outer[0],outer[2])+.04);
+  // In a directly measured lower public walk corridor, the outer
+  // sidewalk edge follows the supported local ground even if the
+  // curb follows a higher street grade. Leave the exact curb untouched.
+  // The 0.45m bound is a simulator correction gate, not a survey norm.
+  if(generic&&(campusWalkGround(outer[0],outer[2])?.w??0)>.8){const target=groundAt(outer[0],outer[2])+.04;if(Math.abs(target-outer[1])<=.45)outer[1]=target;}
   const rise=Math.abs(outer[1]-groundAt(outer[0],outer[2])),width=clamp(rise*2.3,.7,3.2);
   const toe=pt(walkWidth+width,0);toe[1]=groundAt(toe[0],toe[2])+.008;
   const row={road:v,curb:c,outer,toe,mapped:!!m,h,generic,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
   if(isEnd)cache.set(k,row);return row;
  };
- const emit=(dest,t,block=occupied,register=true)=>{
+ const emit=(dest,t,block=occupied,register=true,weldMeasured=false)=>{
   if(Math.abs(area(...t))<EPS)return;let polys=[t];const box=bounds(t);
   for(const item of block.query(box)){if(!intersects(box,item.box))continue;polys=polys.flatMap(p=>intersects(bounds(p),item.box)?subtract(p,item.p):[p]);if(!polys.length)break;}
   if(polys.length!==1||polys[0]!==t)stats.clippedPieces++;
-  for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;dest.push(...q.flat());if(register)track(occupied,q);}
+  // When measured public walk support establishes one same-level site,
+  // inherit the authoritative road-sidewalk plane at the exact shared cut
+  // edge. The source path interior and XZ footprint remain unchanged.
+  // Do not snap an uncertain grade-separated or large-height transition.
+  if(weldMeasured)polys=polys.map(poly=>poly.map(v=>{const confidence=campusWalkGround(v[0],v[2])?.w??0;if(confidence<.5)return v;return weldMeasuredWalkBoundary(v,occupied.query([v[0]-.002,v[2]-.002,v[0]+.002,v[2]+.002]),confidence);}));
+  for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;dest.push(...q.flat());if(register)track(occupied,q,dest===sidewalk?'sidewalk':null);}
  };
- const quad=(dest,a,b,c,d)=>{emit(dest,tri(a,b,c));emit(dest,tri(c,b,d));};
+ const quad=(dest,a,b,c,d,weldMeasured=false)=>{emit(dest,tri(a,b,c),occupied,true,weldMeasured);emit(dest,tri(c,b,d),occupied,true,weldMeasured);};
  // Three Edgewood public storefronts: the 2024 overhead locates a
  // continuous concrete walk and its curb, the exterior photo confirms
  // thresholds directly on concrete (only isolated planting openings).
@@ -533,6 +546,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const run=prof?.run;
   if(run&&onlyStairs)stats.hillStairFlights++;
   const lift=(p,s,center)=>{const x=p[0],z=p[1];let y=pcmCrossing?liftBase(x,z,true):style||hill?liftHill(x,z):liftBase(x,z);
+   if(!style&&!isCrossing(r)&&campusDetailed(x,z))y=groundAt(x,z)+.04;
    const endpoint=anchors.find(a=>Math.hypot(a[0]-center[0],a[1]-center[1])<.025);if(endpoint&&(style||hill))y=endpoint[2];
    if(run){if(Math.abs(s-run.s0)<1e-5)y=run.y0;else if(Math.abs(s-run.s1)<1e-5)y=run.y1;}
    return [x,y,z];};
@@ -572,14 +586,15 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     if(onlyStairs)continue;
     const dest=style?.material==='brick'||style?.bands&&hillBand(mid)?brickWalkway:style?.material==='concrete'?concreteWalkway:walkway;
     const start=dest.length;
-    if(pcmCrossing||detailedPath(...points[i-1])&&detailedPath(...points[i])){
+    const campusPath=!style&&!isCrossing(r)&&(campusDetailed(...points[i-1])||campusDetailed(...points[i]));
+    if(pcmCrossing||detailedPath(...points[i-1])&&detailedPath(...points[i])||campusPath){
      // Drape the local path on the actual refined terrain across its full
      // width. A single wide quad can cut through a 2m terrain crest even
      // though both edge vertices were correctly elevated.
      const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[i-1][0]-b[i-1][0],a[i-1][1]-b[i-1][1]),Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1]))/.6));
      const sample=(k,f,s)=>{const p=mix(a[k],b[k],f),v=lift(p,s,points[k]),r=pcmCrossing?nearRoad(v[0],v[2],true):null;const ground=groundAt(v[0],v[2])+(pcmCrossing ? .045 : .065);if(!r)v[1]=Math.max(v[1],ground);else if(r.d>.12){const w=clamp((r.d-.12)/.7,0,1);v[1]+=Math.max(0,ground-v[1])*w;}return v;};
-     for(let j=0;j<n;j++)quad(dest,sample(i-1,j/n,s0),sample(i-1,(j+1)/n,s0),sample(i,j/n,s1),sample(i,(j+1)/n,s1));
-    }else quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]));
+     for(let j=0;j<n;j++)quad(dest,sample(i-1,j/n,s0),sample(i-1,(j+1)/n,s0),sample(i,j/n,s1),sample(i,(j+1)/n,s1),campusPath);
+    }else quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]),!style&&dest===walkway);
     if(pcmCrossing)pcmWalkRange.push(...dest.slice(start));
    }
   }

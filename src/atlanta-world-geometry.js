@@ -1,3 +1,4 @@
+import {uncertainCampusMotorGrade} from './atlanta-measured-road-grade.js';
 // Geographic scene geometry derives from OSM. Dimensions absent in source are
 // explicitly estimates. Grade class is not a surveyed bridge elevation.
 const count = v => /^\d+$/.test(String(v)) && +v > 0 && +v <= 16 ? +v : null;
@@ -54,7 +55,7 @@ export function ribbon(points, width, centre=0, y=0) {
 const motorClasses=/^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(?:_link)?$/;
 export function publicMotorRoad(r){
   const t=r.tags??{};
-  if(!motorClasses.test(t.highway??'')||r.category&&r.category!=='motor'||t.area==='yes')return false;
+  if(uncertainCampusMotorGrade(r)||!motorClasses.test(t.highway??'')||r.category&&r.category!=='motor'||t.area==='yes')return false;
   const direction=t['oneway:motorcar']??t['oneway:motor_vehicle']??t.oneway;
   if(direction!==undefined&&!/^(-1|yes|1|true|no|0|false)$/.test(direction)||Object.keys(t).some(k=>/^(access|vehicle|motor_vehicle|motorcar|oneway(?::motorcar|:motor_vehicle)?):conditional$/.test(k)))return false;
   const access=t.motorcar??t.motor_vehicle??t.vehicle??t.access;

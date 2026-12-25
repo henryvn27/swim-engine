@@ -1,0 +1,75 @@
+# Public Fourth Street / campus walk grade audit
+
+The public campus-walk render at x=-522, z=-2961 used a raw terrain
+camera datum. CPU Three.js raycasts at the exact matched 1280x800
+camera found road and foundation planes about 2.09 m above the emitted
+land, not a tree mesh defect; the 2 m camera near plane exaggerated the
+appearance. Mapped footway 560936944 also had a lifted section about
+1.28 m above ground. The approximate 4.5% bridge grade envelope had
+propagated along connected local roads from reviewed Fifth Street
+bridge way 26800206 (5.18 m clearance and 2.08 m slab over 560940890).
+The clearance remains unchanged.
+
+## Source and limits
+
+A 70x70 m public exterior crop of [USGS 3DEP GA_Statewide_B2_2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json)
+(2018–19, EPSG:26916/NAVD88) was reduced using the existing bounded
+reader: 7,973 cropped points, 3,137 class-2 ground points, 62.1% valid
+2 m cells, 1.486 MB download per query (two queries, 2.972 MB total).
+No raw point cloud is retained. The 2024 public Fulton County ortho
+shows a concrete parking-area approach, adjacent retaining/landscape
+edges and a continuous Fourth Street roadway and sidewalk. It does not
+establish the ramp's actual travel slope. Route geometry is estimative.
+
+The old shared junction elevation was -18.877 m vs -21.02 m source
+(12 returns, p10–p90 spread .09 m). Old west Fourth Street was about
+2.21 m high and east about 1.16 m high. Reduced centreline medians
+within .8 m, with at least two returns and spread <=.18 m, establish a
+smooth observed Fourth Street grade. Actual service aisle 43393621
+shows a sharp level transition between station 70.128 (-18.925 m) and
+73.868 (-20.905 m); reliable intervening observations are absent. Its
+visible mapped scene remains bounded by those measured endpoints, but
+the whole source way is conservatively excluded from public automatic
+routing and ambient traffic until the grade transition is verified. A
+manual simulated drive through this unresolved slope is not a verified
+motor-access route.
+
+Only the two exact source-way geometries (station and centreline
+coordinates revalidated) receive the measured correction; changed,
+clipped, bridge/tunnel/layer/structural ways are excluded. The measured
+core is used directly, then the unobserved outer continuation blends
+smoothly to the existing approximation over 24 m. The shared lower
+junction has the same exact measured datum on both source ways. The
+212 accepted 2 m class-2 lower street/walk exterior cells exclude mapped
+building interiors, upper parking terrace, and uncertain high-spread
+samples; terrain support fades locally rather than extending a grade
+through unknown ground.
+
+The final residual was an independently emitted footway clipped against
+an existing sidewalk at (-515.126,-2954.973), giving a 0.147 m step
+without a hole. The bounded measured-ground outer sidewalk and path
+drape preserve the curb, real source footprints and existing unrelated
+sites. At the exact shared clipping boundary a nearby existing
+same-level sidewalk plane is authoritative; ambiguous owners, a large
+height disagreement (>0.25 m), absent measured support, interior
+vertices and other grade-separated surfaces are rejected. The 0.25 m
+weld and 0.45 m outer-grade limits are simulator correction tolerances,
+not accessibility standards. The known seam now differs by 0.00044 m
+across 2.5 cm. The ordinary modeled curb remains; this is not a claim
+that every route or urban paving surface is accessibility compliant.
+
+## Actual proof
+
+Restored full dated atlas, identical road input and camera orientation:
+474 structural/tunnel/elevated pieces byte-identical; six adjacent mouth
+pieces changed only at directly connected source junctions 69230927,
+69370140, 546680596 and road 9246477. All 56 observed Fourth Street
+centreline samples have physical/render agreement; maximum old height
+error 2.240 m, corrected 0.0744 m (includes modeled .06 m surface bias).
+514 dense public walk probes, 2.5 cm spacing, zero missing support or
+physical/render mismatch; largest adjacent step .01242 m on the modeled
+curb, and the former .147 m shared seam drops to .00044 m. Actual Rapier
+manual Fourth Street crossing: 18.566 m, 847/847 all four wheels in
+contact, zero impacts, peak 3.324 m/s. Not a test of the unresolved
+service driveway. Exact old camera rays now reach ground instead of
+floating road/foundation; a separate browser visual check is pending.

@@ -1,3 +1,4 @@
+import {measuredRoadProfile} from './atlanta-measured-road-grade.js';
 import {pcmRoadBaseElevation} from './atlanta-pcm-site.js';
 import {HILL_PROMENADE_WIDTH} from './atlanta-hill-paving.js';
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
@@ -256,21 +257,27 @@ export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=
    const a=slopes[i-1],b=slopes[i];if(!Number.isFinite(a)||!Number.isFinite(b)||a*b<=0)return 0;
    return 2*a*b/(a+b);
   };
+  const segmentGrade=i=>{
+   const a=row[i-1],b=row[i],len=dist(a.point,b.point),ha=heights[i-1],hb=heights[i];
+   const smooth=p.height&&((offsets.get(a.id)||0)>.01||(offsets.get(b.id)||0)>.01||hasTunnel(r));
+   const m0=tangent(i-1)*len,m1=tangent(i)*len;
+   return u=>smooth?((2*u*u*u-3*u*u+1)*ha+(u*u*u-2*u*u+u)*m0+(-2*u*u*u+3*u*u)*hb+(u*u*u-u*u)*m1):mix(ha,hb,u);
+  };
+  const measured=spans.length?null:measuredRoadProfile(r,s=>{let i=1;while(i<row.length-1&&s>row[i].station)i++;return segmentGrade(i)(Math.max(0,Math.min(1,(s-row[i-1].station)/(row[i].station-row[i-1].station))));});
   for(let i=1;i<row.length;i++){
    const a=row[i-1],b=row[i],len=dist(a.point,b.point);if(len<.01)continue;
    const ha=heights[i-1],hb=heights[i];if(!Number.isFinite(ha)||!Number.isFinite(hb))continue;
-   const smooth=p.height&&((offsets.get(a.id)||0)>.01||(offsets.get(b.id)||0)>.01||hasTunnel(r));
-   const m0=tangent(i-1)*len,m1=tangent(i)*len;
-   const heightAt=u=>smooth?((2*u*u*u-3*u*u+1)*ha+(u*u*u-2*u*u+u)*m0+(-2*u*u*u+3*u*u)*hb+(u*u*u-u*u)*m1):mix(ha,hb,u);
-   const count=Math.ceil(len/(isVarsityServiceWay(r.osmWay)?Math.min(step,1):step));
+   const heightAt=segmentGrade(i);
+   const count=Math.ceil(len/((isVarsityServiceWay(r.osmWay)||measured?.intersects(a.station,b.station))?Math.min(step,1):step));
    for(let j=0;j<count;j++){
     const f=j/count,t=(j+1)/count,m=(f+t)/2,st=mix(a.station,b.station,m);
-    const point=(v,w,u)=>{const pos=xy(v,w,u);return [pos[0],heightAt(u)+.06,pos[1]]};
+    const gradeAt=u=>{const base=heightAt(u);return measured?measured.evaluate(mix(a.station,b.station,u),base):base;};
+    const point=(v,w,u)=>{const pos=xy(v,w,u);return [pos[0],gradeAt(u)+.06,pos[1]]};
     const l0=point(left[i-1],left[i],f),r0=point(right[i-1],right[i],f),l1=point(left[i-1],left[i],t),r1=point(right[i-1],right[i],t);
     const centre=xy(a.point,b.point,m),structure=spans.find(s=>st>=s.start-.001&&st<=s.end+.001);
     const layoutAt=u=>layoutRows?{left:mix(layoutRows[i-1].left,layoutRows[i].left,u),right:mix(layoutRows[i-1].right,layoutRows[i].right,u)}:null;
     const laneLayout=layout?{start:layoutAt(f),end:layoutAt(t),laneWidth:layout.step}:null;
-    pieces.push({laneLayout,way:r.osmWay,roadId:r.id,tunnel:hasTunnel(r)||relativeLayer(r)<0,layer:relativeLayer(r),highway:r.tags.highway,spec,station:mix(a.station,b.station,f),length:len*(t-f),vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre,width,structure:structure??null,terrainGap:heightAt(m)-(elevation(...centre)??heightAt(m))});
+    pieces.push({laneLayout,way:r.osmWay,roadId:r.id,tunnel:hasTunnel(r)||relativeLayer(r)<0,layer:relativeLayer(r),highway:r.tags.highway,spec,station:mix(a.station,b.station,f),length:len*(t-f),vertices:[...l0,...r0,...l1,...l1,...r0,...r1],centre,width,structure:structure??null,terrainGap:gradeAt(m)-(elevation(...centre)??gradeAt(m))});
    }
   }
  }
