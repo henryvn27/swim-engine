@@ -12,7 +12,7 @@ import {treeExclusions,treeSpacing} from './atlanta-tree-placement.js';
 import {buildingClearanceIndex,fitTreeCrown} from './atlanta-tree-clearance.js';
 import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
-import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking} from './atlanta-parking-surface.js';
+import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking,parkingGroundSupport,parkingUsesGroundSupport} from './atlanta-parking-surface.js';
 import {pcmParkingPaint} from './atlanta-pcm-parking-paint.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {varsityGroundPaint,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
@@ -24,7 +24,7 @@ function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2
 function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null,pavement=null,onVisualTreeBounds=null}={}){
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
- const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev),pavedLots=pcmPavingForSite(data.parking,cx,cz,radius);
+ const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev),supportedGrade=parkingGroundSupport(genericGrade,elev,landGrid?{...landGrid,cx,cz}:null),pavedLots=pcmPavingForSite(data.parking,cx,cz,radius);
  const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({polygons:[{outer:b.ring,holes:[]}]}));const allBuildings=[...(world.buildings??[]),...supplemental];const blocked=treeExclusions({...world,buildings:allBuildings,roadPieces}),pavingBlocked=treeExclusions({pavement}),blockedEstimated=treeExclusions({parking:pavedLots});
  // Source-supported custom landmark overhangs must also be kept clear.
  const envelopes=(world.buildings??[]).flatMap(b=>{const e=ATLANTA_LANDMARKS[String(b.id).replace(/^w/,'')]?.siteEnvelope;if(!e)return [];
@@ -71,7 +71,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  }
  for(const f of data.water??[])for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z)))yield* polygon(p,'#6d9cab',-.26);
  if(parkingMesh?.vertices?.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(parkingMesh.vertices,3));g.setIndex(new THREE.BufferAttribute(parkingMesh.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(parkingMesh.uv,2));g.setAttribute("normal",new THREE.BufferAttribute(parkingMesh.normals,3));const mesh=new THREE.Mesh(g,mat("#737570"));mesh.receiveShadow=true;group.add(mesh);yield;}
- else if(!parkingMesh)for(const f of pavedLots)if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:genericGrade,...pcmParkingSurfaceOptions(f.id)}));}
+ else if(!parkingMesh)for(const f of pavedLots)if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:parkingUsesGroundSupport(f)?supportedGrade:genericGrade,...pcmParkingSurfaceOptions(f.id)}));}
 
  if(Math.hypot(cx-1960,cz+2570)<radius&&pavedLots.some(f=>f.id==='w334574756')){
   const paintMesh=parkingMesh??parkingGroundMesh(pavedLots.filter(f=>f.id==='w334574756'),elev,cx,cz,radius,{lotGrade:()=>genericGrade});

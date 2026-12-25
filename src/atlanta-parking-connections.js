@@ -19,10 +19,14 @@ function entry(p){
 export function mappedParkingGrade(pieces,elev){
  const grid=new Map(),add=(e)=>{const [x0,z0,x1,z1]=e.bounds;for(let x=Math.floor(x0/SIZE);x<=Math.floor(x1/SIZE);x++)for(let z=Math.floor(z0/SIZE);z<=Math.floor(z1/SIZE);z++){const k=x+','+z;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(e)}};
  for(const p of pieces){const e=entry(p);if(e)add(e);}
- const grade=(x,z)=>{let best=null;const base=(elev(x,z)??0)-.2;
+ const nearest=(x,z)=>{let best=null;
   for(const e of grid.get(gridKey(x,z))??[]){const s=e.sample(x,z);if(s.dist>RAMP)continue;if(!best||s.dist<best.dist-.0001||Math.abs(s.dist-best.dist)<.0001&&s.centerDistance<best.centerDistance)best=s;}
+  return best;
+ };
+ const grade=(x,z)=>{const best=nearest(x,z),base=(elev(x,z)??0)-.2;
   if(!best)return base;const t=clamp(best.dist/RAMP),weight=1-t*t*(3-2*t);return mix(base,best.y-.006,weight);
  };
+ grade.onRoad=(x,z)=>(nearest(x,z)?.dist??Infinity)<.001;
  grade.detailAt=(p,q,r)=>{const x0=Math.min(p[0],q[0],r[0]),x1=Math.max(p[0],q[0],r[0]),z0=Math.min(p[1],q[1],r[1]),z1=Math.max(p[1],q[1],r[1]);
   for(let x=Math.floor(x0/SIZE);x<=Math.floor(x1/SIZE);x++)for(let z=Math.floor(z0/SIZE);z<=Math.floor(z1/SIZE);z++)if((grid.get(x+','+z)??[]).some(e=>e.bounds[0]<=x1&&e.bounds[2]>=x0&&e.bounds[1]<=z1&&e.bounds[3]>=z0))return true;return false;};
  return grade;
