@@ -23,3 +23,57 @@ The source ZIP is about 20 MB, its raw stop-time table much larger, and both and
 ## Mapping integration still required
 
 Existing `atlanta-scenery-v1` OSM scenery includes a `rail` layer: 2,193 line and 41 point features, with public railway/tunnel/bridge/layer tags in the same coordinate system as road tiles. In a broad east–west Atlanta/Decatur tile sample, 100 deduplicated subway line features classify as 37 surface/unspecified, 33 tagged elevated and 30 tagged tunnel/negative layer. These are line segments, not independent bridges or stations. The current `addScenery` does not render this layer. Keep any future rail rendering scenic only, distinguish underground and above-ground paths, visually support elevated spans instead of draping tracks through terrain/roads, and validate grade/clearance using public exterior references. The prior static snapshot alone cannot establish physical rails, bridge geometry, collision paths or bus lanes. The appropriate next stage is an exterior-only mapped corridor pilot and a separately tested physical route matcher for scheduled ambient buses, then a staged rail animator with local simulation time and explicit historical fleet mixture. Do not represent every scheduled train as the new CQ400 or infer precise real-world position.
+
+## Mapped public roadside stops (illustrative signs)
+
+As of December 25, 2026, the agency developer page continues to offer its dated
+static GTFS archive for application development, but does not clearly grant
+redistribution of the archive or derived route/timetable database.
+The general [website terms §§2–3](https://itsmarta.com/terms-and-conditions.aspx)
+reserve rights in site content; the [developer page](https://itsmarta.com/app-developer-resources.aspx)
+also explicitly prohibits use of MARTA marks without written permission.
+Keep the previously generated timetable strictly local. A feasible development
+workflow is a user-supplied local snapshot from the agency's published static
+GTFS download, regenerated per effective date, without bundling or republishing
+the data or contacting realtime feeds. Public distribution of schedule-based
+scenery remains pending a clear applicable grant and review.
+
+The [regional stop replacement project](https://itsmarta.com/regionalbusstop.aspx)
+and [agency service guidelines, p.30](https://itsmarta.com/uploadedfiles/fy2020_servicestandards_approvedu.pdf#page=33)
+establish ordinary roadside stop signage as a standard element; shelters and
+benches are not universal. The public project photo shows an elevated bus
+pictogram and service-information plate. The source is reference only:
+the original 2.87m illustrative sign has a neutral rectangular blue/white
+panel and generic bus pictogram, without operator branding, actual route
+numbers, QR code, stop IDs or copied source artwork. It is not an exact
+measured/current station asset.
+
+The existing ODbL scenery extraction has 100 unique explicit
+`highway=bus_stop` point features in a central 19×19 tile slice; ambiguous
+`public_transport=stop_position`, unclassified platforms and shelter
+geometries do not imply sign positions. The scene only adds a sign at an
+unchanged explicit public mapped point with nearby ordinary surface road,
+level/finite ground support, no travel/building/plant obstruction, and no
+actual sidewalk/walkway pavement beneath the conservative footprint.
+Existing benches, lamps and bins retain precedence. No sign is relocated to
+force a fit, no additional stop or bus route is inferred, and no vehicle
+behavior, route planning or simulation physics is changed.
+
+The ordinary North Avenue/Tech 400m CPU fixture accepts one mapped sign
+while retaining 29 benches, 4 bins and one lamp. This is a bounded visual
+pilot only; where the OSM point is in the sidewalk or actual asset clearance
+is unresolved the marker is intentionally omitted. It is not a complete
+inventory of signs or stops. Reproduce using
+`node --test tests/atlanta-street-furniture.test.js` with the existing local
+OSM world/scenery tiles. The synthetic cases reject private, bridge, ambiguous,
+distant, obstructed, duplicate and paved anchors and verify the batched
+geometry bounding envelope.
+
+A local Chromium neighborhood render viewed that same North Avenue/Tech sign
+from both sides at 1.7m eye height and from across the street. In all three
+views the marker was grounded in a grass verge between pedestrian surfaces,
+outside the roadway; the support pole terminates at the panel underside and
+does not obscure either face. The original first capture showed an
+intersection, which was corrected and covered by a rendered mesh-bound
+regression before recapture. This verifies the one sampled stop's placement
+and visual envelope, not all mapped stops.

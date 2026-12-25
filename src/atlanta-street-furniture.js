@@ -1,6 +1,7 @@
 // Public OSM bench and waste-basket locations. Shape, facing and material
 // are ordinary illustrative street furniture, not a surveyed asset model.
 import * as THREE from 'three';
+import {addAtlantaBusStopSignParts} from './atlanta-bus-stop-sign.js';
 import {finishViewWork} from './atlanta-view-work.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
@@ -27,33 +28,42 @@ export function* streetFurnitureGroundWork(pavement,groundAt,points=null){
    for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++){const k=x+','+z;if(needed&&!needed.has(k))continue;if(!grid.has(k))grid.set(k,[]);grid.get(k).push([a,b,c]);}
   }
  }
- return (x,z)=>{
+ const pavedHeight=(x,z)=>{
   let surface=-Infinity;
   for(const [a,b,c] of grid.get(key(x,z))??[]){const abx=b[0]-a[0],abz=b[2]-a[2],acx=c[0]-a[0],acz=c[2]-a[2],px=x-a[0],pz=z-a[2],det=abx*acz-abz*acx;if(Math.abs(det)<1e-8)continue;const u=(px*acz-pz*acx)/det,v=(abx*pz-abz*px)/det;if(u<-.0001||v<-.0001||u+v>1.0001)continue;surface=Math.max(surface,a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]));}
-  const ground=groundAt(x,z);return Number.isFinite(surface)?surface:ground;
+  return surface;
  };
+ const sample=(x,z)=>{const surface=pavedHeight(x,z);return Number.isFinite(surface)?surface:groundAt(x,z);};
+ sample.isPaved=(x,z)=>Number.isFinite(pavedHeight(x,z));
+ return sample;
 }
 export const streetFurnitureGround=(...args)=>finishViewWork(streetFurnitureGroundWork(...args));
 export function* planAtlantaStreetFurnitureWork(features,{walkways=[],roads=[],groundAt,blocked=()=>false,cx=0,cz=0,radius=760}={}){
- const items=[],seen=new Set();let omitted=0,bench=0,basket=0,lamp=0;
- for(const f of features??[]){
+ const items=[],seen=new Set();let omitted=0,bench=0,basket=0,lamp=0,busStop=0;
+ const busRoads=roads.filter(r=>!["motorway","motorway_link","trunk_link","footway","path","cycleway","steps","pedestrian"].includes(r.tags?.highway));
+ // Existing street furniture retains precedence: adding bus stops must
+ // never displace a previously valid bench, bin or lamp.
+ const source=features??[],stops=[];
+ for(const f of source){if(f.tags?.highway==='bus_stop')stops.push(f);}
+ for(const f of [...source.filter(f=>f.tags?.highway!=='bus_stop'),...stops]){
   yield;if(f.geometryType!=='point'||!validPoint(f.point)||f.tags?.access==='private'||f.tags?.access==='no')continue;
-  const kind=f.tags?.amenity==='bench'?'bench':f.tags?.amenity==='waste_basket'?'basket':f.tags?.highway==='street_lamp'?'lamp':null;
+  const kind=f.tags?.amenity==='bench'?'bench':f.tags?.amenity==='waste_basket'?'basket':f.tags?.highway==='street_lamp'?'lamp':f.tags?.highway==='bus_stop'?'busStop':null;
   if(!kind)continue;const [x,z]=f.point,id=f.id??kind+':'+x+','+z;if(Math.hypot(x-cx,z-cz)>radius||seen.has(id))continue;seen.add(id);
-  const walkway=kind==='bench'?nearestLine(x,z,walkways,8):null,road=nearestLine(x,z,roads,18);
-  const angle=kind==='bench'?(walkway?.angle??road?.angle??0):kind==='lamp'&&road?Math.atan2(road.pz-z,road.px-x):0;
-  const halfX=kind==='bench'?.85:kind==='basket'?.27:.15,halfZ=kind==='bench'?.34:kind==='basket'?.27:.15;
+  const walkway=kind==='bench'?nearestLine(x,z,walkways,8):null,road=nearestLine(x,z,kind==='busStop'?busRoads:roads,18);
+  if(kind==='busStop'&&(!road||road.distance<2.5||road.distance>14||!groundAt?.isPaved||f.tags?.bridge&&f.tags.bridge!=='no'||f.tags?.tunnel&&f.tags.tunnel!=='no'||Number(f.tags?.layer||0)!==0)){omitted++;continue;}
+  const angle=kind==='bench'?(walkway?.angle??road?.angle??0):kind==='lamp'&&road?Math.atan2(road.pz-z,road.px-x):kind==='busStop'?road.angle:0;
+  const halfX=kind==='bench'?.85:kind==='basket'?.27:kind==='busStop'?.20:.15,halfZ=kind==='bench'?.34:kind==='basket'?.27:kind==='busStop'?.10:.15;
   const cos=Math.cos(angle),sin=Math.sin(angle),support=[[0,0],[halfX,halfZ],[halfX,-halfZ],[-halfX,halfZ],[-halfX,-halfZ]].map(([u,v])=>[x+u*cos-v*sin,z+u*sin+v*cos]);
-  if(support.some(p=>blocked(...p))||items.some(p=>Math.hypot(p.x-x,p.z-z)<((kind==='bench'||p.kind==='bench') ? .85 : .35))){omitted++;continue;}
-  const ys=support.map(p=>groundAt(...p));if(ys.some(y=>!Number.isFinite(y))||Math.max(...ys)-Math.min(...ys)>(kind==='bench'?.22:.28)){omitted++;continue;}
+  if(support.some(p=>blocked(...p)||kind==='busStop'&&groundAt.isPaved(...p))||items.some(p=>Math.hypot(p.x-x,p.z-z)<((kind==='bench'||p.kind==='bench') ? .85 : .35))){omitted++;continue;}
+  const ys=support.map(p=>groundAt(...p));if(ys.some(y=>!Number.isFinite(y))||Math.max(...ys)-Math.min(...ys)>(kind==='bench'?.22:kind==='busStop'?.12:.28)){omitted++;continue;}
   // Use the highest contact sample; a short base extends into the lower
   // samples. No object is moved from its source location to force a fit.
   const y=Math.max(...ys),slope=Math.max(...ys)-Math.min(...ys);
-  const heightTag=Number.parseFloat(f.tags?.height),height=kind==='lamp'&&Number.isFinite(heightTag)&&heightTag>=3&&heightTag<=12?heightTag:kind==='lamp'&&road?7:4.2;
+  const heightTag=Number.parseFloat(f.tags?.height),height=kind==='lamp'&&Number.isFinite(heightTag)&&heightTag>=3&&heightTag<=12?heightTag:kind==='lamp'&&road?7:kind==='busStop'?2.87:4.2;
   items.push({kind,x,z,y,angle,slope,height,arm:kind==='lamp'&&!!road&&height>=5.5,material:f.tags?.material==='metal'?'metal':'wood'});
-  if(kind==='bench')bench++;else if(kind==='basket')basket++;else lamp++;
+  if(kind==='bench')bench++;else if(kind==='basket')basket++;else if(kind==='lamp')lamp++;else busStop++;
  }
- return{items,omitted,bench,basket,lamp};
+ return{items,omitted,bench,basket,lamp,busStop};
 }
 export const planAtlantaStreetFurniture=(...args)=>finishViewWork(planAtlantaStreetFurnitureWork(...args));
 export function addAtlantaStreetFurniture(plan,group,mat){
@@ -78,6 +88,8 @@ export function addAtlantaStreetFurniture(plan,group,mat){
    part('cylinder','#65706d',0,.71,0,.52,.06,.52);part('cylinder','#212826',0,.747,0,.36,.01,.36);
    // Sparse vertical ribs read as a real molded/slatted outdoor basket.
    for(let i=0;i<8;i++){const a=i*Math.PI/4;part('box','#465251',.247*Math.cos(a),.38,.247*Math.sin(a),.035,.58,.035);}
+  }else if(f.kind==='busStop'){
+   addAtlantaBusStopSignParts(part,f.slope);
   }else{
    const h=f.height,color='#727a77';
    part('cylinder','#585e5b',0,.19-f.slope*.5,0,.27,.38+f.slope,.27);
@@ -102,5 +114,5 @@ export function addAtlantaStreetFurniture(plan,group,mat){
   for(const [i,item] of batch.items.entries()){o.position.set(...item.pos);o.scale.set(...item.size);o.rotation.set(0,item.yaw,0);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);}
   mesh.instanceMatrix.needsUpdate=true;mesh.receiveShadow=true;mesh.castShadow=batch.color!=='lamp-lens';root.add(mesh);
  }
- group.add(root);return{benches:plan.bench,baskets:plan.basket,lamps:plan.lamp,omitted:plan.omitted,batches:root.children.length};
+ group.add(root);return{benches:plan.bench,baskets:plan.basket,lamps:plan.lamp,busStops:plan.busStop,omitted:plan.omitted,batches:root.children.length};
 }

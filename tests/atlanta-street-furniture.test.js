@@ -40,6 +40,45 @@ test('real public Tech / North Avenue atlas provides placeable bench, bin and la
  const stats=planAtlantaStreetFurniture(s.streetFurniture,{cx,cz,radius,roads:w.roads,walkways:s.walkways,groundAt:sample,blocked});
  const exact=new Set(s.streetFurniture.filter(f=>f.geometryType==='point').map(f=>f.point.join(',')));
  assert(stats.items.every(f=>exact.has([f.x,f.z].join(','))&&!blocked(f.x,f.z)));
- assert(stats.bench>0&&stats.basket>0&&stats.lamp>0,JSON.stringify(stats));
- console.log('public atlas sample',JSON.stringify({benches:stats.bench,baskets:stats.basket,lamps:stats.lamp,omitted:stats.omitted}));
+ assert(stats.bench>0&&stats.basket>0&&stats.lamp>0&&stats.busStop>0,JSON.stringify(stats));
+ const stops=stats.items.filter(f=>f.kind==='busStop');
+ assert(stops.every(f=>!sample.isPaved(f.x,f.z)));
+ console.log('mapped bus-stop preview anchors',JSON.stringify(stops));
+ console.log('public atlas sample',JSON.stringify({benches:stats.bench,baskets:stats.basket,lamps:stats.lamp,busStops:stats.busStop,omitted:stats.omitted}));
+});
+
+test('only explicit public mapped road-side bus stops get illustrative poles, never on paving or travel surfaces',()=>{
+ const pavement={sidewalk:[0,2,2,10,2,2,0,2,4,10,2,2,10,2,4,0,2,4]};
+ const ground=streetFurnitureGround(pavement,()=>1,[[4,5],[4,3],[4,0],[100,100]]);
+ const features=[
+  point('a',4,5,{highway:'bus_stop',public_transport:'platform'}),
+  point('a',4,5,{highway:'bus_stop'}),
+  point('paved',4,3,{highway:'bus_stop'}),
+  point('road',4,0,{highway:'bus_stop'}),
+  point('ambiguous',7,5,{public_transport:'stop_position'}),
+  point('private',8,5,{highway:'bus_stop',access:'private'}),
+  point('remote',100,100,{highway:'bus_stop'}),
+  point('bridge',9,5,{highway:'bus_stop',bridge:'yes'}),
+ ];
+ const plan=planAtlantaStreetFurniture(features,{roads,groundAt:ground,blocked:(x,z)=>Math.abs(z)<1.5});
+ assert.equal(plan.busStop,1);
+ const [sign]=plan.items;
+ assert.equal(sign.kind,'busStop');assert.deepEqual([sign.x,sign.y,sign.z],[4,1,5]);
+ const group=new THREE.Group(),stats=addAtlantaStreetFurniture(plan,group,c=>new THREE.MeshLambertMaterial({color:c}));
+ assert.equal(stats.busStops,1);assert(stats.batches<=6);
+ const meshes=group.children[0].children;
+ assert(meshes.every(m=>m.isInstancedMesh));assert(meshes.some(m=>m.name.includes('246b91')));
+ const bounds=new THREE.Box3();for(const m of meshes){m.computeBoundingBox();bounds.union(m.boundingBox);}
+ assert(bounds.min.y>=.99&&bounds.max.y<=3.9&&bounds.max.x-bounds.min.x<.5);
+ const pole=meshes.find(m=>m.name.includes('cylinder-#707b7c'));
+ const panel=meshes.find(m=>m.name.includes('box-#246b91'));
+ assert(pole.boundingBox.max.y<=panel.boundingBox.min.y+.002,'support pole must not obscure sign face');
+});
+
+test('new bus stop signs cannot displace existing furniture',()=>{
+ const ground=streetFurnitureGround({},()=>1,[[4,5]]);
+ const features=[point('stop',4,5,{highway:'bus_stop'}),bench('bench',4,5)];
+ const plan=planAtlantaStreetFurniture(features,{roads,groundAt:ground});
+ assert.equal(plan.bench,1);assert.equal(plan.busStop,0);
+ assert.equal(plan.items[0].kind,'bench');
 });
