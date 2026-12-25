@@ -5,6 +5,7 @@ import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
+import {EDGEWOOD_525_SITE_GROUND} from './atlanta-edgewood-525-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
 import {EDGEWOOD_489_LOT_GROUND,EDGEWOOD_489_PAVED_ID,edgewoodObservedPaving,edgewoodLotSurfaceGrade} from './atlanta-edgewood-lot.js';
 import {SPRING760_SITE_GROUND} from './atlanta-spring760-site.js';
@@ -54,9 +55,9 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  // terrain context. Only the bounded local exterior and adjacent
  // lot-side pedestrian/verge grades use the corrected measured ground.
  const contextAdaptive=[site,...siteGrids].some(near)?createAdaptiveGround({...groundOptions,siteGrids}):null;
- const cafeAdaptive=near(CAFE_SITE_GROUND)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,CAFE_SITE_GROUND]}):contextAdaptive;
+ const cafeAdaptive=(near(CAFE_SITE_GROUND)||near(EDGEWOOD_525_SITE_GROUND))?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND]}):contextAdaptive;
  const full537=edgewood537ForecourtWithin(cx,cz,radius),measuredExteriors=[EDGEWOOD_489_LOT_GROUND,...(full537?[EDGEWOOD_537_FORECOURT_GROUND]:[])];
- const adaptive=measuredExteriors.some(near)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,CAFE_SITE_GROUND,...measuredExteriors]}):cafeAdaptive;
+ const adaptive=measuredExteriors.some(near)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,...measuredExteriors]}):cafeAdaptive;
  const fanGrade=serviceFanParkingGrade(pieces,genericGrade),pcmFanGrade=serviceFanParkingGrade(pieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,terrainAt,contextAdaptive);
  let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(edgewoodObservedPaving(pcmPavingForSite(parking,cx,cz,radius),cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>f.id===EDGEWOOD_489_PAVED_ID?edgewoodLotSurfaceGrade(adaptive?.groundAt,supportedGrade):isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:cafeAdaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?adaptive?.groundAt:null,edgewood537Ground:full537?adaptive?.groundAt:null});

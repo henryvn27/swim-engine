@@ -4,6 +4,7 @@ import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
+import {EDGEWOOD_525_SITE_GROUND} from './atlanta-edgewood-525-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
 import {EDGEWOOD_537_ID,EDGEWOOD_537_PUBLIC_FRONTAGE_DATUM} from './atlanta-edgewood-537-exterior.js';
 import {EDGEWOOD_489_LOT_GROUND} from './atlanta-edgewood-lot.js';
@@ -72,11 +73,11 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  const signalCuts=signalPaintExclusions(roads,data.controls),pathPaint=northPathCrossingPaint(data.paths??[],pieces,elev);
  const siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND,SPRING760_SITE_GROUND],near=g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000);
  const full537=edgewood537ForecourtWithin(cx,cz,1000),measuredExteriors=[EDGEWOOD_489_LOT_GROUND,...(full537?[EDGEWOOD_537_FORECOURT_GROUND]:[])];
- if(!prebuilt&&[siteGrid,...siteGrids,CAFE_SITE_GROUND,...measuredExteriors].some(near)){
+ if(!prebuilt&&[siteGrid,...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,...measuredExteriors].some(near)){
   const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces)),options={baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)};
   contextGround=[siteGrid,...siteGrids].some(near)?createAdaptiveGround({...options,siteGrids}):null;
-  cafeGround=near(CAFE_SITE_GROUND)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND]}):contextGround;
-  latestGround=measuredExteriors.some(near)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,...measuredExteriors]}):cafeGround;
+  cafeGround=(near(CAFE_SITE_GROUND)||near(EDGEWOOD_525_SITE_GROUND))?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND]}):contextGround;
+  latestGround=measuredExteriors.some(near)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,...measuredExteriors]}):cafeGround;
  }else latestGround=cafeGround=contextGround=null;
 
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
