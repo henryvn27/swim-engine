@@ -116,5 +116,38 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
   for(const [a,b] of ranges)intervals=intervals.flatMap(([u,v])=>b<=u||a>=v?[[u,v]]:[...(a>u?[[u,a]]:[]),...(b<v?[[b,v]]:[])]);
   for(const [a,b] of intervals)if(b-a>1e-5)result.push(a===p.station&&b===p.station+p.length?p:slice(p,a,b));
  }
+ // Two real opposite driveway junctions on this Midtown block are just
+ // 1.6 m apart. The priority fan deliberately retained only the western
+ // junction; the other raw driveway strip then overlapped its main road
+ // at a different grade. Trim the overlapping public street edge by its
+ // actual surface, rather than enlarge or merge either mapped junction.
+ const street=result.filter(p=>p.way==='959690884'&&Math.abs(p.centre[1]+2816.63)<15);
+ const nearbyJunctions=junctions.filter(p=>p.junctionId==='9561221585');
+ const host=[...street,...nearbyJunctions];
+ if(host.length){
+  const streetY=(x,z)=>{let height=null;for(const p of host){const q=junctionSurfaceHeight(p,x,z);if(q!=null)height=height==null?q:Math.max(height,q);}return height;};
+  const child=result.find(p=>p.way==='1038078362'&&p.station<.001);
+  if(child){
+   const v=child.vertices,l0=v.slice(0,3),r0=v.slice(3,6),l1=v.slice(6,9),r1=v.slice(15,18);
+   const edge=(a,b)=>{if(streetY(a[0],a[2])==null||streetY(b[0],b[2])!=null)return null;
+    let lo=0,hi=1;for(let i=0;i<32;i++){const t=(lo+hi)/2,q=mix(a,b,t);if(streetY(q[0],q[2])!=null)lo=t;else hi=t;}
+    const q=mix(a,b,lo);q[1]=streetY(q[0],q[2]);return {q,t:lo};};
+   const l=edge(l0,l1),r=edge(r0,r1);
+   if(l&&r&&Math.max(l.t,r.t)<.99){
+    const start=(l.t+r.t)/2,old=child.length;
+    child.station+=old*start;child.length*=1-start;
+    const next=result.find(p=>p!==child&&p.roadId===child.roadId&&Math.abs(p.station-child.station-child.length)<.001);
+    if(next){
+     const a=next.vertices.slice(6,9),b=next.vertices.slice(15,18);
+     const smooth=(q,mid,end)=>{const u=Math.hypot(mid[0]-q[0],mid[2]-q[2])/Math.max(.001,Math.hypot(end[0]-q[0],end[2]-q[2]));mid[1]=q[1]+(end[1]-q[1])*clamp(u,0,1);};
+     smooth(l.q,l1,a);smooth(r.q,r1,b);
+     next.vertices=[...l1,...r1,...a,...a,...r1,...b];
+    }
+    child.vertices=[...l.q,...r.q,...l1,...l1,...r.q,...r1];
+    child.centre=[(l.q[0]+r.q[0]+l1[0]+r1[0])/4,(l.q[2]+r.q[2]+l1[2]+r1[2])/4];
+    child.joinedApron=true;
+   }
+  }
+ }
  return {pieces:result,junctions};
 }

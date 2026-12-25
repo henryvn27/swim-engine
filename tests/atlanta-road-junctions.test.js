@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {buildRoadSurfaces,mergeSurfaceTriangles} from '../src/atlanta-road-network.js';
+import {junctionSurfaceHeight} from '../src/atlanta-road-junctions.js';
 import {roadMarkings} from '../src/atlanta-road-markings.js';
 import {elevationSampler} from '../src/atlanta-terrain.js';
 import {siteAdjustedElevation} from '../src/atlanta-site-grades.js';
@@ -82,4 +83,17 @@ test('Rapier completes a right turn across the paved intersection, not just stra
   assert.ok(end.z>-2422&&Math.abs(end.x+145)<3&&Math.abs(Math.cos(end.yaw)+1)<.15,JSON.stringify({next,steps,end}));
   console.log('North Avenue eastbound to Spring southbound right turn',four+'/'+steps+' four-wheel contact',hits+' impacts');
  }finally{car.dispose();}
+});
+
+test('close opposing Midtown driveways do not lay a second physical surface over the active road',()=>{
+ const local=roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-233,z+2816)<180));
+ const network=buildRoadSurfaces(local,elev,{controls}),junction=network.junctions.find(p=>p.junctionId==='9561221585');
+ const host=[...network.pieces.filter(p=>p.way==='959690884'&&Math.abs(p.centre[1]+2816.63)<15),junction].filter(Boolean);
+ const entry=network.pieces.find(p=>p.way==='1038078362'&&p.joinedApron);
+ assert.ok(entry&&junction);
+ const surface=(x,z)=>Math.max(...host.map(p=>junctionSurfaceHeight(p,x,z)??-Infinity));
+ for(const point of [entry.vertices.slice(0,3),entry.vertices.slice(3,6)])assert.ok(Math.abs(surface(point[0],point[2])-point[1])<.003);
+ const next=network.pieces.find(p=>p.roadId===entry.roadId&&Math.abs(p.station-entry.station-entry.length)<.001);
+ assert.deepEqual(next.vertices.slice(0,3),entry.vertices.slice(6,9));assert.deepEqual(next.vertices.slice(3,6),entry.vertices.slice(15,18));
+ for(let x=233.2;x<236;x+=.13)for(let z=-2817.91;z<-2815.16;z+=.17)if(Number.isFinite(surface(x,z)))assert.equal(junctionSurfaceHeight(entry,x,z),null,JSON.stringify({x,z}));
 });

@@ -243,3 +243,16 @@ impacts/errors and typical 16.7 ms frames. A centered-route repeat exposed
 near overlapping mapped service-road geometry (1038078362) and the
 Peachtree junction at z=-2815.03. This remains an open road-support
 defect; the Circa forecourt visual correction is not a release pass.
+
+The subsequent street-support correction found that the two mapped
+opposing driveway junctions are only 1.6 m apart. The lower-priority
+apron's untrimmed mesh had overlapped the public through surface with a
+different grade. Its overlapping starting edges are now joined to the
+actual existing road/junction surface, and the first outside rows
+transition to the prior grade without changing public lane count or
+navigation topology. The close-junction regression checks the exact
+physical edge and shared next row plus the absence of overlaid triangles.
+An actual lane-centered browser manual drive after the correction covered
+239.2 m; all 1,935 samples retained four wheel contacts, no impacts or
+page errors, p99 16.8 ms. This is a bounded route proof rather than
+certification of the whole Midtown road network.
