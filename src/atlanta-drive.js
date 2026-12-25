@@ -1,3 +1,4 @@
+import {createAtlantaDriveKeys} from './atlanta-drive-keys.js';
 import {VARSITY_PARKING_START} from './atlanta-varsity-site.js';
 import {makeAtlantaEgoBrakeLenses} from './atlanta-ego-brake-lenses.js';
 import {applyStreetWear} from './atlanta-road-wear.js';
@@ -124,11 +125,12 @@ if(import.meta.env.DEV&&passiveCitySensorEnabled(location.href,{dev:true}))try{
 }catch(e){console.warn('Passive city sensor bench unavailable',e);}
 
 const visibleAmbient=p=>{const w=(p.width??1.85)/2,l=(p.length??4.695)/2,h=p.height??1.445,sy=Math.sin(p.yaw),cy=Math.cos(p.yaw);for(const a of [-w,0,w])for(const b of [-l,0,l])for(const y of [0,h]){const v=new THREE.Vector3(p.x+cy*a+sy*b,p.y+y,p.z-sy*a+cy*b).project(camera);if(v.z>=-1&&v.z<=1&&Math.abs(v.x)<1.18&&Math.abs(v.y)<1.18)return true;}return false;};
-const touch=mountTouchControls(document.querySelector('#touch'),{schedule:()=>{},canDrive:()=>!document.hidden,allowTiltUi:false});
-let navigation=null;const down=new Set();addEventListener('keydown',e=>{if(navigation?.isOpen())return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>{down.clear();touch.clear();});document.addEventListener('visibilitychange',()=>{if(document.hidden){down.clear();touch.clear();}});
+let navigation=null;const canDrive=()=>!document.hidden&&!navigation?.isOpen();
+const touch=mountTouchControls(document.querySelector('#touch'),{schedule:()=>{},canDrive,allowTiltUi:false});
+const keyboard=createAtlantaDriveKeys({canDrive,reset:()=>location.reload()});addEventListener('keydown',keyboard.keydown);addEventListener('keyup',keyboard.keyup);addEventListener('blur',()=>{keyboard.clear();touch.clear();});document.addEventListener('visibilitychange',()=>{if(document.hidden){keyboard.clear();touch.clear();}});
 let previous=performance.now(),acc=0;
 const routeClient=makeAtlantaRouteClient(dataRoot);addEventListener('pagehide',()=>routeClient.dispose(),{once:true});
- navigation=mountAtlantaNavigation({store,paths,requestRoute:routeClient.route,getFix:()=>{const p=runtime.pose(),x=Math.round(p.x/5)*5,z=Math.round(p.z/5)*5;return {point:[x,z],x,z,headingRad:Math.round((p.yaw+Math.PI)*180/Math.PI/5)*5*Math.PI/180,time:performance.now()/1000,confidence:.85,accuracyM:5};},onPause:()=>{down.clear();touch.clear();acc=0;passiveBench?.invalidate();},onResume:()=>{down.clear();touch.clear();acc=0;previous=performance.now();passiveBench?.invalidate();}});
+ navigation=mountAtlantaNavigation({store,paths,requestRoute:routeClient.route,getFix:()=>{const p=runtime.pose(),x=Math.round(p.x/5)*5,z=Math.round(p.z/5)*5;return {point:[x,z],x,z,headingRad:Math.round((p.yaw+Math.PI)*180/Math.PI/5)*5*Math.PI/180,time:performance.now()/1000,confidence:.85,accuracyM:5};},onPause:()=>{keyboard.clear();touch.clear();acc=0;passiveBench?.invalidate();},onResume:()=>{keyboard.clear();touch.clear();acc=0;previous=performance.now();passiveBench?.invalidate();}});
 function updateHero(){
  const p=runtime.pose();heroBrakeLenses?.update(p.braking);hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
  const portrait=camera.aspect<.85,back=portrait?12.5:9,height=portrait?5.2:4.2,ahead=portrait?8:13;
@@ -136,7 +138,7 @@ function updateHero(){
  return p;
 }
 const start=runtime.pose();camera.position.set(start.x+Math.sin(start.yaw)*9,start.y+4,start.z+Math.cos(start.yaw)*9);
-const key=(...v)=>v.some(k=>down.has(k));
+const key=keyboard.held;
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;if(navigation.isOpen()){acc=0;requestAnimationFrame(frame);return;}acc+=dt;
  while(acc>=1/60){const p=runtime.pose(),atEdge=Math.hypot(p.x-runtime.cx,p.z-runtime.cz)>runtime.radius-80;
   const pedals=touch.pedals(),brake=atEdge||key('s','ArrowDown')||pedals.brake?1:0,throttle=!brake&&(key('w','ArrowUp')||pedals.throttle)?1:0,keys=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0),steer=keys||touch.steer(1/60,false);

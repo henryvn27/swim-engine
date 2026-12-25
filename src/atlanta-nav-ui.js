@@ -17,9 +17,28 @@ async function loadIndex(base,world){
  return {index:createAtlantaPlaceIndex(await decodeGeoTile(raw)),manifest};
 }
 function mapPoint(pt){return Array.isArray(pt)&&pt.length===2&&pt.every(Number.isFinite)}
+// HTMLDialogElement.close() removes `open` now but queues `close` later.
+// Finish the current pause before dispatch returns so that a fresh driving
+// press in the intervening task is not erased by the queued notification.
+export function createAtlantaMapModalLifecycle(dialog,{onPause,onResume}){
+ let paused=false;
+ function finishClose(){if(!paused||dialog.open)return false;paused=false;onResume();return true;}
+ function close(){if(dialog.open)dialog.close();return finishClose();}
+ function cancel(e){e.preventDefault();close();}
+ dialog.addEventListener('close',finishClose);dialog.addEventListener('cancel',cancel);
+ return {
+  open(){if(dialog.open)return false;finishClose();onPause();paused=true;dialog.showModal();return true;},
+  close,
+  isOpen(){// Also synchronize an externally/native-closed dialog before its next input/frame query.
+   if(!dialog.open)finishClose();return dialog.open;
+  },
+  dispose(){close();dialog.removeEventListener('close',finishClose);dialog.removeEventListener('cancel',cancel);}
+ };
+}
 export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requestRoute=null}){
  const widget=document.querySelector('#atlanta-nav'),dialog=$(widget,'dialog'),button=$(widget,'.atl-nav-open'),canvas=$(widget,'.atl-nav-map'),input=$(widget,'input'),results=$(widget,'.atl-results'),detail=$(widget,'.atl-place-detail'),status=$(widget,'.atl-nav-status'),routeButton=$(widget,'.atl-directions'),categories=$(widget,'.atl-nav-categories');
  let active=null,lastGuide=0,index=null,manifest=null,selected=null,parkingSelection=null,roads=[],route=null,center=[0,0],scale=.26,mapOffsetX=0,loadedAt=null,generation=0,loading=null,fix=null,selectionGeneration=0;
+ const modal=createAtlantaMapModalLifecycle(dialog,{onPause,onResume:()=>{generation++;selectionGeneration++;onResume();}});
  const ctx=canvas.getContext('2d');canvas.setAttribute('role','img');
  const markerLegend=document.createElement('div');markerLegend.className='atl-marker-legend';markerLegend.hidden=true;markerLegend.setAttribute('role','group');markerLegend.setAttribute('aria-label','Map marker key');$(widget,'.atl-nav-credit').before(markerLegend);
  let markerLegendKey='';
@@ -144,11 +163,11 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
   paint();
  }
  async function open(){
-  if(dialog.open)return;selectionGeneration++;categories.hidden=true;onPause();dialog.showModal();fix=readFix();center=fix?.point.slice()??[0,0];mapOffsetX=0;input.value='';detail.hidden=true;results.replaceChildren();selected=null;parkingSelection=null;route=null;status.textContent='Loading Atlanta directory…';paint();void loadRoads(center);
+  if(!modal.open())return;selectionGeneration++;categories.hidden=true;fix=readFix();center=fix?.point.slice()??[0,0];mapOffsetX=0;input.value='';detail.hidden=true;results.replaceChildren();selected=null;parkingSelection=null;route=null;status.textContent='Loading Atlanta directory…';paint();void loadRoads(center);
   try{loading??=loadIndex(paths.places,store.manifest);const d=await loading;if(!dialog.open)return;index=d.index;manifest=d.manifest;if(active){showDetail(active.selected);parkingSelection=active.parking;route=active.route;if(parkingSelection){$(detail,'.atl-place-approach').hidden=false;$(detail,'.atl-place-note').textContent=parkingNote(parkingSelection);}status.textContent=manualRouteAction(route,active,selected,parkingSelection,fix)==='recalculate'?'Off route · Recalculate from your current position':'Active route · '+niceDistance(route.distanceM);updateRouteButton();fitRoute(route);}else search();}
   catch(e){loading=null;console.warn('Atlanta place directory failed',e);status.textContent='Place search unavailable in this build.';}
  }
- button.addEventListener('click',open);$(widget,'.atl-nav-close').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{generation++;selectionGeneration++;onResume()});input.addEventListener('input',search);
+ button.addEventListener('click',open);$(widget,'.atl-nav-close').addEventListener('click',modal.close);input.addEventListener('input',search);
  for(const category of ATLANTA_SEARCH_CATEGORIES){
   const el=document.createElement('button');el.type='button';el.className='atl-nav-category';el.textContent=category.label;
   el.addEventListener('click',()=>{input.value=category.query;search();});categories.append(el);
@@ -166,7 +185,7 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
  routeButton.addEventListener('click',async()=>{
   if(!selected||!requestRoute||routeButton.disabled)return;
   const mode=routeButton.dataset.routeAction==='recalculate'?'recalculate':manualRouteAction(route,active,selected,parkingSelection,readFix());
-  if(mode==='start'||mode==='resume'){active={route,selected,parking:parkingSelection};guidance.hidden=false;lastGuide=0;dialog.close();tick(performance.now());return;}
+  if(mode==='start'||mode==='resume'){active={route,selected,parking:parkingSelection};guidance.hidden=false;lastGuide=0;modal.close();tick(performance.now());return;}
   const current=selected,parking=parkingSelection,requestGeneration=++selectionGeneration,isCurrent=()=>requestGeneration===selectionGeneration&&current===selected&&parking===parkingSelection&&dialog.open;
   routeButton.disabled=true;routeButton.textContent=mode==='recalculate'?'Recalculating route…':'Calculating route…';
   const result=await requestAtlantaManualRoute({mode,active,selected:current,parking,getFix:readFix,requestRoute,isCurrent});
@@ -185,5 +204,5 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))},{passive:false});
  let drag=null;canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;center=[center[0]-(e.clientX-drag[0])/scale,center[1]-(e.clientY-drag[1])/scale];drag=[e.clientX,e.clientY];paint()});canvas.addEventListener('pointerup',()=>{drag=null;if(!loadedAt||metres(center,loadedAt)>240)void loadRoads(center)});
  const resize=new ResizeObserver(()=>paint());resize.observe(canvas);
- return {isOpen:()=>dialog.open,tick,dispose(){resize.disconnect();if(dialog.open)dialog.close()}};
+ return {isOpen:modal.isOpen,tick,dispose(){resize.disconnect();modal.dispose();}};
 }
