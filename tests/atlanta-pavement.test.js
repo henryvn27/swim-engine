@@ -88,3 +88,31 @@ test('generic pavement clips against an explicitly modeled frontage, preserving 
  for(let x=-4.9;x<4.9;x+=.23)for(let z=3.4;z<5.6;z+=.1){assert.equal(surfaces(triangles,x,z,true).length,0,JSON.stringify({x,z}));checked++}
  assert.ok(checked>500);
 });
+
+test('Midtown mapped service apron has shared sloping road-edge geometry, not a cliff',async()=>{
+ const load=async file=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+file+'.json',import.meta.url)));
+ const [roads,controls,terrain]=await Promise.all([load('roads'),load('controls'),load('terrain')]);
+ const x=239.76,z=-2673.445,e=siteAdjustedElevation(elevationSampler(terrain,300)),local=roads.filter(r=>r.points.some(p=>Math.hypot(p[0]-x,p[1]-z)<120));
+ const world=buildRoadSurfaces(local,e,{controls}),pieces=world.nearby(x,z,60);
+ const pavement=buildAtlantaPavements(pieces,[],e,{groundAt:sampleDistrictGround(e,x,z,100,12,-.75)});
+ const ground=districtTerrain(e,x,z,100,12,-.75),roadMesh=mergeSurfaceTriangles(pieces);
+ let last=null,maxStep=0;
+ for(let d=0;d<=5;d+=.05){
+  const h=meshHeightNear([roadMesh,pavement.physical,ground],x,z+d,last??e(x,z),1.5);
+  assert.ok(h!==null,JSON.stringify({d,h}));if(last!==null)maxStep=Math.max(maxStep,Math.abs(h-last));last=h;
+ }
+ assert.ok(maxStep<.12,JSON.stringify({maxStep}));
+ console.log('Midtown mapped apron road-to-grade maximum 5cm step',maxStep.toFixed(3)+'m');
+ // Drive along the actual mapped apron, not simply validate triangles.
+ // The cross-edge height sampling above is separate from this driving check.
+ await initRigidPhysics();
+ const startX=232.2,startZ=-2673.7,y=meshHeightNear([roadMesh,pavement.physical,ground],startX,startZ,e(startX,startZ),1.5);
+ const c=new RigidCar({x:startX,z:startZ,y,yaw:-Math.PI/2+.035,speed:1.5,carId:'tesla',groundMeshes:[roadMesh,pavement.physical,ground]});
+ try{
+  let steps=0,contacts=0,impacts=0;
+  for(;steps<500&&c.pose().x<242;steps++){const pose=c.pose();c.step({throttle:pose.speed<2.3?.2:0,brake:pose.speed>3.0?.2:0});if(c.pose().wheels.every(w=>w.contact))contacts++;if(c.contacts().length)impacts++;}
+  assert.ok(c.pose().x>=242,JSON.stringify({steps,pose:c.pose()}));assert.equal(impacts,0);
+  assert.ok(contacts>=steps*.95,JSON.stringify({steps,contacts}));
+  console.log('Actual Rapier drive along mapped apron',steps,contacts,'four-wheel frames, zero impacts');
+ }finally{c.dispose()}
+});

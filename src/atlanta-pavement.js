@@ -47,8 +47,12 @@ class Spatial{
 const project=(a,b,x,z)=>{const dx=b[0]-a[0],dz=b[2]-a[2],d2=dx*dx+dz*dz,t=clamp(((x-a[0])*dx+(z-a[2])*dz)/Math.max(EPS,d2),0,1),p=mix(a,b,t);return {p,d:Math.hypot(x-p[0],z-p[2]),t};};
 const isGroundPath=r=>grade(r.tags).layer===0&&(!r.tags.bridge||r.tags.bridge==='no')&&(!r.tags.tunnel||r.tags.tunnel==='no');
 const isCrossing=r=>r.tags.crossing&&r.tags.crossing!=='no'||r.tags.footway==='crossing';
+// Public ground-level concrete apron around the Fox/Georgian Terrace block.
+// These mapped ways were visibly raised on straight foundation walls; their
+// road edges can use the same clipped graded transition as an ordinary street.
+const midtownApronWays=new Set(['1218234743','1341948166','1342535128','1341948168']);
 export function isRoadsidePiece(p){
- return !p.structure&&!p.tunnel&&p.layer===0&&(p.hillMeasuredService||p.hillPromenade||p.junction||!(/motorway|_link/.test(p.highway))&&!(p.highway==='trunk'&&p.spec?.oneWay!==0)&&p.highway!=='service')&&(p.terrainGap??0)<2.2;
+ return !p.structure&&!p.tunnel&&p.layer===0&&(p.hillMeasuredService||p.hillPromenade||p.junction||!(/motorway|_link/.test(p.highway))&&!(p.highway==='trunk'&&p.spec?.oneWay!==0)&&(p.highway!=='service'||midtownApronWays.has(String(p.way))))&&(p.terrainGap??0)<2.2;
 }
 const groundRoad=p=>!p.structure&&!p.tunnel&&p.layer===0;
 function edgeData(piece){

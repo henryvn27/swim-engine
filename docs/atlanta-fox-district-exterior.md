@@ -39,3 +39,19 @@ First actual street capture showed the entry canopy was wrongly filled by opaque
 ## Additional Fox reference pass
 
 The [Library of Congress Highsmith exterior detail](https://loc.gov/pictures/resource/highsm.47135/) and [Fox/Southface exterior night photo, p. 3](https://www.foxtheatre.org/assets/doc/FTI-and-Southface-Grants-d688d1c2e5.pdf#page=3) were viewed directly. The reference shows shaped red finials, lit gold surround, dotted illuminated letters and two minarets behind a low frontage. The night document describes 5,000 real marquee lamps: the game represents a subset with low-cost original geometry, not an exact count. The modeled light intensity varies in local cinematic lighting; added two bounded practical lights at the canopy for nighttime review. The public source is not embedded. Corrected the east roof's overly tall mass using 10 m classified roof bins (~318.3 m south/east, 322–323 m north edge); retained the higher setback volume separately. The east minaret bases extend down to the corrected storefront volume, rather than floating. Still need source-guided minaret carvings, storefront/entry detail, a full building view and adjacent pavement cleanup. No night-driving capability claimed.
+
+## Midtown apron surface correction
+
+Actual Hotel Indigo street-eye screenshot exposed a raised vertical wall where
+the public mapped service roads meet adjacent terrain. Pixel-ray comparison
+identified the wall as generated road foundation skirts, not building meshes.
+Four exact mapped ground-level apron ways (1218234743, 1341948166, 1342535128,
+1341948168) now use the ordinary shared clipped verge/sidewalk transition
+instead of a vertical visual-only skirt. Matched actual screenshot removes
+the long dark ridge; the remaining foreground angular path/green-space seams
+still need cleanup. The physical cross-edge sampled maximum height step over
+5 cm decreases from 0.889 m to 0.113 m; the old source fails the regression.
+A low-speed simulated drive along the mapped apron covered about 9.8 m,
+264/264 frames with all wheels in contact and zero impacts. An attempted
+off-apron grassy verge traversal stalled and is not a capability pass.
+This does not establish full parking access or city-scale grade verification.
