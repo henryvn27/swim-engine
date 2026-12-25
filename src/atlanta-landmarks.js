@@ -2884,6 +2884,10 @@ function edgewoodPlantRetail(m,f){
  for(const dx of [-leftW*.44,leftW*.44])panel(leftCenter+dx,.40,.14,3.46,yellow,.13);
  for(let j=0;j<4;j++){const x=rightCenter+(j-1.5)*rightW*.196;panel(x,4.01,rightW*.178,.55,yellow,.13);}
  panel(rightCenter,.14,rightW*.82,.27,yellow,.12);
+ // Opaque closed storefront door façade relief, visually distinct from
+ // the fixed display glass. No interior or interaction metadata.
+ const door=(x)=>{panel(x,.18,1.10,2.55,black,.205);panel(x,.82,.81,1.72,glass,.23);panel(x,.24,.81,.47,black,.245);panel(x-.31,1.25,.07,.21,0xaaa69a,.27);panel(x,2.77,1.14,.06,black,.24);};
+ door(leftCenter+leftW*.10);door(rightCenter+rightW*.16);
  // Buff brick pilasters, pale coping, and high storefront lintel.
  for(const x of [split+.16,w*.5-.17,rightCenter])panel(x,.06,.20,5.11,brick,.19);
  panel(rightCenter,4.78,rightW-.07,.16,brickDark,.12);
