@@ -86,8 +86,8 @@ export const PCM_SITE_GROUND=Object.freeze({name:'pcm-public-plaza-and-existing-
 const pavementRings=[
  [[1892.99,-2634.64],[2001.32,-2628.97],[2001.66,-2619.64],[1913.99,-2617.97],[1913.99,-2621.97],[1892.99,-2623.31],[1892.99,-2634.64]],
  [[2004.66,-2564.60],[2058.32,-2561.80],[2059.32,-2558.64],[2005.32,-2558.97],[2004.66,-2564.60]],
- [[1980.99,-2550.64],[1986.32,-2550.64],[1985.66,-2517.64],[1980.32,-2517.64],[1980.99,-2550.64]],
- [[1992.99,-2550.97],[1998.66,-2550.97],[1997.99,-2516.97],[1992.66,-2516.97],[1992.99,-2550.97]]
+ [[1981.66,-2550.64],[1986.32,-2550.64],[1985.66,-2517.64],[1981.32,-2517.64],[1981.66,-2550.64]],
+ [[1992.99,-2550.97],[1997.66,-2550.97],[1997.32,-2516.97],[1992.66,-2516.97],[1992.99,-2550.97]]
 ];
 export const PCM_PUBLIC_PAVING=Object.freeze(pavementRings.map((outer,i)=>({id:'pcm-public-paving-'+i,tags:{surface:'paving_stones',source:'2024 Fulton public overhead, existing paved forecourt'},polygons:[{outer,holes:[]}]})));
 // Geometry only; never append these visual surfaces to the OSM road graph,
