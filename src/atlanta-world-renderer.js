@@ -1,3 +1,4 @@
+import {facadeCadencePartBounds,regularizeFacadeCadence} from './atlanta-facade-cadence.js';
 import {isCommercialRowPublicExterior,createCommercialRowPublicExterior,partitionCommercialRowVisual} from './atlanta-commercial-row-exterior.js';
 import {isRenaissancePublicExterior,createRenaissancePublicExterior} from './atlanta-renaissance-exterior.js';
 import {partitionBiltmoreVisual,createBiltmorePublicExterior} from './atlanta-biltmore-exterior.js';
@@ -51,7 +52,7 @@ import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js'
 import {regradeHillPromenadePieces,HILL_PROMENADE_WAYS} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
-export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,flatRoofDetail=false,dynamicLandmarkLOD=false,windowLighting=false,roadsideLandMesh=null}={}){
+export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,flatRoofDetail=false,dynamicLandmarkLOD=false,windowLighting=false,roadsideLandMesh=null,windowCadence=false}={}){
 let latestPieces=[],latestPavement=null,latestGround=null,contextGround=null,cafeGround=null,latestSignalRows=[],pendingRoadsideSigns=null;
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
@@ -126,6 +127,7 @@ function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vecto
 function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
  const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),raw=(!prebuiltVolumes||prebuiltVolumes.buildings.some(b=>['886034013','1456790600'].includes(String(b.id))))?visualBuildings(data.buildings):null,baseVolumes=prebuiltVolumes??resolveAtlantaBuildingVolumes(raw,ids),resolved=raw?partitionCommercialRowVisual(raw,partitionBiltmoreVisual(raw,baseVolumes)):baseVolumes,visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  // Keep common Lambert/optional physical material paths and shared textures.
+ const cadenceParts=windowCadence?facadeCadencePartBounds(data.buildings):null;
  const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
  let landmarks=0,workCount=0,unsupportedRoofCaps=0,omittedInvalidVolumes=0;yield 'building:prepare-volumes';
  // Authored registry landmarks are much heavier than ordinary envelopes.
@@ -152,7 +154,8 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
   else if(flatCap)enqueue(s.roofColor,flatCap.roof,'roof',!envelope.roofOnly&&['retail','office','hospitality','institutional'].includes(s.type)&&(!b.tags?.['roof:material']||['bitumen','tar_paper','asphalt','rubber'].includes(b.tags['roof:material'])));
   else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+roofTop+.075,0);enqueue(s.roofColor,face,'roof')}
 
-  for(const w of !envelope.windows?[]:facadeWindows(b,{distance,limit:450,style:s,roof,lightingMetadata:windowLighting})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000)windows.get(w.profile).push({...w,y:w.y+base,...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})})}
+  const facadeRows=envelope.windows?facadeWindows(b,{distance,limit:450,style:s,roof,lightingMetadata:windowLighting}):[];
+  for(const w of windowCadence&&!authored?regularizeFacadeCadence(b,facadeRows,s,cadenceParts):facadeRows){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000)windows.get(w.profile).push({...w,y:w.y+base,...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})})}
  }
  for(const {color,finish,geos:a} of batches.values()){const geometry=mergeGeometries(a,false);if(geometry){const mesh=new THREE.Mesh(geometry,genericFacade(color,finish));mesh.userData.atlantaBuilding=true;g.add(mesh);}a.forEach(x=>x.dispose());yield 'building:material-merge';}
  for(const [profile,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),sceneFacadeWindowMaterial(profile),a.length),obj=new THREE.Object3D(),tone=new THREE.Color();mesh.userData.atlantaWindow=true;if(windowLighting)mesh.userData.atlantaWindowGlow={profile,codes:Uint8Array.from(a,w=>w.glow)};for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);const v=[.84,.94,1,1.08][w.variant];mesh.setColorAt(i,tone.setRGB(v,v,v));}g.add(mesh);yield 'building:window-instances';}
