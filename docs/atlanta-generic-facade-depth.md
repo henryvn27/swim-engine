@@ -44,3 +44,26 @@ paired runs: baseline p50 .579ms/p95 1.430ms, candidate p50 .716ms/p95
 frame timing is not yet measured. Atlas comparison image retained locally
 only: /tmp/swim-window-atlas-comparison.png. Focused material tests 6/6
 and building-style tests 7/7; no GPU/deployment yet.
+
+## Matched actual browser visual and mobile-size performance proof
+
+Exact baseline 1ffcfc7 and candidate c8ff717, same actual mapped public
+Linden Avenue street/elevated camera 1280x800, same 701 rendered buildings.
+The close view visibly replaces thick black outline/large white crossbars
+with narrow metal jambs, light horizontal sill/lintel edges and darker
+continuous glazed panes. The elevated view shows simpler, less sticker-
+like window rows; generic facade geometry still reads as an estimated
+block model, not a full architectural reconstruction. This is a modest
+texture improvement, not physical recessed-window geometry.
+
+A matched actual 390x844 coarse-pointer mobile-emulated Midtown manual
+drive, same input timing and region, before 332 frames at median/p95
+16.7/16.7ms, max16.8ms, 64.85m; after 333 frames at median/p95
+16.7/16.8ms, max16.8ms, 64.94m. Four wheel contacts and zero impacts/page
+errors in both. No observed regression beyond .1ms browser frame-timing
+quantization in this bounded MacBook run; not a benchmark on a physical
+phone or proof for all city views. Both browser runs closed normally.
+
+Local visual evidence
+`/tmp/swim-city-facade-{before,after}-{street,elevated,mobile}.png`.
+No deployment.
