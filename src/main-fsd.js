@@ -137,7 +137,7 @@ if(visionMode){
  if(visionRadar){
   const {sampleUltrasonic,deriveSideOccupancy}=await import('./vision-ap1-ultrasonic.js');const {plotUltrasonic}=await import('./vision-ap1-ultrasonic-view.js');visionUltrasonic={sampleUltrasonic,deriveSideOccupancy,plotUltrasonic};const sonarToggle=$('#vision-ultrasonic-toggle'),choose=()=>setUltrasonicPrimary(!visionUltrasonicPrimary);sonarToggle.addEventListener('click',choose);sonarToggle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose();}});
   const trigger=$('#vision-scenario-button'),menu=$('#vision-scenario-menu');trigger.hidden=false;
-  const show=open=>{if(open){setVisionEras(false);setVisionGuide(false);clearInput();}menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){for(const b of menu.querySelectorAll('[data-scenario]'))b.setAttribute('aria-pressed',String(b.dataset.scenario===(sim.visionEvent?.kind||'normal')));}};
+  const show=open=>{if(open){setVisionEras(false);setVisionGuide(false);clearInput();}menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open){menu.scrollTop=0;$('#vision-scenario-close').focus({preventScroll:true});for(const b of menu.querySelectorAll('[data-scenario]'))b.setAttribute('aria-pressed',String(b.dataset.scenario===(sim.visionEvent?.kind||'normal')));}};
   trigger.onclick=()=>show(menu.hidden);$('#vision-scenario-close').onclick=()=>{show(false);trigger.focus({preventScroll:true});};
   for(const b of menu.querySelectorAll('[data-scenario]'))b.onclick=()=>{if(b.dataset.scenario==='parking'){if(!ap2)return;show(false);switchVisionParking(true);return;}if(!sim.requestVisionEvent(b.dataset.scenario))return;show(false);syncVision();trigger.focus({preventScroll:true});};
   const parkingButton=menu.querySelector('[data-scenario=parking]');if(parkingButton)parkingButton.hidden=!ap2;
@@ -188,7 +188,10 @@ if(visionMode){
  document.addEventListener('pointerdown',event=>{if(!guide.hidden&&!guide.contains(event.target)&&!$('#vision-guide-button').contains(event.target))setVisionGuide(false);});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!guide.hidden){event.preventDefault();event.stopPropagation();setVisionGuide(false);$('#vision-guide-button').focus({preventScroll:true});}});
  // Let keyboard scrolling and normal controls work in the open navigation panels without driving.
- for(const panel of [guide,$('#vision-eras'),$('#vision-scenario-menu'),$('.header-right')])panel.addEventListener('keydown',event=>{if(event.key==='Tab'&&panel.id)moveMenuFocus(event,'#'+panel.id);if(event.key!=='Escape')event.stopPropagation();});
+ for(const panel of [guide,$('#vision-eras'),$('#vision-scenario-menu')])panel.addEventListener('keydown',event=>{if(event.key==='Tab')moveMenuFocus(event,'#'+panel.id);if(event.key!=='Escape')event.stopPropagation();});
+ // Closing a panel restores focus to its header button. Only key activation
+ // belongs to that button; driving keys must still reach the game.
+ $('.header-right').addEventListener('keydown',event=>{if(event.target instanceof HTMLButtonElement&&(event.key===' '||event.key==='Enter'))event.stopPropagation();});
 
  const era2=$('#vision-era-hw2');
  if(ap2Available){

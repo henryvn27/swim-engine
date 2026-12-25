@@ -24,6 +24,12 @@ try{
   await open('vision-guide-button');await visiblePanel('vision-guide');await still();
   assert.equal(await get('vision-guide').locator('a').getAttribute('href'),'/swim-fsd');
   await capture('guide');await p.keyboard.press('Escape');assert(!(await get('vision-guide').isVisible()));assert.equal(await p.evaluate(()=>document.activeElement.id),'vision-guide-button');
+  if(name==='desktop'){
+   await p.keyboard.down('w');
+   try{await p.waitForFunction(()=>Number(document.querySelector('#vision-cluster-speed').textContent)>0,{},{timeout:15000});}finally{await p.keyboard.up('w');}
+   assert.equal(await get('vision-start-ap').getAttribute('aria-pressed'),'false','manual input after guide does not engage assist');
+   await p.keyboard.press('r');await p.waitForFunction(()=>document.querySelector('#vision-cluster-speed').textContent==='0',{},{timeout:15000});
+  }
   await open('vision-era');await visiblePanel('vision-eras');await still();assert.equal(await get('vision-era-early').locator('small').textContent(),'Playable');assert.equal(await get('vision-eras').locator('li').first().locator('small').textContent(),'Not released');
   await capture('versions');await p.keyboard.press('Escape');assert(!(await get('vision-eras').isVisible()));
   await open('vision-era');await open('vision-era-hw2');await p.waitForURL(/ap=2/);await get('vision-start-ap').waitFor({timeout:90000});await still();assert(await get('vision-parking-entry').isVisible());
