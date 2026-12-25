@@ -36,3 +36,16 @@ test('outward facade normals, finite triangles, and bounded LOD budget',()=>{
   });assert.ok(wallNormals>80);assert.ok(triangles<(detail==='near'?4000:2000));assert.ok(meshes<=9);
  }
 });
+test('curtain glazing bottom is one outward surface with no near-coplanar backing layers',()=>{
+ const a=ring[0],b=ring[1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),sign=Math.sign(ring.reduce((s,p,i)=>s+p[0]*ring[(i+1)%ring.length][1]-p[1]*ring[(i+1)%ring.length][0],0)),nx=dz/L*sign,nz=-dx/L*sign;
+ for(const detail of ['near','far']){
+  const o=createRenaissancePublicExterior(building,{detail});o.updateMatrixWorld(true);const ray=new THREE.Raycaster();
+  let n=0;
+  for(let t=.27;t<.73;t+=.037)for(let h=9.235;h<15;h+=.137){
+   const x=a[0]+dx*t,z=a[1]+dz*t,y=o.position.y+h;
+   ray.set(new THREE.Vector3(x+nx*.5,y,z+nz*.5),new THREE.Vector3(-nx,0,-nz));
+   const hits=ray.intersectObject(o,true).filter(hit=>hit.distance<.7);
+   assert.equal(hits.length,1,'one face at '+t+','+h);assert.ok(Math.abs(hits[0].distance-.5)<.001);n++;
+  }assert.ok(n>500);
+ }
+});

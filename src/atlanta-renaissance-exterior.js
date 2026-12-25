@@ -28,22 +28,31 @@ export function createRenaissancePublicExterior(b,{detail='lod'}={}){
    const P=(t,off=0)=>[a[0]+u[0]*t+n[0]*off,a[1]+u[1]*t+n[1]*off],panel=(f,t,y,h,c,off=0)=>m.panel(P(f,off),P(t,off),y,h,c,sign);
    // Broad warm masonry base and tan upper envelope directly visible in
    // the two actual public street photos. Keep mutable ground neutral.
-   panel(0,L,0,9.2,C.base);panel(0,L,9.2,roof-9.2,i%2?C.warm:C.light);
-   panel(0,L,9.1,.3,C.light,.045);
-   if(L<3)continue;
+   panel(0,L,0,8.95,C.base);panel(0,L,8.95,.25,C.light);
+   const masonry=i%2?C.warm:C.light;
+   if(L<3){panel(0,L,9.2,roof-9.2,masonry);continue;}
    const long=L>35,short=L<22;
    const glassA=long?L*.34:short?L*.24:L*.28,glassB=long?L*.66:short?L*.76:L*.72;
    // Stable broad darker glazing, distinct from masonry sash bays. The
    // general field/spacing is approximate; no room identities or interiors.
-   const step=(roof-9.2)/17;
-   panel(glassA,glassB,9.25,roof-9.5,C.dark,.045);
-   const cols=Math.max(1,Math.round((glassB-glassA)/(near?2.25:4.5)));
-   for(let k=0;k<cols;k++){
-    const g=(glassB-glassA)/cols,t=glassA+k*g;
-    for(let f=0;f<17;f++){const y=9.25+step*f;panel(t+.08,t+g-.08,y+.22,step*.70,C.glass,.085);}
-    if(near)panel(t-.035,t+.035,9.25,roof-9.5,C.mullion,.12);
+   // Partition the wall and curtain field into disjoint, coplanar
+   // surfaces. No backing pane or offset spandrel/mullion plane casts
+   // near-coplanar stripe artifacts across the bottom of the glazing.
+   panel(0,glassA,9.2,roof-9.2,masonry);panel(glassB,L,9.2,roof-9.2,masonry);
+   panel(glassA,glassB,9.2,.05,masonry);panel(glassA,glassB,roof-.25,.25,masonry);
+   const step=(roof-.25-9.25)/17;
+   const cols=Math.max(1,Math.round((glassB-glassA)/(near?2.25:5.5))),g=(glassB-glassA)/cols,half=near?.04:.025;
+   for(let f=0;f<17;f++){
+    const y=9.25+step*f;
+    panel(glassA,glassB,y,step*.30,C.dark);
+    if(!near){panel(glassA,glassB,y+step*.30,step*.70,C.glass);continue;}
+    for(let k=0;k<cols;k++){
+     const t=glassA+k*g,next=t+g;
+     panel(t+half,next-half,y+step*.30,step*.70,C.glass);
+     if(k===0)panel(t,t+half,y+step*.30,step*.70,C.mullion);
+     panel(next-half,k===cols-1?next:next+half,y+step*.30,step*.70,C.mullion);
+    }
    }
-   for(let f=0;f<17;f++){const y=9.25+step*f;panel(glassA,glassB,y+step*.78,step*.11,C.spandrel,.13);}
    for(const [lo,hi] of [[.45,glassA-.6],[glassB+.6,L-.45]]){
     const N=Math.max(0,Math.round((hi-lo)/(near?3.2:6.4)));if(hi<=lo||N===0)continue;for(let j=0;j<N;j++){
      const w=(hi-lo)/N,t=lo+(j+.5)*w,half=Math.min(.72,w*.36);
