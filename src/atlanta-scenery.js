@@ -1,7 +1,7 @@
 import {pcmPavingForSite,pcmParkingSurfaceOptions} from './atlanta-pcm-site.js';
 import {shadeTurf,turfColors} from './atlanta-ground-material.js';
-import {drapeLandcover} from './atlanta-landcover-drape.js';
-import {sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
+import {drapeLandcoverWork} from './atlanta-landcover-drape.js';
+import {sampleDistrictGround,createPavementTerrainClipperWork} from './atlanta-pavement.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -54,19 +54,19 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   if(dist>250&&rand(n+6)>.23)continue;
   addEstimated({x:c.x,z:c.z,height:6+c.fraction*7+rand(n)*3,mapped:false,canopy:true});
  }
- const siteClip=pavement&&landGrid?.refined?createPavementTerrainClipper(pavement,{closeEdges:false}):null;
- function polygon(p,c,dy,cover=false){if(cover&&landGrid){let g=drapeLandcover(p,{cx,cz,...landGrid,groundAt:landGrid.groundAt??sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset),offset:dy});if(siteClip&&g.attributes.position.count){const before={vertices:g.attributes.position.array,indices:Uint32Array.from({length:g.attributes.position.count},(_,i)=>i)},cut=siteClip(before);if(cut.terrainCuts){g.dispose();const raw=new THREE.BufferGeometry();raw.setAttribute("position",new THREE.BufferAttribute(cut.vertices,3));raw.setAttribute("uv",new THREE.BufferAttribute(cut.uv,2));raw.setIndex(new THREE.BufferAttribute(cut.indices,1));raw.computeVertexNormals();g=raw.toNonIndexed();raw.dispose();}}if(g.attributes.position.count){if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g);}else g.dispose();return;}const g=new THREE.ShapeGeometry(shape(p));g.rotateX(-Math.PI/2);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,(elev(a.getX(i),a.getZ(i))??0)+dy);a.needsUpdate=true;g.computeVertexNormals();if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g)}
+ const siteClip=pavement&&landGrid?.refined?(yield* createPavementTerrainClipperWork(pavement,{closeEdges:false})):null;
+ function* polygon(p,c,dy,cover=false){if(cover&&landGrid){let g=yield* drapeLandcoverWork(p,{cx,cz,...landGrid,groundAt:landGrid.groundAt??sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset),offset:dy});if(siteClip&&g.attributes.position.count){const before={vertices:g.attributes.position.array,indices:Uint32Array.from({length:g.attributes.position.count},(_,i)=>i)},cut=siteClip(before);if(cut.terrainCuts){g.dispose();const raw=new THREE.BufferGeometry();raw.setAttribute("position",new THREE.BufferAttribute(cut.vertices,3));raw.setAttribute("uv",new THREE.BufferAttribute(cut.uv,2));raw.setIndex(new THREE.BufferAttribute(cut.indices,1));raw.computeVertexNormals();g=raw.toNonIndexed();raw.dispose();}}if(g.attributes.position.count){if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g);}else g.dispose();return;}const g=new THREE.ShapeGeometry(shape(p));g.rotateX(-Math.PI/2);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,(elev(a.getX(i),a.getZ(i))??0)+dy);a.needsUpdate=true;g.computeVertexNormals();if(!batches.has(c))batches.set(c,[]);batches.get(c).push(g)}
  // Zoning and land-use polygons are not ground materials. Rendering a
  // residential/commercial zone as a solid color creates fake patchwork.
  const landColors={grass:'#82946a',meadow:'#80916a',recreation_ground:'#7c9365',park:'#7c9365',forest:'#647e55',wood:'#647e55',scrub:'#6d805b',cemetery:'#849469',pitch:'#64835c'};
  for(const f of data.landcover??[]){if(++step%15===0)yield;const t=f.tags,kind=t.natural??t.leisure??t.landuse,c=landColors[kind];if(!c)continue;
-  for(const p of f.polygons??[]){if(!p.outer.some(([x,z])=>nearby(x,z)))continue;polygon(p,c,landGrid?(['grass','meadow','pitch','wood','forest','scrub'].includes(kind)?.016:['park','recreation_ground','cemetery'].includes(kind)?.011:.006):-.52,true);
+  for(const p of f.polygons??[]){if(!p.outer.some(([x,z])=>nearby(x,z)))continue;yield* polygon(p,c,landGrid?(['grass','meadow','pitch','wood','forest','scrub'].includes(kind)?.016:['park','recreation_ground','cemetery'].includes(kind)?.011:.006):-.52,true);
    // Forest tree placement is a deterministic illustrative fill of mapped
    // wooded land, not claimed as individual surveyed trees.
    if(['forest','wood'].includes(kind)&&trees.length<2400){const xs=p.outer.map(v=>v[0]),zs=p.outer.map(v=>v[1]);let minX=Math.max(cx-radius,Math.min(...xs)),maxX=Math.min(cx+radius,Math.max(...xs)),minZ=Math.max(cz-radius,Math.min(...zs)),maxZ=Math.min(cz+radius,Math.max(...zs));for(let x=Math.floor(minX/11)*11;x<maxX;x+=11)for(let z=Math.floor(minZ/11)*11;z<maxZ&&trees.length<2400;z+=11){const n=x*31+z*17,u=x+(rand(n)-.5)*7,v=z+(rand(n+1)-.5)*7;if(nearby(u,v)&&inside(p,u,v))addEstimated({x:u,z:v,height:5+rand(n+2)*7,mapped:false})}}
   }
  }
- for(const f of data.water??[])for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z)))polygon(p,'#6d9cab',-.26);
+ for(const f of data.water??[])for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z)))yield* polygon(p,'#6d9cab',-.26);
  if(parkingMesh?.vertices?.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(parkingMesh.vertices,3));g.setIndex(new THREE.BufferAttribute(parkingMesh.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(parkingMesh.uv,2));g.setAttribute("normal",new THREE.BufferAttribute(parkingMesh.normals,3));const mesh=new THREE.Mesh(g,mat("#737570"));mesh.receiveShadow=true;group.add(mesh);yield;}
  else if(!parkingMesh)for(const f of pavedLots)if(isSurfaceParking(f))for(const p of f.polygons??[])if(p.outer.some(([x,z])=>nearby(x,z))){const c='#737570';if(!batches.has(c))batches.set(c,[]);batches.get(c).push(parkingPolygonGeometry(p,elev,{surfaceHeight:isVarsityParkingLot(f.id)?siteGrade:genericGrade,...pcmParkingSurfaceOptions(f.id)}));}
 

@@ -1,3 +1,4 @@
+import {finishViewWork} from './atlanta-view-work.js';
 import {northPathWidth,northPathDetailed} from './atlanta-north-path-ground.js';
 import {NORTH_PEDESTRIAN_BRIDGE_WAYS} from './atlanta-north-pedestrian-bridge.js';
 // OSM mapped footways and exact road edges form a shared render/physics mesh.
@@ -488,9 +489,18 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // top of the surveyed/modelled paved surfaces. This avoids masking terrace
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
-export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true}={}){
+export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true}={}){
  const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
- for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){const p=[Array.from(a.slice(i,i+3)),Array.from(a.slice(i+3,i+6)),Array.from(a.slice(i+6,i+9))],box=bounds(p);if(Math.abs(area(...p))<EPS||!inSite(box))continue;index.add({p,minY:Math.min(...p.map(q=>q[1]))},box);}}
+ // Reject out-of-site triangles using their identical numeric bounds before
+ // allocating points/boxes. Yield bounded index construction in staged views;
+ // synchronous physical terrain callers retain the same deterministic index.
+ let triangles=0;
+ for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){if(++triangles%512===0)yield;
+  const loX=Math.min(a[i],a[i+3],a[i+6]),hiX=Math.max(a[i],a[i+3],a[i+6]),loZ=Math.min(a[i+2],a[i+5],a[i+8]),hiZ=Math.max(a[i+2],a[i+5],a[i+8]);
+  if(!sites.some(b=>loX<b[2]-EPS&&hiX>b[0]+EPS&&loZ<b[3]-EPS&&hiZ>b[1]+EPS))continue;
+  const p=[[a[i],a[i+1],a[i+2]],[a[i+3],a[i+4],a[i+5]],[a[i+6],a[i+7],a[i+8]]];if(Math.abs(area(...p))<EPS)continue;
+  index.add({p,minY:Math.min(a[i+1],a[i+4],a[i+7])},[loX,loZ,hiX,hiZ]);
+ }}
  return function clipMesh(mesh){
   const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map(),wallKeys=new Set();let cuts=0,terrainClosures=0;
   const vertex=p=>{const k=xyzKey(p);let i=cache.get(k);if(i===undefined){i=out.length/3;cache.set(k,i);out.push(...p);uv.push(p[0]/5,p[2]/5);}return i;};
@@ -540,3 +550,5 @@ export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north
   return cuts||terrainClosures?{vertices:new Float32Array(out),indices:new Uint32Array(indices),uv:new Float32Array(uv),terrainCuts:cuts,terrainClosures}:mesh;
  };
 }
+
+export const createPavementTerrainClipper=(...args)=>finishViewWork(createPavementTerrainClipperWork(...args));
