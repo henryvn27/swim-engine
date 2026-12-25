@@ -61,6 +61,8 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '42706702':{name:'Aaron S. French Building',height:12.80,model:'french',heightSource:'USGS lidar main roof 310.3m, rear protrusion 311.49m, nearest 5m ground median 298.69m',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:3.45}},
  '42706703':{name:'Lyman Hall Building',height:12.41,model:'lyman',heightSource:'USGS lidar roof apex 309.29m, measured entrance ground 296.88m'},
  '42706709':{name:'Georgia Tech • Tech Tower',height:34.0,model:'tech',heightSource:'2018-19 public USGS lidar apex 334.27m above 300.29m game base; 1.219m letters vendor-confirmed'},
+ 'r3321072:0':{name:'Georgia Tech Hotel & Conference Center',height:31.96,model:'techSquareHotel',heightSource:'USGS 2018-19 main roof 321.3m, robust upper 326.3m, max326.97m; game center DEM295.01m; 8-story official opening release, 2007/2019 public exterior photographs and 2024 county aerial'},
+ 'r3321073:0':{name:'Georgia Tech Global Learning Center',height:25.34,model:'techSquareGLC',heightSource:'USGS 2018-19 roof core314.1m, robust upper318.07m, lower roof306.3m; game center DEM292.73m; Georgia Tech and architect public exterior photographs and 2024 aerial'},
  '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM and CTBUH confirmed architectural height'},
  '39449840':{name:'Bank of America Plaza',height:311.8,model:'bank',heightSource:'OSM'},
  '536744534':{name:'Mercedes-Benz Stadium',height:93,model:'stadium',heightSource:'OSM'},
@@ -3119,7 +3121,101 @@ function edgewoodCorbeledRetail(m,f){
   for(const x of [-w*.441,0,w*.441])face(x,y,w*.10,.014,0xa27b64,.055);
  }
 }
-const models={edgewoodCorbeledRetail,edgewoodDarkBrickRetail,edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+// Original public exteriors at Fifth/Spring: actual OSM relation rings,
+// 2018–19 roof plateau returns and 2024 overhead verify unequal masses.
+// Street-facing glazing and roof rails are original geometry, not photo textures.
+const techSquarePalette={brick:0x97664c,brickLight:0xa77556,trim:0xd2d4cd,roof:0xd9d8d0,glass:0x56727e,glassDark:0x354d59,mullion:0x9ba8ab,base:0xb8b9ac};
+function techSquareWindows(m,r,y,h,levels,{spacing=4.25,ground=false}={}){
+ const c=techSquarePalette,step=h/levels;
+ edges(r,(a,b,len,n)=>{
+  if(len<3.1)return;
+  const count=Math.max(1,Math.round(len/(m.near?spacing:spacing*2.25))),angle=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+  for(let k=0;k<count;k++){
+   const t=(k+.5)/count,px=a[0]+(b[0]-a[0])*t,pz=a[1]+(b[1]-a[1])*t;
+   const w=Math.min(ground?3.3:3.05,len/count*.70);
+   for(let l=0;l<levels;l++){
+    const by=y+l*step+step*(ground?.12:.21),wh=step*(ground?.77:.57);
+    // Each visible window is a pair of layered planar original meshes
+    // with true independent mullion relief; avoid hidden box backfaces.
+    const patch=(width,height,bottom,offset,color)=>{
+     const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
+     const q=(u,v)=>[px+n[0]*offset+ux*u,bottom+v,pz+n[1]*offset+uz*u];
+     m.faces([q(-width/2,0),q(width/2,0),q(width/2,height),q(-width/2,0),q(width/2,height),q(-width/2,height)],color);
+    };
+    patch(w+.24,wh+.22,by-.10,.075,c.trim);
+    patch(w,wh,by,.16,ground?c.glassDark:c.glass);
+    if(m.near)m.box(px+n[0]*.25,by,pz+n[1]*.25,.085,wh,.07,c.mullion,angle);
+   }
+  }
+ });
+}
+function techSquareGlassFace(m,a,b,y,h,{columns=5,floors=8,pointed=false}={}){
+ const c=techSquarePalette,dx=b[0]-a[0],dz=b[1]-a[1];
+ const p=(u,v)=>[a[0]+u*dx,y+v*h,a[1]+u*dz];
+ const upper=u=>pointed?.82+.18*u:1;
+ m.faces([p(0,0),p(1,0),p(1,upper(1)),p(0,0),p(1,upper(1)),p(0,upper(0))],c.glass);
+ for(let j=0;j<=columns;j++)m.beam(p(j/columns,0),p(j/columns,upper(j/columns)),.105,c.mullion);
+ for(let k=1;k<=floors;k++){const v=k/(floors+1);if(v>upper(0))continue;m.beam(p(0,v),p(1,v),.135,c.mullion);}
+ m.beam(p(0,upper(0)),p(1,upper(1)),.17,c.trim);
+ // Keep the glass skin flush with the modeled solid facade; only the
+ // uppermost visible panel is exposed past its backing roof.
+}
+function techSquareRoofRails(m,r,y){
+ const c=techSquarePalette;
+ edges(r,(a,b,len,n)=>{
+  if(len<4)return;
+  const count=Math.ceil(len/(m.near?4.2:12));
+  for(let k=0;k<=count;k++){
+   const u=k/count,x=a[0]+(b[0]-a[0])*u-n[0]*.18,z=a[1]+(b[1]-a[1])*u-n[1]*.18;
+   m.beam([x,y,z],[x-n[0]*1.65,y+.12,z-n[1]*1.65],.14,c.trim);
+   m.box(x,y-.55,z,.16,.55,.16,c.trim);
+  }
+  m.beam([a[0]-n[0]*1.6,y+.12,a[1]-n[1]*1.6],[b[0]-n[0]*1.6,y+.12,b[1]-n[1]*1.6],.18,c.trim);
+ });
+}
+function techSquareHotel(m,f){
+ const r=f.ring,c=techSquarePalette;
+ // Relation 3321072: the north and east hotel wings wrap around a lower
+ // public-facing complex. Keep the original concave courtyard recess.
+ const high=[r[7],r[8],r[9],r[10],r[11],r[12],r[13],[r[13][0],r[6][1]],r[6]];
+ const lowSouth=[r[0],r[1],r[2],r[3],r[4],[r[0][0],r[4][1]]];
+ m.prism(r,0,10.40,c.brick);techSquareWindows(m,r,0,6.9,2,{ground:true});
+ band(m,r,6.92,c.trim,.25);m.prism(r,10.4,.045,c.roof);
+ m.prism(lowSouth,10.44,4.10,c.brickLight);m.prism(lowSouth,14.54,.13,c.roof);
+ techSquareWindows(m,lowSouth,10.44,3.9,1);
+ m.prism(high,10.44,15.81,c.brick);techSquareWindows(m,high,10.44,12.2,4);
+ m.prism(high,22.64,3.62,c.trim);techSquareWindows(m,high,22.56,3.7,1);
+ band(m,high,26.25,c.trim,.2);m.prism(high,26.26,.055,c.roof);techSquareRoofRails(m,high,27.18);
+ // Thin prominent glass lantern at the photographed northeast corner.
+ // Keep it inside the mapped corner outline, with pale side piers.
+ const east=r[11][0]-.16,north=r[11][1]-.08,x=r[10][0]+.12,z=north+9.3;
+ m.prism([[x,north],[east,north],[east,z],[x,z]],0,26.85,c.trim);
+ const faceZ=north-.17,faceX=east+.17;
+ techSquareGlassFace(m,[x,faceZ],[east,faceZ],4.2,27.76,{columns:m.near?5:2,floors:8,pointed:true});
+ techSquareGlassFace(m,[faceX,north],[faceX,z],4.2,27.76,{columns:m.near?4:2,floors:8,pointed:false});
+ m.box((x+east)*.5,6.68,faceZ-.095,east-x,.74,.14,c.trim);
+ if(m.near)varsityLetters(m,'GEORGIA TECH HOTEL',{x:(x+east)*.5,y:6.83,z:faceZ-.20,h:.37,span:Math.min(8.5,east-x-.6),direction:-1},0x313c43);
+}
+function techSquareGLC(m,f){
+ const r=f.ring,c=techSquarePalette;
+ // Actual 306–314m roof contrast: low southern mass, taller narrow
+ // western/northern core; original facade outline and corner blade.
+ const high=[...r.slice(7,29),[18.5,23.9]];
+ m.prism(r,0,13.53,c.brick);techSquareWindows(m,r,0,8.5,2,{ground:true,spacing:4.8});
+ band(m,r,8.57,c.trim,.22);techSquareWindows(m,r,8.6,4.85,1);
+ m.prism(r,13.53,.07,c.roof);
+ m.prism(high,13.6,7.75,c.brick);techSquareWindows(m,high,13.6,3.9,1,{spacing:4.2});
+ m.prism(high,17.5,3.85,c.trim);techSquareWindows(m,high,17.5,3.8,1);
+ m.prism(high,21.35,.09,c.roof);band(m,high,21.43,c.trim,.22);
+ // The northwest elongated triangular corner is a glazed lantern,
+ // not an opaque tall rectangle. Pale horizontal sunshades follow it.
+ const a=r[26],b=r[27],v=r[25],glassEnd=[a[0]+(b[0]-a[0])*.26,a[1]+(b[1]-a[1])*.26];
+ const frontA=[a[0]-.08,a[1]-.13],frontB=[glassEnd[0],glassEnd[1]-.13];
+ m.prism([a,glassEnd,[glassEnd[0],glassEnd[1]+3.8],v],0,21.5,c.trim);
+ techSquareGlassFace(m,frontA,frontB,2.4,22.94,{columns:m.near?6:3,floors:8,pointed:true});
+ techSquareGlassFace(m,[v[0]-.10,v[1]],[a[0]-.10,a[1]],2.4,22.94,{columns:m.near?4:2,floors:8,pointed:false});
+}
+const models={techSquareHotel,techSquareGLC,edgewoodCorbeledRetail,edgewoodDarkBrickRetail,edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

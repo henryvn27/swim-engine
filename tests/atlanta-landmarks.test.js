@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as THREE from 'three';
+import {elevationSampler} from '../src/atlanta-terrain.js';
 import {ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
 const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
@@ -750,5 +751,28 @@ test('489 Edgewood measured public row keeps its corbeled two-storey silhouette 
   for(const x of [-f.w*.226,f.w*.226])assert.equal(ray(x,1.3),0x4b616d,'actual street-level glazing exposed');
   assert.equal(ray(0,5.1),0x8a5d47,'central brick pier preserved');
   assert.equal(ray(0,7.69),0x66483a,'continuous layered corbel band visible');
+ }
+});
+
+test('original Tech Square public exteriors preserve measured unequal roof masses and open footprint recesses',()=>{
+ const terrain=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/terrain.json',import.meta.url)));
+ // Match the existing center datum; the near-ground lidar median is a
+ // cross-check, not a speculative citywide grade replacement.
+ const sample=elevationSampler(terrain);
+ const configs=[
+  {id:'r3321072:0',max:326.97,roof:[[-20,-30,321.3],[22,-5,321.3],[0,20,309.55]],recess:[-15,-10]},
+  {id:'r3321073:0',max:318.07,roof:[[-10,-30,314.1],[15,12,314.1],[10,35,306.3]],recess:[-25,15]},
+ ];
+ for(const {id,max,roof,recess} of configs)for(const detail of ['near','far']){
+  const model=createAtlantaLandmark(buildings.get(id),sample,{detail});model.updateMatrixWorld(true);
+  const hit=(x,z)=>{
+   const p=model.localToWorld(new THREE.Vector3(x,100,z));
+   return new THREE.Raycaster(p,new THREE.Vector3(0,-1,0)).intersectObject(model,true)[0]?.point.y;
+  };
+  assert.ok(Math.abs(new THREE.Box3().setFromObject(model,true).max.y-max)<.16);
+  for(const [x,z,y] of roof) assert.ok(Math.abs(hit(x,z)-y)<.17,id+' measured roof plateau');
+  assert.equal(hit(...recess),undefined,id+' actual footprint recess remains unobstructed');
+  assert.ok(model.children[0].children.some(o=>o.isMesh&&o.material.color.getHex()===0x56727e),'original glass facade');
+  model.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
  }
 });

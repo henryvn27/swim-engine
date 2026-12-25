@@ -1,0 +1,20 @@
+# Original Tech Square hotel and learning-center exteriors
+
+Two adjacent public-facing structures west of Spring Street just south of Fifth are no longer generic uniform extrusions. The retained December 2026 OSM tile file identifies the Georgia Tech Hotel & Conference Center as relation 3321072 and Global Learning Center as relation 3321073. The two original relation contours (including the footprint recesses) are the geographic basis. The separate parking structure and neighboring university building are unchanged.
+
+## References and scope
+
+- [Original design team TVS Architecture](https://www.tvsdesign.com/projects/technology-square/) identifies the original mixed-use university complex and contrasting masonry and glazed design.
+- [Hotel's 2003 opening announcement](https://hotelonline-assets1.nyc3.digitaloceanspaces.com/wordpress/hotelonline-News/News_posts/PR2003_3rd/Sep03_GaTechHotel.html) confirms eight floors. [Official hotel public gallery](https://www.gatechhotel.com/gallery) confirms the public-facing hotel identity. [Disavian's 2007 Fifth/Spring exterior](https://commons.wikimedia.org/wiki/File:Georgia_Tech_Hotel_and_Conference_Center.jpg) and [JJonahJackalope's 2019 corner photograph](https://commons.wikimedia.org/wiki/File:Georgia_Tech_Hotel_and_Conference_Center,_Technology_Square.jpg) corroborate the warm red/brown masonry, light framing, broad inset windows, top white projecting trellis and tall slender glazed corner lantern. Both photographs are references only (CC BY-SA 3.0 and 4.0 respectively); their pixels are not reproduced.
+- [Georgia Tech Professional Education public exterior images](https://pe.gatech.edu/global-learning-center/attend-meeting) show the GLC's stepped red-brick wall, contrasting pale horizontal framing and distinctive tall, angular glass end. [Official GLC brochure exterior photograph](https://pe.gatech.edu/sites/default/files/Mkg-LPs/GLC/GLC_info_kit_online.pdf#page=3) supports these material and massing cues. No plan, interior information or operational access detail is replicated.
+- [Fulton County 2024 orthophoto export](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer/export?bbox=741645.01,3740371.36,741795.01,3740471.36&bboxSR=26916&imageSR=26916&size=750,500&layers=show:3&format=jpg&f=image) corroborates the unequal pale roof masses and footprint recesses. Imagery is reference-only and is not bundled.
+- [Public USGS 3DEP EPT metadata](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json), 2018–19 data, source vertical datum NAVD88. A bounded 150×100m crop, 33,996 classified points and 1.956 MB transfer, was analyzed by the existing `audit-lidar-heights.py` source workflow. Raw points were not retained. Roof measurements below are aggregate exterior silhouettes, not structural dimensions or survey claims.
+
+| Component | Source roof heights (absolute metres) | Existing center DEM | Modeled max |
+|---|---:|---:|---:|
+| Hotel north/east roof; lower south | 321.3, 309.55; high exterior max 326.97 | 295.007 | 327.052 |
+| GLC main roof; lower south | 314.1, 306.3; inset high return 318.07 | 292.729 | 318.185 |
+
+The surrounding public ground median is 295.155m at the hotel and 293.335m at GLC; the GLC site is sloped. The existing ground and road geometry are unchanged. Corridor foundations, glass relief, trim spacing and roof structure are visual estimates from public photographs, not measured facade survey. The main roof plateaus are tested at multiple coordinates to within 0.17m of the measured returns. Both near/far tiers retain the concave recesses and asymmetric silhouette, original masonry and differentiated curtain wall. The hotel uses about 11,296 near / 2,508 far triangles and 8/7 material meshes, the GLC 6,244/2,120 triangles, 6 material meshes.
+
+No source photograph, downloaded logo or texture is packaged. No actual shared road, terrain, navigation, AP perception or parking behavior is altered. Actual matched integrated neighborhood rendering remains a release gate; this document does not claim the unviewed model is already final.
