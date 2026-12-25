@@ -38,3 +38,21 @@ test('procedural window texture has visible frame/reveal and distinct mullion la
  const pixel=(d,x,y)=>Array.from(d.color.slice((y*d.size+x)*4,(y*d.size+x)*4+3)),sum=a=>a.reduce((n,x)=>n+x,0);assert(sum(pixel(p,2,32))<sum(pixel(p,6,32)));assert(sum(pixel(p,32,32))>sum(pixel(p,24,24)));
  const a=sceneFacadeWindowMaterial('punched'),b=sceneFacadeWindowMaterial('storefront');assert.equal(a,sceneFacadeWindowMaterial('punched'));assert.notEqual(a.map,b.map);assert(a.userData.atlantaSharedFacade);assert.equal(a.map.generateMipmaps,true);
 });
+
+test('generic window depth stays in original atlas budget; masonry edges remain thin and storefront unchanged',async()=>{
+ const {facadeWindowPixels,sceneFacadeWindowMaterial}=await import('../src/atlanta-facade-material.js'),{createHash}=await import('node:crypto');
+ const profiles=['punched','institutional','curtain','storefront','parking','clerestory'];
+ const pixel=(d,x,y)=>Array.from(d.color.slice((y*d.size+x)*4,(y*d.size+x)*4+3)),l=a=>a.reduce((n,v)=>n+v,0);
+ for(const profile of profiles){const p=facadeWindowPixels(profile),m=sceneFacadeWindowMaterial(profile);
+  assert.equal(p.size,64);assert.equal(p.color.byteLength,64*64*4);assert.equal(m.map.image.width,64);assert.equal(m.map.image.height,64);assert.ok(m.isMeshLambertMaterial);
+  assert.equal(m.normalMap,null);assert.equal(m.transparent,false);assert.equal(m.map.generateMipmaps,true);assert.equal(m,sceneFacadeWindowMaterial(profile));
+  assert(p.color.every((v,i)=>i%4!==3||v===255));
+ }
+ const p=facadeWindowPixels('institutional');
+ assert(l(pixel(p,28,4))>l(pixel(p,28,12)),'light horizontal stone sill with dark inset pane');
+ assert(l(pixel(p,26,60))>l(pixel(p,26,52)),'light upper lintel without thick perimeter');
+ assert(l(pixel(p,2,30))<l(pixel(p,5,30)),'narrow dark reveal, not wide black frame');
+ assert(l(pixel(p,18,48))>l(pixel(p,18,18)),'subtle reflected-sky variation');
+ const storefront=facadeWindowPixels('storefront');
+ assert.equal(createHash('sha256').update(storefront.color).digest('hex'),'03ca3565f092ebf2bf0850e16696a80513df06a8e5dd00751458e2b08b626a85');
+});

@@ -51,21 +51,50 @@ export const scenePhysicalFacadeMaterial=createFacadeMaterialCache();
 // One opaque, mipmapped plane per bay: a real frame, inner reveal, mullions
 // and simple reflected-sky shading. No photograph or exact glazing survey.
 // Distinct original profiles are intentionally generic visual estimates.
+// Generic facade glazing: the texture stores a shallow, shaded reveal,
+// narrow metal jambs, horizontal stone sill/lintel (masonry profiles), and
+// restrained reflected sky. It remains one opaque mipmapped quad and one
+// texture lookup per bay; no photo pixels, additional meshes or materials.
 export function facadeWindowPixels(profile,size=64){
  const color=new Uint8Array(size*size*4),curtain=profile==='curtain',storefront=profile==='storefront',institution=profile==='institutional',clerestory=profile==='clerestory',parking=profile==='parking';
- const reveal=curtain?.027:.055,border=curtain?.065:.135;
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const u=(x+.5)/size,v=(y+.5)/size,ex=Math.min(u,1-u),ey=Math.min(v,1-v),edge=Math.min(ex,ey),i=(y*size+x)*4,grain=hash(x,y)-.5;
   let rgb;
-  if(edge<reveal)rgb=[29,34,36];
-  else if(edge<border)rgb=parking?[118,119,115]:curtain||storefront?[139,146,148]:[174,172,163];
-  else if(edge<border+.028)rgb=[40,45,49];
-  else if(parking)rgb=[36+grain*5,38+grain*5,38+grain*5];
-  else{
-   const mullion=(storefront?Math.min(Math.abs(u-.33),Math.abs(u-.67))<.018:Math.abs(u-.5)<(curtain?.016:.023))||(!clerestory&&(storefront?Math.abs(v-.73)<.025:institution?Math.abs(v-.36)<.026:!curtain&&Math.abs(v-.54)<.025));
-   const kick=storefront&&v<.22;
-   if(mullion||kick)rgb=kick?[67,73,76]:[136,142,142];
-   else{const reflection=Math.max(0,1-Math.abs(v-.76-u*.18)*7)*8,light=v*17+reflection+grain*3;rgb=curtain?[54+light,76+light,91+light]:storefront?[35+light,48+light,59+light]:[45+light,61+light,73+light];}
+  if(storefront){
+   // Preserve existing storefront art/approved local exterior overrides.
+   if(edge<.055)rgb=[29,34,36];
+   else if(edge<.135)rgb=[139,146,148];
+   else if(edge<.163)rgb=[40,45,49];
+   else {const mullion=Math.min(Math.abs(u-.33),Math.abs(u-.67))<.018||Math.abs(v-.73)<.025,kick=v<.22;
+    if(mullion||kick)rgb=kick?[67,73,76]:[136,142,142];
+    else {const reflection=Math.max(0,1-Math.abs(v-.76-u*.18)*7)*8,light=v*17+reflection+grain*3;rgb=[35+light,48+light,59+light];}}
+  }else if(parking){
+   // A recessed opening, not a painted blue-glass window.
+   if(ey<.035||ex<.035)rgb=[151,150,142];
+   else if(v>.89||v<.07||ex<.055)rgb=[82,83,78];
+   else {const l=27+v*11+grain*4;rgb=[l,l+1,l+1];}
+  }else if(curtain){
+   // Slim metal profiles and dark spandrel under the glazing.
+   if(edge<.024)rgb=[107,116,117];
+   else if(edge<.047)rgb=[47,58,61];
+   else if(v<.105)rgb=[59+grain*3,72+grain*3,78+grain*3];
+   else if(Math.abs(u-.5)<.013)rgb=[101,114,117];
+   else {const sky=v*v,reflection=Math.max(0,1-Math.abs(v-.83+u*.12)*8)*5;rgb=[43+sky*43+reflection,62+sky*43+reflection,73+sky*43+reflection];}
+  }else{
+   // Masonry examples use shallow horizontal trim; dark reveal is inside
+   // the opening rather than a thick black rectangle around the facade.
+   const lintel=institution?.085:clerestory?.055:.067,sill=institution?.09:clerestory?.055:.075;
+   const stone=institution?[177,175,161]:clerestory?[128,136,135]:[156,157,150];
+   if(v<.023||v> .982)rgb=stone.map(n=>n*.79);
+   else if(v<sill||v>1-lintel)rgb=stone.map(n=>n+(v<.052?8:0)+grain*4);
+   else if(ex<.025)rgb=[110,116,115];
+   else if(ex<.052||v<sill+.025||v>1-lintel-.026)rgb=[39,49,53];
+   else{
+    const mullion=Math.abs(u-.5)<(clerestory?.012:.015)||(!clerestory&&institution&&Math.abs(v-.65)<.015);
+    if(mullion)rgb=[110,122,123];
+    else {const sky=v*v,reflection=Math.max(0,1-Math.abs(v-.80+u*.16)*8)*6,shadow=Math.max(0,1-(1-lintel-v)*20)*11;
+      rgb=[35+sky*30+reflection-shadow+grain*2,48+sky*37+reflection-shadow+grain*2,54+sky*41+reflection-shadow+grain*2];}
+   }
   }
   for(let k=0;k<3;k++)color[i+k]=Math.round(Math.max(0,Math.min(255,rgb[k])));color[i+3]=255;
  }
