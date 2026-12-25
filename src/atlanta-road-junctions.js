@@ -4,6 +4,7 @@
 import {grade,laneSpec} from './atlanta-world-geometry.js';
 import {crosswalkStyle,crosswalkBands} from './atlanta-crosswalk-style.js';
 import {buildReviewedCrosswalk} from './atlanta-crosswalk-reach.js';
+import {reviewedAlignedCrosswalk} from './atlanta-reviewed-aligned-crosswalk.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -237,6 +238,10 @@ export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes
     }
     if(mark.length){paint.push({colour:'white',vertices:mark,node,kind:crossing?'mapped-crosswalk':'mapped-stop-line',...(crossing?{style:style.kind,styleSource:style.source}:{})});marked.add(node);}
    }
+  }
+  if(j.id==='69228746'){
+   const revised=reviewedAlignedCrosswalk({control:crossingByNode.get('5996555215'),road:j.arms.find(a=>a.r.id==='311764308')?.r,junction:j.id,layer:j.layer,elevated:j.elevated,vertices,paint});
+   if(revised)paint[paint.findIndex(m=>m.node===revised.node)]=revised;
   }
   for(const {road,range} of ranges){if(!cuts.has(road))cuts.set(road,[]);cuts.get(road).push(range)}
   junctions.push({junction:true,serviceJunction:j.services||undefined,junctionId:j.id,roadId:'junction:'+j.id,way:null,highway:'junction',centre:j.point,width:j.radius*2,vertices,layer:j.layer,structure:j.elevated?{kind:'elevated-junction',thickness:1.05}:null,paint,boundaryEdges,mouths:mouths.map(m=>({roadId:m.a.r.id,station:m.target,ends:m.ends,...(j.elevated?{deckExtra:(Math.max(m.a.width+1.1,m.a.r.tags.swimReferenceDeckWidth)-m.a.width)/2}:{})}))});
