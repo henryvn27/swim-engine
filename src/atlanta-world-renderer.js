@@ -18,8 +18,8 @@ import {visualBuildings} from './atlanta-tile-store.js';
 import {buildRoadSurfaces} from './atlanta-road-network.js';
 import {northPathCrossingPaint,northPathBikePaint} from './atlanta-path-reference-crossings.js';
 import {roadMarkings,mappedStripCrossings,signalPaintExclusions} from './atlanta-road-markings.js';
-import {signalPoleSite} from './atlanta-ambient-signal-view.js';
-import {laneSpec} from './atlanta-world-geometry.js';
+import {collectAtlantaSignalSites,createAtlantaStaticSignalView} from './atlanta-ambient-signal-view.js';
+import {planAtlantaRoadsideSigns,createAtlantaRoadsideSignView} from './atlanta-roadside-signs.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
 import {facadeFinish,facadeUV,sceneFacadeMaterial,scenePhysicalFacadeMaterial,sceneFacadeWindowMaterial} from './atlanta-facade-material.js';
 import {roofProfile,withoutRoofTopCap} from './atlanta-building-roof.js';
@@ -32,7 +32,7 @@ import {regradeHillPromenadePieces} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
 export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,facadeMaterial=null,dynamicLandmarkLOD=false}={}){
-let latestPieces=[],latestPavement=null,latestGround=null;
+let latestPieces=[],latestPavement=null,latestGround=null,latestSignalRows=[];
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  if(latestGround){const source=adaptiveGroundMesh(latestGround),m=createPavementTerrainClipper(latestPavement)(source),g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));g.setAttribute("uv",new THREE.BufferAttribute(m.uv,2));g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat("#869578"));}
@@ -58,6 +58,10 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPr
  const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:latestGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical]});
  latestPavement=sidewalk;add('#636664',sidewalk.midtownAsphaltApron??[]);add('#dfbc51',northPathBikePaint(data.paths??[],sidewalk,elev));add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);add('#8b8a77',sidewalk.promenadeVerge??[]);add('#ad8a70',sidewalk.brickWalkway??[]);add('#c2bcaf',sidewalk.concreteWalkway??[]);add('#a9a69c',sidewalk.stairWalls??[]);add('#c0bdb0',sidewalk.stairCheekTop??[]);add('#a8a69c',sidewalk.stairCheekWalls??[]);add('#657747',sidewalk.sitePlant??[]);add('#c2bfb5',sidewalk.siteBorder??[]);add('#869578',sidewalk.siteSeam??[]);add('#aaa79d',sidewalk.siteInterfaces??[]);
  for(const [c,v] of batches){if(v.length)g.add(triangles(v,c));yield;}
+ const signGround=prepareGroundIndex(mergeSurfaceTriangles(pieces)),signDistrict={roadGround:signGround,terrainAt:externalGroundAt??latestGround?.groundAt??((x,z)=>(elev(x,z)??0)-(prebuilt ? .85 : .75))};yield;
+ latestSignalRows=collectAtlantaSignalSites(data,signDistrict,cx,cz);yield;
+ const signPlan=planAtlantaRoadsideSigns(data,signDistrict,cx,cz,{reservedPoles:latestSignalRows.map(r=>r.site)});yield;
+ g.add(createAtlantaRoadsideSignView(signPlan));yield;
  return pieces.length;
 }
 function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of b.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
@@ -91,25 +95,10 @@ function signals(data,g,cx,cz){
  // Static scenery uses the same physically cleared roadside placement as
  // the timed ambient view. No inactive signal pole in the middle of traffic.
  if(!latestPieces.length)return;
- const controls=new Map(data.controls.filter(c=>c.tags.highway==='traffic_signals'&&Math.hypot(c.point[0]-cx,c.point[1]-cz)<560).map(c=>[String(c.id),c]));
- const index=prepareGroundIndex(mergeSurfaceTriangles(latestPieces)),district={roadGround:index,terrainAt:externalGroundAt??latestGround?.groundAt??elev};
- const rows=[],directions=new Map(),obj=new THREE.Object3D();
- for(const road of data.roads){const spec=laneSpec(road.tags);for(let i=0;i<road.nodes.length;i++){
-  const id=String(road.nodes[i]),control=controls.get(id);if(!control)continue;
-  const t=control.tags['traffic_signals:direction']??control.tags.direction;
-  for(const step of [-1,1]){
-   const j=i+step,forward=step===-1;if(j<0||j>=road.nodes.length||spec.oneWay===1&&!forward||spec.oneWay===-1&&forward||t==='forward'&&!forward||t==='backward'&&forward)continue;
-   const p=road.points[i],q=road.points[j],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<.02)continue;
-   const dx=(p[0]-q[0])/d,dz=(p[1]-q[1])/d,used=directions.get(id)??[];
-   if(used.some(r=>r[0]*dx+r[1]*dz>.88))continue;
-   const site=signalPoleSite(district,control.point,dx,dz,spec);if(!site)continue;
-   used.push([dx,dz]);directions.set(id,used);rows.push({...site,yaw:Math.atan2(-dx,-dz)});
-  }
- }}
- const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.09,4,6),mat('#60665e'),rows.length);
- const heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.32,.85,.25),mat('#242a27'),rows.length);
- for(let i=0;i<rows.length;i++){const {x,y,z,yaw}=rows[i];obj.rotation.y=yaw;obj.position.set(x,y+2,z);obj.updateMatrix();poles.setMatrixAt(i,obj.matrix);obj.position.y=y+4;obj.updateMatrix();heads.setMatrixAt(i,obj.matrix)}
- g.add(poles,heads);
+ // Static neighborhood render has unlit lenses; true ambient game phases
+ // are provided by AtlantaAmbientSignalView. The same candidate sites were
+ // reserved when placing independent roadside signs.
+ g.add(createAtlantaStaticSignalView(latestSignalRows));
 }
 
 return {land,surfaceAndPaint:(...args)=>finishViewWork(surfacePaintWork(...args)),surfaceAndPaintAsync:(...args)=>finishViewWorkAsync(surfacePaintWork(...args)),buildings:(...args)=>finishViewWork(buildingWork(...args)),buildingsAsync:(...args)=>finishViewWorkAsync(buildingWork(...args)),signals,roadPieces:()=>latestPieces,pavementMeshes:()=>latestPavement,landSurface:()=>latestGround};
