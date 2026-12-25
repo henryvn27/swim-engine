@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>SWIM simulated cone RGB QA</title><link rel="icon" href="data:,">
+<style>body{font:16px Helvetica,Arial,sans-serif;background:#111820;color:#e6edf2;margin:22px}h1{font-size:24px}h2{font-size:17px;margin:24px 0 10px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.tile{position:relative;aspect-ratio:16/9;background:#000}.tile canvas{width:100%;height:100%;display:block;image-rendering:pixelated}.tile svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.tile text{font:600 8px Helvetica,Arial,sans-serif;fill:white;paint-order:stroke;stroke:#1d2830;stroke-width:1.6}.tile rect{fill:none;stroke:#58aefa;stroke-width:1.2}.meta{font-size:12px;color:#a9b8c5;margin:5px 0 0}.hide{display:none}</style>
+<h1>SWIM camera-only simulated cone verification</h1><p>Actual shared WorkZoneView geometry and calibrated camera frames. Boxes identify only observed RGB evidence, not object positions or a control command.</p><div id="board"></div><div class="hide" id="cone-panel"><div class="sensor-grid"></div></div>
+<script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';import {center,heading} from '../src/sim.js';import {WorkZoneView} from '../src/work-zone-view.js';import {TeslaCameraLab} from '../src/tesla-camera-lab.js';import {observeSimulatedCones,simulatedConeSvg} from '../src/vision-sim-cones.js';
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(1);renderer.setSize(320,180);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.10;
+const ids=['front-main','front-wide','front-narrow'];const lab=new TeslaCameraLab(document.querySelector('#cone-panel'),{sensorIds:ids,perceptionIds:ids});lab.pilotOnly=true;lab.setActive(true);lab.single=true;
+const template=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('../src/assets/low-porsche-992-traffic.glb',import.meta.url).href)).scene;
+function car(scene,x,d,paint){const car=template.clone(true);const box=new T.Box3().setFromObject(car),size=box.getSize(new T.Vector3());car.scale.set(1.85/size.x,1.50/size.y,4.46/size.z);car.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(car),p=bounds.getCenter(new T.Vector3());car.position.set(center(d)+x-p.x,-bounds.min.y,-d-p.z);car.traverse(o=>{if(!o.isMesh)return;const name=(o.name+' '+o.material?.name).toLowerCase();if(/wheel|tire|tyre|glass|window|lamp|light|brake|caliper|rim/.test(name))return;if(/paint|body|door|hood|panel|fender|exterior|bumper/.test(name)){o.material=o.material.clone();o.material.color.setHex(paint);} });scene.add(car);return car;}
+const cases=[
+ {id:'visible',title:'Visible cones: near, middle and smaller distant body',cones:[{x:-2,z:7},{x:.6,z:11},{x:2.8,z:18}],warn:34,taper:122,end:95},
+ {id:'taper',title:'Taper line, sign and orange body distractors',cones:[{x:2.2,z:8},{x:2.9,z:12},{x:3.6,z:16},{x:4.3,z:21}],warn:20,taper:125,end:95,car:[-2.1,13,0xe7741b]},
+ {id:'negative',title:'Actual orange work signs, orange car, paint; no cones',cones:[],warn:11,taper:122,end:48,car:[-.5,11,0xe7741b]},
+ {id:'occluded',title:'Opaque car fully hides one cone; other cone remains visible',cones:[{x:.1,z:13},{x:-2.4,z:8}],warn:25,taper:125,end:95,car:[.1,7.5,0x262b31]},
+ {id:'partial',title:'Cone body partially obscured by opaque barrier',cones:[{x:0,z:8}],warn:34,taper:130,end:95,occlude:true},
+ {id:'stripe-hidden',title:'Opaque bar obscures the reflective stripe; no supported cone annotation',cones:[{x:0,z:8}],warn:34,taper:135,end:95,hideStripe:true},
+ {id:'dusk-negative',title:'Dim simulated lighting with orange vehicle and signs, no cones',cones:[],warn:11,taper:122,end:48,car:[-.5,11,0xe7741b],dusk:true},
+ {id:'dusk',title:'Dim simulated lighting, two reflective cones',cones:[{x:-1.6,z:7},{x:1.7,z:11}],warn:34,taper:140,end:95,dusk:true},
+];
+const results=[];for(let j=0;j<cases.length;j++){
+ const c=cases[j],scene=new T.Scene();scene.background=new T.Color(c.dusk?0x253c54:0x91b4ca);scene.add(new T.HemisphereLight(c.dusk?0x627e97:0xd8eaff,c.dusk?0x414a57:0x99968c,c.dusk?.40:1.7));const sun=new T.DirectionalLight(c.dusk?0xb4b8c6:0xfff4dc,c.dusk?.12:2.2);sun.position.set(-15,35,15);scene.add(sun);
+ const road=new T.Mesh(new T.PlaneGeometry(110,180),new T.MeshStandardMaterial({color:0x57565a,roughness:1}));road.rotation.x=-Math.PI/2;road.position.set(0,0,-35);scene.add(road);
+ for(let lane=-2;lane<=2;lane++)for(let z=2;z<90;z+=9){const line=new T.Mesh(new T.BoxGeometry(.115,.012,3.5),new T.MeshStandardMaterial({color:lane===-2?0xd2b846:0xeee9df,roughness:.95}));line.position.set(center(z)+lane*3.7,.008,-z);line.rotation.y=-heading(z);scene.add(line);}
+ const zone=new WorkZoneView(scene);zone.update({...c,fallen:[]},0);if(c.car)car(scene,...c.car);
+ if(c.occlude){const b=new T.Mesh(new T.BoxGeometry(.95,.23,.4),new T.MeshStandardMaterial({color:0x323439,roughness:.8}));b.position.set(center(7.4),.115,-7.4);scene.add(b);}
+ if(c.hideStripe){const b=new T.Mesh(new T.BoxGeometry(.8,.24,.12),new T.MeshStandardMaterial({color:0x222529,roughness:.8}));b.position.set(center(7.45),.45,-7.45);scene.add(b);}
+ const player=new T.Group(),sky=new T.Group();player.userData.heroReady=true;player.position.set(center(0),.02,0);player.rotation.y=-heading(0);scene.add(player,sky);lab.nextCapture=0;
+ lab.capture(renderer,scene,player,sky,j+1,0,{sensorOnly:true});const frame=lab.latest();const h=document.createElement('h2');h.textContent=c.title;document.querySelector('#board').append(h);const grid=document.createElement('div');grid.className='grid';document.querySelector('#board').append(grid);
+ for(const id of ids){const raw=frame.frames.find(f=>f.id===id),observations=observeSimulatedCones({...raw,time:frame.time},frame.time),tile=document.createElement('div'),im=document.createElement('div'),canvas=document.createElement('canvas');im.className='tile';canvas.width=raw.width;canvas.height=raw.height;canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(raw.rgba),raw.width,raw.height),0,0);im.append(canvas);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 320 180');svg.innerHTML=simulatedConeSvg(observations);im.append(svg);tile.append(im);const meta=document.createElement('div');meta.className='meta';meta.textContent=id+' · '+observations.length+' detected';tile.append(meta);grid.append(tile);results.push({scenario:c.id,id,time:frame.time,width:raw.width,height:raw.height,observations,rgba:Array.from(raw.rgba)});
+ }
+}
+window.coneQA=results;window.coneReady=true;lab.dispose();renderer.dispose();
+</script>
