@@ -43,3 +43,19 @@ CPU proof against an unchanged e785a6a baseline, actual local atlas:
 - 16 focused automated tests pass (4 new guard/geometry cases,
   original crossing style/reach, omission audit).
 - Actual browser matched proof is pending separate GPU slot.
+
+## Matched actual browser check
+
+An isolated immutable e785a6a baseline and 3ea7b73 candidate were rendered
+with actual Chrome/Metal, 1280×800, identical overhead and northbound
+ordinary driver eye-height views. Four screenshots showed the previously
+generic south crossing replaced by the source-supported paired ladder.
+The other three markings, approaching longitudinal stripes and signal
+hardware were unchanged. Pixel differences were confined to the south
+crossing (4,778 overhead and 5,366 normal approach pixels); each capture
+had 1,959 road ways, 3,128 paths, 2,183 controls, 9,917 road pieces, and no
+browser errors. The revised paint sits on the road without visible gaps,
+floating or overlap. Existing angular fan/verge/sidewalk shapes, other
+crossing inaccuracies and absent south stop bar are visible in both
+versions and are expressly outside this correction. No performance or
+full curb-to-curb accuracy assertion.
