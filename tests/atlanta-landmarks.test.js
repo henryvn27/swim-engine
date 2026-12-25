@@ -623,3 +623,13 @@ test('Edgewood one-storey public exterior uses robust roof core and both neighbo
  assert(n.box.min.x>=west.max.x-.25);
  assert(n.box.max.x<=Math.min(...buildings.get('108693212').ring.map(p=>p[0]))+.25);
 });
+
+test('488 Edgewood narrow commercial block has measured two-storey silhouette and no adjacent overlap',()=>{
+ const id='108693212',b=buildings.get(id),frame=landmarkFrame(b.ring),elev=(x,z)=>12.43+(z-frame.z-frame.d*.5)*.05;
+ const near=createAtlantaLandmark(b,elev,{detail:'near'}),far=createAtlantaLandmark(b,elev,{detail:'far'}),n=measure(near),f=measure(far);
+ assert(Math.abs(near.position.y-12.43)<1e-8);assert(Math.abs(n.box.max.y-21.55)<.001);
+ assert(Math.abs(f.box.max.y-n.box.max.y)<.001&&n.triangles>f.triangles&&n.triangles<4000);
+ const neighbor=measure(createAtlantaLandmark(buildings.get('108693220'),()=>11.97,{detail:'near'})).box;
+ assert(n.box.min.x>=neighbor.max.x-.25&&n.box.max.y-neighbor.max.y>4);
+ assert(near.children[0].children.some(o=>o.material.color.getHex()===0x3696a2));
+});
