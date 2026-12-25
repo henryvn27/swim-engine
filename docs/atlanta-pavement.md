@@ -56,3 +56,32 @@ road vertices, and no extra sidewalk triangles at either road center.
 The museum corner separately exhibits a generic sidewalk and depressed
 terrain grade mismatch; a reliable source-backed frontage reconstruction
 is still required there.
+
+The first browser re-render verified the edge continuity but exposed an
+unacceptable grassy ramp mound at each join. Inspection of the existing
+`PCM_GRADE_UPPER` USGS GA_Statewide_B2_2018 class-2 2 m crop (reduced by
+`scripts/atlanta/export-pcm-grade.py`) explains the defect: two overlapping
+coverage rectangles had only a 2 m overlap at the crossing. Their edge
+fade forced otherwise contiguous observed grades to fall back toward the
+0.85 m-depressed coarse terrain. The public overhead shows the two
+existing driveways and intervening planted divider at the same approach
+level, not separated raised road platforms.
+
+A 30.6 × 20 m bounded surface correction now uses the already stored
+same-level 2018 observations, interpolates only within 3 m of a valid
+return and fades at the boundary. Ground is modeled 6 cm below source
+returns to leave room for the existing paving, with a 12 cm minimum
+node clearance below road triangles within the well-supported core
+(fading to the original 20 cm). This changes only the shared rendered and
+physical terrain surface, not the road profile or lower service area.
+The local pavement clipper prevents terrain crests from covering the
+existing crossing, retaining its ground-supporting physical mesh.
+
+Two distinct terrain lattices (10 m and 12 m coarse, 2 m refined) sampled
+8,541 points each within the approach; every point had road, pavement, or
+terrain support. Each compared 4,264 road/land heights without penetration;
+the smallest separations were 31.7 mm and 9.9 mm. Three independent
+stored class-2 grade checks stayed within 6.4 cm. The full district at
+0.125 m spacing yielded 19,897 road samples with no terrain penetration
+and no buried walkway samples. This remains an exterior approximation
+from older elevation observations, not a new surveyed curb study.

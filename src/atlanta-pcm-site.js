@@ -52,8 +52,22 @@ export function pcmRoadBaseElevation(road,point,elev){
 // Existing adaptive mesh uses the exact source grade along the small area,
 // leaving ~10cm below paved lot surfaces. No broad interpolation between
 // separated levels; outside this patch original terrain is unchanged.
+// The existing coverage boxes overlap by only 2 m along the public
+// North Avenue forecourt, incorrectly tapering the otherwise continuous
+// older class-2 surface to the depressed coarse terrain. The public
+// overhead and actual class-2 returns show ground between the two
+// driveways, not separate elevated decks. Use these already recorded
+// same-level samples only in this bounded forecourt (exclude lower service
+// and adjacent plaza level), leaving the road grade solver untouched.
+export function pcmPublicApproachGround(x,z){
+ const depth=boxDepth(x,z,1977.4,2008,-2526,-2506);
+ if(depth<=0)return null;
+ const q=read(upper,x,z,3,273.8);if(!q)return null;
+ return {h:q.h-300,w:smooth(depth/3)*smooth((3.2-q.nearest)/1.3)};
+}
 export const PCM_SITE_GROUND=Object.freeze({name:'pcm-public-plaza-and-existing-lower-corridor',x0:bounds.x0,z0:bounds.z0,spacing:2,width:(bounds.x1-bounds.x0)/2+1,height:(bounds.z1-bounds.z0)/2+1,
- fineGroundAt(coarse,x,z){const q=pcmGradeObservation(x,z),base=coarse(x,z);return q?base+(q.h-(q.layer==='upper'&&upperLot(x,z)?.41:.32)-base)*q.w:base;}});
+ roadClearanceAt(x,z){return .20-.08*(pcmPublicApproachGround(x,z)?.w??0);},
+ fineGroundAt(coarse,x,z){const q=pcmGradeObservation(x,z),base=coarse(x,z);const ordinary=q?base+(q.h-(q.layer==='upper'&&upperLot(x,z)?.41:.32)-base)*q.w:base;const approach=pcmPublicApproachGround(x,z);return approach?ordinary+(approach.h-.06-ordinary)*approach.w:ordinary;}});
 
 // Four small existing paved envelopes independently picked from the 2024
 // overhead, where mapped lot boundaries omit actual forecourt pavement

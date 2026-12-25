@@ -73,3 +73,28 @@ test('mapped PCM pedestrian crossing meets both original service-road edges with
  // as another physical slab in the roadway.
  for(const [x,z] of [[1985.16,-2518.2],[1995.3,-2518.38]])assert.equal(meshHeightNear([walk],x,z,e(x,z),4),null);
 });
+
+test('public PCM approach reads existing class-2 returns without burying roads or mapped crossing',async()=>{
+ const {pcmPublicApproachGround}=await import('../src/atlanta-pcm-site.js');
+ const {adaptiveGroundMesh}=await import('../src/atlanta-site-ground.js');
+ const {buildAtlantaPavements,createPavementTerrainClipper}=await import('../src/atlanta-pavement.js');
+ assert.equal(pcmPublicApproachGround(1973,-2523),null);assert.equal(pcmPublicApproachGround(2080.3,-2567.1),null);
+ for(const [x,z,h] of [[1990,-2518,274.398],[1995,-2518,274.293],[2001,-2519,274.165]]){
+  const observation=pcmPublicApproachGround(x,z);assert.ok(observation?.w>.99);assert.ok(Math.abs(observation.h+300-h)<.2);
+ }
+ const versions=[{cx:1995.3,cz:-2518.38,radius:220,spacing:10,offset:.85},{cx:1990,cz:-2518,radius:240,spacing:12,offset:.75}];
+ for(const config of versions){
+  const a=createAdaptiveGround({baseGroundAt:(x,z)=>e(x,z)-config.offset,...config,siteGrids:[PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([road],x,z,y,1.5)});
+  const pav=buildAtlantaPavements(pieces,paths,e,{groundAt:a.groundAt}),land=prepareGroundIndex(createPavementTerrainClipper(pav)(adaptiveGroundMesh(a))),walk=prepareGroundIndex({vertices:pav.walkway,indices:Uint32Array.from({length:pav.walkway.length/3},(_,i)=>i)}),physical=prepareGroundIndex(pav.physical);
+  let support=0,noOcclusion=0,minRoadGap=Infinity,maxAdjacentGround=0;
+  for(let x=1978;x<=2007;x+=.25)for(let z=-2525;z<=-2507;z+=.25){
+    const y=e(x,z),r=meshHeightNear([road],x,z,y,4),l=meshHeightNear([land],x,z,y,4),w=meshHeightNear([walk],x,z,y,4);
+    assert.ok([r,l,w,meshHeightNear([physical],x,z,y,4)].some(Number.isFinite),JSON.stringify({x,z,spacing:config.spacing}));
+    support++;
+    if(Number.isFinite(r)&&Number.isFinite(l)){minRoadGap=Math.min(minRoadGap,r-l);assert.ok(l-r<.005,JSON.stringify({x,z,r,l}));noOcclusion++;}
+    if(Number.isFinite(w)&&Number.isFinite(l)&&r==null){assert.ok(l-w<.015,JSON.stringify({x,z,w,l}));}
+  }
+  for(const [x,z] of [[1990,-2518],[1995,-2518],[2001,-2519]]){const g=a.groundAt(x,z),m=pcmPublicApproachGround(x,z);maxAdjacentGround=Math.max(maxAdjacentGround,Math.abs(g-m.h));assert.ok(Math.abs(g-m.h)<.35);}
+  console.log('PCM public measured approach',config.spacing,'support',support,'road+ground',noOcclusion,'min gap',minRoadGap,'max measurement delta',maxAdjacentGround);
+ }
+});
