@@ -1025,7 +1025,7 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
   const p=[[a[i],a[i+1],a[i+2]],[a[i+3],a[i+4],a[i+5]],[a[i+6],a[i+7],a[i+8]]];if(Math.abs(area(...p))<EPS)continue;
   index.add({p,minY:Math.min(a[i+1],a[i+4],a[i+7])},[loX,loZ,hiX,hiZ]);
  }}
- return function clipMesh(mesh){
+ function* clipMeshWork(mesh){
   const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map(),wallKeys=new Set();let cuts=0,terrainClosures=0;
   const vertex=p=>{const k=xyzKey(p);let i=cache.get(k);if(i===undefined){i=out.length/3;cache.set(k,i);out.push(...p);uv.push(p[0]/5,p[2]/5);}return i;};
   const weight=(t,x,z)=>{const d=area(...t),p=[x,0,z];if(Math.abs(d)<EPS)return null;const a=area(p,t[1],t[2])/d,b=area(t[0],p,t[2])/d;return [a,b,1-a-b];};
@@ -1099,7 +1099,7 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
     }
    }
   };
-  for(let i=0;i<idx.length;i+=3){const tri0=[idx[i],idx[i+1],idx[i+2]].map(j=>[v[j*3],v[j*3+1],v[j*3+2]]),box=bounds(tri0);let polys=[tri0],candidates=[];
+  for(let i=0;i<idx.length;i+=3){if(i&&i%384===0)yield;const tri0=[idx[i],idx[i+1],idx[i+2]].map(j=>[v[j*3],v[j*3+1],v[j*3+2]]),box=bounds(tri0);let polys=[tri0],candidates=[];
    // A later horizontal surface subtraction must not discard a real
    // vertical interface previously closed outside its own site. Keep the
    // exact indexed triangle and winding, not a second duplicate wall.
@@ -1110,7 +1110,12 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
    for(const p of polys){for(let j=1;j+1<p.length;j++){if(Math.abs(area(p[0],p[j],p[j+1]))<EPS)continue;indices.push(vertex(p[0]),vertex(p[j]),vertex(p[j+1]));}if(closeEdges&&candidates.length)closePolygon(p,candidates);}
   }
   return cuts||terrainClosures?{vertices:new Float32Array(out),indices:new Uint32Array(indices),uv:new Float32Array(uv),terrainCuts:cuts,terrainClosures}:mesh;
- };
+ }
+ // Physical callers retain the synchronous API and consume the exact
+ // same loop, vertex cache, face order and closures. Staged scenery alone
+ // can suspend input-triangle batches without installing partial geometry.
+ const clipMesh=mesh=>finishViewWork(clipMeshWork(mesh));
+ clipMesh.work=clipMeshWork;return clipMesh;
 }
 
 // Exact emitted 760 Spring concrete replaces terrain in its narrow

@@ -23,3 +23,19 @@ test('staged clipper index rejects unrelated paving without changing local clip 
  const expected=createPavementTerrainClipper({brickWalkway:new Float32Array(local)},options)(surface(.7));
  assert.deepEqual(step.value(surface(.7)),expected);assert.deepEqual(createPavementTerrainClipper(p,options)(surface(.7)),expected);
 });
+
+test('sliced application retains exact historical vertex/index/closure order and unchanged input identity',async()=>{
+ const {createHash}=await import('node:crypto'),verts=[],idx=[];
+ for(let z=0;z<=40;z++)for(let x=0;x<=40;x++)verts.push(x,.7,z);
+ for(let z=0;z<40;z++)for(let x=0;x<40;x++){const a=z*41+x;idx.push(a,a+41,a+1,a+1,a+41,a+42);}
+ const land={vertices:Float32Array.from(verts),indices:Uint32Array.from(idx)},p={brickWalkway:Float32Array.from([8,0,2,8,0,38,12,0,2,12,0,2,8,0,38,12,0,38])},opts={west:-1,east:41,north:-1,south:41};
+ const clip=createPavementTerrainClipper(p,opts),sync=clip(land),work=clip.work(land);
+ let step,yields=0;while(!(step=work.next()).done)yields++;
+ assert(yields>=24,'3,200 input triangles should yield at no more than 128-triangle boundaries');
+ const staged=step.value;
+ assert.deepEqual(staged,sync);assert.equal(staged.terrainCuts,352);assert.equal(staged.terrainClosures,80);
+ const hash=createHash('sha256');for(const a of [staged.vertices,staged.indices,staged.uv])hash.update(Buffer.from(a.buffer,a.byteOffset,a.byteLength));
+ // Frozen exact pre-slicing result on this deterministic fixture.
+ assert.equal(hash.digest('hex'),'e03166e282ba64d2cbeabc2aa8815b6170b4b13364300da1dfe318ed9a00cc56');
+ const low=surface(-.5),noOp=clip.work(low);while(!(step=noOp.next()).done){}assert.equal(step.value,low);assert.equal(clip(low),low);
+});

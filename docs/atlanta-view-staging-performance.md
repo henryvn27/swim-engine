@@ -84,3 +84,54 @@ and retains its exact geometry buffers, transforms, colors and ordered
 fitted bounds comparison. Other tree-clearance and view-work tests pass.
 No crown or road geometry quality, material, collision, control or model
 data changes were made. Browser/whole-scene performance remains unmeasured.
+
+## Site terrain clip application: sliced visual work
+
+A separate CPU-only audit on the actual Tech/North handoff fixture
+identified the measured site-clipping bottleneck: 255 eligible draped
+landcover polygons, of which 253 returned their identical original input,
+and one large park polygon with 4,675 input triangles and 6,897 existing
+cuts that took 28.23ms in the original direct measurement. Two polygons
+required real clipping. This is not a road/physics geometry defect; the
+existing clipping shape and winding are retained.
+
+On base `6c4ef62`, the returned clip callable now drains the exact same
+input-triangle generator synchronously for physical and other callers.
+Staged landcover uses the generator directly and can yield every 128
+input triangles. Candidate ordering, output/index/UV ordering, vertex
+deduplication and existing closure triangles stay in their original loop.
+No-op meshes still return the original input object unchanged. No
+out-of-site shortcut, clipping tolerance, source ground, road mesh or
+grading change is included in this patch.
+
+Two independently prepared actual-region CPU benchmarks tested both
+orders, baseline first and sliced first, alternating three times each.
+The large park input was byte-identical for every baseline and staged
+result; its cold and warm sliced measurements all completed in 37 steps.
+
+| Actual park polygon CPU work | Original atomic callable | Sliced iterator |
+| --- | ---: | ---: |
+| Median longest step, six runs | 36.93ms | 4.45ms |
+| Worst measured step, six runs | 54.02ms | 6.24ms |
+| Steps above 7ms, six runs | 6 | 0 |
+| Median total CPU, six runs | 36.93ms | 30.94ms |
+
+For the full 255-polygon comparison, maximum step was 26.21→4.52ms
+and 26.43→4.52ms in the two prepared runs. Total clip CPU was
+48.13→49.92ms and 47.81→48.10ms respectively, i.e. small overhead
+in the full aggregate rather than a claimed throughput improvement.
+Every output SHA, cut statistic and original-object identity judgment
+matched (253 no-op inputs). A separately prepared complete staged view
+also retained the same full geometry and sampled physical mesh digests
+as baseline: 573 meshes and 3,895,877 vertices, the same hashes recorded
+above. Its new labelled site-clip phase had 169 steps, 5.52ms worst
+and zero >7ms steps; final partial steps occur before the next existing
+yield. CPU wall times vary with concurrent machine work, and no browser
+or overall FPS improvement is asserted.
+
+The frozen pre-slicing synthetic grid regression checks the exact
+vertices/indices/UV SHA including 352 cuts and 80 closure faces,
+staged/synchronous equality, no-op input identity, and multiple bounded
+yield points. Existing pavement, road-terrain, scenery and view-work
+focused tests pass. The remaining road clip, building and forest
+staging workloads are independent and unchanged.
