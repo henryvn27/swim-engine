@@ -532,4 +532,50 @@ test('Redeemer public exterior retains measured tower and lower separate roof si
  assert(ys.some(y=>Math.abs(y-13.52)<.015));
  assert(ys.some(y=>Math.abs(y-7.95)<.015));
  assert(m.userData.heightSource.includes('USGS'));
+
+test('Fox Marquee Club is the adjoining northeast wing, not a second overlap volume',async()=>{
+ const {resolveBuildingVolumes}=await import('../src/atlanta-building-volumes.js');
+ const {removeCoveredLandmarkParts}=await import('../src/atlanta-scenery.js');
+ const {elevationSampler}=await import('../src/atlanta-terrain.js');
+ const wing=buildings.get('208355679'),fox=buildings.get('208355446');
+ // Actual 2026 public-tile 2-level part of the wing, not independent geometry.
+ const part={id:'1341948182',ring:[[200.83,-2636.25],[201.3,-2645.71],[206.81,-2645.44],[207.29,-2655.0],[192.62,-2655.75],[192.55,-2654.43],[191.7,-2636.69],[200.83,-2636.25]],tags:{'building:levels':'2','building:part':'yes'}};
+ const ids=new Set(Object.keys(ATLANTA_LANDMARKS));
+ const resolved=resolveBuildingVolumes(removeCoveredLandmarkParts([wing,fox,part],ids),ids).buildings;
+ assert.deepEqual(new Set(resolved.map(b=>b.id)),new Set([wing.id,fox.id]));
+ // Exact shared frontage junction, no invented extension onto Peachtree.
+ for(const point of [[200.83,-2636.25],[191.7,-2636.69],[213.05,-2635.65],[192.55,-2654.43]])assert(wing.ring.some(p=>Math.hypot(p[0]-point[0],p[1]-point[1])<.001)&&fox.ring.some(p=>Math.hypot(p[0]-point[0],p[1]-point[1])<.001));
+ const terrain=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/terrain.json',import.meta.url))),e=elevationSampler(terrain,300);
+ const model=createAtlantaLandmark(wing,e,{detail:'near'}),bounds=measure(model).box;
+ assert(Math.abs(bounds.max.y+300-325.76)<.1);
+ const f=landmarkFrame(wing.ring),world=(x,z,y)=>new THREE.Vector3(f.x+Math.cos(f.angle)*x-Math.sin(f.angle)*z,y,f.z+Math.sin(f.angle)*x+Math.cos(f.angle)*z);
+ model.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(world(16,0,100),new THREE.Vector3(0,-1,0));assert.equal(ray.intersectObject(model,true).length,0);
+ function elevationAt(x,z){const hit=new THREE.Raycaster(world(x,z,100),new THREE.Vector3(0,-1,0)).intersectObject(model,true)[0];assert(hit);return hit.point.y+300;}
+ assert(Math.abs(elevationAt(8,0)-318.83)<.12);assert(Math.abs(elevationAt(0,0)-321.64)<.12);assert(Math.abs(elevationAt(-6,-3)-325.76)<.12);
+});
+
+test('small Midtown roof has measured elevation, genuinely open sides and no solid wall collision',async()=>{
+ const {isSolidBuilding}=await import('../src/atlanta-building-colliders.js');
+ const {elevationSampler}=await import('../src/atlanta-terrain.js');
+ const roof=buildings.get('1342535100'),terrain=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/terrain.json',import.meta.url))),e=elevationSampler(terrain,300);
+ const model=createAtlantaLandmark(roof,e,{detail:'near'});model.updateMatrixWorld(true);
+ assert(model.userData.openStructure);assert(!isSolidBuilding(roof));assert(Math.abs(measure(model).box.max.y+300-315.51)<.12);
+ const f=landmarkFrame(roof.ring),eye=new THREE.Vector3(f.x+Math.cos(f.angle)*4,model.position.y+2,f.z+Math.sin(f.angle)*4),direction=new THREE.Vector3(-Math.cos(f.angle),0,-Math.sin(f.angle));
+ assert.equal(new THREE.Raycaster(eye,direction).intersectObject(model,true).length,0);
+ const top=new THREE.Raycaster(new THREE.Vector3(f.x,100,f.z),new THREE.Vector3(0,-1,0)).intersectObject(model,true)[0];assert(top&&Math.abs(top.point.y+300-315.51)<.12);
+});
+
+test('both new exterior footprints avoid the actual nearby roadway mesh',async()=>{
+ const {buildRoadSurfaces,mergeSurfaceTriangles}=await import('../src/atlanta-road-network.js');
+ const {prepareGroundIndex,meshHeightNear}=await import('../src/atlanta-physical-region.js');
+ const {pointInRing}=await import('../src/atlanta-scenery.js');
+ const {elevationSampler}=await import('../src/atlanta-terrain.js');
+ const load=id=>JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/'+id+'.json',import.meta.url))),e=elevationSampler(load('terrain'),300),roads=load('roads').filter(r=>r.points.some(([x,z])=>Math.hypot(x-240,z+2650)<160));
+ const mesh=prepareGroundIndex(mergeSurfaceTriangles(buildRoadSurfaces(roads,e).nearby(240,-2650,160)));
+ for(const id of ['208355679','1342535100']){
+  const b=buildings.get(id),xs=b.ring.map(p=>p[0]),zs=b.ring.map(p=>p[1]);let samples=0;
+  for(let x=Math.min(...xs)+.25;x<Math.max(...xs);x+=.5)for(let z=Math.min(...zs)+.25;z<Math.max(...zs);z+=.5){if(!pointInRing(x,z,b.ring))continue;samples++;assert.equal(meshHeightNear([mesh],x,z,e(x,z),3),null,id+' intrudes roadway at '+x+','+z);}
+  assert(samples>30);
+ }
 });

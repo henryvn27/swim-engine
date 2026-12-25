@@ -67,6 +67,8 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '886041059':{name:'lilli Midtown',height:90.5,model:'lilliMidtown',heightSource:'CTBUH architectural height 90.5m; structural engineer 128ft×68ft typical slab, 24 stories; ODA/developer exterior photography and 2024 county aerial'},
  '208355682':{name:'Hotel Indigo Midtown (Cox-Carlton)',height:45.67,model:'hotelIndigo',heightSource:'USGS 2018–19 roof p50 351.69m / p99 356.81m / max357.05m above DEM311.38m; NPS 1925 red-brick 12-story exterior and public opposing exterior photographs'},
  '886041064':{name:'The Georgian Terrace Hotel',height:78.90,model:'georgianTerrace',heightSource:'2018–19 USGS classified roof p95 381.74m, p99 385.757m, max389.49m, coarse DEM310.41m; 1911 historic volume and separate 1991 nineteen-story L-shaped addition from architect'},
+ '208355679':{name:'Fox Theatre • Marquee Club public exterior',height:14.16,model:'foxMarqueeClub',heightSource:'2018–19 USGS core roof321.64m, upper p99 325.76m, coarse base311.60m; 2024 aerial and restored historic storefront references'},
+ '1342535100':{name:'Midtown • small mapped canopy (identity unconfirmed)',height:4.69,model:'midtownSmallRoof',heightSource:'2018–19 USGS four inset class6 returns315.425m median, max315.51m; coarse base310.819m; 2024 county aerial shadowed exterior',openStructure:true},
  '208355446':{name:'Fox Theatre',height:35.80,model:'fox',heightSource:'2018–19 USGS roof p95 337.79m, high exterior minaret return 347.25m, ground DEM311.45m; 2024 Fulton aerial and official exterior views'},
  '42904130':{name:'The Westin Peachtree Plaza',height:230,model:'westin',heightSource:'architect-reported 754 ft'},
  '39448231':{name:'Atlanta Marriott Marquis',height:168.86,model:'marriott',heightSource:'architect-reported 554 ft converted to metres'},
@@ -873,6 +875,56 @@ function crum(m,f){const {ring,w,d}=f,brick=0x925a48,stone=0xc5b49e;
  m.prism(ring,0,10.3,brick);masonryWindows(m,ring,.8,8.5,3);band(m,ring,2.8,stone,.3);band(m,ring,9.6,stone,.34);m.roof(0,0,w*.85,d*.88,10.3,3.2,0x67443c);
  const x=-w*.47;for(let i=-1;i<=1;i++){const z=i*d*.22;m.box(x,0,z,.6,4.8,1,stone);m.box(x-.28,.3,z,.2,3.7,.8,0x36484a);}m.box(x-.1,4.75,0,.55,.46,d*.75,stone);
 }
+// The independently mapped northeast wing of the historic Fox Theatre has
+// shared edges with the main envelope, not a second overlapping building.
+// Photo-backed buff/cream striped masonry and tall storefront/fanlight bays.
+function foxMarqueeClub(m,f){
+ const r=f.ring,sand=0xbc9c72,cream=0xd6bc90,glass=0x354344,dark=0x8b7359,wood=0x695846,roof=0x9b9689;
+ m.prism(r,0,7.05,sand);m.prism(r,7.05,.18,roof);
+ // Roof set back from Peachtree: broad measured plateau and higher west
+ // roof range. No equipment, access routes, or interior features modeled.
+ const plateau=campusClipX(r,-12,5.0),raised=campusClipZ(campusClipX(r,-12,-3.1),-8.0,1.2);
+ m.prism(plateau,7.23,2.67,sand);m.prism(plateau,9.90,.14,roof);
+ m.prism(raised,10.04,3.94,sand);m.prism(raised,13.98,.18,0xada99e);
+ // Only street and exposed north walls receive architectural relief.
+ edges(r,(a,b,len,n)=>{
+  if(len<2.8||!(n[0]>.85||n[1]<-.85))return;
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,rot=Math.atan2(n[0],n[1]);
+  const face=(y,u,v,col,off=.018)=>{const p=(t,h)=>[a[0]+dx*t+n[0]*off,h,a[1]+dz*t+n[1]*off];m.faces([p(u,y),p(v,y),p(v,y+.19),p(u,y),p(v,y+.19),p(u,y+.19)],col);};
+  for(let h=1.0;h<6.8;h+=m.near?1.12:2.24)face(h,0,len,cream);
+  if(n[0]>.85){
+   const count=3,pitch=len/count;
+   for(let i=0;i<count;i++){
+    const t=(i+.5)*pitch,x=a[0]+dx*t,z=a[1]+dz*t,wide=pitch-.65;
+    const panel=(u,y,w,h,c,off=.04)=>m.box(x+dx*u+n[0]*off,y,z+dz*u+n[1]*off,w,h,.055,c,rot);
+    panel(0,.26,wide,4.12,wood,.06);panel(0,.49,wide-.28,3.60,glass,.097);
+    for(const u of [-wide*.25,wide*.25])panel(u,.50,.065,3.56,wood,.13);
+    panel(0,4.20,wide,.15,cream,.10);
+    // Clerestory arcade: separate small scalloped arches across each bay.
+    const nArch=m.near?5:3;
+    for(let j=0;j<nArch;j++){
+     const u=(j+.5-nArch/2)*wide/nArch,ax=x+dx*u+n[0]*.07,az=z+dz*u+n[1]*.07;
+     hillWindow(m,ax,az,4.47,wide/nArch*.88,1.25,rot,true,wood);
+    }
+    if(m.near){for(const u of [-.18,.18])panel(u,6.0,.07,.43,dark,.04);}
+   }
+  }
+ });
+ // Thin parapet only along true exposed walls (no extra footprint/foundation).
+ edges(r,(a,b,len,n)=>{if(n[0]>.85||n[1]<-.85)m.beam([a[0],7.03,a[1]],[b[0],7.03,b[1]],.16,cream);});
+ if(m.near){band(m,plateau,9.86,cream,.12);band(m,raised,13.96,cream,.12);}
+}
+// This tiny roof is separately mapped and a handful of classified points
+// support a ~315.5m elevation. Shadow hides the exact material and supports,
+// so an unbranded simple lightweight canopy is deliberately conservative.
+function midtownSmallRoof(m,f){
+ const r=f.ring,roof=0x797a75,trim=0x98968c;
+ m.prism(r,4.47,.22,roof);
+ const corners=[[-f.w/2+.16,-f.d/2+.22],[f.w/2-.16,-f.d/2+.22],[-f.w/2+.16,f.d/2-.22],[f.w/2-.16,f.d/2-.22]];
+ for(const [x,z] of corners)m.box(x,0,z,.12,4.47,.12,trim);
+ if(m.near){band(m,r,4.59,trim,.07);m.beam([0,4.38,-f.d/2+.2],[0,4.38,f.d/2-.2],.08,trim);}
+}
+
 function fox(m,f){
  const r=f.ring,sand=0xbc9c72,cream=0xd6bc90,dark=0x8b7359,glass=0x354344,roof=0x77746c;
  // Exact mapped outline, lower Peachtree retail frontage and distinct tall
@@ -2669,7 +2721,7 @@ function redeemerExterior(m,f){
   blocks(-24.67,-19.25,-12.70,16.35);blocks(-29.10,-1.51,4.44,7.55);
  }
 }
-const models={redeemerExterior,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+const models={redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
