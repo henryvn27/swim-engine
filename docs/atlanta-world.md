@@ -72,3 +72,28 @@ known material, colour, roof and levels tags; defaults explicitly estimated.
 The Atlanta pilot reuses SWIM's existing pointer-based TouchDrive controls, with independent multitouch steering and pedal holds; no motion permission is requested. Keyboard driving remains available. Portrait chase camera framing keeps the car above the pedals; landscape preserves the road view. Both pointer capture cancellation and page blur clear held controls.
 
 Actual Chromium viewport/touch emulation at 390×844: 204.02 m, peak22.72mph, 1,391 measured display frames (median16.7ms/p95 16.8ms/max100.1ms), all four wheels contacting and no impacts/page errors. One real streamed district swap retained all seven current NPCs' poses and IDs (an earlier normal offscreen retirement left seven at handoff), no support faults; all controls released after stopping. Separate 844×390 touch drive in the PCM entrance/parking lot: 43.79 m, simultaneous Gas+left steering produced an18.14° turn, then Brake stopped the car; no impacts/errors or wheel-contact loss. First manual test's off-road steering outcome was not counted as a successful route. These are actual desktop-host mobile-browser emulations, not measurements on a physical phone. The standalone local viewer still has no FSD engagement and is not a published shared beta.
+
+### Ordinary SWIM/FSD production artifact boundary
+
+Both ordinary production builds now disable Vite's recursive `public/`
+copy. The build copies exactly the existing approved icon, preview
+image, font and associated notices; unknown files and local Atlanta
+data mounts are never implicitly bundled. Approved files and their
+path components must be regular files/directories, not symlinks, and
+missing assets, output collisions or unexpected top-level Atlanta
+data fail the build. The local Vite dev server still resolves its
+explicit local data mounts normally. The separate local Atlanta
+artifact keeps `publicDir:false` and copies only its own icon.
+
+This is a packaging safety boundary, not permission to publish the
+Atlanta database. The tracked original ODbL source and local optional
+reference layers remain in place. A future public Atlanta data mount
+needs separate verified licensing, versioning and attribution.
+
+Run `npm run test:public-build-assets` for the actual normal SWIM and
+FSD Vite builds against clean and disposable mounted-reference public
+directories; the test verifies all approved bytes, HTML/CSS references,
+production bases, and absence of unexpected data. The clean and
+mounted fixtures yielded identical HTML, references and asset counts
+(84 SWIM / 94 FSD top-level bundle entries). The separate dedicated
+preview build produced only its entry, icon and bundles. No deployment.

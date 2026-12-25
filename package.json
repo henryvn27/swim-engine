@@ -11,7 +11,8 @@
     "build:fsd": "node scripts/build-fsd.mjs",
     "build:swim": "vite build --base=/games/swim/",
     "dev:fsd": "node scripts/dev-fsd.mjs",
-    "test:browser": "node scripts/browser-smoke.mjs"
+    "test:browser": "node scripts/browser-smoke.mjs",
+    "test:public-build-assets": "node scripts/check-public-build-assets.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.19.3",
