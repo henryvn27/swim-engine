@@ -20,6 +20,7 @@ import {parkingGroundMesh,parkingGroundSupport,parkingUsesGroundSupport} from '.
 import {varsityFrontage,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 import {buildingWallMesh} from './atlanta-building-colliders.js';
 import {resolveAtlantaBuildingVolumes} from './atlanta-building-volumes.js';
+import {buildPcmOvalLandscape} from './atlanta-pcm-oval-landscape.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-parking-grade.js';
 import {visualBuildings} from './atlanta-tile-store.js';
@@ -45,11 +46,12 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  const supportedGrade=parkingGroundSupport(genericGrade,terrainAt,adaptive);
  let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmGrade:parkingUsesGroundSupport(f)?supportedGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
+ sidewalks.pcmOvalLandscape=buildPcmOvalLandscape(lots,pieces,terrainAt,cx,cz,radius);
  if(adaptive)land=createPavementTerrainClipper(sidewalks)(land);
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({id:b.id,ring:b.ring,holes:[],tags:{building:"yes"}}));const buildingVolumes=resolveAtlantaBuildingVolumes(buildings,new Set(Object.keys(ATLANTA_LANDMARKS)));const buildingWalls=buildingWallMesh([...buildingVolumes.buildings,...supplemental],adaptive?.groundAt??terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;
-const ground=[roadGround,land,lots,frontage,sidewalks.physical,bridges.groundMesh].filter(m=>m?.indices.length).map(m=>m.sampleIndex?m:prepareGroundIndex(m)),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
+const ground=[roadGround,land,lots,frontage,sidewalks.physical,sidewalks.pcmOvalLandscape.plant,sidewalks.pcmOvalLandscape.curb,bridges.groundMesh].filter(m=>m?.indices.length).map(m=>m.sampleIndex?m:prepareGroundIndex(m)),obstacles=[bridges.solidMesh,walls,buildingWalls].filter(m=>m?.indices.length);
  const parkedVehicles=parked?buildPCMParkedPopulation({parking,lots,roadGround,obstacles,elev:terrainAt,cx,cz,radius}):[];
  if(parkedVehicles.length)obstacles.push(parkedVehicleObstacleMesh(parkedVehicles));
  const colliderGround=ground.flatMap(m=>splitColliderMesh(m)),colliderObstacles=obstacles.flatMap(m=>splitColliderMesh(m));
