@@ -23,15 +23,54 @@ function fixValid(fix,now){return finitePoint(fix)&&Number.isFinite(fix.headingR
 // not different physical roads. Prefer the incoming edge at that vertex
 // so the actual turn gate, including same-way restrictions, still runs.
 function sameWayVertex(a,b,world){return a.edge.way===b.edge.way&&a.edge.to===b.edge.from&&a.t>=.95&&b.t<=.05&&distance(a.point,b.point)<=2&&world.permits(a.edge,b.edge);}
-function snapStart(world,edges,fix){
+// Nearby projections onto endpoints of short consecutive source segments
+// do not constitute a second road when they are demonstrably all one
+// directed, ordinary, unbranched chain. Never extend the snap radius or
+// infer road identity from spatial proximity; a true competing interior,
+// intersection, restriction, or grade-separated segment stays ambiguous.
+function subdivisionContext(world,relations){
+ const restrictions=new Set(),restrictedWays=new Set(),incoming=new Map();
+ for(const e of world.edges){if(incoming.has(e.to))incoming.set(e.to,null);else incoming.set(e.to,e.id);}
+ for(const r of relations){if(r.tags?.type!=='restriction')continue;for(const m of r.members??[]){if(m.role!=='via')continue;if(m.type==='n')restrictions.add(String(m.ref));else if(m.type==='w')restrictedWays.add(String(m.ref));}}
+ return {restrictions,restrictedWays,incoming};
+}
+function equivalentSubdivision(best,other,world,context,margin){
+ if(best.edge.way!==other.edge.way||best.t<=1e-6||best.t>=1-1e-6||best.offset>margin)return false;
+ const atStart=other.t<=1e-6,atEnd=other.t>=1-1e-6;
+ if(!atStart&&!atEnd)return false;
+ const ordinary=e=>grade(e.tags).layer===0&&(!e.tags.bridge||e.tags.bridge==='no')&&(!e.tags.tunnel||e.tags.tunnel==='no');
+ if(!ordinary(best.edge)||!ordinary(other.edge))return false;
+ const {restrictions,restrictedWays,incoming}=context;
+ if(restrictedWays.has(best.edge.way))return false;
+ // From the earlier projection to the later one along the exact directed
+ // source chain. All intermediate endpoints must be ordinary degree-one
+ // nodes even if some other edge would be rejected by the turn gate.
+ const first=atEnd?other:best,last=atEnd?best:other;
+ let e=first.edge,arc=(1-first.t)*e.distance;
+ for(let steps=0;steps<8;steps++){
+  if(arc>margin||restrictions.has(e.to))return false;
+  const out=world.graph.get(e.to)??[];
+  if(out.length!==1||incoming.get(e.to)!==e.id)return false;
+  const next=out[0];
+  if(next.way!==best.edge.way||!ordinary(next)||!world.permits(e,next)||distance(e.end,next.start)>.01||!world.canStart(next))return false;
+  if(next.id===last.edge.id)return arc+last.t*next.distance<=margin;
+  // Same directed chain can contain several very small geometry-only
+  // segments, but the total along-way ambiguity must stay within the
+  // original observed-fix margin.
+  if(next.id===first.edge.id)return false;
+  arc+=next.distance;e=next;
+ }
+ return false;
+}
+function snapStart(world,edges,fix,relations){
  const radius=Math.min(25,fix.accuracyM+7),candidates=[];
  for(const e of edges){const p=project(e,fix);if(p.offset>radius)continue;const angle=Math.atan2(e.end[0]-e.start[0],e.end[1]-e.start[1]),error=Math.acos(clamp(Math.cos(angle-fix.headingRad),-1,1));if(error>Math.PI/4)continue;candidates.push({...p,error});}
  candidates.sort((a,b)=>a.offset-b.offset||a.error-b.error||a.edge.id.localeCompare(b.edge.id));
  let best=candidates[0];if(!best)return null;
  // The uncertainty radius matters when plausible parallel roads/decks
  // overlap. Do not choose a different way solely because it gives a route.
- const margin=Math.min(5,Math.max(1,fix.accuracyM));
- for(const other of candidates){if(other===best||other.offset>best.offset+margin)continue;if(sameWayVertex(other,best,world)){best=other;continue;}if(sameWayVertex(best,other,world))continue;return null;}
+ const margin=Math.min(5,Math.max(1,fix.accuracyM));let context=null;
+ for(const other of candidates){if(other===best||other.offset>best.offset+margin)continue;if(sameWayVertex(other,best,world)){best=other;continue;}if(sameWayVertex(best,other,world))continue;if(best.offset<=fix.accuracyM&&other.edge.way===best.edge.way&&equivalentSubdivision(best,other,world,context??=subdivisionContext(world,relations),margin))continue;return null;}
  return best;
 }
 function snapGoal(edges,approach){
@@ -62,7 +101,7 @@ export function planPublicMapRoute(roads,relations,{fix,now,destination,maxDista
  const filtered=[];let nodes=0,examined=0;
  for(const r of roads){if(!r||typeof r!=='object')return unavailable('map-data-unavailable',label);examined+=r.points?.length??0;if(examined>200000)return unavailable('map-budget-exceeded',label);if(!publicMotorRoad(r)||!Array.isArray(r.nodes)||!Array.isArray(r.points)||r.nodes.length!==r.points.length||r.points.length<2||!r.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!intersects(bounds,r.points))continue;nodes+=r.nodes.length;if(nodes>60000)return unavailable('map-budget-exceeded',label);filtered.push(r);}
  const world=buildAmbientGraph(filtered,relations),edges=world.edges.filter(e=>contains(bounds,e.start)&&contains(bounds,e.end)&&world.canStart(e));if(edges.length>50000)return unavailable('map-budget-exceeded',label);
- const allowed=new Set(edges.map(e=>e.id)),start=snapStart(world,edges,fix);if(!start)return unavailable('position-not-unambiguously-mapped',label);
+ const allowed=new Set(edges.map(e=>e.id)),start=snapStart(world,edges,fix,relations);if(!start)return unavailable('position-not-unambiguously-mapped',label);
  const goals=snapGoal(edges,approach);if(!goals.length)return unavailable('public-approach-unavailable',label);
  const goalsByEdge=new Map(goals.map(g=>[g.edge.id,g]));
  // Dijkstra state is the incoming directed edge, not just a node. The

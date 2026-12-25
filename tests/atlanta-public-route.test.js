@@ -33,3 +33,47 @@ test('real local OSM tile graph connects quantized Georgia Tech start to mapped 
  const fix={x:-680,z:-2455,headingRad:Math.PI/2,time:1,confidence:.85,accuracyM:5},destination={label:'Ponce City Market',labelPoint:{x:2030,z:-2610},approach:{x:1995.3,z:-2518.38,way:'334574750'}},p=planPublicMapRoute(data.roads,relations,{fix,now:1,destination});
  verify(data.roads,relations,p);assert(data.roads.length>9000&&relations.length>2900);assert.equal(p.approach.way,'334574750');assert.deepEqual(p.approach.point,[1995.3,-2518.38]);assert(p.distanceM>2600&&p.distanceM<3500);assert(p.edges.length>100);console.log('PCM public graph route',p.distanceM.toFixed(2)+'m',p.edges.length+' directed edges',p.expanded+' expansions');
 });
+
+const subdivided=way('short',['a','b','c','d'],[[0,0],[0,12],[0,18],[0,50]]);
+const shortFix={x:.4,z:13.5,headingRad:0,time:1,confidence:.85,accuracyM:5};
+const shortOpts={fix:shortFix,now:1,destination:{label:'Public road approach',approach:{x:0,z:35,way:'short'}}};
+test('short ordinary one-way source subdivisions retain the nearest genuine interior projection',()=>{
+ const p=planPublicMapRoute([subdivided],[],shortOpts);verify([subdivided],[],p);assert.equal(p.start.edgeId,'short:b:c');assert.equal(p.start.fraction,.25);assert.equal(p.start.snapDistanceM,.4);assert.equal(p.distanceM,21.5);
+ // Multiple tiny subdivisions are allowed only along the same bounded
+ // actual directed chain, not by their Euclidean proximity alone.
+ const tiny=way('tiny',['a','b','c','d','e'],[[0,0],[0,12],[0,15],[0,16],[0,50]]);
+ const q={...shortOpts,destination:{label:'Road',approach:{x:0,z:35,way:'tiny'}}};
+ assert.equal(planPublicMapRoute([tiny],[],q).start.edgeId,'tiny:b:c');
+});
+test('source subdivision equivalence rejects permitted branches, additional arrivals, and restriction nodes',()=>{
+ const out=way('branch',['b','x'],[[0,12],[50,12]]),incoming=way('branch-in',['x','c'],[[50,18],[0,18]]);
+ const noRoute=(roads,rules=[])=>assert.equal(planPublicMapRoute(roads,rules,shortOpts).reason,'position-not-unambiguously-mapped');
+ noRoute([subdivided,out]);noRoute([subdivided,incoming]);
+ const transit={id:'restricted',complete:true,tags:{type:'restriction',restriction:'only_straight_on'},members:[member('from','short'),member('via','b','n'),member('to','short')]};
+ noRoute([subdivided],[transit]); // even explicitly permitted is not unambiguous subdivision
+ noRoute([{...subdivided,tags:{...subdivided.tags,oneway:'no'}}]);
+});
+test('source subdivision equivalence rejects grade-separated and spatially nearby competing roads and interior projections',()=>{
+ for(const tags of [{bridge:'yes'},{tunnel:'yes'},{layer:'1'}])assert.equal(planPublicMapRoute([{...subdivided,tags:{...subdivided.tags,...tags}}],[],shortOpts).reason,'position-not-unambiguously-mapped');
+ const nearby=way('nearby',['u','v'],[[2,0],[2,50]]);
+ assert.equal(planPublicMapRoute([subdivided,nearby],[],shortOpts).reason,'position-not-unambiguously-mapped');
+ const sameSourceFolded=way('short',['a','b','c','d','e','f'],[[0,0],[0,12],[0,18],[6,18],[3,12],[3,32]]);
+ assert.equal(planPublicMapRoute([sameSourceFolded],[],shortOpts).reason,'position-not-unambiguously-mapped');
+ assert.equal(planPublicMapRoute([subdivided],[],{...shortOpts,fix:{...shortFix,headingRad:Math.PI}}).reason,'position-not-unambiguously-mapped');
+ // A farther parallel opposite-direction chain must not become plausible
+ // merely because its own endpoint subdivisions can be collapsed.
+ assert.equal(planPublicMapRoute([subdivided],[],{...shortOpts,fix:{...shortFix,x:3,accuracyM:2}}).reason,'position-not-unambiguously-mapped');
+});
+test('actual source PCM parking-start fresh GNSS routes to Varsity and a nearby public business, but wrong-way starts do not guess',async t=>{
+ const base=new URL('../public/atlanta-world-v2/',import.meta.url);let relations,raw;try{relations=await decodeGeoTile(await readFile(new URL('relations.json.gz',base)));raw=await decodeGeoTile(await readFile(new URL('../public/atlanta-places-v2/places.json.gz',import.meta.url)));}catch(err){if(err.code==='ENOENT')return t.skip('optional local ODbL atlas absent');throw err;}
+ const {createAtlantaPlaceIndex}=await import('../src/atlanta-place-search.js'),{navigationDestination}=await import('../src/atlanta-nav-route-client.js');
+ const ix=createAtlantaPlaceIndex(raw),store=await AtlantaTileStore.open('',{fetchBytes:p=>readFile(new URL(p,base))});
+ const data=await store.around(970,-2500,2200),fix={x:1995,z:-2520,headingRad:Math.PI,time:1,confidence:.85,accuracyM:5},options={fix,now:1};
+ for(const [id,name,declaredWay,minimum,maximum] of [['w38977297','The Varsity','562662277',2500,2600],['n1953362217','Chipotle',null,680,750]]){
+  const p=ix.byId.get(id);assert.equal(p?.name,name);const destination=navigationDestination(p),result=planPublicMapRoute(data.roads,relations,{...options,destination});verify(data.roads,relations,result);assert.equal(result.start.edgeId,'334574750:6016404304:9749188898');assert.ok(Math.abs(result.start.fraction-.24812239884564505)<1e-9);assert.ok(Math.abs(result.start.snapDistanceM-.3648060249626742)<1e-9);assert(result.distanceM>minimum&&result.distanceM<maximum);assert.equal(result.approach.source,declaredWay?'mapped-public-way':'estimated-public-street');if(declaredWay)assert.equal(result.approach.way,declaredWay);
+  assert.equal(planPublicMapRoute(data.roads,relations,{...options,fix:{...fix,headingRad:0},destination}).reason,'position-not-unambiguously-mapped');
+ }
+ // Existing Varsity parking-start orientation faces the wrong direction
+ // along the mapped one-way source approach, not a subdivision ambiguity.
+ const varsFix={...fix,x:-165,z:-2465};assert.equal(planPublicMapRoute(data.roads,relations,{fix:varsFix,now:1,destination:navigationDestination(ix.byId.get('w184803195'))}).reason,'position-not-unambiguously-mapped');
+});
