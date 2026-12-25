@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as THREE from 'three';
-import {ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
+import {ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
 const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
 const buildings=new Map([...records,...outside].map(b=>[b.id,b]));
@@ -729,5 +729,26 @@ test('487 Edgewood source-backed dark brick storefront retains flat measured roo
   assert.equal(ray(0,5.1),0x785349,'solid center brick pier preserved');
   for(const x of [-f.w*.227,f.w*.227])assert.equal(ray(x,1.3),0x4b6472,'ground storefront glass exposed');
   assert.equal(ray(0,1.3),0x333936,'closed noninteractive center facade');
+ }
+});
+
+test('489 Edgewood measured public row keeps its corbeled two-storey silhouette and clear glazing',()=>{
+ const id='665458585',b=buildings.get(id),f=landmarkFrame(b.ring),source=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-489-edgewood-frontage-ground.json',import.meta.url)));
+ assert.equal(source.elevations[4][5],313.44);assert.equal(source.sampleCounts[4][5],10);
+ assert.ok(Math.abs(EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM-(313.44-300))<1e-8);
+ const west=buildings.get('665458584'),east=Math.max(...b.ring.map(p=>p[0]));
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM,{detail}),n=measure(m);
+  assert.ok(Math.abs(n.box.max.y-21.48)<.001);assert.ok(n.triangles<2000);
+  assert.ok(n.box.min.x>=Math.max(...west.ring.map(p=>p[0]))-.32);
+  assert.ok(n.box.max.x<=east+.32,'end of row does not extend into adjacent plain lot');
+  const mn=createAtlantaLandmark(west,()=>EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,{detail});
+  assert.ok(Math.abs(n.box.max.y-measure(mn).box.max.y-.12)<.01,'source row roof relation maintained');
+  m.updateMatrixWorld(true);
+  const ray=(x,y)=>{const a=m.localToWorld(new THREE.Vector3(x,y,-f.d*.5-5)),b=m.localToWorld(new THREE.Vector3(x,y,0));return new THREE.Raycaster(a,b.sub(a).normalize()).intersectObject(m,true)[0]?.object.material.color.getHex();};
+  for(const x of [-f.w*.24,f.w*.24])for(const off of [-1/3,0,1/3])assert.equal(ray(x+off*f.w*.35,5.1),0x4b616d,'actual upper glazing exposed');
+  for(const x of [-f.w*.226,f.w*.226])assert.equal(ray(x,1.3),0x4b616d,'actual street-level glazing exposed');
+  assert.equal(ray(0,5.1),0x8a5d47,'central brick pier preserved');
+  assert.equal(ray(0,7.69),0x66483a,'continuous layered corbel band visible');
  }
 });

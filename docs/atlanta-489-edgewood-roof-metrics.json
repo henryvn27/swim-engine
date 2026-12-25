@@ -1,0 +1,98 @@
+{
+  "dataset": "GA_Statewide_B2_2018",
+  "source": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json",
+  "area": [
+    1504.0,
+    -627.0,
+    1518.0,
+    -590.0
+  ],
+  "pointCount": 1111,
+  "classCounts": {
+    "1": 235,
+    "2": 371,
+    "6": 505
+  },
+  "downloadedBytes": 1361150,
+  "selectedNodes": 3,
+  "originProjectedMetres": [
+    741952.0104808517,
+    3737391.3601162923
+  ],
+  "results": {
+    "665458585": {
+      "name": "public commercial exterior; historical tenant intentionally not used",
+      "roofCore": {
+        "0.4": {
+          "count": 326,
+          "p50p90p95p99p995p999max": [
+            321.095,
+            321.35,
+            321.38,
+            321.44,
+            321.44,
+            321.467,
+            321.48
+          ]
+        },
+        "1": {
+          "count": 264,
+          "p50p90p95p99p995p999max": [
+            321.07,
+            321.34,
+            321.37,
+            321.424,
+            321.437,
+            321.44,
+            321.44
+          ]
+        },
+        "2": {
+          "count": 159,
+          "p50p90p95p99p995p999max": [
+            321.07,
+            321.32,
+            321.35,
+            321.388,
+            321.4,
+            321.4,
+            321.4
+          ]
+        },
+        "3": {
+          "count": 67,
+          "p50p90p95p99p995p999max": [
+            321.06,
+            321.294,
+            321.31,
+            321.333,
+            321.337,
+            321.339,
+            321.34
+          ]
+        },
+        "4": {
+          "count": 0,
+          "p50p90p95p99p995p999max": []
+        }
+      },
+      "approachGround": {},
+      "interiorClassCounts": {
+        "1": 3,
+        "2": 6,
+        "6": 336
+      },
+      "nearGround": {
+        "count": 147,
+        "minP10P50P90Max": [
+          312.98,
+          313.136,
+          313.8,
+          313.85,
+          313.89
+        ]
+      },
+      "roofSubregions": {}
+    }
+  }
+}
