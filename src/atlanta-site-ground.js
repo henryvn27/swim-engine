@@ -32,7 +32,13 @@ export function createSiteGround({grid,baseGroundAt,verticalOrigin=300,blendMetr
   if(sample==null)return base;
   const blend=smooth(Math.min(x-xmin,xmax-x,z-zmin,zmax-z)/blendMetres);
   let y=base+(sample-base)*blend;
-  if(roadSurfaceAt){const road=roadSurfaceAt(x,z,y);if(Number.isFinite(road))y=Math.min(y,road-.20);}
+  if(roadSurfaceAt){
+   // Thin mapped roads can cross between refined grid nodes. On the specific
+   // measured Midtown crop, cap nodes in the one-cell edge band too so
+   // interpolated terrain cannot poke through a road between samples.
+   const padding=grid.roadClearancePadding??0,probes=padding?[[0,0],[-padding,0],[padding,0],[0,-padding],[0,padding],[-padding,-padding],[-padding,padding],[padding,-padding],[padding,padding]]:[[0,0]];
+   for(const [dx,dz] of probes){const road=roadSurfaceAt(x+dx,z+dz,y);if(Number.isFinite(road))y=Math.min(y,road-.20);}
+  }
   return y;
  };
 }

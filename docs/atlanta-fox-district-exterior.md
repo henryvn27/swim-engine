@@ -55,3 +55,30 @@ A low-speed simulated drive along the mapped apron covered about 9.8 m,
 264/264 frames with all wheels in contact and zero impacts. An attempted
 off-apron grassy verge traversal stalled and is not a capability pass.
 This does not establish full parking access or city-scale grade verification.
+
+### Measured ground patch and public Midtown driving start
+
+A second bounded USGS EPT crop used 33,163 classified ground returns in
+the same 247 × 145 m area, sampled into a 124 × 73 grid at 2 m. 49.5%
+of cells have at least four points within 2 m; no-data values are retained,
+small gaps interpolated by the existing shared adaptive terrain, and unknown
+zones blended to the coarse terrain. At the previously steep foreground edge
+the measured ground is 311.56–311.93 m, rather than the coarse artificial
+lowered lawn plane. A first measured-grid trial caused visible terrain
+penetration at narrow service roads. An exact clipping trial introduced
+visible small seams and was rejected. The final candidate caps refined grid
+nodes within a 2 m road-edge band against actual road mesh heights.
+All 56 sampled service-road triangle interiors remain exposed (maximum
+terrain minus road height −0.198 m); actual identical-view screenshot shows
+far less abrupt terrain and no visible road penetration. Foreground path
+junction and urban green/paved treatment remain visually approximate.
+The shared actual drive scene now uses the Midtown ground in scenery and
+collision, with a named public Peachtree Street start, not a separate map.
+First actual browser northbound drive achieved 88.7 m, 646 sampled frames,
+p95/p99/max 16.8 ms, all four wheel contacts throughout, no impacts or page
+errors; ambient traffic off and not a city autonomous-driving claim.
+
+The second actual browser run used canvas capture at original time and again
+covered 89.7 m, four wheels in contact throughout, no impacts/errors, p95/p99
+16.7/16.8 ms and maximum 33.3 ms. The 720p 30 FPS private video was decoded
+and verified 325/325 distinct frames. Full shared automated suite: 829/829.
