@@ -12,11 +12,11 @@ Scope: Ponce de Leon Avenue to Fourth Street, mapped Peachtree centerline betwee
 | 234938416 | Crest on Peachtree | Custom modeled; visual refinements ongoing |
 | 234938413 | Circa 730 | Custom modeled; visual refinements ongoing |
 | 1300601309 | Rambler | Custom modeled; visual refinements ongoing |
-| 208355679 | Commercial exterior | Bespoke pass pending |
-| 1342535100 | Mapped roof | Bespoke pass pending |
-| 234938709 | Parking structure exterior | Bespoke pass pending |
-| 234938419 | Parking structure exterior | Bespoke pass pending |
-| r18436011:0 | Redeemer Lutheran | Bespoke exterior work underway |
+| 208355679 | Attached Fox Marquee Club exterior | Authored and browser-verified |
+| 1342535100 | Mapped small canopy | Authored; final broader aerial review pending |
+| 234938709 | Parking structure exterior | Authored and browser-verified |
+| 234938419 | Parking structure exterior | Authored and browser-verified |
+| r18436011:0 | Redeemer Lutheran | Authored first exterior; street terrace and detail refinements ongoing |
 
 Tech Corner (234938418) immediately north of Fourth is modeled separately. Approximate facade details remain estimates unless actual dimensions are documented. Visual QA must include street-level and oblique views, roof silhouette, surrounding road, terrain, and foliage; a passing unit test alone is not a visual signoff.
 
