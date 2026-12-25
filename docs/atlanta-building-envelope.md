@@ -45,3 +45,31 @@ narrower support selection and physical sampler verification 10/10 and
 5/5. Actual Tech 60s route unchanged: 92.40m, 4 wheel contacts minimum,
 zero impacts/support faults. No GPU or deployment in this commit.
 Browser visual verification remains the next gate.
+
+## Matched actual browser visual proof
+
+Exact 5f9b9d5 before / 62bdedc after, identical 1280×800 Chromium/Metal
+camera views, courtyard edge, elevated courtyard and Midtown roof
+overview. Both browser runs completed normally with zero page/console
+errors, and private dev server closed.
+
+At the low courtyard view, the previous facade visibly hung over a gap;
+the camera center ray passed through the missing inner wall to the far
+outer wall at x=-875.908718. After closure it hits the actual mapped inner
+edge at x=-860.566485, y=-8.117579, z=-2719. The elevated center ray hits
+exactly the same open grass surface (-839.587313,-8.741805,-2709.724875)
+before and after; courtyard trees and mapped openings remain visible,
+with no horizontal fill. The earlier independent CPU actual rendered /
+Rapier wall ray agreement remains <0.009mm.
+
+The matched roof overview retains the mapped five-level base and actual
+upper solid parts, while the unsupported tall blue ground-to-roof masses
+are removed. Visible district count 665→658, seven unsupported roof-only
+features omitted in this crop. The corrected view shows no isolated
+floating cap on the subject; no claim of complete surveyed geometry:
+actual missing tower bodies/roof height detail still require independent
+source geometry. Generic facades and courtyard grass/vegetation remain
+illustrative, not exact site architecture.
+
+Local evidence `/tmp/swim-city-envelope-{before,after}-{courtyard-edge,courtyard-overview,roof-overview}.png`
+and matching logs. No deployment.
