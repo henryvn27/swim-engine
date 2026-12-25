@@ -42,3 +42,13 @@ test('same road vertices: ladder paint has continuous transverse borders and par
  assert.equal(mappedStripCrossings([r],pieces,[{...mark,tags:{...mark.tags,'crossing:markings':'no'}}]).length,0);
 });
 function mappable(v){for(let i=0;i<v.length;i+=3)if(Math.abs(v[i])>3.5||Math.abs(v[i+2]-15)>1.261)return false;return true;}
+test('reviewed paired ladder styles at East Third and Cypress only, source marking overrides respected',()=>{
+ for(const [id,point]of [['9561221599',[99.68,-2749.73]],['9561221601',[78.67,-2760.16]]]){
+  const c={id,point,tags:{highway:'crossing',crossing:'uncontrolled','crossing:markings':'yes'}};
+  assert.deepEqual(crosswalkStyle(c),{kind:'ladder:paired',source:'fulton-2020-2024-orthophoto'});
+  assert.equal(crosswalkStyle({...c,point:[point[0]+2,point[1]]}).kind,'lines');
+  assert.equal(crosswalkStyle({...c,tags:{...c.tags,'crossing:markings':'no'}}),null);
+  assert.equal(crosswalkStyle({...c,tags:{...c.tags,'crossing:markings':'zebra'}}).kind,'zebra');
+ }
+ assert.equal(crosswalkStyle({id:'9561221608',point:[72.73,-2750.92],tags:{highway:'crossing',crossing:'uncontrolled','crossing:markings':'yes'}}).kind,'lines');
+});

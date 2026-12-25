@@ -12,6 +12,10 @@ const reviewed={
  '7693935593':{point:[1454.23,-616.32],style:'ladder',source:'fulton-2024-orthophoto'},
  '7693935595':{point:[1460.17,-625.84],style:'ladder',source:'fulton-2024-orthophoto'},
  '6016270728':{point:[1809.33,-2766.94],style:'ladder',source:'fulton-2024-orthophoto'},
+ // Both dated public aerials show paired rungs; archived OSM confirms
+ // markings=yes. The more faded west Third crossing is intentionally absent.
+ '9561221599':{point:[99.68,-2749.73],style:'ladder:paired',source:'fulton-2020-2024-orthophoto'},
+ '9561221601':{point:[78.67,-2760.16],style:'ladder:paired',source:'fulton-2020-2024-orthophoto'},
 };
 const known=new Set(['lines','zebra','ladder','ladder:paired']);
 export function crosswalkStyle(control){
