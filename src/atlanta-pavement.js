@@ -7,7 +7,8 @@ import {NORTH_PEDESTRIAN_BRIDGE_WAYS} from './atlanta-north-pedestrian-bridge.js
 import {ShapeUtils,Vector2} from 'three';
 import {HILL_PATH_STYLE,HILL_PAVEMENT_CONNECTORS,HILL_AUTHORED_STAIRS,hillPathAnchors,hillApproachHeight,hillPathProfile,hillBand,hillSitePolygons,hillPathEndpointJoins,hillShapeGrade} from './atlanta-hill-paving.js';
 import {grade,offsetPolyline} from './atlanta-world-geometry.js';
-import {bridgeSurfaceHeight} from './atlanta-bridge-geometry.js';
+import {bridgeSurfaceHeight,bridgeDeckTopTriangles} from './atlanta-bridge-geometry.js';
+import {createReviewedBridgeTopMask} from './atlanta-bridge-deck-mask.js';
 const EPS=1e-5,grid=12;
 const xz=p=>[p[0],p[2]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
@@ -40,6 +41,17 @@ function subtract(poly,clip){
  if(remain.length<3||polygonArea(remain)<EPS)return [poly];
  return fragments;
 }
+// Keep the part of a source ribbon that lies on a verified supportive
+// deck triangle. Interpolated height comes from that exact deck plane.
+function intersection(poly,face){
+ const sign=area(...face)>0?1:-1;
+ for(let i=0;i<3&&poly.length>=3;i++)poly=split(poly,face[i],face[(i+1)%3],sign)[0];
+ return poly.length>=3&&polygonArea(poly)>EPS?poly:[];
+}
+function heightOn(face,x,z){
+ const [a,b,c]=face,p=[x,0,z],d=area(a,b,c);if(Math.abs(d)<EPS)return null;
+ return (area(p,b,c)*a[1]+area(a,p,c)*b[1]+area(a,b,p)*c[1])/d;
+}
 class Spatial{
  constructor(){this.cells=new Map();}
  add(item,b){item.box=b;for(let x=Math.floor(b[0]/grid);x<=Math.floor(b[2]/grid);x++)for(let z=Math.floor(b[1]/grid);z<=Math.floor(b[3]/grid);z++){const k=x+','+z;if(!this.cells.has(k))this.cells.set(k,[]);this.cells.get(k).push(item)}}
@@ -55,6 +67,10 @@ const midtownApronWays=new Set(['1218234743','1341948166','1342535128','13419481
 export function isRoadsidePiece(p){
  return !p.structure&&!p.tunnel&&p.layer===0&&(p.hillMeasuredService||p.hillPromenade||p.junction||!(/motorway|_link/.test(p.highway))&&!(p.highway==='trunk'&&p.spec?.oneWay!==0)&&(p.highway!=='service'||midtownApronWays.has(String(p.way))))&&(p.terrainGap??0)<2.2;
 }
+// Exact ordinary public sidewalk and marked crossing ways belonging to the
+// reviewed Centennial/Andrew Young elevated junction. Other bridges keep
+// existing behavior until their own deck envelopes have been verified.
+const reviewedElevatedPaths=new Set(['762954546','1047000873','1047000874','1047000875','1051353372','1388652524','1388652525','1388652526','1388652527','1391827908']);
 const groundRoad=p=>!p.structure&&!p.tunnel&&p.layer===0;
 function edgeData(piece){
  if(piece.junction)return piece.boundaryEdges;
@@ -83,7 +99,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
+ const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -307,7 +323,32 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  // Remaining mapped paths keep their source centerline. Exact clipping
  // prevents a footway from painting over the road or sitting on top of a
  // previously generated sidewalk. Bridge paths retain their mapped deck.
- const structures=pieces.filter(p=>p.structure);
+ const structures=pieces.filter(p=>p.structure),reviewedRoad=new Spatial(),reviewedDeck=new Spatial(),reviewedVisual=new Spatial();
+ const reviewedJunction=structures.find(p=>p.structure.kind==='elevated-junction'&&String(p.junctionId)==='69349913');
+ if(reviewedJunction){
+  const ways=new Set(reviewedJunction.mouths.map(m=>m.roadId)),mask=createReviewedBridgeTopMask(pieces);
+  for(const p of structures)if(p===reviewedJunction||ways.has(p.roadId)&&p.layer===reviewedJunction.layer){
+   for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(reviewedRoad,t);}
+   const v=bridgeDeckTopTriangles(p,mask);for(let i=0;i<v.length;i+=9){const t=[v.slice(i,i+3),v.slice(i+3,i+6),v.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(reviewedDeck,t);}
+  }
+ }
+ function reviewedRibbon(t){
+  const box=bounds(t);
+  for(const face of reviewedDeck.query(box)){
+   if(!intersects(box,face.box))continue;
+   const supported=intersection(t,face.p);if(!supported.length)continue;
+   // This is a flush visual inlay on the physical deck, not a raised
+   // floating curb or a second physical surface beneath the same wheel.
+   let polys=[supported.map(v=>[v[0],heightOn(face.p,v[0],v[2])+.012,v[2]])];
+   for(const mask of [reviewedRoad,reviewedVisual])for(const item of mask.query(box)){
+    if(!intersects(box,item.box))continue;
+    polys=polys.flatMap(p=>intersects(bounds(p),item.box)?subtract(p,item.p):[p]);if(!polys.length)break;
+   }
+   for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;bridgeWalkway.push(...q.flat());track(reviewedVisual,q);}
+  }
+  stats.elevatedRibbonClips++;
+ }
+
  const nearRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-4,z-4,x+4,z+4])){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
  const anchors=hillPathAnchors(paths),hill=paths.some(r=>String(r.osmWay??r.id)==='240798169');
  const liftBase=(x,z)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z);if(!q)return ground;const target=q.p[1]+((q.e.piece.hillPromenade||q.e.piece.hillMeasuredService)?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
@@ -324,6 +365,14 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   if(j0)[a[0],b[0]]=j0;if(j1)[a[a.length-1],b[b.length-1]]=j1;
   if(!isGroundPath(r)){
    if(onlyStairs)return;
+   if(reviewedJunction&&reviewedElevatedPaths.has(id)){
+    const flat=([x,z])=>[x,0,z];
+    // Marked crossing paths identify actual crosswalks, which are already
+    // rendered as mapped road paint. Do not cover them with concrete.
+    // The same mask also removes triangular intrusions from curved walks.
+    for(let i=1;i<a.length;i++){const l0=flat(a[i-1]),r0=flat(b[i-1]),l1=flat(a[i]),r1=flat(b[i]);reviewedRibbon(tri(l0,r0,l1));reviewedRibbon(tri(l1,r0,r1));}
+    return;
+   }
    const lift=([x,z])=>[x,(bridgeSurfaceHeight(structures,x,z,r.tags)??elev(x,z)??0)+.04,z];
    for(let i=1;i<a.length;i++){const l0=lift(a[i-1]),r0=lift(b[i-1]),l1=lift(a[i]),r1=lift(b[i]);bridgeWalkway.push(...tri(l0,r0,l1).flat(),...tri(l1,r0,r1).flat());}
    return;

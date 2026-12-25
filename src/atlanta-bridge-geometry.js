@@ -1,3 +1,4 @@
+import {createReviewedBridgeTopMask} from './atlanta-bridge-deck-mask.js';
 import {standaloneNorthPedestrianBridge} from './atlanta-north-pedestrian-bridge.js';
 // Physical and render meshes derived from the *same* driveable road pieces.
 // Dimensions are estimated except the published Fifth Street plaza width/depth.
@@ -36,6 +37,23 @@ function junctionDeckHeight(p,x,z){
  }
  return null;
 }
+// The sidewalk renderer uses exactly the already-built physical deck
+// triangles, not a broad centerline-height approximation. This is public
+// scenery geometry; no routing or controller input is supplied.
+function bridgeDeckCorners(p){
+ const [l0,r0,l1,r1]=edges(p),s=p.structure,plaza=s.kind==='fifth-plaza',extra=s.width?(s.width-p.width)/2:.55;
+ const northLeft=l0[2]<r0[2],lExtra=extra+(plaza?(northLeft?3.8:-3.8):0),rExtra=extra+(plaza?(northLeft?-3.8:3.8):0);
+ return [down(side(l0,r0,-lExtra),.055),down(side(r0,l0,-rExtra),.055),down(side(l1,r1,-lExtra),.055),down(side(r1,l1,-rExtra),.055)];
+}
+export function bridgeDeckTopTriangles(p,mask=null){
+ if(!p.structure)return [];
+ let vertices;
+ if(p.junction){
+  if(p.structure.kind!=='elevated-junction')return [];
+  const {rim,center}=junctionDeck(p);vertices=rim.flatMap((a,i)=>[...center,...rim[(i+1)%rim.length],...a]);
+ }else vertices=face(...bridgeDeckCorners(p));
+ return mask?mask.clip(p,vertices):vertices;
+}
 function distanceToSegment(p,a,b){const dx=b[0]-a[0],dz=b[2]-a[2],d=dx*dx+dz*dz,t=d?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[2]-a[2])*dz)/d)):0;return {distance:Math.hypot(p[0]-a[0]-dx*t,p[2]-a[2]-dz*t),y:a[1]+(b[1]-a[1])*t}}
 function boxAt(point,base,halfX,halfZ,angle=0){
  const [x,y,z]=point,c=Math.cos(angle),s=Math.sin(angle);
@@ -44,7 +62,7 @@ function boxAt(point,base,halfX,halfZ,angle=0){
  return [...face(a,b,d,e),...face(A,D,B,E),...face(a,A,b,B),...face(d,e,D,E),...face(a,d,A,D),...face(b,B,e,E)];
 }
 export function buildBridgeGeometry(pieces,elevation,paths=[]){
- const ground=[],solid=[],batches=new Map(),supports=[],spans=new Map(),bucket=new Map();
+ const ground=[],solid=[],batches=new Map(),supports=[],spans=new Map(),bucket=new Map(),reviewedMask=createReviewedBridgeTopMask(pieces);
  const add=(color,v,physics='solid')=>{if(!batches.has(color))batches.set(color,[]);batches.get(color).push(...v);if(physics==='solid')solid.push(...v);if(physics==='ground')ground.push(...v)};
  // Index lower road strips so a pier or retaining wall cannot occupy traffic.
  for(const p of pieces){if(p.junction)continue;const [l0,r0,l1,r1]=edges(p),a=mix(l0,r0,.5),b=mix(l1,r1,.5);
@@ -67,7 +85,7 @@ export function buildBridgeGeometry(pieces,elevation,paths=[]){
    const {outer,rim,center}=junctionDeck(p),depth=p.structure.thickness;
    for(let i=0;i<rim.length;i++){
     const a=rim[i],b=rim[(i+1)%rim.length];
-    add('#a9aaa4',[...center,...b,...a],'ground');
+    add('#a9aaa4',reviewedMask?reviewedMask.clip(p,[...center,...b,...a]):[...center,...b,...a],'ground');
     add('#a0a29a',[...down(center,depth),...down(a,depth),...down(b,depth)]);
    }
    for(const [i,j] of p.boundaryEdges){
@@ -96,12 +114,10 @@ export function buildBridgeGeometry(pieces,elevation,paths=[]){
    continue;
   }
   const s=p.structure,plaza=s.kind==='fifth-plaza';
-  const extra=s.width?(s.width-p.width)/2:.55;
-  // Measured plaza width, asymmetric landscaping toward the north side.
-  const northLeft=l0[2]<r0[2],lExtra=extra+(plaza?(northLeft?3.8:-3.8):0),rExtra=extra+(plaza?(northLeft?-3.8:3.8):0);
-  const a=down(side(l0,r0,-lExtra),.055),b=down(side(r0,l0,-rExtra),.055),c=down(side(l1,r1,-lExtra),.055),d=down(side(r1,l1,-rExtra),.055);
+  // Shared physical deck envelope, including measured plaza asymmetry.
+  const [a,b,c,d]=bridgeDeckCorners(p);
   const A=down(a,s.thickness),B=down(b,s.thickness),C=down(c,s.thickness),D=down(d,s.thickness);
-  add('#a9aaa4',face(a,b,c,d),'ground');
+  add('#a9aaa4',reviewedMask?reviewedMask.clip(p,face(a,b,c,d)):face(a,b,c,d),'ground');
   // Only underside and edge faces are obstacle geometry; road above is the
   // shared top pavement mesh, so the wheels cannot hit invisible walls.
   // Keep the conservative collidable underside at full beam depth; render

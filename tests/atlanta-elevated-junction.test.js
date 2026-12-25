@@ -55,3 +55,41 @@ for(const {name,path,arrived} of drives)test('Rapier '+name+', not just above it
   console.log(data);assert.ok(arrived(end),JSON.stringify(data));assert.equal(hits,0,JSON.stringify(data));assert.equal(solidContacts,0,JSON.stringify(data));assert.ok(four>=steps*.98,JSON.stringify(data));
  }finally{c.dispose();}
 });
+
+test('reviewed elevated public sidewalk and crossing art is backed by the deck and never paints beige asphalt',async()=>{
+ const {buildAtlantaPavements}=await import('../src/atlanta-pavement.js');
+ const {meshHeightNear,prepareGroundIndex}=await import('../src/atlanta-physical-region.js');
+ const p=buildAtlantaPavements(pieces,paths,e),v=p.bridgeWalkway;
+ assert.ok(v.length>100,'mapped elevated sidewalk remains visible');
+ const t=[];
+ for(let i=0;i<v.length;i+=9)t.push({vertices:Array.from(v.slice(i,i+9))});
+ const road=pieces.filter(q=>q.layer===1&&(q.structure?.kind==='elevated-junction'||['40868318','1051353373','1528183216'].includes(q.roadId)));
+ let overlaps=0,checked=0,duplicate=0;
+ for(let x=cx-26.17;x<cx+26;x+=.37)for(let z=cz-26.13;z<cz+26;z+=.41){
+  const h=road.map(q=>junctionSurfaceHeight(q,x,z)).filter(Number.isFinite),ribbons=t.map(q=>junctionSurfaceHeight(q,x,z)).filter(Number.isFinite);
+  if(ribbons.some((y,i)=>ribbons.slice(i+1).some(z=>Math.abs(y-z)<.02)))duplicate++;
+  if(!h.length)continue;if(ribbons.some(y=>h.some(a=>Math.abs(y-a)<.16)))overlaps++;checked++;
+ }
+ const deck=prepareGroundIndex(bridge.groundMesh),asphalt=prepareGroundIndex(mergeSurfaceTriangles(road));let unsupported=0,deckIntrusions=0;
+ // The expanded deck fan and narrower roadway fan were independently
+ // triangulated. At 334 sample points the prior deck itself rose above
+ // the asphalt, even when all overlay ribbons had been clipped away.
+ for(let x=cx-26.17;x<cx+26;x+=.37)for(let z=cz-26.13;z<cz+26;z+=.41){
+  const y=meshHeightNear([asphalt],x,z,17,8);if(y==null)continue;const h=meshHeightNear([deck],x,z,y,.3);
+  if(h!=null&&h>y+.002)deckIntrusions++;
+ }
+ // Check complete support across one exact curved approach cross-section
+ // from its asphalt center to the outside pavement shoulder.
+ const sample=road.filter(q=>q.roadId==='1528183216').reduce((a,b)=>Math.abs(a.centre[1]+676)<Math.abs(b.centre[1]+676)?a:b),row=sample.vertices;
+ const l=[(row[0]+row[6])/2,(row[1]+row[7])/2,(row[2]+row[8])/2],r=[(row[3]+row[15])/2,(row[4]+row[16])/2,(row[5]+row[17])/2],width=Math.hypot(l[0]-r[0],l[2]-r[2]),extra=(sample.structure.width-sample.width)/2;
+ let last=null,maxStep=0,continuous=0;for(let k=0;k<=100;k++){const f=-.5+(width+2*extra-.12)/width*k/100+.5-(extra-.06)/width,x=l[0]+(r[0]-l[0])*f,z=l[2]+(r[2]-l[2])*f,h=meshHeightNear([asphalt,deck],x,z,l[1],.6);assert.notEqual(h,null,JSON.stringify({x,z,f}));if(last!=null)maxStep=Math.max(maxStep,Math.abs(h-last));last=h;continuous++;}
+ assert.ok(maxStep<.2,JSON.stringify({maxStep}));
+ for(let i=0;i<v.length;i+=3){const [x,y,z]=v.slice(i,i+3),h=meshHeightNear([deck],x,z,y,.2);if(h==null||Math.abs(y-h)>.13)unsupported++;}
+ console.log({checked,overlaps,unsupported,duplicate,deckIntrusions,continuous,maxStep,walkwayTriangles:v.length/9});
+ assert.ok(checked>3000);
+ assert.equal(overlaps,0,'elevated concrete ribbon overlaps marked driving surface');
+ assert.equal(unsupported,0,'path triangles have unsupported flying vertices');
+ assert.equal(duplicate,0,'reviewed visual ribbons must not overlap each other');
+ assert.equal(deckIntrusions,0,'expanded structural deck must not rise above active asphalt');
+ assert.equal(junction.paint.length,3,'mapped crosswalk paint remains');
+});

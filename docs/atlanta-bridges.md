@@ -115,3 +115,34 @@ samples; a second route turning onto Andrew Young completed with 794/794
 four-wheel-contact samples. Both had zero actual solid contacts or impacts.
 Three mapped crossing locations remain on the paved fan. These are simulation
 QA tests using prescribed test trajectories, not real driving claims.
+
+#### Elevated sidewalk and crosswalk surface refinement
+
+At the previously reviewed Centennial Olympic Park Drive / Andrew Young
+International Boulevard junction, the ordinary elevated-path renderer
+produced beige wedges across the asphalt and triangles hanging beyond the
+physical deck. The road fan itself was already correct. The public source
+ribbons for ten nearby mapped footways and marked crossings are now clipped
+to the exact modeled bridge-deck triangles and then clipped out of the
+driving pavement, including the shared junction fan. Duplicate visual
+fragments at turns are also masked. The markings at the three mapped
+crossings remain painted on the road rather than being covered by an
+independent concrete strip. The path art is a shallow flush inlay on the
+existing physical deck, not a second collider or an invented elevated path
+beyond the verified envelope. Other bridges retain their existing
+implementation pending their own visual audits.
+
+The matched fixture's previous 1,381 beige-overlapping samples (of 11,411
+in-road samples) and 240 unsupported path vertices both drop to zero.
+The new geometry also had zero overlapping road samples using the complete
+nearby tile data (2,643 source paths). Actual matched browser review exposed
+a second issue: 334 points where the wider, independently triangulated deck
+fan rose up to 14 cm above the narrow roadway fan. The reviewed deck top is
+now clipped out of the exact same-layer road triangles (both render and ground
+collider). Asphalt remains the authoritative driving surface, the deck
+remains under the adjacent shoulders, and the rail/underside collider
+unchanged. All sampled deck intrusions drop to zero. An exact approach
+cross-section retains 101/101 support samples with maximum height change
+5.5 cm. Both actual full district physics drive tests (including the
+road, pavement, terrain, buildings and bridge collider meshes) still complete,
+with zero impacts and all 1,700 wheel-contact samples intact.
