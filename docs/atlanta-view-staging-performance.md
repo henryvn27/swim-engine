@@ -324,6 +324,9 @@ in all four. The handoff-window maximum was about 66.7ms in all four.
 An earlier uncontrolled prolonged-accelerator comparison let the
 baseline reach a roadside embankment and lose three wheel contacts;
 that pair is explicitly excluded from the accepted playable comparison.
+The contact loss and impact are real unresolved high-speed route/terrain
+or stream-timing behavior, not simply a measurement artifact; the
+moderate-speed test does not resolve this separate driving defect.
 The measured result supports reduced road preparation work and
 successful normal playable handoff with the scoped optimization, not
 a demonstrated whole-browser FPS or long-frame improvement.
