@@ -183,3 +183,56 @@ nonfinite heights, out-of-range indices and malformed triangle indexing
 still enter the original loop. The preceding frozen exact synthetic
 clip/closure hash remains unchanged. Existing focused pavement, road
 terrain, scenery and view-work tests pass.
+
+## Isolated authored landmark assembly boundaries
+
+A CPU-only audit on current source identified the next repeated main-thread
+building-work stall. Ordinary buildings and authored landmarks were grouped
+in batches of 14 volumes; the individual diagnostic showed 516 generic
+volumes with maximum 1.22ms and zero steps over 7ms, versus 52 authored
+registry model assemblies with maximum 16.00ms and 12 over-budget steps in
+that diagnostic run. Therefore reducing the generic batch size alone does
+not address the expensive model assembly. Indiscriminate tested batch
+sizes 14, 7, 4 and 2 had median maximum 37.91, 22.26, 19.29 and 19.68ms
+respectively in three runs each.
+
+The targeted change flushes preceding ordinary work before an existing
+authored registry model, yields immediately after that model's assembly,
+and resumes the same 14-item generic batches. No model, material,
+landmark registry, building data, geometry, vertex ordering or physical
+collider is changed; synchronous callers drain the same work. A single
+authored model can still take longer than the nominal budget.
+
+A counterbalanced direct diagnostic with three runs per variant on the
+same actual prepared Tech/North district gave median maximum building
+step 31.26→9.43ms, median total building CPU 231.0→232.4ms, identical
+building geometry/statistics, and zero over-budget steps in the isolated
+ordinary-building phase. A fresh validation of the actual isolated
+`a12035a` production candidate with three counterbalanced runs per variant
+gave:
+
+| Measured building stage | Original | Isolated authored models |
+| --- | ---: | ---: |
+| Median longest step | 31.98ms | 10.26ms |
+| Longest step range | 29.19–32.66ms | 8.90–14.37ms |
+| Over-7ms steps per run | 8 / 8 / 8 | 5 / 6 / 8 |
+| Median total CPU | 224.08ms | 243.30ms |
+
+Total CPU variability includes a modest increase in this latter run;
+this is a shorter atomic-stall result rather than a throughput claim.
+Separate full cold CPU stage runs measured a maximum 37.86→14.06ms
+and total building CPU 337.41→337.13ms. All six repeated actual output
+digests match: 563 modeled buildings (54 including authored/supplemental
+landmarks), 512 building meshes and 796,324 vertices, with identical
+ordered geometry, transform buffers and building stats. The complete
+current staged scene and sampled physical mesh digest also remain exact
+(583 meshes, 3,916,502 vertices), view SHA
+`5c5f26ac50bbfdbedb151433d29b7582785201eb5b21f9a136a6490f42b8415b`
+and physical SHA
+`72a1ab137449d26b492b53200f067a8963833b9424360e1e7dc884be73176154`.
+The new focused fixture interleaves real public registry models with
+ordinary volumes and compares synchronous/staged creation order and
+full rendered buffer signature, while asserting separate authored
+boundaries. Focused building, envelope, landmark and staging tests pass.
+No browser frame-rate measurement or elimination of every >7ms step is
+claimed.
