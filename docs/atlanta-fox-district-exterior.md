@@ -210,3 +210,36 @@ wheel contacts on all 1,122 samples and zero impacts/errors. Its 8.77-second
 continuous 720p clip contains 262 distinct decoded frames; early recording
 hitches were outside the exported continuous segment. This is a bounded
 manual-driving demonstration, not a guarantee for every road edge.
+
+## Circa 730 (public commercial exterior, next block north)
+
+Exterior after the 2019 renovation: [building's public site](https://www.circa730.com/),
+[renovation architect](https://hannada.com/circa-730),
+[owner](https://crestlightcap.com/circa730) and [tenant's public street
+photo](https://rosemann.com/rosemanns-atlanta-office-has-moved-to-midtown/).
+Three actual exterior views and Fulton 2024 aerial support the long slab,
+alternating copper/silver fins, dark projecting front frame, warm linear
+trim, strip glazing, open slatted canopy, hard terrace and wide steps.
+No original source photo is included in the game.
+
+OSM 234938413; USGS 2018–19 coarse public roof samples show the main
+roof median 349.19 m, maximum 354.96 m, and local public terrace ground
+near 308.6 m NAVD88. The original model therefore has a 40.61 m main
+roof and 46.38 m maximum. The upper volume and finish map are broadly
+photo-matched, not surveyed. Tiered public terrace geometry is shared by
+render and physics, follows the two mapped stair endpoints (1343480967,
+1343480968) with four photo-supported shallow treads, and clips the local
+ground so it cannot show through the steps. Individual rises, roof
+equipment, mullion dimensions and local paving boundaries are estimates.
+Actual preview v5 exposed terrain through the stairs; v6 corrected that
+and retained separate surrounding turf. Six real browser views had no
+page errors. Terrace edge furnishings, planter, lighting fixtures,
+storefront differentiation, adjacent buildings and exact sidewalk margin
+remain pending rather than considered a fully verified block.
+
+The extended manual Peachtree driving sample reached 238.7 m at zero
+impacts/errors and typical 16.7 ms frames. A centered-route repeat exposed
+14 frames with fewer than four wheel contacts around z=-2817 and -2820,
+near overlapping mapped service-road geometry (1038078362) and the
+Peachtree junction at z=-2815.03. This remains an open road-support
+defect; the Circa forecourt visual correction is not a release pass.

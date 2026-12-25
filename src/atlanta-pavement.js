@@ -82,7 +82,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0};
+ const sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -197,6 +197,34 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     [[219.1,-2752.8],[219.7,-2754.3],[217.03,-2757.05],[217.03,-2757.05]]
    ];
    for(const q of westConcrete)strip(...q,concreteWalkway,(x,z)=>Math.max(frontageRoad(x,z)+.08,groundAt(x,z)+.06));
+  }
+  // The public Circa frontage photo shows a broad hard plaza, not
+  // disconnected ribbons on turf. Match the mapped sidewalk and coarse
+  // LiDAR terrace grade; exact stair fixtures remain a separate detail.
+  if(paths.some(r=>String(r.osmWay??r.id)==='1343480966')){
+   const topA=[221.59,-2818.75],topB=[222.71,-2838.21],bottomA=[224.45,-2818.61],bottomB=[225.56,-2838.09];
+   const terrace=(elev(234,-2833)??groundAt(234,-2833))+.045;
+   const upper=()=>terrace;
+   const lower=(x,z)=>terrace-(.22+.20*clamp((-z-2819)/19,0,1));
+   const circaPlaza=[
+    [[214.0,-2820.9],[215.1,-2840.0],[219.0,-2819.8],[220.1,-2838.4]],
+    [[219.0,-2819.8],[220.1,-2838.4],topA,topB]
+   ];
+   for(const q of circaPlaza)strip(...q,concreteWalkway,upper);
+   // Four broad treads between the two mapped stair centerlines. Public
+   // photo confirms the form; rise is estimated from measured terrace and
+   // street grades. Treads and risers share the physical pavement batch.
+   for(let k=0;k<4;k++){
+    const a=mix(topA,bottomA,k/4),b=mix(topB,bottomB,k/4),c=mix(topA,bottomA,(k+1)/4),d=mix(topB,bottomB,(k+1)/4);
+    const zt=z=>clamp((z-topA[1])/(topB[1]-topA[1]),0,1);
+    const h=(z,n)=>{const t=zt(z),u=mix(topA,topB,t),v=mix(bottomA,bottomB,t);return upper(...u)+(lower(...v)-upper(...u))*n/4;};
+    const lift=(x,z)=>h(z,k);
+    strip(a,b,c,d,concreteWalkway,lift);
+    for(let j=0;j<16;j++){
+     const p=mix(c,d,j/16),q=mix(c,d,(j+1)/16),u=[p[0],lift(...p),p[1]],v=[q[0],lift(...q),q[1]],w=[p[0],h(p[1],k+1),p[1]],r=[q[0],h(q[1],k+1),q[1]];
+     if(Math.max(u[1]-w[1],v[1]-r[1])>.007){stairWalls.push(...u,...v,...w,...w,...v,...r);stats.circaTerraceRisers++;}
+    }
+   }
   }
  }
  const toeRows=[];
@@ -394,8 +422,8 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
 export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true}={}){
- const index=new Spatial(),site=[west,north,east,south],types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
- for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){const p=[Array.from(a.slice(i,i+3)),Array.from(a.slice(i+3,i+6)),Array.from(a.slice(i+6,i+9))],box=bounds(p);if(Math.abs(area(...p))<EPS||!intersects(box,site))continue;index.add({p,minY:Math.min(...p.map(q=>q[1]))},box);}}
+ const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
+ for(const type of types){const a=pavement?.[type]??[];for(let i=0;i+8<a.length;i+=9){const p=[Array.from(a.slice(i,i+3)),Array.from(a.slice(i+3,i+6)),Array.from(a.slice(i+6,i+9))],box=bounds(p);if(Math.abs(area(...p))<EPS||!inSite(box))continue;index.add({p,minY:Math.min(...p.map(q=>q[1]))},box);}}
  return function clipMesh(mesh){
   const {vertices:v,indices:idx}=mesh,out=[],indices=[],uv=[],cache=new Map(),wallKeys=new Set();let cuts=0,terrainClosures=0;
   const vertex=p=>{const k=xyzKey(p);let i=cache.get(k);if(i===undefined){i=out.length/3;cache.set(k,i);out.push(...p);uv.push(p[0]/5,p[2]/5);}return i;};
@@ -437,7 +465,7 @@ export function createPavementTerrainClipper(pavement,{west=-808,east=-586,north
    }
   };
   for(let i=0;i<idx.length;i+=3){const tri0=[idx[i],idx[i+1],idx[i+2]].map(j=>[v[j*3],v[j*3+1],v[j*3+2]]),box=bounds(tri0);let polys=[tri0],candidates=[];
-   if(intersects(box,site)){const height=Math.max(...tri0.map(p=>p[1]));candidates=[...index.query([box[0]-.008,box[1]-.008,box[2]+.008,box[3]+.008])];
+   if(inSite(box)){const height=Math.max(...tri0.map(p=>p[1]));candidates=[...index.query([box[0]-.008,box[1]-.008,box[2]+.008,box[3]+.008])];
     for(const other of candidates){if(height<other.minY-.025||!intersects(box,other.box))continue;const next=[];for(const p of polys){const before=polygonArea(p),parts=subtract(p,other.p);if(parts.reduce((s,x)=>s+polygonArea(x),0)<before-EPS)cuts++;next.push(...parts);}polys=next;if(!polys.length)break;}
    }
    for(const p of polys){for(let j=1;j+1<p.length;j++){if(Math.abs(area(p[0],p[j],p[j+1]))<EPS)continue;indices.push(vertex(p[0]),vertex(p[j]),vertex(p[j+1]));}if(closeEdges&&candidates.length)closePolygon(p,candidates);}

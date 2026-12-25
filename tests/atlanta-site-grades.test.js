@@ -21,3 +21,7 @@ test('Crest base anchors to the measured public east street approach, not a lowe
  const e=(x,z)=>x*.025+z*.012;
  assert.equal(landmarkBaseHeight('234938416',{x:169,z:-2788},e),e(217,-2775));
 });
+test('Circa terrace base uses the coarse elevation calibrated to measured public approach',()=>{
+ const e=(x,z)=>x*.025+z*.012;
+ assert.equal(landmarkBaseHeight('234938413',{x:173,z:-2833},e),e(234,-2833));
+});

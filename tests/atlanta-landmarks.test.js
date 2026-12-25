@@ -474,3 +474,15 @@ test('Crest public exterior preserves separate surveyed podium, cross wings and 
   assert.ok(Math.abs(measure(m).box.max.y-63.94)<.02);
  }
 });
+
+test('Circa 730 combines an exposed light roof, measured high volume and actual distinct facade frame',()=>{
+ const b=buildings.get('234938413');assert.equal(ATLANTA_LANDMARKS[b.id].height,46.38);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail});m.updateMatrixWorld(true);
+  const hit=(x,y,z,dir)=>{const p=m.localToWorld(new THREE.Vector3(x,y,z)),q=m.localToWorld(new THREE.Vector3(x+dir[0],y+dir[1],z+dir[2]));return new THREE.Raycaster(p,q.sub(p).normalize()).intersectObject(m,true)[0];};
+  const roof=hit(-25,70,-2,[0,-1,0]);assert.equal(roof?.object.material.color.getHex(),0x9f9a8e);assert.ok(Math.abs(roof.point.y-40.61)<.03);
+  assert.ok(Math.abs(measure(m).box.max.y-46.38)<.02);
+  const frame=hit(60,20,-10.7,[-1,0,0]);assert.equal(frame?.object.material.color.getHex(),0x4f545d);
+  const front=hit(60,2,3,[-1,0,0]);assert.equal(front?.object.material.color.getHex(),0x668b90);
+ }
+});

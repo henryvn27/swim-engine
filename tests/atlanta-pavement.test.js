@@ -163,3 +163,17 @@ test('Crest public Third and Peachtree frontage retains a separate asphalt band 
  assert.ok(surfaces(concrete,219.3,-2770).length);
  assert.ok(pieces.some(q=>q.way==='959690884'&&q.spec.width===6.3&&q.spec.lanes===2));
 });
+
+test('Circa public plaza has four shallow terrace treads backed by shared physical geometry',async()=>{
+ const load=async file=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+file+'.json',import.meta.url)));
+ const roads=await load('roads'),controls=await load('controls'),x=224,z=-2829;
+ const local=roads.filter(r=>r.points.some(p=>Math.hypot(p[0]-x,p[1]-z)<160));
+ const paths=[foot('1054088655',[[282.72,-2737.08],[237.34,-2739.21]],{surface:'concrete'}),foot('1343480966',[[218.41,-2829.01],[213.5,-2829.27]],{surface:'concrete'}),foot('1343480967',[[225.56,-2838.09],[222.71,-2838.21]],{highway:'steps'}),foot('1343480968',[[224.45,-2818.61],[221.59,-2818.75]],{highway:'steps'})];
+ const world=buildRoadSurfaces(local,()=>0,{paths,controls}),pieces=world.nearby(x,z,95);
+ const p=buildAtlantaPavements(pieces,paths,()=>0),t=triangleList(p.concreteWalkway),physical=triangleList(p.physical.vertices);
+ const top=[(221.59+222.71)/2,(-2818.75-2838.21)/2],bottom=[(224.45+225.56)/2,(-2818.61-2838.09)/2];
+ const y=[];for(let i=0;i<4;i++){const u=(i+.5)/4,a=top[0]+(bottom[0]-top[0])*u,b=top[1]+(bottom[1]-top[1])*u;
+  const h=surfaces(t,a,b);assert.equal(h.length,1);assert.ok(surfaces(physical,a,b).some(v=>Math.abs(v-h[0])<.001));y.push(h[0]);}
+ for(let i=1;i<4;i++)assert.ok(y[i]<y[i-1]-.05&&y[i]>y[i-1]-.13,JSON.stringify(y));
+ assert.equal(p.stats.circaTerraceRisers,64);
+});
