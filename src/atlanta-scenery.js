@@ -1,4 +1,5 @@
 import {ATLANTA_WIRE_PILOT_ROAD_IDS,ATLANTA_WIRE_PILOT_LAYOUT,illustrativeWireRoad,decorativeWireTreeClear,planIllustrativeWiresWork,addIllustrativeWires} from './atlanta-decorative-wires.js';
+import {planPublicBarriersWork,addPublicBarriers} from './atlanta-public-barriers.js';
 import {streetFurnitureGroundWork,planAtlantaStreetFurnitureWork,addAtlantaStreetFurniture} from './atlanta-street-furniture.js';
 import {pcmPavingForSite,pcmParkingSurfaceOptions} from './atlanta-pcm-site.js';
 import {shadeTurf,turfColors} from './atlanta-ground-material.js';
@@ -93,7 +94,10 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   const wirePlan=yield* planIllustrativeWiresWork(world.roads,{cx,cz,radius,groundAt:baseTreeGround,poleClear:wirePoleClear,spanClear:wireSpanClear,pilotRoadIds:ATLANTA_WIRE_PILOT_ROAD_IDS,pilotLayout:ATLANTA_WIRE_PILOT_LAYOUT});
   estimatedOverhead=addIllustrativeWires(wirePlan,group,mat);yield;
  }
- return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:furniture.lamps,streetFurniture:furniture,estimatedOverhead,areaLayers:batches.size};
+ const barrierTrunks=treeSpacing(trees,.55);
+ const barrierPlan=yield* planPublicBarriersWork(data.barriers,{roads:world.roads,paths:world.paths,groundAt:baseTreeGround,blocked:(x,z)=>blocked(x,z)||blockedEstimated(x,z)||barrierTrunks.near(x,z),cx,cz});
+ const publicBarriers=addPublicBarriers(barrierPlan,group,mat);yield;
+ return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:furniture.lamps,streetFurniture:furniture,estimatedOverhead,publicBarriers,areaLayers:batches.size};
 }
 export const addScenery=(...args)=>finishViewWork(sceneryWork(...args));
 export const addSceneryAsync=(...args)=>finishViewWorkAsync(sceneryWork(...args));
