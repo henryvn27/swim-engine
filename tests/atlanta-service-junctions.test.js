@@ -36,7 +36,7 @@ test('four actual shared service-road connections have one grade and exact mouth
 test('service-only intersections require shared same-level nodes and retain the source roads when disconnected or elevated',()=>{
  const host={id:'host',osmWay:'host',nodes:['a','j','b'],points:[[-15,0],[0,0],[15,0]],tags:{highway:'service'}},child={id:'child',osmWay:'child',nodes:['j','c'],points:[[0,0],[0,15]],tags:{highway:'service'}};
  const opted={serviceJunctionNodes:new Set(['j'])};
- assert.equal(buildRoadSurfaces([host,child],()=>0).junctions.length,0);
+ assert.equal(buildRoadSurfaces([host,child],()=>0,{serviceJunctionNodes:new Set()}).junctions.length,0);
  assert.ok(buildRoadSurfaces([host,child],()=>0,opted).junctions.some(p=>p.junctionId==='j'));
  for(const no of [{...child,nodes:['other','c']},{...child,tags:{...child.tags,bridge:'yes',layer:'1'}},{...child,tags:{...child.tags,tunnel:'yes',layer:'-1'}}])assert.equal(buildRoadSurfaces([host,no],()=>0,opted).junctions.filter(p=>p.junctionId==='j').length,0);
 });

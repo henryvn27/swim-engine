@@ -19,12 +19,12 @@ test('named PCM upper paved lot follows actual upper source and retains wheel su
    const edge=h(sim.roadGround,-2558);
    assert.ok(Number.isFinite(edge));
    for(let p=-2558.25;p>=-2563;p-=.25){
-     const observation=pcmGradeObservation(x,p),lot=h(sim.lots,p);
+     const observation=pcmGradeObservation(x,p),lot=h(sim.lots,p),road=h(sim.roadGround,p),paved=road??lot;
      assert.equal(observation?.layer,'upper');
      assert.ok(observation.w>.99);
-     assert.ok(Number.isFinite(lot));
-     assert.ok(Math.abs(lot-observation.h)<.05,JSON.stringify({p,lot,observation}));
-     assert.ok(lot>edge-.025,JSON.stringify({p,lot,edge}));
+     assert.ok(Number.isFinite(paved));
+     assert.ok(Math.abs(paved-observation.h)<.05,JSON.stringify({p,lot,observation}));
+     assert.ok(paved>edge-.025,JSON.stringify({p,lot,edge}));
    }
    const dt=1/60;
    for(let i=0;i<60;i++)sim.step({throttle:0,brake:1,steer:0},dt);

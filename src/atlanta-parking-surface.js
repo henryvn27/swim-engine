@@ -3,11 +3,11 @@ import * as THREE from 'three';
 const pVec=([x,z])=>new THREE.Vector2(x,-z);
 export const isSurfaceParking=f=>!['multi-storey','underground'].includes(f.tags?.parking);
 // Reviewed site grades and explicitly separated levels are not generic soil.
-export function parkingUsesGroundSupport(f){
- const t=f.tags??{},id=String(f.id??'');
- return !['w234941898','w234941901','w334574756','w431542501'].includes(id)&&!id.startsWith('pcm-public-paving-')&&
-  (!t.layer||String(t.layer)==='0')&&(!t.level||String(t.level)==='0')&&!(t.bridge&&t.bridge!=='no')&&!(t.tunnel&&t.tunnel!=='no')&&!(t.covered&&t.covered!=='no')&&!['underground','roof','rooftop'].includes(t.location);
+export function parkingSharesRoadLevel(f){
+ const t=f.tags??{};
+ return (!t.layer||String(t.layer)==='0')&&(!t.level||String(t.level)==='0')&&!(t.bridge&&t.bridge!=='no')&&!(t.tunnel&&t.tunnel!=='no')&&!(t.covered&&t.covered!=='no')&&!['underground','roof','rooftop'].includes(t.location);
 }
+export function parkingUsesGroundSupport(f){const id=String(f.id??'');return parkingSharesRoadLevel(f)&&!['w234941898','w234941901','w334574756','w431542501'].includes(id)&&!id.startsWith('pcm-public-paving-');}
 // Keep the existing mapped service-ribbon height wherever supported by road.
 // Elsewhere a surface lot cannot sit buried beneath the measured terrain.
 export function parkingGroundSupport(grade,elev,surface){
@@ -16,6 +16,8 @@ export function parkingGroundSupport(grade,elev,surface){
  const height=(x,z)=>{const original=grade?.(x,z)??((elev(x,z)??0)-.2);if(!applies(x,z)||grade?.onRoad?.(x,z))return original;const land=surface.groundAt(x,z);return Number.isFinite(land)?Math.max(original,land+.055):original;};
  height.detailAt=(p,q,r)=>grade?.detailAt?.(p,q,r)||[p,q,r,[(p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3]].some(([x,z])=>applies(x,z));
  height.supportAt=(x,z)=>applies(x,z)&&!grade?.onRoad?.(x,z)?surface.groundAt(x,z):null;
+ height.trimTriangle=grade?.trimTriangle;
+ height.onRoad=grade?.onRoad;
  return height;
 }
 export function parkingPolygonGeometry(p,elev,{surfaceHeight=null,fineSpacing=1.25,spacing=6}={}){
@@ -35,7 +37,7 @@ export function parkingPolygonGeometry(p,elev,{surfaceHeight=null,fineSpacing=1.
    if(probes.some(([point,y])=>{const ground=surfaceHeight.supportAt(...point);return ground!=null&&ground+.025>y;})){split();return;}
   }
   const face=[[p[0],hp,p[1]],[q[0],hq,q[1]],[r[0],hr,r[1]]];
-  for(const part of surfaceHeight?.trimTriangle?.(face)??[face])for(const [x,y,z] of part){indices.push(vertices.length/3);vertices.push(x,y,z);uv.push(x/6,z/6)}
+  for(const part of surfaceHeight?.trimTriangle?.(face,(x,z)=>height([x,z]))??[face])for(const [x,y,z] of part){indices.push(vertices.length/3);vertices.push(x,y,z);uv.push(x/6,z/6)}
  }
  for(let i=0;i<source.index.count;i+=3)triangle(pt(source.index.array[i]),pt(source.index.array[i+1]),pt(source.index.array[i+2]));source.dispose();
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;

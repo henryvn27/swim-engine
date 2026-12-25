@@ -3,7 +3,7 @@ import {HILL_PROMENADE_WIDTH} from './atlanta-hill-paving.js';
 import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {joinRoadJunctions} from './atlanta-road-junctions.js';
 import {buildLaneLayouts,laneLayoutAt} from './atlanta-lane-layout.js';
-import {isVarsityServiceWay,regradeVarsityServicePieces,VARSITY_AUDITED_SERVICE_JUNCTIONS} from './atlanta-varsity-site.js';
+import {isVarsityServiceWay,regradeVarsityServicePieces} from './atlanta-varsity-site.js';
 // Coarse public roadway/deck measurements from county's 2024 aerial. Use
 // only where source width/lane count is absent; preserve current OSM direction.
 const publicBridgeWidths=Object.freeze({
@@ -222,7 +222,7 @@ export function buildGradeProfiles(roads,{maxRampGrade=null,elevation=null,paths
  const offsets=new Map();for(const [id,h] of height)offsets.set(id,h-base.get(id));
  return {offsets,coords,height,samples,spans:new Map([...byRoad].map(([id,v])=>[id,v.spans])),crossings:constraints};
 }
-export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[],controls=[],serviceJunctionNodes=VARSITY_AUDITED_SERVICE_JUNCTIONS}={}){
+export function buildRoadSurfaces(roads,elevation,{tileSize=256,step=5,profiles=null,paths=[],controls=[],serviceJunctionNodes=null}={}){
  roads=hillRoads(roads);
  const p=profiles??buildGradeProfiles(roads,{elevation,paths}),{offsets,coords}=p;
  const pieces=[],tiles=new Map(),laneLayouts=buildLaneLayouts(roads);

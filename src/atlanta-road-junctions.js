@@ -101,6 +101,22 @@ export function weldEndpointAprons(roads,pieces,junctions=[]){
  return pieces.flatMap(p=>replacements.has(p)?[replacements.get(p)]:removed.has(p)?[]:[p]);
 }
 
+// Exact positive-area test in XZ, not a centreline guess. A shared edge
+// has zero area. Service fans must not introduce a second road surface
+// over an unrelated or untrimmed same-level road.
+function triangleOverlapArea(subject,clip){
+ let poly=subject,sign=Math.sign(signedArea(...clip));if(!sign)return 0;
+ for(let i=0;i<3&&poly.length;i++){
+  const a=clip[i],b=clip[(i+1)%3],out=[];
+  for(let k=0;k<poly.length;k++){const p=poly[k],q=poly[(k+1)%poly.length],u=signedArea(a,b,p)*sign,v=signedArea(a,b,q)*sign;
+   if(u>=-1e-9)out.push(p);if(u>1e-9&&v<-1e-9||u<-1e-9&&v>1e-9)out.push(mix(p,q,u/(u-v)));
+  }poly=out;
+ }
+ return Math.abs(poly.reduce((a,p,i)=>a+p[0]*poly[(i+1)%poly.length][2]-p[2]*poly[(i+1)%poly.length][0],0))/2;
+}
+const triangleBounds=t=>[Math.min(...t.map(p=>p[0])),Math.min(...t.map(p=>p[2])),Math.max(...t.map(p=>p[0])),Math.max(...t.map(p=>p[2]))];
+const pieceTriangles=p=>Array.from({length:p.vertices.length/9},(_,i)=>[p.vertices.slice(i*9,i*9+3),p.vertices.slice(i*9+3,i*9+6),p.vertices.slice(i*9+6,i*9+9)]);
+const boundsMeet=(a,b)=>a[0]<b[2]+1e-8&&a[2]>b[0]-1e-8&&a[1]<b[3]+1e-8&&a[3]>b[1]-1e-8;
 export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes=new Set()}={}){
  const nodes=new Map(),byRoad=new Map(),stations=new Map(),crossingByNode=new Map(controls.map(c=>[String(c.id),c]));
  for(const p of pieces){if(!byRoad.has(p.roadId))byRoad.set(p.roadId,[]);byRoad.get(p.roadId).push(p);}
@@ -117,8 +133,11 @@ export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes
   // Only shared source nodes between distinct service ways. Ordinary
   // streets retain precedence over additional parking-aisle fans.
   const services=arms.every(a=>a.r.tags.highway==='service');
-  if(arms.length<(services?2:3)||arms.length>6||services&&(!serviceJunctionNodes.has(id)||new Set(arms.map(a=>a.r.id)).size<2))continue;
+  if(arms.length<(services?2:3)||arms.length>6||services&&(serviceJunctionNodes&&!serviceJunctionNodes.has(id)||new Set(arms.map(a=>a.r.id)).size<2))continue;
   const layer=elevatedLayer(arms[0].r),elevated=layer>0&&arms.every(a=>elevatedLayer(a.r)===layer);
+  // The new service-only interface is explicitly at grade. Existing
+  // reviewed ordinary bridge fan behavior remains untouched.
+  if(services&&elevated)continue;
   if(!elevated&&arms.some(a=>!eligible(a.r)))continue;
   if(elevated){
    // Restrict to vetted public road surfaces with bounded, source-derived
@@ -144,6 +163,23 @@ export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes
  // Deterministic highest-degree/traffic-signal priority; remaining close
  // junctions retain their prior strips rather than creating a gap.
  const cuts=new Map(),junctions=[];
+ // Lazily index ordinary ground faces by actual projected bounds. This is
+ // only used when a service-only candidate reaches the final geometry gate.
+ const guardCells=new Map(),cell=16,key=(x,z)=>x+','+z;
+ const eachCell=(b,fn)=>{for(let x=Math.floor(b[0]/cell);x<=Math.floor(b[2]/cell);x++)for(let z=Math.floor(b[1]/cell);z<=Math.floor(b[3]/cell);z++)fn(key(x,z));};
+ let guardReady=false;
+ const indexGround=()=>{if(guardReady)return;guardReady=true;for(const p of pieces){if(p.layer!==0||p.structure||p.tunnel)continue;const ts=pieceTriangles(p),xs=ts.flat().map(v=>v[0]),zs=ts.flat().map(v=>v[2]);eachCell([Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],k=>{if(!guardCells.has(k))guardCells.set(k,[]);guardCells.get(k).push(p);});}};
+ const safeServiceFan=(vertices,ranges)=>{
+  indexGround();const fs=pieceTriangles({vertices}),bounds=fs.map(triangleBounds),near=new Set();for(const b of bounds)eachCell(b,k=>{for(const p of guardCells.get(k)??[])near.add(p);});
+  const conflicts=p=>pieceTriangles(p).some(t=>{const b=triangleBounds(t);return fs.some((f,i)=>boundsMeet(b,bounds[i])&&triangleOverlapArea(t,f)>1e-5);});
+  for(const p of near){
+   const r=[...(cuts.get(p.roadId)??[]),...ranges.filter(c=>c.road===p.roadId).map(c=>c.range)];
+   let intervals=[[p.station,p.station+p.length]];for(const [a,b] of r)intervals=intervals.flatMap(([u,v])=>b<=u||a>=v?[[u,v]]:[...(a>u?[[u,a]]:[]),...(b<v?[[b,v]]:[])]);
+   for(const [a,b] of intervals)if(b-a>1e-5&&conflicts(a===p.station&&b===p.station+p.length?p:slice(p,a,b)))return false;
+  }
+  return !junctions.some(p=>p.layer===0&&!p.structure&&!p.tunnel&&conflicts(p));
+ };
+
  proposed.sort((a,b)=>Number(a.services)-Number(b.services)||b.arms.length-a.arms.length||Number(crossingByNode.get(b.id)?.tags.highway==='traffic_signals')-Number(crossingByNode.get(a.id)?.tags.highway==='traffic_signals')||a.id.localeCompare(b.id));
  const sample=(r,s,elevated=false)=>{const p=(byRoad.get(r.id)??[]).find(p=>s>=p.station-1e-5&&s<=p.station+p.length+1e-5);return p&&!p.tunnel&&(elevated?p.structure?.kind==='bridge'&&p.structure.thickness===1.05:!p.structure)?rowAt(p,s):null};
  for(const j of proposed){const mouths=[],ranges=[],centerHeights=[];
@@ -168,6 +204,7 @@ export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes
   if(mouths.some((_,i)=>{const inds=rim.flatMap((r,k)=>r.i===i?[k]:[]);return inds.length!==2||!(inds[1]-inds[0]===1||inds[0]===0&&inds[1]===rim.length-1)}))continue;
   const vertices=[],boundaryEdges=[];
   for(let i=0;i<rim.length;i++){const a=rim[i],b=rim[(i+1)%rim.length];vertices.push(...tri(center,a.v,b.v));if(a.i!==b.i)boundaryEdges.push([a.v,b.v]);}
+  if(j.services&&!safeServiceFan(vertices,ranges))continue;
   const paint=[],marked=new Set();
   for(const m of mouths){
    const a=m.a,ss=stations.get(a.r.id);

@@ -16,12 +16,13 @@ import {buildRoadSurfaces,buildGradeProfiles,mergeSurfaceTriangles} from './atla
 import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {elevationSampler} from './atlanta-terrain.js';
 import {siteAdjustedElevation,varsityRetainingWall} from './atlanta-site-grades.js';
-import {parkingGroundMesh,parkingGroundSupport,parkingUsesGroundSupport} from './atlanta-parking-surface.js';
+import {parkingGroundMesh,parkingGroundSupport,parkingUsesGroundSupport,parkingSharesRoadLevel} from './atlanta-parking-surface.js';
 import {varsityFrontage,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 import {buildingWallMesh} from './atlanta-building-colliders.js';
 import {resolveAtlantaBuildingVolumes} from './atlanta-building-volumes.js';
 import {buildPcmOvalLandscape} from './atlanta-pcm-oval-landscape.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
+import {serviceFanParkingGrade} from './atlanta-parking-road-interface.js';
 import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-parking-grade.js';
 import {visualBuildings} from './atlanta-tile-store.js';
 import {buildAtlantaPavements,sampleDistrictGround,createPavementTerrainClipper,integratePcmTerraceLowerGround} from './atlanta-pavement.js';
@@ -33,18 +34,18 @@ export function districtTerrain(elevation,cx,cz,radius,spacing=10){
 const inside=(r,cx,cz,radius)=>{const xs=r.points.map(p=>p[0]),zs=r.points.map(p=>p[1]);return Math.min(...xs)<cx+radius&&Math.max(...xs)>cx-radius&&Math.min(...zs)<cz+radius&&Math.max(...zs)>cz-radius};
 // One finite patch. All inputs are public world data used solely by the scene
 // and static physics, not by any Autopilot controller.
-export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buildings=[],terrain,cx,cz,radius=720,parked=false}){
+export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buildings=[],terrain,cx,cz,radius=720,parked=false,serviceJunctionNodes=undefined}){
  const rawTerrainAt=elevationSampler(terrain,300),terrainAt=siteAdjustedElevation(rawTerrainAt);
  if(terrainAt(cx,cz)==null)throw Error('District outside available terrain');
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
- const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls}).nearby(cx,cz,radius);
+ const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls,serviceJunctionNodes}).nearby(cx,cz,radius);
  const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
 const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt),pcmGrade=pcmMeasuredParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt,paths),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
  const site=terrain.hillGrid,within=[site,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND].some(g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius));
  const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,siteGrids:[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
- const supportedGrade=parkingGroundSupport(genericGrade,terrainAt,adaptive);
- let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmGrade:parkingUsesGroundSupport(f)?supportedGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
+ const fanGrade=serviceFanParkingGrade(pieces,genericGrade),pcmFanGrade=serviceFanParkingGrade(pieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,terrainAt,adaptive);
+ let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
  sidewalks.pcmOvalLandscape=buildPcmOvalLandscape(lots,pieces,terrainAt,cx,cz,radius);
  if(adaptive)land=integratePcmTerraceLowerGround(createPavementTerrainClipper(sidewalks)(land),sidewalks);
@@ -57,7 +58,7 @@ const ground=[roadGround,land,lots,frontage,sidewalks.physical,sidewalks.pcmOval
  const colliderGround=ground.flatMap(m=>splitColliderMesh(m)),colliderObstacles=obstacles.flatMap(m=>splitColliderMesh(m));
  return {cx,cz,radius,ground,obstacles,parkedVehicles,colliderGround,colliderObstacles,roadGround,land,siteGround:!!adaptive,hillPromenade,hillService,lots,frontage,sidewalks,pieces,bridges,profiles,buildingVolumes,terrainAt,rawTerrainAt};
 }
-export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,campusTreeStore=null,terrain,cx,cz,radius=720,parked=false}){
+export async function loadAtlantaDistrict({worldStore,sceneryStore,canopyStore=null,campusTreeStore=null,terrain,cx,cz,radius=720,parked=false,serviceJunctionNodes=undefined}){
  const [data,scenery,canopy,campusTrees]=await Promise.all([worldStore.around(cx,cz,radius+350),sceneryStore.around(cx,cz,radius+200),canopyStore?.around(cx,cz,radius).catch(()=>[])??[],campusTreeStore?.around(cx,cz,radius).catch(()=>[])??[]]);
  const styles=new Map((scenery.buildingStyle??[]).map(s=>[s.id,s.tags]));
  for(const b of data.buildings)if(styles.has(b.id))b.tags={...b.tags,...styles.get(b.id)};
