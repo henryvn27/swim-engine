@@ -256,3 +256,34 @@ An actual lane-centered browser manual drive after the correction covered
 239.2 m; all 1,935 samples retained four wheel contacts, no impacts or
 page errors, p99 16.8 ms. This is a bounded route proof rather than
 certification of the whole Midtown road network.
+
+## Rambler Atlanta (Peachtree and Fourth public exterior)
+
+The formerly generic adjacent 19-floor tower is the building completed in
+2025, verified by [architect Niles Bolton Associates](https://www.nilesbolton.com/rambler-atlanta)
+and [developer LV Collective](https://lvcollective.com/press/lv-collective-delivers-new-luxury-student-housing-development-near-georgia-tech/).
+Three published completed-building photos establish tall narrow window
+proportions, alternating dark and light upper masses, paired exterior
+balcony bands, pale masonry podium, recessed street-level glazing,
+wood-coloured soffit, concrete columns, low planted beds and curb-side
+brick band. No supplied photographs, individual residence floor plans,
+private access details, or personal data are included in the game.
+OSM footprint 1300601309 measures ~115.77 by 27.59 m. Architectural
+height is not verified; 63.1 m is a transparent estimate from the
+confirmed 19 floors and public exterior proportions. Preconstruction
+2018–19 lidar cannot measure the completed building height. Coarse
+anchor e(234,-2857) matches the current shared modeled public sidewalk
+~308.05 m NAVD88; historical public sidewalk returns are ~307.6 m.
+The grade correction followed actual v3 street-eye clipping of the lower
+storefront and v5 buried planter beds. V7 six real camera views report
+zero browser errors; full east view shows the top rail supported and the
+glass/base, planting and continuous public walk grounded. The actual
+street-level source signage, finer planting/door facade and precise roof
+massing are still approximations or pending. Sidewalk triangles share
+the physical mesh and do not change Peachtree's two travel lanes.
+
+The V7 centered manual browser drive continued through the Fourth Street
+junction for 301.7 m; all 2,479 samples retained four wheel contacts,
+zero impacts or errors, 16.8 ms p99 and 33.3 ms maximum frame time.
+All 844 tests and the production build passed. This is reuse of the
+ordinary visible drive controls, not an Autopilot or all-road pass.

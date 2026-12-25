@@ -177,3 +177,13 @@ test('Circa public plaza has four shallow terrace treads backed by shared physic
  for(let i=1;i<4;i++)assert.ok(y[i]<y[i-1]-.05&&y[i]>y[i-1]-.13,JSON.stringify(y));
  assert.equal(p.stats.circaTerraceRisers,64);
 });
+
+test('Rambler public Fourth and Peachtree sidewalk reaches facade without extending road lanes',async()=>{
+ const load=async file=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+file+'.json',import.meta.url)));
+ const roads=await load('roads'),controls=await load('controls'),x=224,z=-2860;
+ const local=roads.filter(r=>r.points.some(p=>Math.hypot(p[0]-x,p[1]-z)<160));
+ const paths=[foot('1054088655',[[282.72,-2737.08],[237.34,-2739.21]],{surface:'concrete'}),foot('1038078358',[[226.14,-2848.17],[227.35,-2875.95],[229.32,-2877.41]],{surface:'concrete'}),foot('1038078403',[[227.35,-2875.95],[109.35,-2882.48],[107.49,-2882.02],[106.18,-2880.93]],{surface:'concrete'})];
+ const world=buildRoadSurfaces(local,()=>0,{paths,controls}),pieces=world.nearby(x,z,110),p=buildAtlantaPavements(pieces,paths,()=>0),t=triangleList(p.concreteWalkway),physical=triangleList(p.physical.vertices);
+ for(const [a,b] of [[225,-2862],[228,-2862],[230,-2870],[190,-2877.4],[165,-2878.9]]){const h=surfaces(t,a,b);assert.ok(h.length,JSON.stringify({a,b}));assert.ok(surfaces(physical,a,b).some(v=>Math.abs(v-h[0])<.001));}
+ assert.ok(pieces.some(q=>q.way==='959690884'&&q.spec.width===6.3&&q.spec.lanes===2));
+});

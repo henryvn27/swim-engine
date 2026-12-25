@@ -486,3 +486,15 @@ test('Circa 730 combines an exposed light roof, measured high volume and actual 
   const front=hit(60,2,3,[-1,0,0]);assert.equal(front?.object.material.color.getHex(),0x668b90);
  }
 });
+
+test('Rambler public exterior has recessed visible glass and supported top parapet in both LODs',()=>{
+ const b=buildings.get('1300601309');assert.equal(ATLANTA_LANDMARKS[b.id].height,63.1);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail});m.updateMatrixWorld(true);
+  const hit=(x,y,z,d)=>{const p=m.localToWorld(new THREE.Vector3(x,y,z)),q=m.localToWorld(new THREE.Vector3(x+d[0],y+d[1],z+d[2]));return new THREE.Raycaster(p,q.sub(p).normalize()).intersectObject(m,true)[0];};
+  const glass=hit(80,2.5,2,[-1,0,0]);assert.equal(glass?.object.material.color.getHex(),0x667b83);
+  const base=hit(80,10.7,2,[-1,0,0]);assert.ok(base);
+  const rail=hit(0,80,-12.97,[0,-1,0]);assert.ok(rail&&rail.point.y>62.7);
+  assert.ok(Math.abs(measure(m).box.max.y-63.1)<.4);
+ }
+});

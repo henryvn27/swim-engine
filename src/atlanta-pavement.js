@@ -198,6 +198,25 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    ];
    for(const q of westConcrete)strip(...q,concreteWalkway,(x,z)=>Math.max(frontageRoad(x,z)+.08,groundAt(x,z)+.06));
   }
+  // Rambler's published completed street photographs show a continuous
+  // concrete public sidewalk and storefront hardscape around Fourth.
+  // Connect the existing source path to the exterior; no private route
+  // or extra travel lane is created.
+  if(paths.some(r=>String(r.osmWay??r.id)==='1038078403')){
+   const ramblerEast=[
+    [[222.5,-2847.31],[223.95,-2874.85],[226.14,-2848.17],[227.35,-2875.95]],
+    [[226.14,-2848.17],[227.35,-2875.95],[231.6,-2848.0],[233.24,-2876.45]]
+   ];
+   for(const q of ramblerEast)strip(...q,concreteWalkway,(x,z)=>Math.max(groundAt(x,z)+.055,frontageRoad(x,z)+.082));
+   // Photo-backed narrow red brick public curbside strip joins the
+   // concrete to the real road edge; the exact road clips its inner face.
+   strip([231.6,-2848.0],[233.24,-2876.45],[232.8,-2848.0],[234.0,-2876.45],brickWalkway,(x,z)=>Math.max(groundAt(x,z)+.035,frontageRoad(x,z)+.075));
+   const ramblerNorth=[
+    [[108.35,-2880.83],[223.95,-2874.85],[109.35,-2882.48],[227.35,-2875.95]],
+    [[109.35,-2882.48],[227.35,-2875.95],[108.6,-2884.25],[227.45,-2877.9]]
+   ];
+   for(const q of ramblerNorth)strip(...q,concreteWalkway,(x,z)=>groundAt(x,z)+.06);
+  }
   // The public Circa frontage photo shows a broad hard plaza, not
   // disconnected ribbons on turf. Match the mapped sidewalk and coarse
   // LiDAR terrace grade; exact stair fixtures remain a separate detail.

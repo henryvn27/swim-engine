@@ -58,6 +58,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ '1300601309':{name:'Rambler Atlanta',height:63.1,model:'ramblerAtlanta',heightSource:'2025 completed exterior; Niles Bolton architect confirms 19 floors; 63.1m estimated from public exterior proportions, not preconstruction lidar'},
  '234938413':{name:'Circa 730',height:46.38,model:'circa730',heightSource:'USGS 2018–19 main roof median349.19m, max354.96m; public east terrace ground308.58m (USGS 2018–19 near terrace about308.6m); renovated 2019 office exterior owner/architect photographs and county 2024 aerial'},
  '234938416':{name:'Crest on Peachtree',height:63.94,model:'crestPeachtree',heightSource:'USGS 2018–19 public exterior coarse roof zones 318–373m; current public east street reference ground 308.6m; 2024 Fulton aerial, historical and current public exterior photography'},
  '234938708':{name:'715 Peachtree',height:44.85,model:'peachtree715',heightSource:'USGS 2018–19 class6 main roof median349.56m, high crown max354.62m, near ground median309.74m/coarse DEM309.77m; Carter public exterior photography and Fulton 2024 aerial'},
@@ -1422,6 +1423,85 @@ function circa730(m,f){
  m.box(9,main,4.5,17.5,4.7,6.2,white);
  m.box(13,main+4.7,4.5,5.8,1.07,3.8,dark);
 }
+// 2025 public street exterior: original broad architectural surfaces from
+// the developer and architect's completed-building photographs.
+function ramblerAtlanta(m,f){
+ const {w,d,ring}=f,white=0xe6e0d2,stone=0xb0a99d,charcoal=0x636467,black=0x393b3e,glass=0x667b83,wood=0xad7850,roof=0x77746e,brick=0x6c625b;
+ const hx=w/2,hz=d/2,podium=20.6,high=62.1,top=63.1;
+ // Recess the street-level volume so the photographed glass and exposed
+ // columns are not embedded in an opaque mass. This is an exterior shell,
+ // not a floor plan or reconstruction of the residential spaces.
+ const low=rectangle(w-2.6,d-1.4,-.7,0),mid=rectangle(w-.1,d-.05,0,0),upper=rectangle(w-1.8,d-1.65,0,0);
+ m.prism(low,0,8.2,brick);m.prism(mid,8.2,podium-8.2,white);m.prism(upper,podium,high-podium,stone);m.prism(upper,high,.18,roof);
+ const topRing=rectangle(w-1.8,d-1.65,0,0);edges(topRing,(a,b,len,n)=>{
+  m.beam([a[0],top-.19,a[1]],[b[0],top-.19,b[1]],.14,charcoal);
+  const count=Math.max(1,Math.ceil(len/(m.near?14:26)));
+  for(let k=0;k<count;k++){const u=k/count,x=a[0]+(b[0]-a[0])*u,z=a[1]+(b[1]-a[1])*u;m.box(x,high+.17,z,.09,top-high-.22,.09,charcoal);}
+ });
+ const panes=(r,y0,count,storey,spacing,palette)=>{
+  edges(r,(a,b,len,n)=>{const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,at=(t,y,off)=>[a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off];
+   const rect=(l,v,bottom,top,off,col)=>{const p=at(l,bottom,off),q=at(v,bottom,off),s=at(v,top,off),t=at(l,top,off);m.faces([p,q,s,p,s,t],col);};
+   const columns=Math.max(2,Math.floor(len/(m.near?spacing:spacing*1.7)));
+   for(let j=0;j<columns;j++){const c=(j+.5)*len/columns,ww=Math.min(1.18,len/columns*.42);for(let i=0;i<count;i++){
+    const y=y0+i*storey;if(m.near)rect(c-ww*.54,c+ww*.54,y-.06,y+storey*.72,.035,black);
+    rect(c-ww*.5,c+ww*.5,y,y+storey*.69,.049,glass);
+    if(i%2===0||m.near)rect(c-ww*.5,c+ww*.5,y-.43,y-.08,.055,palette);
+   }}
+  });
+ };
+ panes(mid,8.9,4,2.92,3.1,stone);panes(upper,podium+.55,13,3.05,3.65,charcoal);
+ // Actual east-facing facade includes a tall dark frame and projecting
+ // broad balcony bands. Keep them within mapped perimeter, with open
+ // shadow gaps and no invented private access details.
+ const ux=hx-.90,uz=hz-.825;const deep=rectangle(1.05,13.8,ux-.46,0);
+ m.prism(deep,podium,high-podium,charcoal);
+ for(const z of [-6.3,6.3])m.box(ux-.2,podium,z,.40,high-podium,.5,black);
+ for(let i=0;i<12;i++){const y=podium+1.0+i*3.05;
+  const boxW=m.near?.94:.80;
+  for(const z of [-3.7,3.7]){m.box(ux+.08,y,z,boxW,.22,6.1,charcoal);
+   const bx=ux+.49,lo=z-2.95,hi=z+2.95,base=y+.22,railTop=y+.98;
+   m.faces([[bx,base,lo],[bx,base,hi],[bx,railTop,hi],[bx,base,lo],[bx,railTop,hi],[bx,railTop,lo]],0x9a9e9d);
+   if(m.near){m.box(ux+.17,y+.22,z-2.9,.57,.78,.055,charcoal);m.box(ux+.17,y+.22,z+2.9,.57,.78,.055,charcoal);}
+  }
+ }
+ // Distinct pale and charcoal blocks in the long side elevations.
+ for(const side of [-1,1])for(const x of [-29,3,31]){
+  const z=side*(uz+.03);m.box(x,podium,z,13.0,high-podium,.06,x===3?white:charcoal);
+  for(let i=0;i<12;i++){const y=podium+1.02+i*3.05;
+   for(const sx of [x-3.1,x+3.1]){m.box(sx,y,z+side*.32,5.6,.20,.6,charcoal);const front=z+side*.63,l=sx-2.74,r=sx+2.74,b=y+.2,t=y+.92;
+    m.faces([[l,b,front],[r,b,front],[r,t,front],[l,b,front],[r,t,front],[l,t,front]],0x9a9e9d);}
+  }
+ }
+ // The double-height public street frontage is recessed glass, warm
+ // soffit, fine dark storefront framing and exposed concrete supports.
+ const ex=hx-1.1;
+ m.box(ex,.24,0,.10,6.91,hz*1.67,glass);
+ m.box(hx-.72,7.78,0,2.2,.34,hz*1.88,wood);
+ m.box(hx-.75,4.0,0,1.50,.27,hz*1.85,white);
+ for(const z of [-hz*.76,0,hz*.76])m.cylinder(hx-.38,0,z,.35,.42,8.2,stone, m.near?10:6);
+ if(m.near)for(let z=-hz*.82;z<hz*.83;z+=1.65)m.box(ex+.08,.28,z,.09,6.83,.065,black);
+  // Exterior canopy support and two horizontal glazing divisions. Use
+ // thin faces for the glazing grid and the narrow green tile accents.
+ const face=(z0,z1,y0,y1,c)=>m.faces([[ex+.07,y0,z0],[ex+.07,y0,z1],[ex+.07,y1,z1],[ex+.07,y0,z0],[ex+.07,y1,z1],[ex+.07,y1,z0]],c);
+ for(const y of [1.8,5.6,6.6])face(-hz*.83,hz*.83,y,y+.045,black);
+ for(const z of [-hz*.61,hz*.57])face(z-.36,z+.36,.25,3.98,0x758267);
+ // Published street photograph shows long, low planting beds and
+ // varied greenery along the glass. Original low-poly leaves, not
+ // spherical tree crowns or a copied photograph.
+ for(const c of [-5.5,5.5]){
+  const bedTop=c>0?.43:.30;
+  m.box(hx+.12,-.33,c,1.24,bedTop+.33,8.4,0x454942);
+  m.box(hx+.12,bedTop-.005,c,1.11,.035,8.17,0x566b42);
+  const count=m.near?8:4;
+  for(let i=0;i<count;i++){const z=c-3.5+(i+.5)*7/count,h=.42+(i%3)*.12,x=hx+.12;
+   for(const angle of [.2,1.25,2.3,3.35,4.4,5.45]){const dx=Math.cos(angle)*.34,dz=Math.sin(angle)*.34,wx=-Math.sin(angle)*.18,wz=Math.cos(angle)*.18;
+    m.faces([[x-wx,bedTop+.035,z-wz],[x+dx,bedTop+.035+h,z+dz],[x+wx,bedTop+.035,z+wz]],i%2?0x647e48:0x4d673b);}
+  }
+ }
+ // Leave fine roof enclosure arrangement unresolved instead of guessing.
+
+}
+
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
  m.prism(ring,0,19,0x737b80);glazing(m,ring,1,17,{spacing:3.5,floor:4,trim:0x87959a,width:.23});
@@ -2462,7 +2542,7 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,westin,marriott,hyatt,capitol};
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
