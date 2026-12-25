@@ -9,3 +9,26 @@
 #atlanta-passive-sensors .city-sensor-status{padding:6px 2px 0;color:#b3bdc7;font-size:11px}
 @media(pointer:coarse),(max-width:700px){#atlanta-passive-sensors{top:auto;bottom:max(108px,calc(env(safe-area-inset-bottom) + 94px));right:8px;width:calc(100vw - 16px);max-width:380px;max-height:30dvh;overflow:auto;padding:6px}#atlanta-passive-sensors .city-sensor-grid{grid-template-columns:2fr 1fr 1fr}#atlanta-passive-sensors .city-camera{grid-column:auto}#atlanta-passive-sensors figcaption{white-space:normal;font-size:10px}}
 @media(max-height:500px) and (pointer:coarse){#atlanta-passive-sensors{width:320px;max-height:42dvh;bottom:max(79px,env(safe-area-inset-bottom))}}
+/* The canvas pixels and aspect are identical in both layouts. The compact
+   portrait dock occupies the road-side margin above the chase vehicle,
+   and collapses to an ordinary summary outside the pedal region. */
+#atlanta-passive-sensors .city-compact-caption{display:none}
+@media(pointer:coarse),(max-width:700px){
+ #atlanta-passive-sensors{width:min(296px,calc(100vw - 16px));max-width:none;max-height:none;bottom:max(108px,calc(env(safe-area-inset-bottom) + 94px))}
+ #atlanta-passive-sensors summary{min-height:44px;display:list-item;padding:11px 3px;line-height:22px}
+ #atlanta-passive-sensors summary:focus-visible{outline:2px solid #9bc9ff;outline-offset:1px;border-radius:3px}
+ #atlanta-passive-sensors:not([open]){width:160px;padding:0 6px}
+ #atlanta-passive-sensors:not([open]) summary span{display:none}
+ #atlanta-passive-sensors .city-sensor-grid{margin-top:2px;gap:4px}
+ #atlanta-passive-sensors figcaption{padding:3px;font-size:10px;line-height:13px}
+ #atlanta-passive-sensors .city-full-caption{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #atlanta-passive-sensors .city-compact-caption{display:inline}
+ #atlanta-passive-sensors .city-sensor-status{font-size:10px;line-height:14px;padding:4px 1px 1px}
+}
+@media(orientation:portrait) and (pointer:coarse),(orientation:portrait) and (max-width:700px){
+ #atlanta-passive-sensors[open]{top:max(220px,26dvh);bottom:auto;right:max(8px,env(safe-area-inset-right));width:min(176px,46vw);max-height:calc(100dvh - max(220px,26dvh) - max(108px,calc(env(safe-area-inset-bottom) + 94px)));overflow:auto}
+ #atlanta-passive-sensors[open] summary{font-size:12px;line-height:16px;padding:5px 2px;min-height:44px}
+ #atlanta-passive-sensors[open] summary span{float:none;display:block;padding-left:15px;font-size:10px}
+ #atlanta-passive-sensors .city-sensor-grid{grid-template-columns:1fr 1fr}
+ #atlanta-passive-sensors .city-camera{grid-column:1/-1}
+}

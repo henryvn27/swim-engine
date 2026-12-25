@@ -20,8 +20,8 @@ function drawSonar(c,packet){
  }
 }
 export function mountCityPassiveSensors({renderer,scene,hero,sky,world,body}){
- const panel=document.createElement('details');panel.id='atlanta-passive-sensors';panel.open=true;
- panel.innerHTML='<summary>Sensor bench <span>Manual only</span></summary><div class="city-sensor-grid"><figure class="city-camera"><canvas width="320" height="180" aria-label="Actual forward camera RGB"></canvas><figcaption>Forward camera · RGB</figcaption></figure><figure><canvas class="city-radar" width="160" height="90" aria-label="Radar echo ranges and bearings"></canvas><figcaption>Radar · 120 m</figcaption></figure><figure><canvas class="city-sonar" width="160" height="90" aria-label="Twelve ultrasonic stations and measured echoes"></canvas><figcaption>Ultrasonic · 12 stations</figcaption></figure></div><div class="city-sensor-status" role="status">Waiting for fresh sensor frame</div>';
+ const panel=document.createElement('details');panel.id='atlanta-passive-sensors';panel.open=!matchMedia('(orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 700px)').matches;
+ panel.innerHTML='<summary>Sensor bench <span>Manual only</span></summary><div class="city-sensor-grid"><figure class="city-camera"><canvas width="320" height="180" aria-label="Actual forward camera RGB"></canvas><figcaption><span class="city-full-caption">Forward camera · RGB</span><span class="city-compact-caption" aria-hidden="true">Camera · RGB</span></figcaption></figure><figure><canvas class="city-radar" width="160" height="90" aria-label="Radar echo ranges and bearings"></canvas><figcaption><span class="city-full-caption">Radar · 120 m</span><span class="city-compact-caption" aria-hidden="true">Radar · 120 m</span></figcaption></figure><figure><canvas class="city-sonar" width="160" height="90" aria-label="Twelve ultrasonic stations and measured echoes"></canvas><figcaption><span class="city-full-caption">Ultrasonic · 12 stations</span><span class="city-compact-caption" aria-hidden="true">12 ultrasonic</span></figcaption></figure></div><div class="city-sensor-status" role="status">Waiting for fresh sensor frame</div>';
  const camera=panel.querySelector('.city-camera canvas'),radar=panel.querySelector('.city-radar'),sonar=panel.querySelector('.city-sonar'),status=panel.querySelector('.city-sensor-status');
  if(camera.width!==CAMERA_WIDTH||camera.height!==CAMERA_HEIGHT||![camera,radar,sonar].every(c=>context(c)))throw Error('Camera panel unavailable');
  const capture=createCityForwardCapture({renderer,scene,hero,sky}),session=createCityPassiveSensorSession({world,body,captureRGB:capture.capture});
@@ -34,7 +34,7 @@ export function mountCityPassiveSensors({renderer,scene,hero,sky,world,body}){
   if(disposed)return;const enabled=panel.open&&!document.hidden;if(enabled===session.stats().enabled)return;session.setEnabled(enabled);clear(enabled?'Waiting for fresh sensor frame':'Sensor bench paused');
  }
  panel.addEventListener('toggle',syncVisibility);document.addEventListener('visibilitychange',syncVisibility);
- document.body.append(panel);clear();
+ document.body.append(panel);clear();syncVisibility();
  return {
   afterStep(dt,reverse){if(disposed)return;try{session.afterStep(dt,reverse);}catch{invalidate('Ego measurement unavailable');}},
   frame(consistent=true){if(disposed||document.hidden||!panel.open)return;
