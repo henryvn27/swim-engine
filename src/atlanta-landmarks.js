@@ -1871,6 +1871,37 @@ function swann(m,f){
  m.box(-4.18,4.15,-23.5,2.18,5.6,.44,0x637879);
  if(m.near)for(let j=0;j<4;j++)m.box(-5.1+j*.62,4.15,-23.76,.06,5.6,.07,stone);
 }
+// Restored Chapin Cherry Street windows: the documented lower shallow
+// segmental brick heads with marble key/endstones and six-over-six sash.
+// Preserve the existing nine public opening centers and dimensions; do
+// not move masonry, entrance, grade, floor levels or roof.
+function chapinFrontSash(m,x,z,y,w,h,lower,trim){
+ const angle=-Math.PI/2,brickLintel=0xa47057,rise=lower?.135:0; // ~.21m after existing height calibration
+ const put=(u,v,depth)=>[x-depth,y+v,z+u];
+ const crown=(u,width,height,arc)=>{if(!arc)return height;const half=width/2,r=(half*half+arc*arc)/(2*arc);return height-r+Math.sqrt(Math.max(0,r*r-u*u));};
+ const outline=(width,height,arc)=>{
+  const half=width/2;if(!arc)return [[-half,0],[half,0],[half,height],[-half,height]];
+  return [[-half,0],[half,0],...Array.from({length:13},(_,i)=>{const u=half-width*i/12;return [u,crown(u,width,height,arc)];})];
+ };
+ const panel=(pts,col,depth)=>{const shape=new THREE.Shape(pts.map(([u,v])=>new THREE.Vector2(u,v))),g=new THREE.ShapeGeometry(shape);g.rotateY(angle);g.translate(...put(0,0,depth));m.add(g,col);};
+ if(lower){
+  // Original brick lintel, shallow segmental sash, and three marble stones.
+  // All are confined to the former rectangular trim's projected bounds.
+  panel(outline(w+.22,h+.18,rise),brickLintel,.015);
+  panel(outline(w+.10,h+.08,rise),hillWhite,.028);
+ }else panel(outline(w+.22,h+.18,0),trim,.015);
+ panel(outline(w,h,rise),hillGlass,.035);
+ if(lower){
+  panel([[-.075,h+.035],[.075,h+.035],[.10,h+.18],[-.10,h+.18]],trim,.045);
+  for(const sign of [-1,1]){const a=sign*(w/2-.028),b=sign*(w/2+.103),top=h-rise+.13;
+   panel([[a,h-rise-.035],[b,h-rise-.055],[b,top],[a,top+.025]],trim,.045);}
+ }
+ // Six panes per sash, three columns by two rows above and below the
+ // meeting rail. Match both modeled LODs with the same opening count.
+ for(const u of [-w/6,w/6])m.beam(put(u,.055,.055),put(u,crown(u,w,h,rise)-.06,.055),.038,hillWhite);
+ for(const frac of [.25,.5,.75])m.beam(put(-w*.48,h*frac,.055),put(w*.48,h*frac,.055),frac===.5?.058:.038,hillWhite);
+ m.beam(put(-w*.57,-.04,.08),put(w*.57,-.04,.08),.15,trim);
+}
 function chapin(m,f){
  const r=f.ring,stone=0xd4c7b0,brick=0x98604d,roof=0x797d76;
  m.prism(r,0,1.0,0xa59b88);m.prism(r,1.0,6.6,brick);
@@ -1881,7 +1912,7 @@ function chapin(m,f){
  // West principal elevation: centered arched door with broad white surround.
  hillMasonry(m,r,1.05,7.3,{front:(a,b,n)=>n[0]<-.95&&a[0]<-14&&b[0]<-14,levels:2,step:2.75});
  const x=-14.82;
- for(let i=-2;i<=2;i++){const z=i*2.70;if(i!==0)hillWindow(m,x,z,1.42,1.20,2.13,-Math.PI/2,false,stone);hillWindow(m,x,z,4.65,1.28,2.13,-Math.PI/2,false,stone);}
+ for(let i=-2;i<=2;i++){const z=i*2.70;if(i!==0)chapinFrontSash(m,x,z,1.42,1.20,2.13,true,stone);chapinFrontSash(m,x,z,4.65,1.28,2.13,false,stone);}
  m.box(x-.10,1.10,0,.25,3.78,3.12,stone);hillWindow(m,x-.25,0,1.14,1.7,2.97,-Math.PI/2,true,stone);
  for(let s of [-1,1])m.box(x-.27,1.11,s*1.25,.27,3.56,.30,stone);
  m.box(x-.35,4.78,0,.50,.25,3.43,stone);
