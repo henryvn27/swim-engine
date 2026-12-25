@@ -93,7 +93,8 @@ export function sampleDistrictGround(elev,cx,cz,radius,spacing=10,offset=-.85){
 }
 const detailedMidtown=(x,z)=>x>=85&&x<=350&&z>=-2840&&z<=-2575;
 const pcmPublicApproach=(x,z)=>x>=1977.4&&x<=2008&&z>=-2526&&z<=-2506;
-const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z)||pcmPublicApproach(x,z);
+const museumPublicApproach=(x,z)=>x>=1436&&x<=1506&&z>=-773&&z<=-722&&(z<=-746.4||x<=1463.5);
+const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z)||pcmPublicApproach(x,z)||museumPublicApproach(x,z);
 function pathSamples(r,spacing=1.5){
  const p=[];
  for(let i=0;i<r.points.length;i++){
@@ -166,6 +167,36 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;dest.push(...q.flat());if(register)track(occupied,q);}
  };
  const quad=(dest,a,b,c,d)=>{emit(dest,tri(a,b,c));emit(dest,tri(c,b,d));};
+ // The preserved public museum at Auburn/Boulevard has a continuously
+ // concrete-paved public frontage. The 2024 Fulton aerial locates the
+ // actual curb outside the narrower estimated travel-lane ribbons; the
+ // NPS exterior photograph confirms sidewalk to facade rather than grass.
+ // Add only source-traced exterior hardscape, never graph lanes or access.
+ if(paths.some(r=>String(r.osmWay??r.id)==='824056081')){
+  const frontageRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-10,z-10,x+10,z+10])){
+   if(!['9262788','507030160','525762027','563533861'].includes(String(e.piece.way)))continue;
+   const q=project(e.a,e.b,x,z);if(!best||q.d<best.d)best=q;
+  }return best?.p[1]??groundAt(x,z)+.03;};
+  const strip=(a,b,c,d,dest,fn)=>{
+   const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/.5));
+   const m=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-c[0],a[1]-c[1]),Math.hypot(b[0]-d[0],b[1]-d[1]))/.5));
+   const p=(t,u)=>{const [x,z]=mix(mix(a,b,t),mix(c,d,t),u);return [x,fn(x,z,u),z];};
+   for(let i=0;i<n;i++)for(let j=0;j<m;j++)quad(dest,p(i/n,j/m),p((i+1)/n,j/m),p(i/n,(j+1)/m),p((i+1)/n,(j+1)/m));
+  };
+  const westCurb0=[1457.35,-747.27],westCurb1=[1457.25,-734.29],northCurb0=[1462.21,-752.0],northCurb1=[1484.51,-752.5];
+  const westWall0=[1462.21,-747.27],westWall1=[1462.51,-734.29],northWall1=[1484.51,-747.8],corner=[1457.4,-752.0];
+  const asphalt=(x,z)=>Math.max(frontageRoad(x,z),groundAt(x,z)+.025);
+  strip([1453.8,-747.27],[1453.8,-734.29],westCurb0,westCurb1,midtownAsphaltApron,asphalt);
+  strip([1462.21,-754.8],[1484.51,-755.2],northCurb0,northCurb1,midtownAsphaltApron,asphalt);
+  strip([1453.8,-752.0],[1453.8,-747.27],corner,westCurb0,midtownAsphaltApron,asphalt);
+  strip([1457.4,-754.8],[1462.21,-754.8],corner,northCurb0,midtownAsphaltApron,asphalt);
+  // The curb is modeled at 12cm, lowering near mapped crosswalks.
+  // The facade end follows the independently measured public ground.
+  const concrete=(x,z,u)=>Math.max(groundAt(x,z)+.045,(frontageRoad(x,z)+.12*rampFactor(x,z))*(1-u)+(groundAt(x,z)+.045)*u);
+  strip(westCurb0,westCurb1,westWall0,westWall1,concreteWalkway,concrete);
+  strip(northCurb0,northCurb1,westWall0,northWall1,concreteWalkway,concrete);
+  strip(corner,northCurb0,westCurb0,westWall0,concreteWalkway,concrete);
+ }
  // In the public 2024 orthophoto the paved curbside area continues farther
  // than the two estimated travel lanes at the Third/Peachtree corner.
  // This original, bounded apron is not a new traffic lane: the route graph,
