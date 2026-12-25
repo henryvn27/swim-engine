@@ -72,4 +72,26 @@ curb, and the former .147 m shared seam drops to .00044 m. Actual Rapier
 manual Fourth Street crossing: 18.566 m, 847/847 all four wheels in
 contact, zero impacts, peak 3.324 m/s. Not a test of the unresolved
 service driveway. Exact old camera rays now reach ground instead of
-floating road/foundation; a separate browser visual check is pending.
+floating road/foundation.
+
+Actual Chromium 1280x800 neighborhood capture on f481500, the same
+original camera, source tiles, 5,634 restored trees, graphics settings
+and viewport confirms the large floating gray road/foundation slab is
+gone. Separate corrected-eye (actual local surface height), lower walk,
+Fourth Street street-eye, junction overview and unchanged bridge control
+captures were inspected. The manual browser local fixture crossing of
+Fourth Street traveled 18.650 m, 366/366 RAF samples with all four wheel
+contacts, zero impacts and page errors, peak 3.787 m/s. The normal
+keyboard throttle/brake and physics performed the actual crossing;
+local fixture start and diagnostic pose were for QA only. No passage
+through the uncertain service driveway was tested or claimed. Small
+triangular turf intrusions into the adjacent right sidewalk remain a
+separate terrain/pavement visual concern, visible in the overview and
+driver frames. The repaired lower seam and cleared foreground are not
+a declaration that all sidewalks are visually complete.
+
+Integration on base 74927bb retained the latest landmark/tree work
+without conflict: the grade patch has identical stable patch ID
+fb6ab2d4233c76f4711fa7eac4d3d72e3e6160ee to f481500. The exact scoped
+geometry and routing regression suite passed 40/40 on the integrated
+source (including the restored full-atlas fixture).
