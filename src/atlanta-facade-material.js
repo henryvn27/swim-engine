@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 // Render-only surface finish; scale is in world meters and no map geometry,
 // parking perception, or physical collider is modified.
-export const facadeFinish=(style,role)=>role==='roof'?'roof':role==='foundation'?'stone':style.material==='brick'?'brick':style.material==='glass'?'glass':'plaster';
+export const facadeFinish=(style,role)=>role==='roof'?'roof':role==='foundation'?'stone':({brick:'brick',glass:'glass',metal:'metal',wood:'wood',concrete:'concrete',stone:'stone',masonry:'stone'}[style.material]??'plaster');
 export function facadeUV(geometry,finish){
  const p=geometry.attributes.position,n=geometry.attributes.normal,uv=new Float32Array(p.count*2);
- const period=finish==='brick'?0.48:finish==='roof'?2:1.1;
+ const period=finish==='brick'?.48:finish==='roof'?2:finish==='metal'?1.6:finish==='concrete'?2.4:finish==='wood'?1.2:1.1;
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i);
   if(Math.abs(ny)>.8){uv[i*2]=x/period;uv[i*2+1]=z/period;}
@@ -25,17 +25,57 @@ export function facadePixels(finish,size=128){
    light=mortar?.98:.91+hash(Math.floor(shift),row)*.04+grain*.025;bump=mortar?.27:.67+grain*.06;
   }else if(finish==='roof'){const seam=(v*12)%1<.06;light=.92+(seam?-.08:.035)+grain*.04;bump=seam?.40:.58+grain*.07;}
   else if(finish==='glass'){light=.98;bump=.5;}
-  else if(finish==='stone'){light=.91+grain*.1;bump=.54+grain*.13;}
+  else if(finish==='stone'){light=.93+grain*.08;bump=.54+grain*.13;}
+  else if(finish==='metal'){const seam=(u*8)%1<.045;light=seam?.83:.96+grain*.035;bump=seam?.35:.55;}
+  else if(finish==='concrete'){const seam=(u*2)%1<.018||(v*2)%1<.018;light=seam?.89:.96+grain*.05;bump=seam?.40:.54+grain*.06;}
+  else if(finish==='wood'){const seam=(v*8)%1<.045;light=seam?.83:.95+hash(Math.floor(v*8),0)*.04+grain*.02;bump=seam?.36:.56;}
   for(let k=0;k<3;k++){color[i+k]=Math.round(light*255);height[i+k]=Math.round(bump*255);}color[i+3]=height[i+3]=255;
  }
  return {color,height,size};
 }
 function texture(bytes,size,srgb=false){const t=new THREE.DataTexture(bytes,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;}
-export function createFacadeMaterialCache(){const textures=new Map(),materials=new Map();
+export function createFacadeMaterialCache({physical=true}={}){const textures=new Map(),materials=new Map();
  return (color,finish)=>{
   const key=color+'|'+finish;if(materials.has(key))return materials.get(key);
   if(!textures.has(finish)){const p=facadePixels(finish);textures.set(finish,{map:texture(p.color,p.size,true),bumpMap:texture(p.height,p.size)});}
-  const glass=finish==='glass',m=new THREE.MeshStandardMaterial({color,...textures.get(finish),bumpScale:glass?0:finish==='brick'?.005:.008,metalness:glass?.18:0,roughness:glass?.32:finish==='roof'?.78:.88,side:THREE.DoubleSide});
+  const glass=finish==='glass',shared=textures.get(finish),m=physical?new THREE.MeshStandardMaterial({color,...shared,bumpScale:glass?0:finish==='brick'?.005:.008,metalness:glass?.18:0,roughness:glass?.32:finish==='roof'?.78:.88,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color,map:shared.map,side:THREE.DoubleSide});
   m.userData.atlantaSharedFacade=true;materials.set(key,m);return m;
  };
+}
+
+// Shared, restrained albedo only for the normal renderer. Preserve Lambert
+// lighting and existing geometry/LOD, with a handful of reusable finishes.
+export const sceneFacadeMaterial=createFacadeMaterialCache({physical:false});
+export const scenePhysicalFacadeMaterial=createFacadeMaterialCache();
+
+// One opaque, mipmapped plane per bay: a real frame, inner reveal, mullions
+// and simple reflected-sky shading. No photograph or exact glazing survey.
+// Distinct original profiles are intentionally generic visual estimates.
+export function facadeWindowPixels(profile,size=64){
+ const color=new Uint8Array(size*size*4),curtain=profile==='curtain',storefront=profile==='storefront',institution=profile==='institutional',clerestory=profile==='clerestory',parking=profile==='parking';
+ const reveal=curtain?.027:.055,border=curtain?.065:.135;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=(x+.5)/size,v=(y+.5)/size,ex=Math.min(u,1-u),ey=Math.min(v,1-v),edge=Math.min(ex,ey),i=(y*size+x)*4,grain=hash(x,y)-.5;
+  let rgb;
+  if(edge<reveal)rgb=[29,34,36];
+  else if(edge<border)rgb=parking?[118,119,115]:curtain||storefront?[139,146,148]:[174,172,163];
+  else if(edge<border+.028)rgb=[40,45,49];
+  else if(parking)rgb=[36+grain*5,38+grain*5,38+grain*5];
+  else{
+   const mullion=(storefront?Math.min(Math.abs(u-.33),Math.abs(u-.67))<.018:Math.abs(u-.5)<(curtain?.016:.023))||(!clerestory&&(storefront?Math.abs(v-.73)<.025:institution?Math.abs(v-.36)<.026:!curtain&&Math.abs(v-.54)<.025));
+   const kick=storefront&&v<.22;
+   if(mullion||kick)rgb=kick?[67,73,76]:[136,142,142];
+   else{const reflection=Math.max(0,1-Math.abs(v-.76-u*.18)*7)*8,light=v*17+reflection+grain*3;rgb=curtain?[54+light,76+light,91+light]:storefront?[35+light,48+light,59+light]:[45+light,61+light,73+light];}
+  }
+  for(let k=0;k<3;k++)color[i+k]=Math.round(Math.max(0,Math.min(255,rgb[k])));color[i+3]=255;
+ }
+ return {color,size};
+}
+const windowMaterials=new Map();
+export function sceneFacadeWindowMaterial(profile='punched'){
+ if(!windowMaterials.has(profile)){
+  const p=facadeWindowPixels(profile),map=texture(p.color,p.size,true);map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;
+  const material=new THREE.MeshLambertMaterial({map,color:0xffffff,side:THREE.FrontSide});material.userData.atlantaSharedFacade=true;windowMaterials.set(profile,material);
+ }
+ return windowMaterials.get(profile);
 }

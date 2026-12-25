@@ -10,3 +10,13 @@ test('explicit measured heights remain unchanged',()=>{
  const s=buildingStyle({...building,tags:{building:'yes',height:'18 m'}});
  assert.equal(s.height,18);assert.equal(s.heightSource,'osm height');
 });
+
+test('tagged tall apartments remain residential, hotel and parking uses are not invented offices',()=>{
+ const tower={...building,id:'tower',tags:{building:'apartments','building:levels':'25',height:'98'}};assert.equal(buildingStyle(tower).type,'residential');assert.equal(buildingStyle({...tower,tags:{building:'hotel',height:'45'}}).type,'hospitality');assert.equal(buildingStyle({...tower,tags:{building:'parking',height:'23'}}).type,'parking');assert.equal(buildingStyle(tower).height,98);
+});
+test('bounded facade bays distribute windows around every real edge rather than cutting off the upper floors',()=>{
+ const b={id:'tower',ring:[[0,0],[80,0],[80,60],[0,60],[0,0]],tags:{building:'office',height:'80','building:levels':'20'}},w=facadeWindows(b,{distance:60,limit:450});assert(w.length<=450&&w.length>300);for(const edge of [1,2,3,4]){const face=w.filter(v=>v.edge===edge);assert(face.length>15);assert(Math.min(...face.map(v=>v.y))<8);assert(Math.max(...face.map(v=>v.y))>68);}assert.deepEqual(w,facadeWindows(b,{distance:60,limit:450}));
+});
+test('ground retail glazing and institutional window shapes differ; industrial clerestory stays sparse',()=>{
+ const r={...building,tags:{building:'retail',height:'12','building:levels':'3'}},w=facadeWindows(r);assert(w.some(v=>v.profile==='storefront'&&v.y<3));assert(w.some(v=>v.profile==='punched'&&v.y>4));const i=facadeWindows({...r,tags:{building:'university',height:'12','building:levels':'3'}});assert(i.every(v=>v.profile==='institutional'));const ind=facadeWindows({...r,tags:{building:'warehouse',height:'12'}});assert(ind.length>0&&ind.length<w.length&&ind.every(v=>v.profile==='clerestory'&&v.y>7));
+});

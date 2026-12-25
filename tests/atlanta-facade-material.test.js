@@ -32,3 +32,9 @@ test('reference-reviewed Fox masonry gets meter-based texture but lettering stay
  assert.deepEqual(Array.from(wall.geometry.attributes.position.array),before);
  assert.equal(sign.material.map,null,'do not texture the lettering with generic brick');
 });
+
+test('procedural window texture has visible frame/reveal and distinct mullion layouts',async()=>{
+ const {facadeWindowPixels,sceneFacadeWindowMaterial}=await import('../src/atlanta-facade-material.js');const p=facadeWindowPixels('punched'),q=facadeWindowPixels('storefront');assert.deepEqual(p,facadeWindowPixels('punched'));assert.notDeepEqual(p.color,q.color);
+ const pixel=(d,x,y)=>Array.from(d.color.slice((y*d.size+x)*4,(y*d.size+x)*4+3)),sum=a=>a.reduce((n,x)=>n+x,0);assert(sum(pixel(p,2,32))<sum(pixel(p,6,32)));assert(sum(pixel(p,32,32))>sum(pixel(p,24,24)));
+ const a=sceneFacadeWindowMaterial('punched'),b=sceneFacadeWindowMaterial('storefront');assert.equal(a,sceneFacadeWindowMaterial('punched'));assert.notEqual(a.map,b.map);assert(a.userData.atlantaSharedFacade);assert.equal(a.map.generateMipmaps,true);
+});

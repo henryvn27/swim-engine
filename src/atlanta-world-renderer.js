@@ -21,7 +21,7 @@ import {roadMarkings,mappedStripCrossings,signalPaintExclusions} from './atlanta
 import {signalPoleSite} from './atlanta-ambient-signal-view.js';
 import {laneSpec} from './atlanta-world-geometry.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
-import {facadeFinish,facadeUV} from './atlanta-facade-material.js';
+import {facadeFinish,facadeUV,sceneFacadeMaterial,scenePhysicalFacadeMaterial,sceneFacadeWindowMaterial} from './atlanta-facade-material.js';
 import {roofProfile,withoutRoofTopCap} from './atlanta-building-roof.js';
 import {createAtlantaLandmark,ATLANTA_LANDMARKS,createAtlantaSupplementalBuildings} from './atlanta-landmarks.js';
 import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
@@ -63,6 +63,8 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPr
 function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of b.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
 function* buildingWork(data,g,cx,cz){
  const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),resolved=resolveBuildingVolumes(removeCoveredLandmarkParts(visualBuildings(data.buildings),ids),ids),visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
+ // Keep common Lambert/optional physical material paths and shared textures.
+ const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
  let landmarks=0,workCount=0;yield;
  for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,landmarkElev=(HILL_APPROACH_POINTS[String(b.id)]||String(b.id)==='r18436011:0')&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:dynamicLandmarkLOD?'lod':distance<300?'near':'far'});
   if(landmark){
@@ -70,7 +72,7 @@ function* buildingWork(data,g,cx,cz){
    applyAtlantaBillboardAd(landmark);g.add(landmark);landmarks++;continue;
   }
   const heights=b.ring.map(v=>elev(...v)??0).sort((a,b)=>a-b),base=heights[Math.floor(heights.length/2)],roof=roofProfile(b,s,{detail:distance<300?"near":"far"}),shape=shapeFor(b),isRoof=['roof','carport','canopy'].includes(b.tags['building:part']??b.tags.building),rawMin=parseFloat(b.tags.min_height),hasTallRoof=isRoof&&(Number(b.tags['building:levels'])>2||Number(b.tags.height)>7||Number.isFinite(rawMin)&&rawMin>6),openRoof=isRoof&&!hasTallRoof,roofTop=openRoof?Math.min(5,Number.isFinite(parseFloat(b.tags.height))?Math.max(2.8,parseFloat(b.tags.height)):3.8):roof.eave,minHeight=Math.max(0,Math.min(roofTop-.2,openRoof?roofTop-.3:Number.isFinite(rawMin)?rawMin:0)),geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.2,roofTop-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
-  const enqueue=(color,geometry,role='wall')=>{const finish=facadeMaterial?facadeFinish(s,role):null,key=finish?color+'|'+finish:color;if(finish)facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
+  const enqueue=(color,geometry,role='wall')=>{const finish=facadeFinish(s,role),key=color+'|'+finish;facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
   if(!openRoof&&roof.vertices.length){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else enqueue(s.wallColor,geo);
   if(openRoof){for(const [x,z] of b.ring.slice(0,-1).filter((_,i)=>i%2===0)){const ground=elev(x,z)??base,top=base+minHeight,height=Math.max(.3,top-ground);const post=new THREE.BoxGeometry(.18,height,.18).toNonIndexed();post.translate(x,ground+height/2,z);enqueue('#777a75',post);}}
@@ -78,10 +80,10 @@ function* buildingWork(data,g,cx,cz){
   if(!openRoof&&roof.vertices.length){enqueue(s.roofColor,triangleGeo(roof.vertices),'roof');if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
   else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+(openRoof?roofTop:s.height)+.075,0);enqueue(s.roofColor,face,'roof')}
 
-  for(const w of openRoof?[]:facadeWindows(b,{distance,limit:450,style:s,roof})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.color))windows.set(w.color,[]);if(windows.get(w.color).length<10000)windows.get(w.color).push({...w,y:w.y+base})}
+  for(const w of openRoof?[]:facadeWindows(b,{distance,limit:450,style:s,roof})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000)windows.get(w.profile).push({...w,y:w.y+base})}
  }
- for(const {color,finish,geos:a} of batches.values()){const geometry=mergeGeometries(a,false);if(geometry){const mesh=new THREE.Mesh(geometry,finish?facadeMaterial(color,finish):mat(color));mesh.userData.atlantaBuilding=true;g.add(mesh);}a.forEach(x=>x.dispose());yield;}
- for(const [c,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat(c),a.length),obj=new THREE.Object3D();mesh.userData.atlantaWindow=true;for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix)}g.add(mesh);yield;}
+ for(const {color,finish,geos:a} of batches.values()){const geometry=mergeGeometries(a,false);if(geometry){const mesh=new THREE.Mesh(geometry,genericFacade(color,finish));mesh.userData.atlantaBuilding=true;g.add(mesh);}a.forEach(x=>x.dispose());yield;}
+ for(const [profile,a] of windows){const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),sceneFacadeWindowMaterial(profile),a.length),obj=new THREE.Object3D(),tone=new THREE.Color();mesh.userData.atlantaWindow=true;for(let i=0;i<a.length;i++){const w=a[i];obj.position.set(w.x,w.y,w.z);obj.rotation.set(0,w.yaw,0);obj.scale.set(w.width,w.height,1);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);const v=[.84,.94,1,1.08][w.variant];mesh.setColorAt(i,tone.setRGB(v,v,v));}g.add(mesh);yield;}
  const supplemental=createAtlantaSupplementalBuildings({cx,cz,radius:760,verticalOrigin:300,detail:"near"});if(supplemental.length)g.add(...supplemental);
  return {count:visual.length+supplemental.length,landmarks:landmarks+supplemental.length,outlineVolumesRemoved:resolved.outlines,overlapPartsRemoved:resolved.overlapParts};
 }
