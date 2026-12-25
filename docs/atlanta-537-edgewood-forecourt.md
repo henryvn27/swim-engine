@@ -202,3 +202,43 @@ obstacle and combined physical mesh streams; the 537 district (110m)
 changed only the intended land and local paving/planting streams, not
 road, lot, frontage, curb or obstacle streams. These are finite district
 checks, not a statement of citywide equivalence or accessible routes.
+
+### Combined 525–537 source and visual review
+
+The isolated replay against 3cb1f3c contains both source-backed commercial
+exteriors and the lower 525 measured public walk tie. The overlay order
+keeps the 525 mask first where it is supported, then the 537 raised terrace
+without changing the 489 or 501 site ordering. The 760 site stays in the
+existing context list. The current authored-model staging boundary is
+preserved. The shared lower sidewalk has 1,600 sample points at 0.10m
+spacing; visual and physical meshes each show zero support gaps or
+terrain-over-paving clips. Adjacent step P95 is 0.014m, maximum 0.070m.
+Residual from the older class-2 point proxy is median 0.132m and P95
+0.253m because the modeled public curb remains higher. At z=-611.25,
+the 525 and 537 paved levels at x=1631 and x=1634 differ by 0.867m, retaining
+the independently supported higher terrace. This is not a surveyed ramp
+or a validated pedestrian/vehicle entrance.
+
+Exact combined regression: 106 scoped tests green, followed by the
+strengthened actual shared-walk and distinct upper-level regression
+passing. A material-edge sample at x=1638.14,z=-620.44 has both ray hits,
+but their heights differ by only 0.000034m; +/-2mm queries have single
+distinct owners on opposite sides. This is a shared edge, not stacked
+mesh area. 42m road test is identical baseline/candidate (722 all-four
+contact frames; zero impacts), and the existing-paving transverse and
+central-only 537 tests still pass (332 and 174 contact frames). All exact
+triangle streams in earlier 489, 501, and 760 local source bounds
+match 3cb1f3c. Broader district arrays at 489 and 501 may contain nearby
+525 change geometry; whole district equivalence is not claimed.
+
+Five actual neighborhood renders from street, both oblique directions,
+close seam and overhead show both correct exterior models, the low and
+upper terrace grades, planter support, and continuous roadside walk.
+The seam still has a stylized green wedge on the rise between the units;
+the aerial precisely there is shadowed, and the available street views
+do not establish the dividing ramp/wall/steps cross-section. Do not invent
+a particular access structure. Far-west generic context exhibits a
+remaining unrelated narrow dark slit at the edge of the 525 paved area.
+Tenant signage, outdoor furniture, exact texture and plant inventory
+remain intentionally unspecified or simplified. Combined public-facing
+initial exterior refinement is verified; the whole block is not complete.
