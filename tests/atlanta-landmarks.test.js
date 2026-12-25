@@ -828,3 +828,59 @@ test('760 Spring retains measured flat roof, inset high screen and separated fac
   m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
  }
 });
+
+test('original Scheller and bookstore share measured roof datum without covering the courtyard',()=>{
+ const ids=['42706834','179047236'];
+ for(const detail of ['near','far']){
+  const models=ids.map(id=>createAtlantaLandmark(buildings.get(id),()=>0,{detail}));
+  for(const m of models)m.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster();
+  const heights=(x,z)=>{ray.set(new THREE.Vector3(x,80,z),new THREE.Vector3(0,-1,0));return ray.intersectObjects(models,true).map(h=>h.point.y);};
+  for(const [x,z] of [[-129,-3050],[-105,-3002],[-44,-3005],[-80,-3053]]){const h=heights(x,z);assert(h.length);assert(Math.abs(h[0]-17.56)<.013);}
+  assert(Math.abs(heights(-116.1,-3001.7)[0]-23.45)<.013);
+  assert(Math.abs(heights(-64.9,-3034)[0]-19.10)<.013);
+  assert.equal(heights(-90,-3029).length,0);
+  assert.equal(heights(-85,-3032).length,0);
+  for(const id of ids)assert.match(ATLANTA_LANDMARKS[id].heightSource,/USGS/);
+ }
+});
+
+test('Scheller street-facing panels point outward and confirmed shared roof seam stays closed',()=>{
+ const ids=['42706834','179047236'];
+ for(const detail of ['near','far']){
+  const models=ids.map(id=>createAtlantaLandmark(buildings.get(id),()=>0,{detail}));for(const m of models)m.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster();
+  for(const [x,z] of [[-103.3,-3066],[-102.3,-3057],[-102.5,-3049]]){
+   ray.set(new THREE.Vector3(x,80,z),new THREE.Vector3(0,-1,0));
+   const h=ray.intersectObjects(models,true);assert(h.length&&Math.abs(h[0].point.y-17.56)<.015,'confirmed gap roof');
+  }
+  ray.set(new THREE.Vector3(-160,5.2,-3030),new THREE.Vector3(1,0,0));
+  const h=ray.intersectObject(models[1],true);assert(h.length);const n=h[0].normal.clone().transformDirection(h[0].object.matrixWorld);
+  assert(n.x<-.85,'west facade outward normal for shadow bias');
+ }
+});
+
+test('Scheller recess has one outward face and genuine adjoining-wall shade, not duplicate panels',()=>{
+ const models=['42706834','179047236'].map(id=>createAtlantaLandmark(buildings.get(id),()=>0,{detail:'near'}));
+ for(const m of models)m.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(),sun=new THREE.Vector3(-440,640,-310).normalize();
+ let count=0,occluded=0;
+ // Actual public-facing short OSM recess visible in the close camera.
+ // Probe across the actual rendered face, not by constructing a mock.
+ for(const z of [-2997.88,-2997.75,-2997.5,-2997.25,-2997,-2996.75,-2996.55])for(const y of [-5.55,-4.75,-3,-1,2,5]){
+  ray.set(new THREE.Vector3(-140,y,z),new THREE.Vector3(1,0,0));
+  const hits=ray.intersectObjects(models,true),h=hits.find(h=>h.point.x>-133.1&&h.point.x<-132.9&&h.object.material.color.getHex()===0xa6755e);
+  assert(h);count++;
+  const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);assert(n.x<-.999);
+  assert(!hits.some(k=>k!==h&&Math.abs(k.distance-h.distance)<.005&&k.point.distanceTo(h.point)<.005),'no duplicate near-coplanar hit');
+  // Actual neighborhood day sun and shadow normal offsets.
+  for(const off of [.006,.12,.35]){
+   ray.set(h.point.clone().addScaledVector(n,off),sun);
+   const o=ray.intersectObjects(models,true).find(k=>k.distance>.005);
+   assert(o&&o.distance<4);const normal=o.face.normal.clone().transformDirection(o.object.matrixWorld);
+   assert(normal.z>.97,'occluder is perpendicular neighboring return, not the same face');
+   occluded++;
+  }
+ }
+ assert.equal(count,42);assert.equal(occluded,126);
+});
