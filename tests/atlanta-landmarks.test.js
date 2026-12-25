@@ -602,3 +602,13 @@ test('historic museum uses public west frontage grade instead of raised center t
  assert(Math.abs(mesh.position.y-elev(frame.x-frame.w*.5))<1e-8);
  assert(mesh.position.y<elev(frame.x));
 });
+
+test('Edgewood corner public retail uses its actual footprint and measured roof, not neighbor volume',()=>{
+ const id='108693219',record=buildings.get(id),frame=landmarkFrame(record.ring),elev=(x,z)=>11.34+(z-frame.z-frame.d*.5)*.04;
+ const near=createAtlantaLandmark(record,elev,{detail:'near'}),far=createAtlantaLandmark(record,elev,{detail:'far'});assert.equal(near.position.y,11.34);
+ const n=measure(near),f=measure(far),next=buildings.get('108693220');
+ assert(Math.abs(n.box.max.y-near.position.y-9.52)<.001);
+ assert(Math.abs(f.box.max.y-n.box.max.y)<.001&&n.triangles<f.triangles*3);
+ assert(n.box.max.x<Math.min(...next.ring.map(p=>p[0]))+.25);
+ assert(near.userData.name.includes('retail')&&near.userData.footprint===record.ring);
+});

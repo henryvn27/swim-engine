@@ -10,6 +10,7 @@ import {landmarkBaseHeight} from './atlanta-site-grades.js';
 import {peachtree715Parking,circa730Parking} from './atlanta-parking-exteriors.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '108693219':{name:'Edgewood–Boulevard corner retail exterior',height:9.52,model:'edgewoodCornerRetail',heightSource:'2018–19 USGS B2 class6 roof median 320.09m, edge max 320.86m above rendered public frontage proxy 311.34m; CBRE 2026 two-storey exterior'},
  '173532783':{name:'Historic Fire Station No. 6 · public museum exterior',height:11.43,model:'historicFireStationSix',heightSource:'NPS 2019 Historic Structure Report exterior: approximately 37 ft 6 in first-floor to rooftop; OSM mapped footprint'},
  'r4041025:0':{name:'North Avenue Apartments • north exterior',height:39.56,model:'northAvenueNorth',heightSource:'2018–19 USGS public roof p99 333.50m, ground DEM293.984m; source-supported mixed-height roof, exterior style estimates'},
  '43891014':{name:'North Avenue Apartments • east exterior',height:48.28,model:'northAvenueEast',heightSource:'2018–19 USGS public roof p99 336.05m, ground DEM287.943m; exterior style estimates'},
@@ -2798,7 +2799,67 @@ function historicFireStationSix(m,f){
   m.box(0,y,nz,w*.97,.020,.019,brickLight);
  }}
 }
-const models={historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+// Original two-storey public commercial exterior, not brand artwork.
+// Photo references confirm paired Romanesque openings and charcoal storefront.
+function edgewoodCornerRetail(m,f){
+ const r=f.ring,{w,d}=f,brick=0xbb7154,brickDark=0x9f5948,brickLight=0xc88264,charcoal=0x34373a,stone=0x868687,glass=0x47616e,trim=0xaaa7a0;
+ const south=d/2+.03,west=-w/2-.03;
+ m.prism(r,0,8.72,brick);m.prism(r,8.72,.15,0x686b66);
+ // Two small parapet steps bound the actual two-level facade; no neighboring mass.
+ m.box(-w*.25,8.85,south-.16,w*.5,.56,.26,brickDark);
+ m.box(w*.25,8.85,south-.16,w*.5,.47,.26,brickDark);
+ m.box(-w*.25,9.41,south-.16,w*.5,.11,.30,trim);
+ m.box(w*.25,9.32,south-.16,w*.5,.10,.30,trim);
+ m.box(west+.13,8.85,0,.26,.53,d*.99,brickDark);
+ m.box(west+.13,9.38,0,.30,.11,d*.99,trim);
+ // Dark brick lower envelope along both public street elevations.
+ m.box(0,.05,south,.12+w,3.28,.10,charcoal);
+ m.box(west,.05,0,.11,3.28,d-.1,charcoal);
+ const facade=(x,y,ww,h,color,depth=.05)=>m.box(x,y,south+depth,ww,h,.025,color);
+ const fascia=(x,width)=>{facade(x,3.03,width,.17,0x23262a,.12);facade(x,3.22,width,.18,charcoal,.20);facade(x,3.40,width,.08,stone,.11);};
+ fascia(0,w+.02);
+ // Storefront bays are flat opaque glazing; no simulated doors or interior.
+ const storefront=(x,width)=>{facade(x,.20,width,2.70,0x202426,.13);facade(x,.48,width-.16,2.32,glass,.16);facade(x,.22,width-.16,.24,charcoal,.18);facade(x,2.08,width-.1,.075,charcoal,.19);if(m.near){for(const xx of [-.25,.25])facade(x+xx*width,.48,.067,2.32,trim,.19);}};
+ for(const [x,width] of [[-w*.40,w*.15],[-w*.22,w*.18],[w*.015,w*.21],[w*.22,w*.18],[w*.40,w*.15]])storefront(x,width);
+ // Wide, clearly differentiated paired arched bays and rectangular sash.
+ const arch=(cx,y,width,height,color,depth=.09)=>{const half=width*.5,base=height-half;const shape=new THREE.Shape([[-half,0],[half,0],[half,base],...Array.from({length:13},(_,i)=>[Math.cos(i*Math.PI/12)*half,base+Math.sin(i*Math.PI/12)*half])].map(p=>new THREE.Vector2(...p)));const g=new THREE.ShapeGeometry(shape);g.translate(cx,y,south+depth);m.add(g,color);};
+ const paired=cx=>{const width=w*.235;arch(cx,4.20,width,3.25,stone,.10);for(const sign of [-1,1]){
+   arch(cx+sign*width*.235,4.36,width*.435,2.43,charcoal,.12);
+   arch(cx+sign*width*.235,4.47,width*.369,2.25,glass,.14);
+   facade(cx+sign*width*.235,5.54,width*.37,.065,charcoal,.17);
+  }facade(cx,4.12,width+.11,.14,trim,.15);facade(cx,4.36,.12,3.11,trim,.20);};
+ paired(-w*.205);paired(w*.357);
+ for(const x of [-w*.421,w*.035,w*.175]){
+  facade(x,4.28,w*.088,2.54,charcoal,.10);facade(x,4.41,w*.077,2.28,glass,.14);
+  facade(x,5.50,w*.084,.08,charcoal,.18);facade(x,4.16,w*.108,.14,trim,.14);
+  facade(x,6.84,w*.112,.18,charcoal,.12);
+ }
+ // Original neutral plaque panel and raised brickwork, not tenant logo/mural.
+ facade(w*.11,7.63,w*.28,.50,stone,.095);
+ for(let j=0;j<(m.near?13:7);j++){const x=-w*.46+j*w*.92/(m.near?12:6);facade(x,8.67,.15,.42,stone,.06);}
+ // Small original unbranded round pizza blade (no copied trademark or art).
+ const signX=w*.408,signZ=south+.40,signY=2.88;
+ const disc=new THREE.CylinderGeometry(.36,.36,.075,m.near?24:12);disc.rotateZ(Math.PI/2);disc.translate(signX,signY,signZ);m.add(disc,0xc5c0aa);
+ m.beam([signX,signY,south],[signX,signY,signZ],.07,charcoal);
+ if(m.near){
+  const letters={P:[[0,0,0,1],[0,1,.9,1],[.9,1,.9,.53],[.9,.53,0,.53]],I:[[.5,0,.5,1],[.1,1,.9,1],[.1,0,.9,0]],Z:[[0,1,1,1],[1,1,0,0],[0,0,1,0]],A:[[0,0,.5,1],[.5,1,1,0],[.2,.43,.8,.43]]};
+  for(const side of [-1,1])for(let i=0;i<5;i++)for(const [a,b,c,d] of letters['PIZZA'[i]]){const p=(u,v)=>[signX+side*.045,signY-.07+v*.14,signZ-side*((i-2)*.106+(u-.5)*.083)];m.beam(p(a,b),p(c,d),.012,0x333338);}
+ }
+ // Side upper rectangular rhythm from the actual corner photograph; other
+ // less visible walls are left as simple opaque masonry envelopes.
+ const sideWindow=(z,y,width,height)=>{m.box(west-.055,y,z,.06,height,width,charcoal);m.box(west-.092,y+.10,z,.025,height-.20,width-.15,glass);m.box(west-.11,y+height*.48,z,.045,.068,width-.13,charcoal);m.box(west-.11,y-.08,z,.16,.10,width+.10,trim);};
+ for(let j=0;j<7;j++)sideWindow(-d*.43+j*d*.86/6,4.32,1.05,2.68);
+ // Muted masonry recess rather than duplicating the protected side mural.
+ for(let j=0;j<(m.near?7:4);j++)m.box(west-.06,.24,-d*.43+j*d*.86/(m.near?6:3),.035,2.78,1.22,0x505355);
+ if(m.near){
+  // Fine projected brick courses; geometry rather than copied textures.
+  for(let y=3.52;y<8.68;y+=.17){
+   if(y<4.10||y>7.52)facade(0,y,w-.12,.014,brickLight,.037);
+   m.box(west-.026,y,0,.014,.014,d-.10,brickLight);
+  }
+ }
+}
+const models={edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
