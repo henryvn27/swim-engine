@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {treeExclusions,treeSpacing} from './atlanta-tree-placement.js';
 import {buildingClearanceIndex,fitTreeCrown} from './atlanta-tree-clearance.js';
-import {addTreeMeshes,treeKind} from './atlanta-tree-models.js';
+import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
 import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking} from './atlanta-parking-surface.js';
 import {pcmParkingPaint} from './atlanta-pcm-parking-paint.js';
@@ -32,8 +32,8 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const addTree=t=>{
   if(pavingBlocked(t.x,t.z)){removedStems++;pavingConflicts++;return false;}
   if(blocked(t.x,t.z)||exactSpacing.near(t.x,t.z)){removedStems++;return false;}
-  const height=t.height??t.h??8,kind=treeKind(t.species),radius=t.radius??height*(kind==='conifer'?.24:kind==='magnolia'?.29:.35);
-  const fitted=fitTreeCrown({...t,height,radius:Math.max(.8,Math.min(radius,height*.8))},clearance);
+  const height=t.height??t.h??8,visualProfile=treeSpeciesProfile({...t,height}),radius=t.radius??treeDefaultRadius({...t,height,visualProfile});
+  const fitted=fitTreeCrown({...t,height,visualProfile,radius:Math.max(.8,Math.min(radius,height*.8))},clearance);
   if(!fitted){removedStems++;return false;}if(fitted.trimmed)trimmedCrowns++;
   minCrownClearance=Math.min(minCrownClearance,clearance(fitted.cx,fitted.cz,Math.max(22,fitted.crownRadius+10)).d-fitted.crownRadius);
   trees.push(fitted);exactSpacing.add(fitted);estimatedSpacing.add(fitted);if(fitted.inventory)inventorySpacing.add(fitted);return true;
@@ -76,7 +76,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  }
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g){if(turfColors.has(c))shadeTurf(g);group.add(new THREE.Mesh(g,mat(c)));}geos.forEach(x=>x.dispose());yield;}
- const baseTreeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);const treeGround=(x,z)=>pavement?.treePits?.find(p=>Math.hypot(p.x-x,p.z-z)<.15)?.y??baseTreeGround(x,z);addTreeMeshes(trees,group,treeGround,mat,cx,cz);
+ const baseTreeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);const treeGround=(x,z)=>pavement?.treePits?.find(p=>Math.hypot(p.x-x,p.z-z)<.15)?.y??baseTreeGround(x,z);yield* treeMeshWork(trees,group,treeGround,mat,cx,cz);
  const lamps=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&f.tags.highway==='street_lamp'&&nearby(...f.point));
  if(lamps.length){const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.1,6,6),mat('#77817d'),lamps.length),heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.65,.15,.26),mat('#deddd1'),lamps.length),o=new THREE.Object3D();for(let i=0;i<lamps.length;i++){const [x,z]=lamps[i].point,y=elev(x,z)??0;o.position.set(x,y+3,z);o.updateMatrix();poles.setMatrixAt(i,o.matrix);o.position.set(x,y+6,z);o.updateMatrix();heads.setMatrixAt(i,o.matrix)}heads.userData.atlantaLampHead=true;group.add(poles,heads)}
  return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:lamps.length,areaLayers:batches.size};
