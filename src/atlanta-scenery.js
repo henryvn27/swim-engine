@@ -21,7 +21,7 @@ const inside=(p,x,z)=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRi
 function centroid(r){return r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0])}
 const rand=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
 function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
-function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null,pavement=null}={}){
+function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null,pavement=null,onVisualTreeBounds=null}={}){
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
  const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev),pavedLots=pcmPavingForSite(data.parking,cx,cz,radius);
@@ -80,6 +80,8 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g){if(turfColors.has(c))shadeTurf(g);group.add(new THREE.Mesh(g,mat(c)));}geos.forEach(x=>x.dispose());yield;}
  const baseTreeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);const treeGround=(x,z)=>pavement?.treePits?.find(p=>Math.hypot(p.x-x,p.z-z)<.15)?.y??baseTreeGround(x,z);yield* treeMeshWork(trees,group,treeGround,mat,cx,cz);
+ // Optional local visual QA observer; no change to normal vegetation.
+ if(onVisualTreeBounds)onVisualTreeBounds(trees.map(t=>({x:t.x,z:t.z,cx:t.cx,cz:t.cz,crownRadius:t.crownRadius,radius:t.radius})));
  const furniturePoints=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&Array.isArray(f.point)&&nearby(...f.point)).map(f=>f.point);
  const furnitureGround=yield* streetFurnitureGroundWork(pavement,baseTreeGround,furniturePoints);
  const furnitureTrunks=treeSpacing(trees,.32);

@@ -13,7 +13,7 @@ class Batch{
  hull(lower,upper,key){const c=(p,i)=>[p[i][0],p[i][1],p[i][2]];for(let i=0;i<4;i++){let j=(i+1)%4;this.quad(c(lower,i),c(lower,j),c(upper,j),c(upper,i),key);}this.quad(...upper,key);}
  finish(materials){const g=new THREE.Group();for(const [key,geos] of this.map){const geo=mergeGeometries(geos,false);geos.forEach(x=>x.dispose());if(geo)g.add(new THREE.Mesh(geo,materials[key]));}return g;}
 }
-function wheels(b,length,engine,near){const positions=engine?[-8,-6.55,-5.1,5.1,6.55,8]:[-length/2+1.6,-length/2+3.0,length/2-3.0,length/2-1.6];for(const z of positions)for(const side of [-1,1])b.wheel(side*1.16,z,near);b.box(0,.74,0,2.6,.50,length-.6,'dark');}
+function wheels(b,length,engine,near){const positions=engine?[-8,-6.55,-5.1,5.1,6.55,8]:[-length/2+1.6,-length/2+3.0,length/2-3.0,length/2-1.6];for(const z of positions)for(const side of [-1,1])b.wheel(side*.72,z,near);b.box(0,.74,0,2.6,.50,length-.6,'dark');}
 const rectangle=(w,l,y)=>[[-w/2,y,-l/2],[-w/2,y,l/2],[w/2,y,l/2],[w/2,y,-l/2]];
 function locomotive(b,near){const length=FREIGHT_UNITS.locomotive;wheels(b,length,true,near);
  b.box(0,1.18,0,3.12,.38,length-.2,'dark');

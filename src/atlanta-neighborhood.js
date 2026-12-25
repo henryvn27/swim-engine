@@ -14,7 +14,10 @@ import {createAtlantaSceneBuilder} from './atlanta-world-renderer.js';
 import {optionalLocalCanopy} from './atlanta-canopy-preview.js';
 import {optionalCampusTrees} from './atlanta-campus-trees.js';
 import {siteAdjustedElevation} from './atlanta-site-grades.js';
+import {sampleDistrictGround} from './atlanta-pavement.js';
 import {asphaltTextures,groundTexture} from './world-textures.js';
+const railPilotEnabled=import.meta.env.DEV&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('railPilot')==='1';
+const railPilotModule=railPilotEnabled?await import('./atlanta-transit-district-pilot.js'):null;let railPilot=null;
 const places={varsity:[-189.63,-2517.36],tech:[-685.06,-2587.16],techsquare:[-151.75,-3086.32],ey:[-300.81,-3740.27],google:[-34.68,-4010.56],downtown:[150,400],paideia:[4419.11,-2829.04],ponce:[1990,-2649],emory:[5668,-4513],decatur:[8420.32,-3083.92]};
 await prepareAtlantaBillboardAds();
 const [store,sceneryStore,terrain]=await Promise.all([AtlantaTileStore.open('/atlanta-world-v2'),AtlantaTileStore.open('/atlanta-scenery-v1'),fetch('/atlanta-data/terrain.json').then(r=>r.json())]);
@@ -28,7 +31,7 @@ scene.fog=new THREE.FogExp2('#a9bed0',.00065);
 const hemi=new THREE.HemisphereLight('#eaf2ff','#65755c',2.35);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#fff2df',2.15);sun.position.set(-5000,7500,-2500);scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
-const graphics=new URLSearchParams(location.search).get("graphics"),facadeMaterial=graphics==="materials"?createFacadeMaterialCache():null;const rendered=atlantaRenderedLighting(graphics);configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,mobile:matchMedia("(pointer:coarse)").matches});
+const graphics=new URLSearchParams(location.search).get("graphics"),facadeMaterial=graphics==="materials"?createFacadeMaterialCache():null;const rendered=atlantaRenderedLighting(graphics);configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,mobile:matchMedia("(pointer:coarse)").matches});if(railPilotEnabled&&rendered)sun.shadow.mapSize.set(2048,2048);
 const enhancedSky=facadeMaterial?makeSky():null;if(enhancedSky){scene.add(enhancedSky);atlantaEnvironment(renderer,scene);}
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,2,9000),orbit=new OrbitControls(camera,renderer.domElement);orbit.maxDistance=1600;orbit.minDistance=12;orbit.maxPolarAngle=Math.PI*.475;
 const materialCache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=atlantaTurfTexture(renderer.capabilities.getMaxAnisotropy());
@@ -49,13 +52,14 @@ async function loadAt(cx,cz,resetCamera=true){
  const id=++generation;document.querySelector('#status').textContent='Loading nearby 512 m tiles…';
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;
  const style=new Map((scenery.buildingStyle??[]).map(x=>[x.id,x.tags]));for(const b of data.buildings)if(style.has(b.id))b.tags={...b.tags,...style.get(b.id)};
- const next=new THREE.Group();const pieces=surfaceAndPaint(data,next,cx,cz);next.add(land(cx,cz));const actual=landSurface(),sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),pavement:pavementMeshes(),landGrid:{radius:1000,spacing:12,offset:-.75,...(actual?{groundAt:actual.groundAt,refined:actual.refined,fineSpacing:actual.fineSpacing}:{})}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
+ const next=new THREE.Group();const pieces=surfaceAndPaint(data,next,cx,cz);next.add(land(cx,cz));const actual=landSurface();let visualTrees=[];const sceneryStats=addScenery(scenery,next,elev,mat,cx,cz,760,{world:data,canopy,campusTrees,roadPieces:roadPieces(),pavement:pavementMeshes(),...(railPilotEnabled?{onVisualTreeBounds:t=>{visualTrees=t;}}:{}),landGrid:{radius:1000,spacing:12,offset:-.75,...(actual?{groundAt:actual.groundAt,refined:actual.refined,fineSpacing:actual.fineSpacing}:{})}}),v=buildings(data,next,cx,cz);signals(data,next,cx,cz);
+ railPilot=railPilotModule?.createDistrictRailPilot({world:data,scenery,roadPieces:roadPieces(),pavement:pavementMeshes(),trees:visualTrees,cx,cz,groundAt:actual?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75)})??null;if(railPilot)next.add(railPilot.group);
  if(facadeMaterial)upgradeAtlantaLandmarkMaterials(next,facadeMaterial);
  atlantaApplyStaticShadows(next,{enabled:rendered});
  scene.remove(group);dispose(group);group=next;scene.add(group);loadedCenter=[cx,cz];
  if(rendered){aimAtlantaSun(sun,cx,elev(cx,cz)??0,cz);renderer.shadowMap.needsUpdate=true;}
  if(resetCamera){const y=elev(cx,cz)??0;orbit.target.set(cx,y+18,cz);const special=place.value==='varsity'?[-100,80,110]:place.value==='google'?[100,130,180]:[190,185,250];camera.position.set(cx+special[0],y+special[1],cz+special[2]);orbit.update();}
- document.querySelector('#status').textContent=v.count.toLocaleString()+' buildings · '+v.landmarks+' custom landmarks · '+data.roads.length.toLocaleString()+' mapped road ways · '+sceneryStats.trees.toLocaleString()+' trees nearby';
+ document.querySelector('#status').textContent=v.count.toLocaleString()+' buildings · '+v.landmarks+' custom landmarks · '+data.roads.length.toLocaleString()+' mapped road ways · '+sceneryStats.trees.toLocaleString()+' trees nearby'+(railPilotEnabled?(railPilot?' · illustrative rail pilot (not live)':' · no clear illustrative rail path'):'');
  window.atlantaNeighborhood={place:[cx,cz],count:v.count,landmarks:v.landmarks,pieces,sceneryStats,dataCounts:{roads:data.roads.length,paths:data.paths.length,controls:data.controls.length}};draw();
 }
 function varsityView(view){
@@ -65,7 +69,16 @@ function varsityView(view){
 }
 const viewPick=document.querySelector('#detailView');viewPick.addEventListener('change',()=>{if(place.value==='varsity'&&viewPick.value!=='orbit')varsityView(viewPick.value);else loadAt(...places[place.value]);});
 const place=document.querySelector('#place');place.addEventListener('change',()=>{viewPick.value='orbit';viewPick.disabled=place.value!=='varsity';loadAt(...places[place.value]);});orbit.addEventListener('end',()=>{if(loadedCenter&&Math.hypot(orbit.target.x-loadedCenter[0],orbit.target.z-loadedCenter[1])>220)loadAt(orbit.target.x,orbit.target.z,false)});
-await loadAt(...places[place.value]);
+if(railPilotEnabled){place.value='downtown';await loadAt(...places.downtown);}else await loadAt(...places[place.value]);
+if(railPilotEnabled){
+ window.atlantaRailPilotQA={
+  status:()=>railPilot?.stats??null,
+  async load(x,z){await loadAt(x,z);return railPilot?.stats??null;},
+  frame(side=1){if(!railPilot)return null;const f=railPilot.frame(side);camera.fov=f.fov;camera.updateProjectionMatrix();camera.position.set(...f.position);orbit.target.set(...f.target);camera.lookAt(orbit.target);draw();return f;},
+  setTime(t){if(!railPilot)return null;const state=railPilot.update(t);if(rendered)renderer.shadowMap.needsUpdate=true;draw();return state;},
+  capture(t){if(!railPilot)return null;const state=railPilot.update(t);if(rendered)renderer.shadowMap.needsUpdate=true;draw();return{state,jpeg:renderer.domElement.toDataURL('image/jpeg',.93)};}
+ };
+}
 if(new URLSearchParams(location.search).has("qa")&&["localhost","127.0.0.1"].includes(location.hostname)){window.atlantaCameraQA=async(x,z,above,tx,tz,targetAbove,fov=50)=>{if(loadedCenter&&Math.hypot(tx-loadedCenter[0],tz-loadedCenter[1])>200)await loadAt(tx,tz,false);camera.fov=Math.max(25,Math.min(85,fov));camera.updateProjectionMatrix();camera.position.set(x,(elev(x,z)??0)+above,z);orbit.target.set(tx,(elev(tx,tz)??0)+targetAbove,tz);camera.lookAt(orbit.target);camera.updateMatrixWorld(true);draw();};}
 
 

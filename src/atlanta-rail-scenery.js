@@ -68,6 +68,6 @@ function sample(path,s){const a=path.stations;let lo=0,hi=a.length-1;while(lo+1<
 // or collision ownership on a real-world mapped rail feature.
 export function placeIllustrativeFreight(consist,path,frontDistance){
  if(!path?.fictional||!Number.isFinite(frontDistance)||frontDistance<consist.length||frontDistance>path.length)return false;
- for(const unit of consist.units){const center=frontDistance-unit.offset,pa=sample(path,center-unit.length*.40),pb=sample(path,center+unit.length*.40),p=sample(path,center);unit.model.position.set(...p);unit.model.rotation.y=Math.atan2(pb[0]-pa[0],pb[2]-pa[2]);}
+ for(const unit of consist.units){const center=frontDistance-unit.offset,pa=sample(path,center-unit.length*.40),pb=sample(path,center+unit.length*.40),p=sample(path,center);unit.model.position.set(...p);unit.model.rotation.order='YXZ';unit.model.rotation.y=Math.atan2(pb[0]-pa[0],pb[2]-pa[2]);unit.model.rotation.x=-Math.atan2(pb[1]-pa[1],Math.hypot(pb[0]-pa[0],pb[2]-pa[2]));}
  return true;
 }
