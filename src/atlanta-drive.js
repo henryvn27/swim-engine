@@ -13,7 +13,7 @@ import {mountAtlantaNavigation} from './atlanta-nav-ui.js';
 import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows,atlantaEnvironment,upgradeAtlantaLandmarkMaterials} from './atlanta-render-quality.js';
 import {prepareAtlantaBillboardAds} from './atlanta-billboard-ads.js';
 import {atlantaDataRoot,atlantaDataPaths} from './atlanta-data-root.js';
-import {previewExitURL} from './atlanta-preview-entry.js';
+import {previewExitURL,passiveCitySensorEnabled} from './atlanta-preview-entry.js';
 import {mountTouchControls} from './touch-controls.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND} from './atlanta-pcm-site.js';
@@ -25,7 +25,7 @@ import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
 import {siteGridIntersects} from './atlanta-site-ground.js';
 import {meshHeightNear} from './atlanta-physical-region.js';
 import {atlantaTurfTexture,shadeTurf,turfColors} from './atlanta-ground-material.js';
-import {ATLANTA_MODEL3} from './atlanta-vehicle-scale.js';
+import {ATLANTA_MODEL3,ATLANTA_MODEL3_VISUAL_FLOOR_OFFSET} from './atlanta-vehicle-scale.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -82,6 +82,7 @@ async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged
 let group=await buildRegionView(runtime,data,scenery,canopy,campusTrees);scene.add(group);
 function disposeGroup(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&!o.material.userData?.atlantaSharedFacade&&![...cache.values()].includes(o.material))o.material.dispose()});}
 const modeStatus=startPoint.label+(streaming&&ambientRequested?' · streamed ambient preview':streaming?' · streaming pilot':ambientRequested?' · casual ambient pilot':' · manual driving');
+let passiveBench=null;
 let loader=null,pendingRegion=false,swapCount=0,swapFailures=0,lastLoadAt=-10000,minWheelContacts=4,loadError=null,maxSwapMs=0,lastPrepMs=0,lastViewWork=null,lastColliderSliceMs=0;
 if(streaming)try{loader=new DistrictLoader(terrain,{canopy:!!canopyPreview,campus:!!campusTreePreview,parked:parkedRequested,dataRoot});}catch(e){loadError=String(e);}
 function maybeStream(p,now){
@@ -95,7 +96,7 @@ function maybeStream(p,now){
   const ambientPlan=ambient?ambient.verifyHandoff(next,visibleAmbient):null;if(ambientPlan&&!ambientPlan.ok){runtime.region.discard(staged);disposeGroup(view);swapFailures++;loadError=ambientPlan.reason;return;}
   const installed=runtime.installPreparedDistrict(staged);
   if(!installed.ok){disposeGroup(view);swapFailures++;loadError=installed.reason;return;}
-  scene.remove(group);disposeGroup(group);group=view;scene.add(group);
+  scene.remove(group);disposeGroup(group);group=view;scene.add(group);passiveBench?.invalidate();
   if(ambientPlan){ambient.commitHandoff(ambientPlan,next);ambientSignals?.dispose();ambientSignals=null;try{ambientSignals=new AtlantaAmbientSignalView(scene,ambient.controlIndex,runtime,runtime.pose());ambientSignals.update(ambient.traffic.elapsed,true);}catch(e){console.warn('Streamed signal hardware unavailable',e);}}
   swapCount++;maxSwapMs=Math.max(maxSwapMs,performance.now()-begin);minWheelContacts=Math.min(minWheelContacts,runtime.pose().wheels.filter(w=>w.contact).length);loadError=null;
   document.querySelector('#status').textContent=modeStatus;
@@ -103,7 +104,7 @@ function maybeStream(p,now){
 }
 addEventListener('pagehide',()=>loader?.dispose(),{once:true});
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
-let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(ATLANTA_MODEL3.mirrorWidth/size.x,ATLANTA_MODEL3.height/size.y,ATLANTA_MODEL3.length/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
+let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(ATLANTA_MODEL3.mirrorWidth/size.x,ATLANTA_MODEL3.height/size.y,ATLANTA_MODEL3.length/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-ATLANTA_MODEL3_VISUAL_FLOOR_OFFSET,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
 const heroBrakeLenses=makeAtlantaEgoBrakeLenses(hero,{enabled:rendered&&!mobileGraphics});
 let ambient=null,ambientError=null,ambientSignals=null,lastFaultCount=0;
 if(ambientRequested)try{
@@ -113,12 +114,20 @@ if(ambientRequested)try{
  try{ambient=createDistrictAmbientSession({district:runtime,roads:data.roads,relations,controls:data.controls,car:runtime.car,view,wheels:factory.wheels,catalog:factory.catalog??null,seed:102,count:8});ambientSignals=new AtlantaAmbientSignalView(scene,ambient.controlIndex,runtime,runtime.pose());}catch(e){if(ambient){ambient.dispose();ambient=null;}else view.dispose();throw e;}
 }catch(e){ambientError=String(e);console.warn('Optional ambient preview unavailable',e);}
 addEventListener('pagehide',()=>{ambientSignals?.dispose();ambient?.dispose();},{once:true});
+if(import.meta.env.DEV&&passiveCitySensorEnabled(location.href,{dev:true}))try{
+ const {mountCityPassiveSensors}=await import('./atlanta-passive-sensor-ui.js');
+ passiveBench=mountCityPassiveSensors({renderer,scene,hero,sky,world:runtime.car.world,body:runtime.car.chassis});
+ // Development-only sensor packet observer; no renderer/physics handles or world state.
+ window.atlantaPassiveSensorQA=Object.freeze({latest:()=>passiveBench?.latest()??null,stats:()=>passiveBench?.stats()??null});
+ addEventListener('pagehide',()=>{passiveBench?.dispose();passiveBench=null;},{once:true});
+}catch(e){console.warn('Passive city sensor bench unavailable',e);}
+
 const visibleAmbient=p=>{const w=(p.width??1.85)/2,l=(p.length??4.695)/2,h=p.height??1.445,sy=Math.sin(p.yaw),cy=Math.cos(p.yaw);for(const a of [-w,0,w])for(const b of [-l,0,l])for(const y of [0,h]){const v=new THREE.Vector3(p.x+cy*a+sy*b,p.y+y,p.z-sy*a+cy*b).project(camera);if(v.z>=-1&&v.z<=1&&Math.abs(v.x)<1.18&&Math.abs(v.y)<1.18)return true;}return false;};
 const touch=mountTouchControls(document.querySelector('#touch'),{schedule:()=>{},canDrive:()=>!document.hidden,allowTiltUi:false});
 let navigation=null;const down=new Set();addEventListener('keydown',e=>{if(navigation?.isOpen())return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','r'].includes(e.key)){e.preventDefault();if(e.key==='r'){location.reload();return}down.add(e.key)}});addEventListener('keyup',e=>down.delete(e.key));addEventListener('blur',()=>{down.clear();touch.clear();});document.addEventListener('visibilitychange',()=>{if(document.hidden){down.clear();touch.clear();}});
 let previous=performance.now(),acc=0;
 const routeClient=makeAtlantaRouteClient(dataRoot);addEventListener('pagehide',()=>routeClient.dispose(),{once:true});
- navigation=mountAtlantaNavigation({store,paths,requestRoute:routeClient.route,getFix:()=>{const p=runtime.pose(),x=Math.round(p.x/5)*5,z=Math.round(p.z/5)*5;return {point:[x,z],x,z,headingRad:Math.round((p.yaw+Math.PI)*180/Math.PI/5)*5*Math.PI/180,time:performance.now()/1000,confidence:.85,accuracyM:5};},onPause:()=>{down.clear();touch.clear();acc=0;},onResume:()=>{down.clear();touch.clear();acc=0;previous=performance.now();}});
+ navigation=mountAtlantaNavigation({store,paths,requestRoute:routeClient.route,getFix:()=>{const p=runtime.pose(),x=Math.round(p.x/5)*5,z=Math.round(p.z/5)*5;return {point:[x,z],x,z,headingRad:Math.round((p.yaw+Math.PI)*180/Math.PI/5)*5*Math.PI/180,time:performance.now()/1000,confidence:.85,accuracyM:5};},onPause:()=>{down.clear();touch.clear();acc=0;passiveBench?.invalidate();},onResume:()=>{down.clear();touch.clear();acc=0;previous=performance.now();passiveBench?.invalidate();}});
 function updateHero(){
  const p=runtime.pose();heroBrakeLenses?.update(p.braking);hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
  const portrait=camera.aspect<.85,back=portrait?12.5:9,height=portrait?5.2:4.2,ahead=portrait?8:13;
@@ -130,9 +139,9 @@ const key=(...v)=>v.some(k=>down.has(k));
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-previous)/1000));previous=now;if(navigation.isOpen()){acc=0;requestAnimationFrame(frame);return;}acc+=dt;
  while(acc>=1/60){const p=runtime.pose(),atEdge=Math.hypot(p.x-runtime.cx,p.z-runtime.cz)>runtime.radius-80;
   const pedals=touch.pedals(),brake=atEdge||key('s','ArrowDown')||pedals.brake?1:0,throttle=!brake&&(key('w','ArrowUp')||pedals.throttle)?1:0,keys=(key('d','ArrowRight')?1:0)-(key('a','ArrowLeft')?1:0),steer=keys||touch.steer(1/60,false);
-  const input={throttle,brake,steer,preventReverse:atEdge};if(ambient)ambient.step(input,1/60,visibleAmbient);else runtime.step(input,1/60);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
+  const input={throttle,brake,steer,preventReverse:atEdge};if(ambient)ambient.step(input,1/60,visibleAmbient);else runtime.step(input,1/60);passiveBench?.afterStep(1/60,runtime.car.direction<0);acc-=1/60;if(atEdge)document.querySelector('#status').textContent=streaming?'Waiting for mapped district · braking':'End of local pilot area · press R to reset';
  }
- const p=updateHero();if(ambientSignals)ambientSignals.update(ambient.traffic.elapsed);if(ambient&&ambient.traffic.supportFaultCount!==lastFaultCount){lastFaultCount=ambient.traffic.supportFaultCount;document.querySelector('#trafficNote').textContent='Experimental traffic · '+lastFaultCount+' unsupported actor stop(s); other vehicles continue.';}maybeStream(p,now);navigation.tick(now);renderer.render(scene,camera);requestAnimationFrame(frame);
+ const p=updateHero();if(ambientSignals)ambientSignals.update(ambient.traffic.elapsed);if(ambient&&ambient.traffic.supportFaultCount!==lastFaultCount){lastFaultCount=ambient.traffic.supportFaultCount;document.querySelector('#trafficNote').textContent='Experimental traffic · '+lastFaultCount+' unsupported actor stop(s); other vehicles continue.';}maybeStream(p,now);navigation.tick(now);passiveBench?.frame(!ambient||ambient.sensorFrameConsistent);renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 if(campusTreePreview)document.querySelector('.credit').insertAdjacentHTML('beforeend',' · <a href="https://facilities.gatech.edu/arboretum">GT Arboretum</a> (local reference)');

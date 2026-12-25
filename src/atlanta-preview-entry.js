@@ -7,6 +7,10 @@ export function previewEnabled(href,{dev=false}={}){
   url.searchParams.get(ATLANTA_PREVIEW_FLAG)==='1'&&
   !url.searchParams.has('challenge')&&!url.searchParams.has('ranked-drive');
 }
+export function passiveCitySensorEnabled(href,{dev=false}={}){
+ const url=new URL(href);
+ return dev&&isLoopback(url.hostname)&&['http:','https:'].includes(url.protocol)&&url.searchParams.get('citySensors')==='1'&&!url.searchParams.has('challenge')&&!url.searchParams.has('ranked-drive');
+}
 export function previewEntryURL(href,product,{dev=false,traffic=true}={}){
  if(!previewEnabled(href,{dev})||!['swim','fsd'].includes(product))return null;
  const url=new URL('atlanta-drive.html',href);

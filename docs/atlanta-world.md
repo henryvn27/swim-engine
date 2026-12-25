@@ -97,3 +97,41 @@ production bases, and absence of unexpected data. The clean and
 mounted fixtures yielded identical HTML, references and asset counts
 (84 SWIM / 94 FSD top-level bundle entries). The separate dedicated
 preview build produced only its entry, icon and bundles. No deployment.
+
+### Passive local sensor bench (implementation; browser verification pending)
+
+An explicit loopback development query `citySensors=1` adds a passive
+sensor panel to the existing manual Atlanta pilot. It does not enable
+Autopilot, change the manual driver, select an AP version, or deliver
+map/actor state to a driving controller. The compiled local-preview
+artifact and normal production builds do not include this DEV panel.
+
+The single forward camera uses the existing SWIM FSD estimated optical
+rig (320×180, 60° horizontal field of view, −5° pitch), on the actual
+Atlanta model-floor-relative anchor. Its image is the actual rendered
+scene, not an annotation synthesized from road geometry. The same
+post-physics tick also supplies the existing approximate 120m
+forward radar rays, 12 geometric ultrasonic stations and body-frame
+ego speed/motion/yaw-rate measurements. Only pixel bytes, quantized
+echoes, local mounts/bearings, relative simulation time and a local
+generation are exposed; no road/collider/actor identities or exact
+world position. Echoes are not vehicle classifications and do not
+establish a clear lane. The one target is reused and sampled at a
+bounded 10Hz simulation cadence, only after a real physics step.
+
+A successful physical and visual district installation invalidates
+the old generation before another capture. Disabled staged meshes
+remain excluded from Rapier echo sampling. The next packet requires
+a fresh physics step; map pause, hidden page, collapsed panel and
+sensor failure also clear the previous packet. An inconsistent
+ambient scene/echo frame is not displayed. Default manual mode has
+no sensor allocation or capture; no driving controls are added.
+
+Focused CPU tests cover the original optics re-export, model-floor
+anchor and orientation, raw vertical flip, renderer-state restoration,
+actual Rapier echo occlusion and disabled incoming collider, fresh
+generation/timestamps, read-only packet schema and unchanged sensor
+helpers. The dedicated production preview was built and verified to
+exclude the passive module, UI and observer. Actual city optical
+occlusion, rendered echo consistency, continuous moving handoff,
+mobile UI and performance require subsequent browser verification.
