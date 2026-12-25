@@ -1,10 +1,24 @@
 // OSM Simple 3D Buildings outlines describe the union of their parts.
 // Replace the outline only when ground-contact part union covers its full
 // footprint. Residual mapped geometry is never silently thrown away.
+import {buildingHeight} from "./atlanta-world-geometry.js";
 const area=r=>Math.abs(r.reduce((a,p,i)=>{const q=r[(i+1)%r.length];return a+p[0]*q[1]-p[1]*q[0]},0))/2;
 const bounds=r=>{const x=r.map(p=>p[0]),z=r.map(p=>p[1]);return [Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z)];};
 const contains=(r,x,z)=>{let yes=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;};
 const part=b=>!!b.tags?.['building:part']&&b.tags['building:part']!=='no';
+// These public exteriors are separately authored outside the landmark registry.
+const authoredStackParents=new Set(['886034013','234733555','234888045']);
+const publicStackUse=/^(retail|commercial|supermarket|office|restaurant|hotel|museum|civic|theatre|cinema|public|university|college|industrial|warehouse|hospital|parking)$/;
+function stackBaseRing(parent,child,base,landmarkIds){
+ const p=parent.tags??{},c=child.tags??{};
+ // Only the resolver-created slice of an independently mapped ground solid:
+ // parent has a supported flat top and source (height or level) datum.
+ // Explicitly raised/roof/ambiguous or authored volumes retain their own datum.
+ if(landmarkIds.has(String(parent.id))||landmarkIds.has(String(child.id))||authoredStackParents.has(String(parent.id))||parent.visualBaseRing||child.visualBaseRing||!publicStackUse.test(p['building:use']??p.building??'')||p['roof:shape']&&p['roof:shape']!=='flat'||c.min_height!==undefined||c['building:min_level']!==undefined)return null;
+ const h=buildingHeight(p);
+ if(h.source==='estimated'||Math.abs(h.height-base)>1e-6)return null;
+ return parent.ring;
+}
 const roof=b=>['roof','carport','canopy'].includes(b.tags?.['building:part']??b.tags?.building);
 export const explicitHeight=b=>{const t=b.tags??{},h=parseFloat(t.height);return Number.isFinite(h)&&h>0?h:(Number(t['building:levels'])||0)*3.3||null;};
 export function groundContactVolume(b){
@@ -77,7 +91,7 @@ export function resolveBuildingVolumes(buildings,landmarkIds=new Set()){
    const direct=explicitHeight(p.b),known=solids.map(e=>explicitHeight(e.b)).filter(h=>h!=null);
    const base=direct??(known.length?Math.min(...known):null);
    if(!direct&&base!=null)replacement.set(p.b.id,{...p.b,resolvedBaseHeight:base});
-   for(const e of solids){const height=explicitHeight(e.b);if(!(base&&height&&height>base+.4)){discard.add(e.b.id);overlapParts++;}else replacement.set(e.b.id,{...e.b,tags:{...p.b.tags,...e.b.tags,min_height:String(Math.max(parseFloat(e.b.tags?.min_height)||0,base))}});}
+   for(const e of solids){const height=explicitHeight(e.b);if(!(base&&height&&height>base+.4)){discard.add(e.b.id);overlapParts++;}else {const anchor=stackBaseRing(p.b,e.b,base,landmarkIds);replacement.set(e.b.id,{...e.b,tags:{...p.b.tags,...e.b.tags,min_height:String(Math.max(parseFloat(e.b.tags?.min_height)||0,base))},...(anchor?{stackBaseRing:anchor}:{})});}}
   }
  }
  return {buildings:buildings.filter(b=>!discard.has(b.id)).map(b=>replacement.get(b.id)??b),outlines,overlapParts};

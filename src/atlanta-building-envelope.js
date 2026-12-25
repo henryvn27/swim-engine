@@ -5,7 +5,7 @@ import {buildingStyle} from './atlanta-building-style.js';
 import {roofProfile} from './atlanta-building-roof.js';
 const positive=v=>Number.isFinite(parseFloat(v))&&parseFloat(v)>0?parseFloat(v):null;
 export const isRoofOnly=b=>['roof','carport','canopy'].includes(b.tags?.['building:part']??b.tags?.building);
-export const buildingBaseHeight=(b,elev)=>{const a=b.ring.map(v=>elev(...v)??0).sort((x,y)=>x-y);return a[Math.floor(a.length/2)]??0;};
+export const buildingBaseHeight=(b,elev)=>{const a=(b.stackBaseRing??b.ring).map(v=>elev(...v)??0).sort((x,y)=>x-y);return a[Math.floor(a.length/2)]??0;};
 function mappedMinHeight(t){const h=positive(t.min_height);if(h!=null)return h;const l=positive(t['building:min_level']);return l==null?0:l*3.3;}
 export function buildingVerticalEnvelope(b,style,roof){
  const t=b.tags??{},roofOnly=isRoofOnly(b),rawMin=mappedMinHeight(t),sourceTop=explicitHeight(b);
