@@ -5,6 +5,7 @@ import {CAMPUS_WALK_SITE_GROUND} from './atlanta-campus-walk-ground.js';
 import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
+import {EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SIDE_GROUND,EDGEWOOD_541_SHOULDER_GROUND,edgewood541WalkGroundTie} from './atlanta-edgewood-541-frontage.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
 import {EDGEWOOD_525_SITE_GROUND} from './atlanta-edgewood-525-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
@@ -87,12 +88,14 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null,prepared
  latestPieces=pieces;
  const signalCuts=signalPaintExclusions(roads,data.controls),dashPhases=reviewedDashPhases(data.roads,data.controls),pathPaint=northPathCrossingPaint(data.paths??[],pieces,elev);
  const siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND,SPRING760_SITE_GROUND],near=g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000);
- const full537=edgewood537ForecourtWithin(cx,cz,1000),measuredExteriors=[EDGEWOOD_489_LOT_GROUND,...(full537?[EDGEWOOD_537_FORECOURT_GROUND]:[])];
- if(!prebuilt&&[siteGrid,...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,...measuredExteriors].some(near)){
+ let priorCafeGround=null,priorMeasuredGround=null;const local541=[EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_SIDE_GROUND].some(near),full537=edgewood537ForecourtWithin(cx,cz,1000),measuredExteriors=[EDGEWOOD_489_LOT_GROUND,...(full537?[EDGEWOOD_537_FORECOURT_GROUND]:[])];
+ if(!prebuilt&&[siteGrid,...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_SIDE_GROUND,...measuredExteriors].some(near)){
   const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces)),options={baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)};
   contextGround=[siteGrid,...siteGrids].some(near)?createAdaptiveGround({...options,siteGrids}):null;
-  cafeGround=(near(CAFE_SITE_GROUND)||near(EDGEWOOD_525_SITE_GROUND))?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND]}):contextGround;
-  latestGround=measuredExteriors.some(near)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,...measuredExteriors]}):cafeGround;
+  priorCafeGround=(near(CAFE_SITE_GROUND)||near(EDGEWOOD_525_SITE_GROUND))?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND]}):contextGround;
+  cafeGround=local541?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_SIDE_GROUND]}):priorCafeGround;
+  priorMeasuredGround=measuredExteriors.some(near)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,...measuredExteriors]}):priorCafeGround;
+  latestGround=local541&&measuredExteriors.some(near)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_SIDE_GROUND,...measuredExteriors]}):measuredExteriors.some(near)?priorMeasuredGround:cafeGround;
  }else latestGround=cafeGround=contextGround=null;
 
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
@@ -105,7 +108,7 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield 'road:surface-batch';con
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
  for(const structure of bridgeVisual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
- const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:cafeGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?latestGround?.groundAt:null,edgewood537Ground:full537?latestGround?.groundAt:null});
+ const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:local541?edgewood541WalkGroundTie(priorCafeGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),cafeGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75)):cafeGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),prior541GroundAt:local541?(priorCafeGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75)):null,reservedMeshes:[frontage.physical],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?latestGround?.groundAt:null,edgewood537Ground:full537?priorMeasuredGround?.groundAt:null});
  latestPavement=sidewalk;add('#636664',sidewalk.midtownAsphaltApron??[]);add('#797a76',sidewalk.pcmApproachApron??[]);add('#657747',sidewalk.pcmTerraceLawn??[]);add('#c2bcaf',sidewalk.pcmTerraceConcrete??[]);add('#a9a69c',sidewalk.pcmTerraceFaces??[]);add('#657747',sidewalk.pcmTerraceHedge??[]);add('#c2bcaf',sidewalk.pcmTerraceLower??[]);add('#797a76',sidewalk.pcmTipAsphalt??[]);add('#c2bcaf',sidewalk.pcmTipConcrete??[]);add('#c2bcaf',sidewalk.pcmMouthConcrete??[]);add('#93816b',sidewalk.pcmPlant??[]);add('#c2bfb5',sidewalk.pcmBedCurb??[]);add('#dfbc51',northPathBikePaint(data.paths??[],sidewalk,elev));add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);add('#8b8a77',sidewalk.promenadeVerge??[]);add('#ad8a70',sidewalk.brickWalkway??[]);add('#c2bcaf',sidewalk.concreteWalkway??[]);add('#a9a69c',sidewalk.stairWalls??[]);add('#c0bdb0',sidewalk.stairCheekTop??[]);add('#a8a69c',sidewalk.stairCheekWalls??[]);add('#657747',sidewalk.sitePlant??[]);add('#c2bfb5',sidewalk.siteBorder??[]);add('#869578',sidewalk.siteSeam??[]);add('#aaa79d',sidewalk.siteInterfaces??[]);
  for(const [c,v] of batches){if(v.length)g.add(triangles(v,c));yield 'road:material-geometry';}
  const signGround=prepareGroundIndex(mergeSurfaceTriangles(pieces)),signDistrict={roadGround:signGround,terrainAt:externalGroundAt??latestGround?.groundAt??((x,z)=>(elev(x,z)??0)-(prebuilt ? .85 : .75))};yield 'road:signal-ground-index';

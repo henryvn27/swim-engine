@@ -62,7 +62,7 @@ export function createAdaptiveGround({baseGroundAt,cx,cz,radius,spacing=10,siteG
  const grids=[siteGrid,...siteGrids].filter(g=>siteGridIntersects(g,x0,z0,cx+radius,cz+radius));
  const fineSpacing=spacing/Math.max(1,Math.round(spacing/2)),refined=(x,z)=>grids.some(g=>siteGridIntersects(g,x,z,x+spacing,z+spacing));
  const samplers=grids.map(grid=>({grid,at:grid.fineGroundAt?(x,z)=>{
-  let y=grid.fineGroundAt(coarse,x,z);if(roadSurfaceAt){const road=roadSurfaceAt(x,z,y);if(Number.isFinite(road))y=Math.min(y,road-(grid.roadClearanceAt?.(x,z)??.20));}return y;
+  let y=grid.fineGroundAt(coarse,x,z,roadSurfaceAt);if(roadSurfaceAt){const road=roadSurfaceAt(x,z,y);if(Number.isFinite(road))y=Math.min(y,road-(grid.roadClearanceAt?.(x,z)??.20));}return y;
  }:createSiteGround({grid,baseGroundAt:coarse,roadSurfaceAt})}));
  // Geographically separate measured patches share the very same coarse
  // terrain. Overlap, if any, deterministically prefers the original patch.
