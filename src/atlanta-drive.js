@@ -3,6 +3,7 @@ import {buildParkedFleetGroup} from './atlanta-parked-view.js';
 import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
+import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
 import {createFacadeMaterialCache} from './atlanta-facade-material.js';
 import {makeAtlantaRouteClient} from './atlanta-nav-route-client.js';
@@ -66,7 +67,7 @@ const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','
 async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged=false){
  const group=new THREE.Group(),landGeo=new THREE.BufferGeometry(),visualLand=integratePcmTurfVisual(region.land,region.sidewalks);landGeo.setAttribute('position',new THREE.BufferAttribute(visualLand.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(visualLand.indices,1));const uv=new Float32Array(visualLand.vertices.length/3*2);for(let i=0;i<visualLand.vertices.length;i+=3){uv[i/3*2]=visualLand.vertices[i]/5;uv[i/3*2+1]=visualLand.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(shadeTurf(landGeo),mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
  const localGround=region.siteGround?(x,z)=>meshHeightNear([region.land],x,z,region.terrainAt(x,z)??0,9)??((region.terrainAt(x,z)??0)-.85):null;
- const hill=terrain.hillGrid,refined=region.siteGround?(x,z)=>[hill,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND].some(g=>siteGridIntersects(g,x,z,x+10,z+10)):null;
+ const hill=terrain.hillGrid,refined=region.siteGround?(x,z)=>[hill,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAFE_SITE_GROUND].some(g=>siteGridIntersects(g,x,z,x+10,z+10)):null;
  const buildingGroundAt=(x,z)=>meshHeightNear([region.land],x,z,(region.terrainAt(x,z)??0)-.85,9)??meshHeightNear([region.sidewalks.physical,region.lots,region.frontage].filter(Boolean),x,z,(region.terrainAt(x,z)??0)-.85,9);
  const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt,{externalGroundAt:localGround,buildingGroundAt,facadeMaterial});
  const args=[world,group,region.cx,region.cz],sceneryArgs=[scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces,pavement:region.sidewalks,parkingMesh:region.lots,landGrid:{radius:region.radius,spacing:10,offset:-.85,...(localGround?{groundAt:localGround,refined,fineSpacing:2}:{})}}];

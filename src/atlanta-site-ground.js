@@ -66,7 +66,7 @@ export function createAdaptiveGround({baseGroundAt,cx,cz,radius,spacing=10,siteG
  }:createSiteGround({grid,baseGroundAt:coarse,roadSurfaceAt})}));
  // Geographically separate measured patches share the very same coarse
  // terrain. Overlap, if any, deterministically prefers the original patch.
- const site=samplers.length===1?samplers[0].at:(x,z)=>samplers.find(({grid:g})=>x>=g.x0&&x<=g.x0+(g.width-1)*g.spacing&&z>=g.z0&&z<=g.z0+(g.height-1)*g.spacing)?.at(x,z)??coarse(x,z);
+ const site=samplers.length===1&&!samplers[0].grid.containsPoint?samplers[0].at:(x,z)=>samplers.find(({grid:g})=>x>=g.x0&&x<=g.x0+(g.width-1)*g.spacing&&z>=g.z0&&z<=g.z0+(g.height-1)*g.spacing&&(!g.containsPoint||g.containsPoint(x,z)))?.at(x,z)??coarse(x,z);
  // Sample each fine grid node once; a road crossing may query indexed triangles.
  const cache=new Map(),fine=(x,z)=>{const key=Math.round(x*10000)+','+Math.round(z*10000);if(cache.has(key))return cache.get(key);const y=site(x,z);cache.set(key,y);return y;};
  const groundAt=(x,z)=>{const x1=x0+Math.floor((x-x0)/spacing)*spacing,z1=z0+Math.floor((z-z0)/spacing)*spacing;return refined(x1,z1)?triangleSample(fine,x1,z1,fineSpacing,x,z):coarse(x,z);};

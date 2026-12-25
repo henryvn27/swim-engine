@@ -16,6 +16,7 @@ import {PCM_PUBLIC_PAVING,pcmGradeObservation} from './atlanta-pcm-site.js';
 import {planPcmPublicVerge} from './atlanta-pcm-verge.js';
 import {PCM_PLANTED_BEDS,PCM_BED_TIP_PAVING,PCM_MOUTH_TIES,PCM_WEST_TERRACE_BANDS,PCM_WEST_FORE_EDGE,PCM_WEST_SLOPE_RING,insetPcmBed} from './atlanta-pcm-public-islands.js';
 import {PCM_UPPER_LOTS} from './atlanta-pcm-grade-data.js';
+import {cafeFrontageTriangles,cafeFrontageGrade} from './atlanta-edgewood-cafe-frontage.js';
 import {pcmLowerApronGrade} from './atlanta-pcm-apron-grade.js';
 const EPS=1e-5,grid=12;
 const xz=p=>[p[0],p[2]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
@@ -174,6 +175,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // curb follows a higher street grade. Leave the exact curb untouched.
   // The 0.45m bound is a simulator correction gate, not a survey norm.
   if(generic&&(campusWalkGround(outer[0],outer[2])?.w??0)>.8){const target=groundAt(outer[0],outer[2])+.04;if(Math.abs(target-outer[1])<=.45)outer[1]=target;}
+  const cafeOuter=cafeFrontageGrade(outer[0],outer[2]);if(m&&cafeOuter!=null)outer[1]=cafeOuter;
   const rise=Math.abs(outer[1]-groundAt(outer[0],outer[2])),width=clamp(rise*2.3,.7,3.2);
   const toe=pt(walkWidth+width,0);toe[1]=groundAt(toe[0],toe[2])+.008;
   // Preserve exact generic curb/road endpoints and existing horizontal
@@ -191,7 +193,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const row={road:v,curb:c,outer,toe,mapped:!!m,h,generic,oldOuterY,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
   if(isEnd)cache.set(k,row);return row;
  };
- const emit=(dest,t,block=occupied,register=true,weldMeasured=false)=>{
+ const emit=(dest,t,block=occupied,register=true,weldMeasured=false,snap=null)=>{
   if(Math.abs(area(...t))<EPS)return;let polys=[t];const box=bounds(t);
   for(const item of block.query(box)){if(!intersects(box,item.box))continue;polys=polys.flatMap(p=>intersects(bounds(p),item.box)?subtract(p,item.p):[p]);if(!polys.length)break;}
   if(polys.length!==1||polys[0]!==t)stats.clippedPieces++;
@@ -200,9 +202,9 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // edge. The source path interior and XZ footprint remain unchanged.
   // Do not snap an uncertain grade-separated or large-height transition.
   if(weldMeasured)polys=polys.map(poly=>poly.map(v=>{const confidence=campusWalkGround(v[0],v[2])?.w??0;if(confidence<.5)return v;return weldMeasuredWalkBoundary(v,occupied.query([v[0]-.002,v[2]-.002,v[0]+.002,v[2]+.002]),confidence);}));
-  for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;dest.push(...q.flat());if(register)track(occupied,q,dest===sidewalk?'sidewalk':null);}
+  for(const p of polys)for(let i=1;i<p.length-1;i++){const q=tri(p[0],p[i],p[i+1]);if(Math.abs(area(...q))<EPS)continue;if(snap)for(let j=0;j<q.length;j++)q[j]=snap(q[j]);dest.push(...q.flat());if(register)track(occupied,q,dest===sidewalk?'sidewalk':null);}
  };
- const quad=(dest,a,b,c,d,weldMeasured=false)=>{emit(dest,tri(a,b,c),occupied,true,weldMeasured);emit(dest,tri(c,b,d),occupied,true,weldMeasured);};
+ const quad=(dest,a,b,c,d,weldMeasured=false,snap=null)=>{emit(dest,tri(a,b,c),occupied,true,weldMeasured,snap);emit(dest,tri(c,b,d),occupied,true,weldMeasured,snap);};
  // Three Edgewood public storefronts: the 2024 overhead locates a
  // continuous concrete walk and its curb, the exterior photo confirms
  // thresholds directly on concrete (only isolated planting openings).
@@ -526,15 +528,30 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  }
 
  const nearRoad=(x,z,pcmCrossing=false)=>{let best=null;const box=[x-4,z-4,x+4,z+4];for(const e of pcmCrossing?[...roadEdges.query(box),...crossingRoadEdges.query(box)]:roadEdges.query(box)){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
+ const cafeWalkEdges=occupied.query([1535,-625,1558,-598]);
+ const cafeNearest=(x,z)=>{
+  let best=null;for(const {p} of cafeWalkEdges)for(let i=0;i<p.length;i++){
+   const q=project(p[i],p[(i+1)%p.length],x,z);
+   if(q.d<1.5&&(!best||q.d<best.d))best={d:q.d,y:q.p[1]};
+  }return best;
+ };
+ const cafeSnap=v=>{if(cafeFrontageGrade(v[0],v[2])==null)return v;const q=cafeNearest(v[0],v[2]);return q&&q.d<.018?[v[0],q.y,v[2]]:v;};
  const anchors=hillPathAnchors(paths),hill=paths.some(r=>String(r.osmWay??r.id)==='240798169');
- const liftBase=(x,z,pcmCrossing=false)=>{const ground=groundAt(x,z)+.04,q=nearRoad(x,z,pcmCrossing);if(!q)return ground;const target=q.p[1]+((q.e.piece.hillPromenade||q.e.piece.hillMeasuredService)?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
+ const liftBase=(x,z,pcmCrossing=false)=>{const cafe=!pcmCrossing?cafeFrontageGrade(x,z):null;if(cafe!=null){const n=cafeNearest(x,z),w=n?clamp(1-n.d/1.5,0,1):0;return cafe+(n?n.y-cafe:0)*w*w*(3-2*w);}const ground=groundAt(x,z)+.04,q=nearRoad(x,z,pcmCrossing);if(!q)return ground;const target=q.p[1]+((q.e.piece.hillPromenade||q.e.piece.hillMeasuredService)?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
  const liftHill=(x,z)=>{const h=hillApproachHeight(x,z,liftBase(x,z),anchors),r=nearRoad(x,z);if(!(r?.e.piece.hillPromenade||r?.e.piece.hillMeasuredService))return h;
   const t=clamp(r.d/.85,0,1);return r.p[1]+(h-r.p[1])*t;};
  const pathJoins=hillPathEndpointJoins(paths);
  const emitPath=(r,onlyStairs=false)=>{
   const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id],width=sidewalkWidth(r),pcmCrossing=id===pcmCrossingPath&&isCrossing(r)&&isGroundPath(r);
   if(HILL_AUTHORED_STAIRS.has(id)||NORTH_PEDESTRIAN_BRIDGE_WAYS.has(id))return;
-  const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,points=prof?.points??pathSamples(r,pcmCrossing ? .5 : isCrossing(r) ? 1.5 : 3.5);if(points.length<2||onlyStairs&&!prof?.run)return;
+  const cafePath=!isCrossing(r)&&r.points.some(([x,z])=>Math.hypot(x-1550,z+611)<23);
+  const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,source=prof?.points??pathSamples(r,pcmCrossing ? .5 : isCrossing(r) ? 1.5 : 3.5);
+  const points=cafePath&&!prof?source.flatMap((point,i)=>{
+   if(i===0)return [point];const prior=source[i-1],near=p=>p[0]>=1536.0&&p[0]<=1555.18&&p[1]>=-624&&p[1]<=-599;
+   if(!near(point)&&!near(prior)&&!near(mix(prior,point,.5)))return [point];
+   const n=Math.ceil(Math.hypot(point[0]-prior[0],point[1]-prior[1])/.5);
+   return Array.from({length:n},(_,j)=>mix(prior,point,(j+1)/n));
+  }):source;if(points.length<2||onlyStairs&&!prof?.run)return;
   const a=offsetPolyline(points,-1),b=offsetPolyline(points,1);if(a.length!==b.length||a.length!==points.length)return;
   for(let i=0;i<points.length;i++){const point=points[i],s=prof?.station[i]??0,referenceWidth=northPathWidth(id,point[0],point[1],width),w=style?.startWidth?referenceWidth+(style.startWidth-referenceWidth)*clamp(1-s/4,0,1):referenceWidth;for(const rows of [a,b])rows[i]=[point[0]+(rows[i][0]-point[0])*w/2,point[1]+(rows[i][1]-point[1])*w/2];}
   const j0=pathJoins.get(String(r.id)+':start'),j1=pathJoins.get(String(r.id)+':end');
@@ -607,7 +624,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
      const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[i-1][0]-b[i-1][0],a[i-1][1]-b[i-1][1]),Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1]))/.6));
      const sample=(k,f,s)=>{const p=mix(a[k],b[k],f),v=lift(p,s,points[k]),r=pcmCrossing?nearRoad(v[0],v[2],true):null;const ground=groundAt(v[0],v[2])+(pcmCrossing ? .045 : .065);if(!r)v[1]=Math.max(v[1],ground);else if(r.d>.12){const w=clamp((r.d-.12)/.7,0,1);v[1]+=Math.max(0,ground-v[1])*w;}return v;};
      for(let j=0;j<n;j++)quad(dest,sample(i-1,j/n,s0),sample(i-1,(j+1)/n,s0),sample(i,j/n,s1),sample(i,(j+1)/n,s1),campusPath);
-    }else quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]),!style&&dest===walkway);
+    }else quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]),!style&&dest===walkway,cafePath?cafeSnap:null);
     if(pcmCrossing)pcmWalkRange.push(...dest.slice(start));
    }
   }
@@ -696,6 +713,27 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // neighboring plane, not the pre-clipping triangle approximation.
   for(let i=start;i<walkway.length;i+=3)walkway[i+1]=lift(walkway[i],walkway[i+2]);
   stats.edgewood489CornerWalkTriangles=(walkway.length-start)/9;
+ }
+ // Source-confirmed 501 Edgewood public forecourt. Preserve earlier
+ // road, curb and mapped footway surfaces, and snap the clipped seam.
+ if(edges.some(e=>Math.hypot(e.a[0]-1550,e.a[2]+611)<30)){
+  const adjacent=occupied.query([1535,-625,1558,-598]);
+  const closest=(x,z)=>{
+   let best=null;
+   for(const {p} of adjacent)for(let i=0;i<p.length;i++){
+    const q=project(p[i],p[(i+1)%p.length],x,z);
+    if(q.d>2.2||best&&q.d>=best.d)continue;
+    best={d:q.d,y:q.p[1]};
+   }
+   return best;
+  };
+  const start=concreteWalkway.length;
+  for(const t of cafeFrontageTriangles(closest))emit(concreteWalkway,tri(...t));
+  for(let i=start;i<concreteWalkway.length;i+=3){
+   const q=closest(concreteWalkway[i],concreteWalkway[i+2]);
+   if(q&&q.d<.015)concreteWalkway[i+1]=q.y;
+  }
+  stats.cafeFrontageTriangles=(concreteWalkway.length-start)/9;
  }
  // Lowest priority apron fills the artificial terrain-road offset where no
  // actual sidewalk/path is present. Shared exact endpoints eliminate cracks.
@@ -917,7 +955,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
 export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true,forceClip=false,onlyTypes=null,exposedClosure=false,preserveVerticalOutsideSite=false,preserveAllVertical=false}={}){
- const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=onlyTypes??['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
+ const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[]),...(pavement?.stats?.cafeFrontageTriangles?[[1536,-624,1558,-599]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=onlyTypes??['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
  // Reject out-of-site triangles using their identical numeric bounds before
  // allocating points/boxes. Yield bounded index construction in staged views;
  // synchronous physical terrain callers retain the same deterministic index.
@@ -935,6 +973,25 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
   const contains=(t,x,z)=>{const w=weight(t,x,z);return w&&Math.min(...w)>-1e-5;};
   const height=(t,x,z)=>{const w=weight(t,x,z);return w.reduce((s,v,i)=>s+v*t[i][1],0);};
   const cross2=(a,b)=>a[0]*b[1]-a[1]*b[0];
+  // Within the measured café site, remove only terrain that actually
+  // intersects or sits above the specific paved plane. Deleting the
+  // entire projected overlap from a sloped terrain triangle can expose a
+  // hole under the elevated part of that same paving along its edge.
+  const cafeAbove=(poly,face)=>{
+   const overlap=intersection(poly,face);if(!overlap.length)return [poly];
+   const distance=p=>p[1]-height(face,p[0],p[2])+.018,cut=[];
+   for(let i=0;i<overlap.length;i++){
+    const a=overlap[i],b=overlap[(i+1)%overlap.length],u=distance(a),v=distance(b);
+    if(u>=0)cut.push(a);
+    if((u>0&&v<0)||(u<0&&v>0))cut.push(mix(a,b,u/(u-v)));
+   }
+   if(cut.length<3||polygonArea(cut)<EPS)return [poly];
+   let parts=[poly];for(let i=1;i<cut.length-1;i++){
+    const t=[cut[0],cut[i],cut[i+1]];if(Math.abs(area(...t))<EPS)continue;
+    parts=parts.flatMap(p=>subtract(p,t));
+   }
+   return parts;
+  };
   // The surviving terrain polygon edge is a real cut boundary if its
   // outward side touches a paved plane and its inward side is unpaved.
   // Split along *actual* pavement triangle intersections, then join the
@@ -964,7 +1021,7 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
      // A clip polygon can share a collinear boundary segment with a second
      // triangle; deduplicate exact closure faces, avoiding z-fighting.
      const k=[xyzKey(a),xyzKey(b),xyzKey(A),xyzKey(B)].sort().join('|');if(wallKeys.has(k))continue;wallKeys.add(k);
-     if(exposedClosure){
+     if(exposedClosure||pavement?.stats?.cafeFrontageTriangles&&c[0]>=1536&&c[0]<=1558&&c[2]>=-624&&c[2]<=-599){
       // The visible face must point toward the lower of the two real
       // surfaces. For a cut apron below terrain, that means outward from
       // the surviving land; for the opposite case it means inward.
@@ -989,7 +1046,7 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
    // exact indexed triangle and winding, not a second duplicate wall.
    if(Math.abs(area(...tri0))<EPS&&(preserveAllVertical||preserveVerticalOutsideSite&&!inSite(box))){indices.push(...tri0.map(vertex));continue;}
    if(inSite(box)){const height=Math.max(...tri0.map(p=>p[1]));candidates=[...index.query([box[0]-.008,box[1]-.008,box[2]+.008,box[3]+.008])];
-    for(const other of candidates){if(!forceClip&&height<other.minY-.025||!intersects(box,other.box))continue;const next=[];for(const p of polys){const before=polygonArea(p),parts=subtract(p,other.p);if(parts.reduce((s,x)=>s+polygonArea(x),0)<before-EPS)cuts++;next.push(...parts);}polys=next;if(!polys.length)break;}
+    for(const other of candidates){if(!forceClip&&height<other.minY-.025||!intersects(box,other.box))continue;const next=[];for(const p of polys){const before=polygonArea(p),localCafe=pavement?.stats?.cafeFrontageTriangles&&intersects(other.box,[1536,-624,1558,-599]),parts=localCafe&&!forceClip?cafeAbove(p,other.p):subtract(p,other.p);if(parts.reduce((s,x)=>s+polygonArea(x),0)<before-EPS)cuts++;next.push(...parts);}polys=next;if(!polys.length)break;}
    }
    for(const p of polys){for(let j=1;j+1<p.length;j++){if(Math.abs(area(p[0],p[j],p[j+1]))<EPS)continue;indices.push(vertex(p[0]),vertex(p[j]),vertex(p[j+1]));}if(closeEdges&&candidates.length)closePolygon(p,candidates);}
   }

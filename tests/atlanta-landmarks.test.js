@@ -7,7 +7,8 @@ import {elevationSampler} from '../src/atlanta-terrain.js';
 import {ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
 const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
-const buildings=new Map([...records,...outside].map(b=>[b.id,b]));
+const cafe=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-501-edgewood-footprint.json',import.meta.url)));
+const buildings=new Map([...records,...outside,...cafe].map(b=>[b.id,b]));
 function measure(model){let triangles=0,meshes=0;model.traverse(o=>{if(o.isMesh){meshes++;const p=o.geometry.attributes.position;assert(p.count>0&&p.count%3===0);for(let i=0;i<p.array.length;i++)assert(Number.isFinite(p.array[i]));triangles+=p.count/3;assert(!o.material.map&&!o.material.normalMap);}});return{meshes,triangles,box:new THREE.Box3().setFromObject(model,true)};}
 
 test('named landmark sign meshes and full geometry are independent of streaming order',()=>{
@@ -47,10 +48,10 @@ test('every named model is keyed to the actual public OSM footprint',()=>{
 });
 test('original mesh near/far silhouettes retain geographic anchoring and bounded GPU cost',()=>{
  let totalNear=0,totalFar=0;
- for(const [id,profile] of Object.entries(ATLANTA_LANDMARKS)){const b=buildings.get(id),height=18.75;const near=createAtlantaLandmark(b,()=>height,{detail:'near'}),far=createAtlantaLandmark(b,()=>height,{detail:'far'});assert(near&&far);assert.equal(near.position.y,height);assert.deepEqual(near.userData.footprint,b.ring);
+ for(const [id,profile] of Object.entries(ATLANTA_LANDMARKS)){const b=buildings.get(id),height=18.75;const near=createAtlantaLandmark(b,()=>height,{detail:'near'}),far=createAtlantaLandmark(b,()=>height,{detail:'far'});assert(near&&far);assert.equal(near.position.y,profile.visualDatum??height);assert.deepEqual(near.userData.footprint,b.ring);
   const n=measure(near),f=measure(far);const xs=b.ring.map(p=>p[0]),zs=b.ring.map(p=>p[1]);
   assert(n.triangles<=12000&&n.meshes<=18,profile.name+' near budget');assert(f.triangles<=5500&&f.meshes<=18,profile.name+' far budget');
-  assert(f.triangles<n.triangles,profile.name+' lower detail');assert(Math.abs(n.box.max.y-height-profile.height)<1.5,profile.name+' height');
+  assert(f.triangles<n.triangles,profile.name+' lower detail');assert(Math.abs(n.box.max.y-(profile.visualDatum??height)-profile.height)<1.5,profile.name+' height');
   assert(Math.abs(n.box.max.y-f.box.max.y)<.5,profile.name+' far roof silhouette');
   const e=profile.siteEnvelope??{west:1.2,east:1.2,north:1.2,south:1.2};for(const {box} of [n,f]){assert(box.min.x>=Math.min(...xs)-e.west&&box.max.x<=Math.max(...xs)+e.east&&box.min.z>=Math.min(...zs)-e.north&&box.max.z<=Math.max(...zs)+e.south,profile.name+' outside mapped footprint bounds');}
   totalNear+=n.triangles;totalFar+=f.triangles;

@@ -8,11 +8,13 @@ import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import exteriorFont from './atlanta-exterior-font.json' with {type:'json'};
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 import {peachtree715Parking,circa730Parking} from './atlanta-parking-exteriors.js';
+import {edgewoodCafeExterior,EDGEWOOD_CAFE_PUBLIC_DATUM,EDGEWOOD_CAFE_HEIGHT} from './atlanta-edgewood-cafe-exterior.js';
 
 export const EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM=13.44; // upper measured public class-2 frontage cell at (1514,-617).
 export const EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM=13.06; // bounded public class-2 exterior median at (1502,-617).
 export const EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM=12.76; // 2018–19 USGS bounded class-2 exterior estimate; NAVD88 minus 300m.
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '738377172':{name:'501 Edgewood · existing public café exterior',height:EDGEWOOD_CAFE_HEIGHT,visualDatum:EDGEWOOD_CAFE_PUBLIC_DATUM,model:'edgewoodCafeExterior',heightSource:'USGS B2 2018–19 roof median318.42m/p95 318.69m above measured public storefront datum314.75m; 2024 Fulton orthophoto and 2018/2025 actual public exterior photographs; no proposed expansion'},
  '665458585':{name:'489 Edgewood · public commercial exterior',height:8.04,model:'edgewoodCorbeledRetail',publicFrontage:'north',heightSource:'2018–19 USGS B2 roof median321.095m / max321.48m above measured upper public frontage313.44m; NPS historic description and 2025 Ackerman exterior views'},
  '665458584':{name:'487 Edgewood · public commercial exterior',height:8.30,model:'edgewoodDarkBrickRetail',publicFrontage:'north',heightSource:'2018–19 USGS B2 roof median321.05m / max321.36m above measured public frontage proxy313.06m; 2025 Ackerman adjacent exterior street + aerial photos'},
  '665458583':{name:'485 Edgewood · public commercial exterior',height:8.61,model:'edgewoodWhiteRetail',publicFrontage:'north',heightSource:'2018–19 USGS B2 roof median321.1m / max321.37m above measured public frontage proxy312.76m; 2025 Ackerman street and aerial exterior photos'},
@@ -3235,14 +3237,14 @@ function techSquareGLC(m,f){
  techSquareLanternBase(m,frontA,frontB,2.4,[0,-1]);
  techSquareLanternBase(m,[v[0]-.10,v[1]],[a[0]-.10,a[1]],2.4,[-1,0]);
 }
-const models={techSquareHotel,techSquareGLC,edgewoodCorbeledRetail,edgewoodDarkBrickRetail,edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+const models={edgewoodCafeExterior,techSquareHotel,techSquareGLC,edgewoodCorbeledRetail,edgewoodDarkBrickRetail,edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
  const model=detail==='lod'?new THREE.LOD():new THREE.Group();
  if(detail==='lod'){model.addLevel(make(true),0);model.addLevel(make(false),Math.max(420,Math.max(f.w,f.d,profile.height)*6.5));}
  else model.add(make(detail!=='far'));
- model.position.set(f.x,landmarkBaseHeight(building.id,f,elevation),f.z);model.rotation.y=-f.angle;
+ model.position.set(f.x,profile.visualDatum??landmarkBaseHeight(building.id,f,elevation),f.z);model.rotation.y=-f.angle;
  model.name=profile.name;model.userData={osmId:String(building.id),landmark:true,...profile,footprint:building.ring,frame:{x:f.x,z:f.z,angle:f.angle,w:f.w,d:f.d}};
  return model;
 }
