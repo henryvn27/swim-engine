@@ -32,9 +32,9 @@ test('two deterministic opaque atlas variants share materials, mipmap and flat b
 });
 
 test('actual shared scene emits only the distant eligible wall material; near windows and roof retain old material',async()=>{
- const {createAtlantaSceneBuilder}=await import('../src/atlanta-world-renderer.js'),style=buildingStyle(actual),farMaterial=sceneFacadeMaterial(style.wallColor,'skyline-punched'),roofMaterial=sceneFacadeMaterial(style.roofColor,'roof');
- const mat=c=>new THREE.MeshLambertMaterial({color:c}),builder=createAtlantaSceneBuilder(()=>0,mat),near=new THREE.Group(),far=new THREE.Group(),volumes={buildings:[actual],outlines:0,overlapParts:0};
- builder.buildings({buildings:[]},near,-100,-2459,volumes);builder.buildings({buildings:[]},far,-430.007324,-2459.77166,volumes);
+ const {createAtlantaSceneBuilder}=await import('../src/atlanta-world-renderer.js'),generic=records.find(b=>b.id==='239353094'),style=buildingStyle(generic),farMaterial=sceneFacadeMaterial(style.wallColor,'skyline-punched'),roofMaterial=sceneFacadeMaterial(style.roofColor,'roof');
+ const mat=c=>new THREE.MeshLambertMaterial({color:c}),builder=createAtlantaSceneBuilder(()=>0,mat),near=new THREE.Group(),far=new THREE.Group(),volumes={buildings:[generic],outlines:0,overlapParts:0};
+ const [x,z]=generic.ring[0];builder.buildings({buildings:[]},near,x-80,z,volumes);builder.buildings({buildings:[]},far,x-397,z,volumes);
  const bins=g=>g.children.filter(o=>o.userData.atlantaBuilding);assert(!bins(near).some(o=>o.material===farMaterial));assert(bins(far).some(o=>o.material===farMaterial));
  const a=bins(near).find(o=>o.material===roofMaterial),b=bins(far).find(o=>o.material===roofMaterial);assert(a&&b);assert.deepEqual(a.geometry.attributes.position.array,b.geometry.attributes.position.array);assert.deepEqual(a.geometry.attributes.uv.array,b.geometry.attributes.uv.array);
  assert(near.children.some(o=>o.userData.atlantaWindow));assert(!far.children.some(o=>o.userData.atlantaWindow));
