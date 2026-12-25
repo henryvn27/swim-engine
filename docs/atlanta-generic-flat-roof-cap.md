@@ -1,0 +1,17 @@
+# Generic flat roof cap reuse
+
+The generic flat-body renderer previously extruded a closed wall-colored top, then triangulated an identical footprint again and raised the roof-colored plane 0.075m above the shell. This redundant overlay extended the existing height envelope and left an unsupported roof edge. Reuse the existing upward extrusion cap triangles instead, assign them the existing roof finish, retain all wall/underside vertices and attributes, and eliminate the duplicate overlay. The source footprint/courtyards, wall plane, windows, estimated or mapped overall height, and existing material batches remain unchanged. Pitched and custom landmark paths are unchanged.
+
+Matched CPU audit on actual source-resolved explicit public nonresidential generic footprints in four 1.3km-square commercial samples: 137/140 flat, all137 original duplicate caps were 0.074997–0.075001m above shell top; candidate 137/137 exact wall/underside attributes after renderer meter-UV transform and 137/137 exact original roof XZ vertex sets and roof UVs. Candidate top cap upward normals and exact existing height verified. The original roof and shell material batch-key counts are unchanged. No source imagery, private data or new facade claims.
+
+| Region | Flat shells | Original triangles | Candidate triangles | Material batches |
+| --- | ---: | ---: | ---: | ---: |
+| Midtown | 48 | 2612 | 2128 | 18 → 18 |
+| Downtown | 15 | 1045 | 848 | 9 → 9 |
+| Decatur commercial | 25 | 775 | 640 | 12 → 12 |
+| East Atlanta commercial | 49 | 1401 | 1160 | 10 → 10 |
+| Total | 137 | 5833 | 4776 | unchanged |
+
+1,057 hidden duplicate triangles removed (18.1% of these flat shells; not total scene geometry). Ten alternating-order warmed CPU shell/roof/UV generation passes on the exact four source samples gave per-region median before/after 1.716/1.405ms, .534/.449ms, .384/.383ms, .798/.541ms. This bounded isolated construction benchmark is not an end-to-end FPS claim. The helper copies contiguous original attribute runs into the two existing material surfaces.
+
+35/35 focused roof, style, facade material, vertical-envelope, foundation and volume tests pass. A courtyard fixture verifies exact original perimeter/holes, upward normals, exact wall/underside position/normal/UV values, true top height, unchanged world UV mapping, and abstention for unsupported indexed geometry. Actual browser visual acceptance is pending.

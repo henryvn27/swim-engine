@@ -90,3 +90,29 @@ test('strict final-side tolerance abstains for notch, degenerate and unsupported
 test('untagged rectangular style fallback does not acquire new source-tagged roof interpretation',()=>{
  const b={...publicRetail,tags:{building:'retail','building:levels':'2'}};assert.equal(roofProfile(b,buildingStyle(b)).vertices.length,0);
 });
+
+test('flat cap reuse exactly partitions original nonindexed shell, including a real courtyard',async()=>{
+ const THREE=await import('three'),{splitFlatRoofCap}=await import('../src/atlanta-building-roof.js'),{facadeUV}=await import('../src/atlanta-facade-material.js');
+ const shape=new THREE.Shape([[0,0],[12,0],[12,-8],[0,-8]].map(q=>new THREE.Vector2(...q)));
+ shape.holes.push(new THREE.Path([[2,-2],[4,-2],[4,-4],[2,-4]].map(q=>new THREE.Vector2(...q))));
+ const geo=new THREE.ExtrudeGeometry(shape,{depth:6,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(12,3.5,17);
+ const cap=splitFlatRoofCap(geo);assert.ok(cap);
+ const n=geo.attributes.normal,split=(name,want)=>{const a=geo.attributes[name],rows=[];for(let i=0;i<a.count;i+=3){const top=n.getY(i)>.99&&n.getY(i+1)>.99&&n.getY(i+2)>.99;if(top===want)rows.push(...a.array.slice(i*a.itemSize,(i+3)*a.itemSize));}return rows;};
+ for(const name of ['position','normal','uv']){
+  assert.deepEqual(Array.from(cap.wall.attributes[name].array),split(name,false));
+  assert.deepEqual(Array.from(cap.roof.attributes[name].array),split(name,true));
+ }
+ assert.equal(cap.wall.attributes.position.count+cap.roof.attributes.position.count,geo.attributes.position.count);
+ assert.equal(Math.min(...Array.from({length:cap.roof.attributes.position.count},(_,i)=>cap.roof.attributes.position.getY(i))),9.5);
+ let area=0;const p=cap.roof.attributes.position;
+ for(let i=0;i<p.count;i+=3){const [a,b,c]=[0,1,2].map(j=>[p.getX(i+j),p.getZ(i+j)]),cross=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);assert.ok(cross<0);area-=cross/2;}
+ assert.ok(Math.abs(area-92)<1e-8,'exact courtyard hole remains open');
+ // After renderer's meter UV transform the retained body still has the same
+ // values, and top UVs are unchanged from the original planar roof mapping.
+ facadeUV(geo,'brick');facadeUV(cap.wall,'brick');facadeUV(cap.roof,'roof');
+ assert.deepEqual(Array.from(cap.wall.attributes.uv.array),split('uv',false));
+ const expected=[];for(let i=0;i<p.count;i++)expected.push(p.getX(i)/2,p.getZ(i)/2);
+ assert.deepEqual(Array.from(cap.roof.attributes.uv.array),Array.from(Float32Array.from(expected)));
+ assert.equal(splitFlatRoofCap(new THREE.PlaneGeometry(3,4)),null,'indexed nonextrusion is not reinterpreted');
+ geo.dispose();cap.wall.dispose();cap.roof.dispose();
+});

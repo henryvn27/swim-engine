@@ -1,7 +1,7 @@
 // Estimated roof geometry only uses actual footprint and available OSM roof tags.
 // Explicit unsupported forms retain a flat cap. Untagged small irregular houses
 // can use a bounded, clearly estimated hip surface on their actual footprint.
-import {BufferGeometry,Float32BufferAttribute,ShapeUtils,Vector2} from 'three';
+import {BufferAttribute,BufferGeometry,Float32BufferAttribute,ShapeUtils,Vector2} from 'three';
 const mix=(a,b,t=.5)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);
@@ -129,4 +129,27 @@ export function withoutRoofTopCap(body){
   for(let j=i;j<i+3;j++){positions.push(p.getX(j),p.getY(j),p.getZ(j));normals.push(n.getX(j),n.getY(j),n.getZ(j));uvs.push(uv.getX(j),uv.getY(j));}
  }
  const mesh=new BufferGeometry();mesh.setAttribute('position',new Float32BufferAttribute(positions,3));mesh.setAttribute('normal',new Float32BufferAttribute(normals,3));mesh.setAttribute('uv',new Float32BufferAttribute(uvs,2));return mesh;
+}
+
+// Split the existing nonindexed flat extrusion, not a second approximate
+// roof polygon. Its upward top cap belongs to the roof finish; the remaining
+// shell retains the exact wall/underside triangles and original attributes.
+export function splitFlatRoofCap(body){
+ const p=body.attributes.position,n=body.attributes.normal,uv=body.attributes.uv,attrs=[p,n,uv];
+ if(body.index||!p||!n||!uv||p.count%3||n.count!==p.count||uv.count!==p.count||p.itemSize!==3||n.itemSize!==3||uv.itemSize!==2||attrs.some(a=>!a.array?.subarray||a.isInterleavedBufferAttribute))return null;
+ const isTop=i=>n.getY(i)>.99&&n.getY(i+1)>.99&&n.getY(i+2)>.99;
+ let top=0;for(let i=0;i<p.count;i+=3)if(isTop(i))top+=3;
+ if(!top||top===p.count)return null;
+ const wall=p.count-top,roofArrays=attrs.map(a=>new Float32Array(top*a.itemSize)),wallArrays=attrs.map(a=>new Float32Array(wall*a.itemSize));
+ let roofCursor=0,wallCursor=0;
+ // Extrusions store long contiguous cap and wall runs. Copy those runs
+ // directly instead of allocating a typed-array view for every triangle.
+ for(let i=0;i<p.count;){
+  const up=isTop(i),arrays=up?roofArrays:wallArrays,cursor=up?roofCursor:wallCursor;let end=i+3;
+  while(end<p.count&&isTop(end)===up)end+=3;
+  for(let j=0;j<attrs.length;j++){const a=attrs[j],s=a.itemSize;arrays[j].set(a.array.subarray(i*s,end*s),cursor*s);}
+  if(up)roofCursor+=end-i;else wallCursor+=end-i;i=end;
+ }
+ const geometry=arrays=>{const g=new BufferGeometry();for(let j=0;j<attrs.length;j++)g.setAttribute(['position','normal','uv'][j],new BufferAttribute(arrays[j],attrs[j].itemSize));return g;};
+ return {wall:geometry(wallArrays),roof:geometry(roofArrays)};
 }
