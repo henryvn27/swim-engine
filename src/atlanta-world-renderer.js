@@ -70,7 +70,7 @@ function* buildingWork(data,g,cx,cz){
  // Keep common Lambert/optional physical material paths and shared textures.
  const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
  let landmarks=0,workCount=0;yield;
- for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,landmarkElev=(HILL_APPROACH_POINTS[String(b.id)]||String(b.id)==='r18436011:0')&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:dynamicLandmarkLOD?'lod':distance<300?'near':'far'});
+ for(const b of visual){if(++workCount%14===0)yield;const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,historicMuseum=String(b.id)==='173532783',landmarkElev=historicMuseum?(actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75)):(HILL_APPROACH_POINTS[String(b.id)]||String(b.id)==='r18436011:0')&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:dynamicLandmarkLOD?'lod':distance<300?'near':'far'});
   if(landmark){
    if(!landmark.userData.openStructure&&!landmark.userData.authoredFoundation&&!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,actualGround??elev,actualGround?0:.85);if(v.length)g.add(triangles(v,'#918b83'));}
    applyAtlantaBillboardAd(landmark);g.add(landmark);landmarks++;continue;

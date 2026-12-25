@@ -2753,6 +2753,7 @@ function historicFireStationSix(m,f){
  for(let i=0;i<4;i++){const z=mainZ+(i-1.5)*.72;const t=(z-mainZ)/1.825,top=2.85+Math.sqrt(1-t*t)*1.45;westBox(z,2.72,.52,Math.max(.18,top-2.72),glass,.30);}
  westBox(mainZ,2.57,3.65,.15,wood,.33);
  westBox(mainZ,0,3.72,.10,stone,.23);
+ westBox(mainZ-2.75,.04,2.22,.44,stone,.18);westBox(mainZ+2.75,.04,2.22,.44,stone,.18);westBox(towerZ,.03,towerWidth-.10,.58,stone,.19);
  for(const s of [-1,1])for(let j=0;j<4;j++)westBox(mainZ+s*1.99,.25+j*.42,.40,.38,stone,.21);
  // Five upper Romanesque arches, dark red sash and a shared pale sill.
  for(let i=0;i<5;i++){
@@ -2769,13 +2770,23 @@ function historicFireStationSix(m,f){
  westBox(towerZ,5.78,1.28,1.71,glass,.25);westBox(towerZ,5.63,1.57,.15,stone,.23);
  westBox(towerZ,9.08,1.92,1.22,stone,.23);
  if(m.near){
-  const font=new FontLoader().parse(exteriorFont);
-  const plaque=(label,z,y,size)=>{const g=new TextGeometry(label,{font,size,depth:.03,curveSegments:3,bevelEnabled:false});g.computeBoundingBox();const b=g.boundingBox;g.translate(-(b.min.x+b.max.x)/2,-b.min.y,0);g.rotateY(-Math.PI/2);g.translate(front-.13,y,z);m.add(g,0x8a7861);};
-  plaque('1894',towerZ,9.48,.39);plaque('No. 6',mainZ+3.15,3.33,.15);
+  // Original small stroke glyphs: the shared font subset has no digits.
+  const chars={1:[[.2,.8,.5,1],[.5,1,.5,0],[.2,0,.8,0]],8:[[.18,.52,.12,.78],[.12,.78,.32,1],[.32,1,.68,1],[.68,1,.88,.78],[.88,.78,.82,.52],[.82,.52,.18,.52],[.18,.52,.10,.25],[.10,.25,.30,0],[.30,0,.70,0],[.70,0,.90,.25],[.90,.25,.82,.52]],9:[[.84,.48,.25,.48],[.25,.48,.10,.66],[.10,.66,.10,.82],[.10,.82,.32,1],[.32,1,.70,1],[.70,1,.88,.78],[.88,.78,.86,.23],[.86,.23,.59,0],[.59,0,.28,0]],4:[[.73,0,.73,1],[.73,1,.08,.30],[.08,.30,.95,.30]],6:[[.79,.95,.41,1],[.41,1,.15,.76],[.15,.76,.12,.24],[.12,.24,.30,0],[.30,0,.70,0],[.70,0,.89,.23],[.89,.23,.70,.48],[.70,.48,.15,.48]],N:[[0,0,0,1],[0,1,1,0],[1,0,1,1]],O:[[0,.2,0,.8],[0,.8,.2,1],[.2,1,.8,1],[.8,1,1,.8],[1,.8,1,.2],[1,.2,.8,0],[.8,0,.2,0],[.2,0,0,.2]],'.':[[.48,0,.52,0]]};
+  const plaque=(word,z,y,h,spacing)=>{for(let i=0;i<word.length;i++)for(const [a,b,c,d] of chars[word[i]]??[]){const q=z+(i-(word.length-1)/2)*spacing;const p=(u,v)=>[front-.15,y+h*v,q+(u-.5)*h*.6];m.beam(p(a,b),p(c,d),h*.085,0x8a7861);}};
+  plaque('1894',towerZ,9.39,.52,.40);plaque('NO.6',mainZ+3.15,3.33,.18,.17);
  }
  for(const q of [mainZ-3.25,mainZ+3.15])westBox(q,3.11,.90,.70,stone,.19);
  // Blind arcade / diamond-shaped decorative band, source-inspired relief.
- const arcade=(len,center,place)=>{const n=Math.floor(len/.48);for(let j=0;j<n;j++){const z=center-len*.5+(j+.5)*len/n;place(z,9.91,.26,.50,brickDark);if(m.near){place(z,10.39,.32,.11,brickLight);place(z,9.08,.23,.23,brickDark);}}};
+ const arcade=(len,center,place)=>{const n=Math.floor(len/.48);for(let j=0;j<n;j++){
+  const z=center-len*.5+(j+.5)*len/n;
+  // Short corbels and arched brick blind arcade across the parapet.
+  place(z-.18,9.97,.12,.40,brickDark);place(z+.18,9.97,.12,.40,brickDark);
+  if(m.near){
+   for(let k=0;k<6;k++){const a=k*Math.PI/6,b=(k+1)*Math.PI/6;m.beam([front-.055,10.28+.18*Math.sin(a),z+.18*Math.cos(a)],[front-.055,10.28+.18*Math.sin(b),z+.18*Math.cos(b)],.078,brickDark);}
+   const p=[[front-.04,9.38,z],[front-.04,9.17,z+.16],[front-.04,8.96,z],[front-.04,9.17,z-.16]];
+   for(let k=0;k<4;k++)m.beam(p[k],p[(k+1)%4],.043,brickDark);
+  }
+ }};
  arcade(mainWidth-.35,mainZ,westBox);arcade(towerWidth-.3,towerZ,westBox);
  // Public north street façade: flatter rectangular glazing and decorative cornice.
  const nz=-d/2-.08;
@@ -2783,7 +2794,7 @@ function historicFireStationSix(m,f){
  for(let i=0;i<3;i++){const q=-w*.30+i*w*.30;hillWindow(m,q,nz,1.07,1.35,2.27,Math.PI,false,brickDark);}
  for(let i=0;i<(m.near?42:15);i++)m.box(-w*.47+(i+.5)*w*.94/(m.near?42:15),9.94,nz,.24,.43,.16,brickDark);
  // Original brick variation as thin horizontal courses, no photo textures.
- if(m.near){for(let y=.24;y<10.28;y+=.18){if(y<.50||y>4.66&&y<5.31||y>7.80)westBox(mainZ,y,mainWidth-.15,.025,brickLight,.055);
+ if(m.near){for(let y=.24;y<10.28;y+=.18){if(y<.50||y>4.66&&y<5.31||y>7.80)westBox(mainZ,y,mainWidth-.15,.016,brickLight,.012);
   m.box(0,y,nz,w*.97,.020,.019,brickLight);
  }}
 }

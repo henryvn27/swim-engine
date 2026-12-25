@@ -595,3 +595,10 @@ test('historic fire station museum, not an active emergency site, retains measur
  assert(plaques);const a=plaques.geometry.attributes.position;
  for(let i=0;i<a.count;i++)assert(a.getX(i)<-10.9);
 });
+
+test('historic museum uses public west frontage grade instead of raised center terrain',()=>{
+ const b=buildings.get('173532783'),frame=landmarkFrame(b.ring),elev=(x)=>18.5+(x-frame.x)*.05;
+ const mesh=createAtlantaLandmark(b,elev,{detail:'near'});
+ assert(Math.abs(mesh.position.y-elev(frame.x-frame.w*.5))<1e-8);
+ assert(mesh.position.y<elev(frame.x));
+});
