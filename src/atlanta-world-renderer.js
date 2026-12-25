@@ -37,6 +37,7 @@ import {reviewedDashPhases,reviewedPieceDashPhase} from './atlanta-reviewed-dash
 import {mappedReviewedStopBars} from './atlanta-reviewed-stop-bars.js';
 import {collectAtlantaSignalSites,createAtlantaStaticSignalView} from './atlanta-ambient-signal-view.js';
 import {planAtlantaRoadsideSigns,createAtlantaRoadsideSignView} from './atlanta-roadside-signs.js';
+import {mountAtlantaRoadsideSigns} from './atlanta-roadside-sign-mount.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
 import {buildingVerticalEnvelope,buildingBaseHeight,elevatedRoofSupport} from './atlanta-building-envelope.js';
 import {buildingFoundationVertices} from './atlanta-building-foundation.js';
@@ -50,8 +51,8 @@ import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js'
 import {regradeHillPromenadePieces,HILL_PROMENADE_WAYS} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
-export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,flatRoofDetail=false,dynamicLandmarkLOD=false,windowLighting=false}={}){
-let latestPieces=[],latestPavement=null,latestGround=null,contextGround=null,cafeGround=null,latestSignalRows=[];
+export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,flatRoofDetail=false,dynamicLandmarkLOD=false,windowLighting=false,roadsideLandMesh=null}={}){
+let latestPieces=[],latestPavement=null,latestGround=null,contextGround=null,cafeGround=null,latestSignalRows=[],pendingRoadsideSigns=null;
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
  let source;
@@ -65,6 +66,7 @@ function land(cx,cz,r=1000,spacing=12){
  const corrected=reconcileRoadTerrain(source,latestPieces,latestPavement);
  if(latestPavement)latestPavement.roadTerrainCuts=corrected.cuts;
  const m=integratePcmTurfVisual(corrected.land,latestPavement),g=new THREE.BufferGeometry();
+ if(pendingRoadsideSigns){const {group,plan,roadGround}=pendingRoadsideSigns;pendingRoadsideSigns=null;group.add(createAtlantaRoadsideSignView(mountAtlantaRoadsideSigns(plan,{pavement:latestPavement,land:m,roadGround})));}
  g.setAttribute('position',new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));
  const uv=m.uv??new Float32Array(m.vertices.length/3*2);
  if(!m.uv)for(let i=0;i<m.vertices.length;i+=3){uv[i/3*2]=m.vertices[i]/5;uv[i/3*2+1]=m.vertices[i+2]/5;}
@@ -83,6 +85,7 @@ function validPreparedBridgeVisual(rows){
  return true;
 }
 function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null,preparedBridgeVisual=null){
+ pendingRoadsideSigns=null;
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls,reservedServiceWays:siteGrid?HILL_PROMENADE_WAYS:null}).nearby(cx,cz,radius),batches=new Map();
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
@@ -115,7 +118,8 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield 'road:surface-batch';con
  const signGround=prepareGroundIndex(mergeSurfaceTriangles(pieces)),signDistrict={roadGround:signGround,terrainAt:externalGroundAt??latestGround?.groundAt??((x,z)=>(elev(x,z)??0)-(prebuilt ? .85 : .75))};yield 'road:signal-ground-index';
  latestSignalRows=collectAtlantaSignalSites(data,signDistrict,cx,cz);yield 'road:signal-sites';
  const signPlan=planAtlantaRoadsideSigns(data,signDistrict,cx,cz,{reservedPoles:latestSignalRows.map(r=>r.site)});yield 'road:sign-plan';
- g.add(createAtlantaRoadsideSignView(signPlan));yield 'road:sign-mesh';
+ if(prebuilt){g.add(createAtlantaRoadsideSignView(mountAtlantaRoadsideSigns(signPlan,{pavement:sidewalk,land:roadsideLandMesh,roadGround:signGround})));yield 'road:sign-mesh';}
+ else{pendingRoadsideSigns={group:g,plan:signPlan,roadGround:signGround};}
  return pieces.length;
 }
 function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of b.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
