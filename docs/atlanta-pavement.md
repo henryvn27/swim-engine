@@ -74,8 +74,12 @@ returns to leave room for the existing paving, with a 12 cm minimum
 node clearance below road triangles within the well-supported core
 (fading to the original 20 cm). This changes only the shared rendered and
 physical terrain surface, not the road profile or lower service area.
-The local pavement clipper prevents terrain crests from covering the
-existing crossing, retaining its ground-supporting physical mesh.
+The second browser proof still revealed hairline gaps from subtracting
+terrain underneath the paths. Instead, the original mapped footways in
+the same bounded approach now receive fine sampling along and across
+their existing ribbons, rising only as needed above the actual measured
+ground and tapering precisely to the crossing's road plane. This retains
+the underlying continuous terrain mesh with no subtracted holes.
 
 Two distinct terrain lattices (10 m and 12 m coarse, 2 m refined) sampled
 8,541 points each within the approach; every point had road, pavement, or

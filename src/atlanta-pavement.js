@@ -92,7 +92,8 @@ export function sampleDistrictGround(elev,cx,cz,radius,spacing=10,offset=-.85){
  };
 }
 const detailedMidtown=(x,z)=>x>=85&&x<=350&&z>=-2840&&z<=-2575;
-const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z);
+const pcmPublicApproach=(x,z)=>x>=1977.4&&x<=2008&&z>=-2526&&z<=-2506;
+const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z)||pcmPublicApproach(x,z);
 function pathSamples(r,spacing=1.5){
  const p=[];
  for(let i=0;i<r.points.length;i++){
@@ -103,7 +104,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),crossingRoadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,pcmCrossingTriangles:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
+ const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -437,7 +438,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
      // width. A single wide quad can cut through a 2m terrain crest even
      // though both edge vertices were correctly elevated.
      const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[i-1][0]-b[i-1][0],a[i-1][1]-b[i-1][1]),Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1]))/.6));
-     const sample=(k,f,s)=>{const p=mix(a[k],b[k],f),v=lift(p,s,points[k]),r=pcmCrossing?nearRoad(v[0],v[2],true):null;if(!r||r.d>1.5)v[1]=Math.max(v[1],groundAt(v[0],v[2])+.065);return v;};
+     const sample=(k,f,s)=>{const p=mix(a[k],b[k],f),v=lift(p,s,points[k]),r=pcmCrossing?nearRoad(v[0],v[2],true):null;const ground=groundAt(v[0],v[2])+(pcmCrossing ? .045 : .065);if(!r)v[1]=Math.max(v[1],ground);else if(r.d>.12){const w=clamp((r.d-.12)/.7,0,1);v[1]+=Math.max(0,ground-v[1])*w;}return v;};
      for(let j=0;j<n;j++)quad(dest,sample(i-1,j/n,s0),sample(i-1,(j+1)/n,s0),sample(i,j/n,s1),sample(i,(j+1)/n,s1));
     }else quad(dest,lift(a[i-1],s0,points[i-1]),lift(b[i-1],s0,points[i-1]),lift(a[i],s1,points[i]),lift(b[i],s1,points[i]));
     if(pcmCrossing)pcmWalkRange.push(...dest.slice(start));
@@ -548,7 +549,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    }
   }
  }
- stats.sidewalkTriangles=sidewalk.length/9;stats.pcmCrossingTriangles=pcmWalkRange.length/9;
+ stats.sidewalkTriangles=sidewalk.length/9;
  const batches=[sidewalk,curb,verge,midtownAsphaltApron,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
  return {treePits,midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
@@ -558,7 +559,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
 export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true}={}){
- const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[]),...(pavement?.stats?.pcmCrossingTriangles?[[1977.4,-2526,2008,-2506]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
+ const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
  // Reject out-of-site triangles using their identical numeric bounds before
  // allocating points/boxes. Yield bounded index construction in staged views;
  // synchronous physical terrain callers retain the same deterministic index.
