@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createFireEngineExterior} from './fire-engine-exterior.js';
 
 const stride=3200, first=2240, approach=217;
 const hash=x=>{x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return (x^(x>>>16))>>>0;};
@@ -13,7 +14,7 @@ export function fireIncidentAt(seed,z){
  return z<stop-approach||z>stop+60?null:stop;
 }
 const solid=(color,roughness=.62,metalness=.08)=>new T.MeshStandardMaterial({color,roughness,metalness});
-const red=solid(0xa62427),white=solid(0xdcd8cd),charcoal=solid(0x282c32),steel=solid(0x778088,.49,.50),glass=solid(0x1a2834,.25,.25),rubber=solid(0x16191d,.90,.01),gold=solid(0xff9635),burned=solid(0x59484a),black=solid(0x2a2221);
+const red=solid(0xa62427),steel=solid(0x778088,.49,.50),glass=solid(0x1a2834,.25,.25),rubber=solid(0x16191d,.90,.01),burned=solid(0x59484a),black=solid(0x2a2221);
 function box(group,mat,x,y,z,w,h,l,tilt=0){
  const o=new T.Mesh(new T.BoxGeometry(w,h,l),mat);o.position.set(x,y,z);o.rotation.x=tilt;group.add(o);return o;
 }
@@ -28,41 +29,6 @@ function batch(group){
   const bucket=buckets.get(part.material)||[];bucket.push(part.geometry);buckets.set(part.material,bucket);group.remove(part);
  }
  for(const [m,parts] of buckets){group.add(new T.Mesh(mergeGeometries(parts),m));for(const part of parts)part.dispose();}
-}
-function engine(){
- const g=new T.Group();g.name='RoadsideFireEngine';
- box(g,charcoal,0,.59,0,2.33,.48,7.1);
- box(g,red,0,1.42,-2.21,2.43,1.19,2.74);
- box(g,white,0,2.44,-2.26,2.41,.36,2.64);
- box(g,red,0,1.98,-2.27,2.38,.69,2.68);
- box(g,glass,0,2.04,-3.617,2.03,.54,.035);
- box(g,steel,0,.86,-3.63,1.61,.43,.045);
- box(g,steel,0,.54,-3.61,2.44,.21,.25);
- box(g,red,0,1.55,1.30,2.46,1.89,4.24);
- box(g,charcoal,0,2.55,1.36,2.40,.12,4.09);
- box(g,charcoal,0,1.51,3.46,1.49,1.08,.035);
- box(g,steel,0,.54,3.49,2.44,.21,.23);
- for(const side of [-1,1]){
-  box(g,glass,side*1.197,2.06,-2.45,.037,.52,1.47);
-  box(g,white,side*1.235,1.25,.00,.027,.16,6.70);
-  for(const z of [-.02,1.13,2.35]){
-   box(g,charcoal,side*1.235,1.85,z,.039,1.04,.94);
-   box(g,steel,side*1.259,1.87,z,.028,.91,.82);
-   for(let y=1.52;y<2.26;y+=.082)box(g,charcoal,side*1.276,y,z,.013,.016,.77);
-  }
-  for(const [z,r] of [[-2.29,.487],[1.56,.47],[2.50,.47]])wheel(g,side*1.105,z,r);
-  for(let i=0;i<4;i++)box(g,i%2?red:gold,side*(.42+i*.185),.97,3.491,.163,.23,.023,-.15);
- }
- for(const side of [-1,1])box(g,steel,side*.38,2.69,1.20,.075,.08,3.92);
- for(let i=0;i<15;i++)box(g,steel,0,2.69,-.65+i*.265,.71,.066,.059);
- box(g,charcoal,0,2.65,-2.96,1.97,.12,.33);
- batch(g);
- const lamps=[];
- for(const [x,y,z] of [[-.67,2.75,-2.96],[.67,2.75,-2.96],[-1.04,2.36,3.46],[1.04,2.36,3.46]]){
-  const m=solid(0xe92c32,.36);m.emissive.setHex(0xde1014);
-  lamps.push(box(g,m,x,y,z,.27,.115,.27));
- }
- return {g,lamps};
 }
 function wreck(){
  const g=new T.Group();g.name='RoadsideWreck';
@@ -91,7 +57,7 @@ function texture(smoke){
 }
 export function createFireIncident(){
  const group=new T.Group();group.name='RoadsideFireIncident';group.visible=false;
- const {g:truck,lamps}=engine(),car=wreck();
+ const {g:truck,lamps}=createFireEngineExterior(),car=wreck();
  group.add(truck,car);
  const fireTex=texture(false),smokeTex=texture(true),particles=[];
  for(let i=0;i<18;i++){
