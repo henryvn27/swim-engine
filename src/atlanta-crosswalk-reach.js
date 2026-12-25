@@ -37,7 +37,7 @@ function onPlane(p,f){
 // coverage, then emit the clipped pieces on each original triangle's exact
 // plane. This avoids floating/sunken paint across a grade seam or accepting
 // merely supported vertices with an unsupported interior.
-function supported(subject,faces,emit){
+export function supportedPaint(subject,faces,emit){
  const target=area(subject);if(target<EPS)return null;let covered=0,out=[];
  for(const f of faces){const poly=clipTriangle(subject,f),a=area(poly);if(a<EPS)continue;covered+=a;
   if(emit)for(let i=1;i<poly.length-1;i++){
@@ -47,6 +47,7 @@ function supported(subject,faces,emit){
  }
  return Math.abs(covered-target)<=Math.max(1e-5,target*1e-5)?out:null;
 }
+export function paintOverlapArea(subject,faces){return faces.reduce((sum,face)=>sum+area(clipTriangle(subject,face)),0);}
 export function buildReviewedCrosswalk({control,junction,roadWay,layer=0,elevated=false,style,sample,vertices}){
  const ref=reviewed[String(control?.id)];
  if(!ref||!control?.point||Math.hypot(...sub(control.point,ref.point))>1||String(junction)!==ref.junction||String(roadWay)!==ref.way||layer!==0||elevated||!style?.kind?.startsWith('ladder'))return null;
@@ -66,13 +67,13 @@ export function buildReviewedCrosswalk({control,junction,roadWay,layer=0,elevate
   return [mix(q[0],q[1],.5+lo/w),mix(q[0],q[1],.5+hi/w)];
  };
  const faces=Array.from({length:vertices.length/9},(_,i)=>[vertices.slice(i*9,i*9+3),vertices.slice(i*9+3,i*9+6),vertices.slice(i*9+6,i*9+9)]);
- const a=row(-1.26),b=row(1.26);if(!a||!b||supported([a[0],a[1],b[0]],faces,false)===null||supported([a[1],b[1],b[0]],faces,false)===null)return null;
+ const a=row(-1.26),b=row(1.26);if(!a||!b||supportedPaint([a[0],a[1],b[0]],faces,false)===null||supportedPaint([a[1],b[1],b[0]],faces,false)===null)return null;
  const mark=[];
  for(const band of crosswalkBands(style,width)){
   const l=row(band.lo),r=row(band.hi);if(!l||!r)return null;
   for(const [u,v]of band.across){
    const p=mix(l[0],l[1],u),q=mix(l[0],l[1],v),s=mix(r[0],r[1],u),t=mix(r[0],r[1],v);
-   for(const tri of [[p,q,s],[q,t,s]]){const result=supported(tri,faces,true);if(result===null)return null;mark.push(...result);}
+   for(const tri of [[p,q,s],[q,t,s]]){const result=supportedPaint(tri,faces,true);if(result===null)return null;mark.push(...result);}
   }
  }
  return mark.length?{vertices:mark,spanSource:'fulton-2024-reviewed-corridor',referenceWidth:Math.abs(right-left),modelWidth:width}:null;

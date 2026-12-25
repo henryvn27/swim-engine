@@ -26,6 +26,7 @@ import {visualBuildings} from './atlanta-tile-store.js';
 import {buildRoadSurfaces} from './atlanta-road-network.js';
 import {northPathCrossingPaint,northPathBikePaint} from './atlanta-path-reference-crossings.js';
 import {roadMarkings,mappedStripCrossings,signalPaintExclusions} from './atlanta-road-markings.js';
+import {mappedReviewedStopBars} from './atlanta-reviewed-stop-bars.js';
 import {collectAtlantaSignalSites,createAtlantaStaticSignalView} from './atlanta-ambient-signal-view.js';
 import {planAtlantaRoadsideSigns,createAtlantaRoadsideSignView} from './atlanta-roadside-signs.js';
 import {buildingStyle,facadeWindows} from './atlanta-building-style.js';
@@ -77,7 +78,9 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
 
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};
 let i=0;for(const piece of pieces){if(++i%128===0)yield 'road:surface-batch';const color=piece.hillPromenade?'#aaa79d':(piece.highway.startsWith('motorway')||piece.highway.startsWith('trunk')&&piece.spec?.oneWay!==0)?'#42474a':piece.highway==='service'?(isVarsityServiceWay(piece.way)?'#737570':'#797a76'):'#636664';add(color,piece.vertices,0);if(!isRoadsidePiece(piece))add('#777871',roadFoundationVertices(piece,elev));for(const m of roadMarkings(piece,signalCuts.get(piece.roadId),pathPaint.nodes))add(m.colour==='white'?'#edede1':'#dfbc51',m.vertices,0)}
- for(const m of mappedStripCrossings(roads,pieces,data.controls,pathPaint.nodes))add('#edede1',m.vertices);
+ const stripCrossings=mappedStripCrossings(roads,pieces,data.controls,pathPaint.nodes);
+ for(const m of stripCrossings)add('#edede1',m.vertices);
+ for(const m of mappedReviewedStopBars(roads,pieces,data.controls,stripCrossings))add('#edede1',m.vertices);
  for(const m of pathPaint.paint)add('#edede1',m.vertices);
  const bridges=buildBridgeGeometry(pieces,elev,data.paths),frontage=varsityFrontage(pieces,elev);yield 'road:crossings-bridge-frontage';
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
