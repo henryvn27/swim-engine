@@ -18,6 +18,16 @@ export function edgewood525Grade(x,z){
  const t=smooth((wallAt(x)-z)/2.1);
  return EDGEWOOD_525_DATUM+(q.h-EDGEWOOD_525_DATUM)*t;
 }
+// The public road-side walkway stays on the lower class-2 grade beyond
+// the unit boundary (the actual upper 537 terrace starts further south).
+// Blend the short measured band to the old generic walk at its far end;
+// never claim or alter the neighboring raised patio or planting beds.
+export function edgewood525WalkTarget(x,z){
+ if(x<1631.5||x>1635.5||z< -623||z> -619)return null;
+ const q=measured(x,z);if(!q)return null;
+ const w=smooth((1635.5-x)/2.4)*smooth((z+623)/.9)*smooth((-619-z)/.25);
+ return w>0?{h:q.h,w}:null;
+}
 export function edgewood525Triangles(existingHeight){
  const [a,b,c,d]=EDGEWOOD_525_FORECOURT_CORNERS,n=17,m=12;
  const at=(u,v)=>{
@@ -34,10 +44,11 @@ export function edgewood525Triangles(existingHeight){
 // Independent public-source mask. Adjacent 537 east higher terrace retains
 // its own support. Outside this small measured crop, use original ground.
 export const EDGEWOOD_525_SITE_GROUND=Object.freeze({
- name:'525-edgewood-public-forecourt',x0:1614,z0:-624,width:10,height:8,spacing:2,
- containsPoint(x,z){return x>=1614.5&&x<=1631.5&&z>=-623.5&&z<=-610.1;},
+ name:'525-edgewood-public-forecourt',x0:1614,z0:-624,width:12,height:8,spacing:2,
+ containsPoint(x,z){return x>=1614.5&&x<=1631.5&&z>=-623.5&&z<=-610.1||edgewood525WalkTarget(x,z)!=null;},
  fineGroundAt(coarse,x,z){
-  const base=coarse(x,z),depth=Math.min((x-1614.5)/1.6,(1631.7-x)/.8,(z+623.5)/2,(-610.1-z)/.9);
+  const base=coarse(x,z),walk=edgewood525WalkTarget(x,z);if(walk)return base+(walk.h-.055-base)*walk.w;
+  const depth=Math.min((x-1614.5)/1.6,(1631.7-x)/.8,(z+623.5)/2,(-610.1-z)/.9);
   if(depth<=0)return base;
   const q=measured(x,z);if(!q)return base;
   const grade=edgewood525Grade(x,z)??q.h,shoulder=.045+.22*smooth((-618-z)/3),weight=smooth(depth)*smooth((2.6-q.n)/.9);

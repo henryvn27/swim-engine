@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import {createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 import {EDGEWOOD_525_DATUM,EDGEWOOD_525_ROOF,EDGEWOOD_525_PARAPET,EDGEWOOD_525_REAR_ROOF,EDGEWOOD_525_REAR_TOP} from '../src/atlanta-edgewood-525-exterior.js';
-import {EDGEWOOD_525_SITE_GROUND,EDGEWOOD_525_FORECOURT_CORNERS,edgewood525Grade} from '../src/atlanta-edgewood-525-frontage.js';
+import {EDGEWOOD_525_SITE_GROUND,EDGEWOOD_525_FORECOURT_CORNERS,edgewood525Grade,edgewood525WalkTarget} from '../src/atlanta-edgewood-525-frontage.js';
 import {buildRoadSurfaces,buildGradeProfiles,mergeSurfaceTriangles} from '../src/atlanta-road-network.js';
 import {elevationSampler} from '../src/atlanta-terrain.js';
 import {siteAdjustedElevation} from '../src/atlanta-site-grades.js';
@@ -68,4 +68,10 @@ test('525 source-backed public paving physically joins actual threshold and mapp
   for(const [x,z] of [[1619,-615],[1624,-614],[1629,-613]])assert.ok(H(concrete,x,z)!=null);
  }
  assert.deepEqual(road.vertices,before);
+});
+
+test('street-side shared walk uses bounded measured low grade, not raised neighbor terrace',()=>{
+ for(const [x,z] of [[1632,-621],[1633,-621],[1634,-620]]){const q=edgewood525WalkTarget(x,z);assert.ok(q&&q.h>16.65&&q.h<17.05&&q.w>0);assert.ok(EDGEWOOD_525_SITE_GROUND.containsPoint(x,z));}
+ for(const [x,z] of [[1636,-621],[1632,-618.9],[1634,-613],[1632,-611]]){assert.equal(edgewood525WalkTarget(x,z),null);assert.equal(EDGEWOOD_525_SITE_GROUND.containsPoint(x,z),false);}
+ const q=edgewood525WalkTarget(1632,-621),g=EDGEWOOD_525_SITE_GROUND.fineGroundAt(()=>17.2,1632,-621);assert.ok(Math.abs(g-(17.2+(q.h-.055-17.2)*q.w))<1e-9);
 });

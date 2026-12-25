@@ -19,7 +19,7 @@ import {planPcmPublicVerge} from './atlanta-pcm-verge.js';
 import {PCM_PLANTED_BEDS,PCM_BED_TIP_PAVING,PCM_MOUTH_TIES,PCM_WEST_TERRACE_BANDS,PCM_WEST_FORE_EDGE,PCM_WEST_SLOPE_RING,insetPcmBed} from './atlanta-pcm-public-islands.js';
 import {PCM_UPPER_LOTS} from './atlanta-pcm-grade-data.js';
 import {cafeFrontageTriangles,cafeFrontageGrade} from './atlanta-edgewood-cafe-frontage.js';
-import {edgewood525Grade,edgewood525Triangles} from './atlanta-edgewood-525-frontage.js';
+import {edgewood525Grade,edgewood525Triangles,edgewood525WalkTarget} from './atlanta-edgewood-525-frontage.js';
 import {pcmLowerApronGrade} from './atlanta-pcm-apron-grade.js';
 import {buildSpring760Apron} from './atlanta-spring760-site.js';
 const publicCommercialGrade=(x,z)=>cafeFrontageGrade(x,z)??edgewood525Grade(x,z);
@@ -180,7 +180,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // curb follows a higher street grade. Leave the exact curb untouched.
   // The 0.45m bound is a simulator correction gate, not a survey norm.
   if(generic&&(campusWalkGround(outer[0],outer[2])?.w??0)>.8){const target=groundAt(outer[0],outer[2])+.04;if(Math.abs(target-outer[1])<=.45)outer[1]=target;}
-  const cafeOuter=publicCommercialGrade(outer[0],outer[2]);if(m&&cafeOuter!=null)outer[1]=cafeOuter;
+  const cafeOuter=publicCommercialGrade(outer[0],outer[2]),eastWalk=edgewood525WalkTarget(outer[0],outer[2]);if(m&&cafeOuter!=null)outer[1]=cafeOuter;else if(m&&eastWalk)outer[1]+=(eastWalk.h-outer[1])*eastWalk.w;
   const rise=Math.abs(outer[1]-groundAt(outer[0],outer[2])),width=clamp(rise*2.3,.7,3.2);
   const toe=pt(walkWidth+width,0);toe[1]=groundAt(toe[0],toe[2])+.008;
   // Preserve exact generic curb/road endpoints and existing horizontal
@@ -541,16 +541,16 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  }
 
  const nearRoad=(x,z,pcmCrossing=false)=>{let best=null;const box=[x-4,z-4,x+4,z+4];for(const e of pcmCrossing?[...roadEdges.query(box),...crossingRoadEdges.query(box)]:roadEdges.query(box)){const q=project(e.a,e.b,x,z);if(q.d<=4&&(!best||q.d<best.d))best={...q,e};}return best;};
- const cafeWalkEdges=occupied.query([1535,-625,1558,-598]),edgewood525WalkEdges=occupied.query([1614,-624,1631.7,-610]);
+ const cafeWalkEdges=occupied.query([1535,-625,1558,-598]),edgewood525WalkEdges=occupied.query([1614,-624,1635.7,-610]);
  const cafeNearest=(x,z)=>{
   let best=null;for(const {p} of x>1600?edgewood525WalkEdges:cafeWalkEdges)for(let i=0;i<p.length;i++){
    const q=project(p[i],p[(i+1)%p.length],x,z);
-   if((x<=1600||q.p[0]<=1631.55)&&q.d<1.5&&(!best||q.d<best.d))best={d:q.d,y:q.p[1]};
+   if((x<=1600||q.p[0]<=1631.55||edgewood525WalkTarget(x,z)&&q.p[0]<=1635.55&&q.p[2]<=-619)&&q.d<1.5&&(!best||q.d<best.d))best={d:q.d,y:q.p[1]};
   }return best;
  };
- const cafeSnap=v=>{if(publicCommercialGrade(v[0],v[2])==null)return v;const q=cafeNearest(v[0],v[2]);return q&&q.d<.018?[v[0],q.y,v[2]]:v;};
+ const cafeSnap=v=>{if(publicCommercialGrade(v[0],v[2])==null&&edgewood525WalkTarget(v[0],v[2])==null)return v;const q=cafeNearest(v[0],v[2]);return q&&q.d<.018?[v[0],q.y,v[2]]:v;};
  const anchors=hillPathAnchors(paths),hill=paths.some(r=>String(r.osmWay??r.id)==='240798169');
- const liftBase=(x,z,pcmCrossing=false)=>{const cafe=!pcmCrossing?publicCommercialGrade(x,z):null;if(cafe!=null){const n=cafeNearest(x,z),w=n?clamp(1-n.d/1.5,0,1):0;return cafe+(n?n.y-cafe:0)*w*w*(3-2*w);}const ground=groundAt(x,z)+.04,q=nearRoad(x,z,pcmCrossing);if(!q)return ground;const target=q.p[1]+((q.e.piece.hillPromenade||q.e.piece.hillMeasuredService)?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);return ground+(target-ground)*weight;};
+ const liftBase=(x,z,pcmCrossing=false)=>{const cafe=!pcmCrossing?publicCommercialGrade(x,z):null;if(cafe!=null){const n=cafeNearest(x,z),w=n?clamp(1-n.d/1.5,0,1):0;return cafe+(n?n.y-cafe:0)*w*w*(3-2*w);}const ground=groundAt(x,z)+.04,q=nearRoad(x,z,pcmCrossing);if(!q){const walk=!pcmCrossing?edgewood525WalkTarget(x,z):null;return walk?ground+(walk.h-ground)*walk.w:ground;}const target=q.p[1]+((q.e.piece.hillPromenade||q.e.piece.hillMeasuredService)?0:.12*rampFactor(x,z)),weight=clamp((4-q.d)/2.5,0,1);const original=ground+(target-ground)*weight,walk=!pcmCrossing?edgewood525WalkTarget(x,z):null;return walk?original+(walk.h-original)*walk.w:original;};
  const liftHill=(x,z)=>{const h=hillApproachHeight(x,z,liftBase(x,z),anchors),r=nearRoad(x,z);if(!(r?.e.piece.hillPromenade||r?.e.piece.hillMeasuredService))return h;
   const t=clamp(r.d/.85,0,1);return r.p[1]+(h-r.p[1])*t;};
  const pathJoins=hillPathEndpointJoins(paths);
@@ -558,9 +558,9 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const id=String(r.osmWay??r.id),style=HILL_PATH_STYLE[id],width=sidewalkWidth(r),pcmCrossing=id===pcmCrossingPath&&isCrossing(r)&&isGroundPath(r);
   if(HILL_AUTHORED_STAIRS.has(id)||NORTH_PEDESTRIAN_BRIDGE_WAYS.has(id))return;
   const prof=style?hillPathProfile(r,isCrossing(r)?1.5:3.5):null,source=prof?.points??pathSamples(r,pcmCrossing ? .5 : isCrossing(r) ? 1.5 : 3.5);
-  const cafePath=!isCrossing(r)&&(r.points.some(([x,z])=>Math.hypot(x-1550,z+611)<23)||source.some(([x,z])=>x>=1614&&x<=1631.7&&z>=-624&&z<=-610));
+  const cafePath=!isCrossing(r)&&(r.points.some(([x,z])=>Math.hypot(x-1550,z+611)<23)||source.some(([x,z])=>x>=1614&&x<=1635.7&&z>=-624&&z<=-610));
   const points=cafePath&&!prof?source.flatMap((point,i)=>{
-   if(i===0)return [point];const prior=source[i-1],near=p=>p[0]>=1536.0&&p[0]<=1555.18&&p[1]>=-624&&p[1]<=-599||p[0]>=1616&&p[0]<=1631.5&&p[1]>=-624&&p[1]<=-610;
+   if(i===0)return [point];const prior=source[i-1],near=p=>p[0]>=1536.0&&p[0]<=1555.18&&p[1]>=-624&&p[1]<=-599||p[0]>=1616&&p[0]<=1631.5&&p[1]>=-624&&p[1]<=-610||p[0]>1631.5&&p[0]<=1635.5&&p[1]>=-623&&p[1]<=-619;
    if(!near(point)&&!near(prior)&&!near(mix(prior,point,.5)))return [point];
    const n=Math.ceil(Math.hypot(point[0]-prior[0],point[1]-prior[1])/.5);
    return Array.from({length:n},(_,j)=>mix(prior,point,(j+1)/n));
