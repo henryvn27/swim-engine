@@ -36,4 +36,4 @@ generic 6.6m visual height, while actual mapped footprint and collision
 walls remain fixed. CPU landmark tests verify roof height and both
 detail levels, adjacent footprint clearance, use actual geometry rays
 to confirm six exposed upper glass panes and two lower windows, and
-keep the center solid. Actual streamed browser proof is pending.
+keep the center solid. Combined actual streamed-city browser review with adjoining 489 and 485 passed four 1280×800 frames: public street frontage, east and west obliques and overhead. All three real street faces are visible; dark lower frames meet the sidewalk without visible clipping/floating. The two obliques and overhead fit all three complete volumes in near LOD. The narrow street camera does not frame the entire deep 489 volume, but its public face is visible. Roof shapes are continuous and proportional to the independent measured absolute heights. Zero console page errors. The nearby plain generic building and grass where the source lot is paved remain separate context defects; no photographic or complete block fidelity is claimed.
