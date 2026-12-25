@@ -110,3 +110,19 @@ test('541 local interpolation preserves the previous shared commercial walk west
  assert.ok(Math.abs(tie(1658.001,-620)-old(1658.001,-620))<.00001);
  assert.ok(Math.abs(tie(1659.299,-620)-corrected(1659.299,-620))<.00001);
 });
+
+import { EDGEWOOD_541_FINAL_ROW_GROUND } from '../src/atlanta-edgewood-541-frontage.js';
+test('541 last observed public ground row supports the existing side walk without extending paving or exposing the shell',()=>{
+ const grid=EDGEWOOD_541_FINAL_ROW_GROUND;
+ assert.equal(grid.containsPoint(1670,-599),true);
+ assert.equal(grid.containsPoint(1672,-599),true);
+ assert.equal(grid.containsPoint(1670,-598.999),false);
+ assert.equal(grid.containsPoint(1672.3,-599),false);
+ assert.ok(Math.abs(grid.fineGroundAt(()=>17.6,1670,-599)-18.375)<1e-6);
+ assert.ok(Math.abs(grid.fineGroundAt(()=>17.6,1672,-599)-18.375)<1e-6);
+ const fixture=read('./fixtures/atlanta-541-edgewood-frontage.json'),terrain=read('../public/atlanta-data/terrain.json'),raw=elevationSampler(terrain,300),elev=siteAdjustedElevation(raw),mat=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.FrontSide});
+ const b=createAtlantaSceneBuilder(elev,mat,raw,{siteGrid:terrain.hillGrid}),group=new THREE.Group();b.surfaceAndPaint(fixture,group,1665,-611);group.add(b.land(1665,-611));group.add(createAtlantaLandmark(building,elev,{detail:'near'}));group.updateMatrixWorld(true);
+ const camera=new THREE.PerspectiveCamera(58,1280/800,.05,2000),ray=new THREE.Raycaster();camera.position.set(1674,elev(1674,-600)+1.7,-600);camera.lookAt(1669.8,elev(1669.8,-602)+.8,-602);camera.updateMatrixWorld(true);
+ for(const [x,y] of [[225,655],[225,665],[228,670],[235,663],[242,658],[250,654],[260,651],[270,649],[280,647]]){ray.setFromCamera(new THREE.Vector2(x/640-1,1-y/400),camera);const h=ray.intersectObject(group,true)[0];assert.equal(h?.object.material.color.getHexString(),'869578');assert.ok(h.face.normal.y>.9);}
+ assert.equal(edgewood541ShoulderGrade(1670,-599),null);
+});

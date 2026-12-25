@@ -6,7 +6,7 @@ import {CAMPUS_WALK_SITE_GROUND} from './atlanta-campus-walk-ground.js';
 import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
 import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
-import {EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SIDE_GROUND,EDGEWOOD_541_SHOULDER_GROUND,edgewood541WalkGroundTie} from './atlanta-edgewood-541-frontage.js';
+import {EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SIDE_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_FINAL_ROW_GROUND,edgewood541WalkGroundTie} from './atlanta-edgewood-541-frontage.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
 import {EDGEWOOD_525_SITE_GROUND} from './atlanta-edgewood-525-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
@@ -99,7 +99,7 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null,prepared
   priorCafeGround=(near(CAFE_SITE_GROUND)||near(EDGEWOOD_525_SITE_GROUND))?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND]}):contextGround;
   cafeGround=local541?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_SIDE_GROUND]}):priorCafeGround;
   priorMeasuredGround=measuredExteriors.some(near)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,...measuredExteriors]}):priorCafeGround;
-  latestGround=local541&&measuredExteriors.some(near)?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_SIDE_GROUND,...measuredExteriors]}):measuredExteriors.some(near)?priorMeasuredGround:cafeGround;
+  latestGround=local541?createAdaptiveGround({...options,siteGrids:[...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND,EDGEWOOD_541_WALK_GROUND,EDGEWOOD_541_SHOULDER_GROUND,EDGEWOOD_541_FINAL_ROW_GROUND,EDGEWOOD_541_SIDE_GROUND,...measuredExteriors]}):measuredExteriors.some(near)?priorMeasuredGround:cafeGround;
  }else latestGround=cafeGround=contextGround=null;
 
  const add=(c,vertices,dy=0)=>{if(!batches.has(c))batches.set(c,[]);let a=batches.get(c);for(let i=0;i<vertices.length;i+=3)a.push(vertices[i],vertices[i+1]+dy,vertices[i+2])};

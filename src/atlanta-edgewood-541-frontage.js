@@ -54,6 +54,20 @@ const sideWeight=(x,z)=>{
 export const EDGEWOOD_541_SIDE_GROUND=Object.freeze({name:'541-public-howell-walk',x0:1668,z0:-622,width:7,height:25,spacing:1,roadClearanceAt:(x,z)=>x>=1672&&z>=-605?.065:.20,
  containsPoint(x,z){return x<=1673.2&&edgewood541SideGrade(Math.min(x,1672),z)!=null&&sideWeight(x,z)>0;},fineGroundAt(coarse,x,z,roadSurfaceAt){const base=coarse(x,z),q=sideGroundGrade(x,z,roadSurfaceAt);return q==null?base:base+(q-.065-base)*sideWeight(x,z);}});
 
+// The last existing same-level public sidewalk is supported by actual
+// class-2 rows at z=-601 and -599, x1670/1672. Keep the previous paving
+// sampler exactly; only the actual land mesh receives this final measured
+// row. No new pavement or inferred ground observations beyond z=-599.
+// Any transition past the final measured row uses the existing cell.
+export const EDGEWOOD_541_FINAL_ROW_GROUND=Object.freeze({name:'541-final-measured-public-ground-row',x0:1668,z0:-601,width:6,height:3,spacing:1,
+ containsPoint(x,z){const wall=1669.37+(1669.73-1669.37)*clamp((z+620.03)/20.58);return z>=-600.5&&z<=-599&&x>wall-1.05&&x<1672.25;},
+ roadClearanceAt:(x,z)=>x>=1672?.065:.20,
+ fineGroundAt(coarse,x,z,roadSurfaceAt){
+  const base=coarse(x,z),q=sideGroundGrade(x,z,roadSurfaceAt),legacy=EDGEWOOD_541_SIDE_GROUND.fineGroundAt(coarse,x,z,roadSurfaceAt);if(q==null)return legacy;
+  const wall=1669.37+(1669.73-1669.37)*clamp((z+620.03)/20.58),spatial=smooth((x-wall+1.05)/.30)*smooth((1673.2-x)/.20)*smooth((z+621.8)/1.2),observed=smooth((1672.25-x)/.25);
+  return legacy+(base+(q-.065-base)*spatial-legacy)*observed;
+ }});
+
 // 2024 aerial and public corner photograph corroborate continuous paved
 // exterior from the wall to Howell's west road edge north of the rear
 // tree shadow. No surveyed curb line asserted. The final <=1.2m is an
