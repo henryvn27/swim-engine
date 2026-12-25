@@ -1,10 +1,13 @@
+import {finishViewWork} from './atlanta-view-work.js';
 const insideRing=(x,z,ring)=>{let t=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])t=!t}return t};
 const nearSeg=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0;const px=a[0]+dx*t,pz=a[1]+dz*t;return {x:px,z:pz,d:Math.hypot(x-px,z-pz)}};
-export function buildingClearanceIndex(buildings=[]){
+// Preserve source and grid insertion order, including equal-distance ties.
+export function* buildingClearanceIndexWork(buildings=[],batchSize=256){
+ let count=0;
  const grid=new Map(),size=48;
  for(const b of buildings)for(const p of b.polygons??[]){
   if(p.outer.length<4)continue;const xs=p.outer.map(v=>v[0]),zs=p.outer.map(v=>v[1]),bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
-  const entry={...p,bounds};for(let i=Math.floor(bounds[0]/size);i<=Math.floor(bounds[2]/size);i++)for(let j=Math.floor(bounds[1]/size);j<=Math.floor(bounds[3]/size);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(entry);}
+  const entry={...p,bounds};for(let i=Math.floor(bounds[0]/size);i<=Math.floor(bounds[2]/size);i++)for(let j=Math.floor(bounds[1]/size);j<=Math.floor(bounds[3]/size);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(entry);}if(++count%batchSize===0)yield;
  }
  return (x,z,limit=22)=>{
   let best={d:limit,x,z,inside:false};const seen=new Set();
@@ -16,6 +19,7 @@ export function buildingClearanceIndex(buildings=[]){
   return best;
  };
 }
+export const buildingClearanceIndex=(buildings=[])=>finishViewWork(buildingClearanceIndexWork(buildings));
 // Preserve the recorded trunk. A near-wall tree develops a one-sided crown
 // directed into open space; if space is tight use a smaller crown rather
 // than allowing a single leaf volume through the facade.

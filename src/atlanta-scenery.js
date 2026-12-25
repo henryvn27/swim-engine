@@ -9,8 +9,8 @@ import {createRoadTerrainClipper} from './atlanta-road-terrain.js';
 import {finishViewWork,finishViewWorkAsync,labelViewWork} from './atlanta-view-work.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {treeExclusions,treeSpacing} from './atlanta-tree-placement.js';
-import {buildingClearanceIndex,fitTreeCrown} from './atlanta-tree-clearance.js';
+import {treeExclusionsWork,treeSpacing} from './atlanta-tree-placement.js';
+import {buildingClearanceIndexWork,fitTreeCrown} from './atlanta-tree-clearance.js';
 import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile,treeCrownGeometry,lowFoliageMaterial} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
 import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking,parkingGroundSupport,parkingUsesGroundSupport,parkingSharesRoadLevel} from './atlanta-parking-surface.js';
@@ -29,11 +29,16 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const batches=new Map(),trees=[];
  const nearby=(x,z)=>Math.hypot(x-cx,z-cz)<radius;
  const siteGrade=varsityParkingGrade(roadPieces,elev),genericGrade=parkingMesh?null:mappedParkingGrade(roadPieces,elev),pcmGrade=parkingMesh?null:pcmMeasuredParkingGrade(roadPieces,elev),fanGrade=parkingMesh?null:serviceFanParkingGrade(roadPieces,genericGrade),pcmFanGrade=parkingMesh?null:serviceFanParkingGrade(roadPieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,elev,landGrid?{...landGrid,cx,cz}:null),pavedLots=pcmPavingForSite(data.parking,cx,cz,radius);
- const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({polygons:[{outer:b.ring,holes:[]}]}));const allBuildings=[...(world.buildings??[]),...supplemental];const blocked=treeExclusions({...world,buildings:allBuildings,roadPieces}),pavingBlocked=treeExclusions({pavement}),blockedEstimated=treeExclusions({parking:pavedLots});
+ const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({polygons:[{outer:b.ring,holes:[]}]}));const allBuildings=[...(world.buildings??[]),...supplemental];yield 'scenery:site-prep';// Separate the existing index builders so costly synchronous insertions
+ // cannot monopolize district staging. Their finished query closures
+ // retain the same source order and are never used while partial.
+ const blocked=yield* labelViewWork(treeExclusionsWork({...world,buildings:allBuildings,roadPieces}),'scenery:road-building-exclusion-index');yield 'scenery:road-building-exclusion-index';
+ const pavingBlocked=yield* labelViewWork(treeExclusionsWork({pavement}),'scenery:pavement-exclusion-index');yield 'scenery:pavement-exclusion-index';
+ const blockedEstimated=yield* labelViewWork(treeExclusionsWork({parking:pavedLots}),'scenery:parking-exclusion-index');yield 'scenery:parking-exclusion-index';
  // Source-supported custom landmark overhangs must also be kept clear.
  const envelopes=(world.buildings??[]).flatMap(b=>{const e=ATLANTA_LANDMARKS[String(b.id).replace(/^w/,'')]?.siteEnvelope;if(!e)return [];
   return (b.polygons??[]).map(p=>{const xs=p.outer.map(q=>q[0]),zs=p.outer.map(q=>q[1]),a=Math.min(...xs)-(e.west??0),b=Math.max(...xs)+(e.east??0),c=Math.min(...zs)-(e.north??0),d=Math.max(...zs)+(e.south??0);return {polygons:[{outer:[[a,c],[b,c],[b,d],[a,d],[a,c]]}]};});});
- const clearance=buildingClearanceIndex([...allBuildings,...envelopes]);yield 'scenery:site-and-exclusion-indexes';let step=0;
+ const clearance=yield* labelViewWork(buildingClearanceIndexWork([...allBuildings,...envelopes]),'scenery:building-clearance-index');yield 'scenery:building-clearance-index';let step=0;
  const exactSpacing=treeSpacing([],1.0),inventorySpacing=treeSpacing([],2.4),estimatedSpacing=treeSpacing([],4.8);
  let removedStems=0,pavingConflicts=0,trimmedCrowns=0,minCrownClearance=Infinity;
  const addTree=t=>{

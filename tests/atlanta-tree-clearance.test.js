@@ -56,3 +56,13 @@ test('trimmed near tree uses a connected leader and bounded trunk-to-crown stem;
  const branch=g.children.find(o=>o.name==='tree-branches-whorl');assert(branch);const p=branch.geometry.attributes.position;let centreLow=Infinity,centreHigh=-Infinity;for(let i=0;i<p.count;i++)if(Math.hypot(p.getX(i),p.getZ(i))<.055){centreLow=Math.min(centreLow,p.getY(i));centreHigh=Math.max(centreHigh,p.getY(i));}assert(centreLow<=-.54&&centreHigh>=.83);
  assert.equal(g.children.filter(o=>o.name.startsWith('tree-crowns-')).reduce((s,o)=>s+o.count,0),300);g.traverse(o=>o.geometry?.dispose());
 });
+
+test('incremental clearance index preserves full nearest segment, ties, holes and fitted crown outputs',async()=>{
+ const {buildingClearanceIndexWork}=await import('../src/atlanta-tree-clearance.js');
+ const ring=(x,z,w=10)=>[[x,z],[x+w,z],[x+w,z+w],[x,z+w],[x,z]];
+ const buildings=Array.from({length:300},(_,i)=>({polygons:[{outer:ring((i%20)*18,Math.floor(i/20)*18),holes:[ring((i%20)*18+3,Math.floor(i/20)*18+3,4)]}]}));
+ const sync=buildingClearanceIndex(buildings),it=buildingClearanceIndexWork(buildings,37);let next,steps=0;while(!(next=it.next()).done)steps++;
+ assert.equal(steps,Math.floor(buildings.length/37));const staged=next.value;
+ for(let z=-2;z<275;z+=9)for(let x=-2;x<366;x+=9){assert.deepEqual(staged(x,z,13),sync(x,z,13));assert.deepEqual(fitTreeCrown({x,z,radius:4},staged),fitTreeCrown({x,z,radius:4},sync));}
+ assert.equal(staged(1,1).inside,true);assert.equal(staged(5,5).inside,false);assert.equal(staged(5,5).d,2);
+});

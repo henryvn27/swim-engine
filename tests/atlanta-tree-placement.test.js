@@ -14,3 +14,18 @@ test('trunks cannot occupy exact mapped sidewalk or walkway paving',()=>{
  const exclude=treeExclusions({pavement:{sidewalk,walkway:walk}});
  assert.equal(exclude(2,1),true);assert.equal(exclude(14,1),true);assert.equal(exclude(5,2.08),true);assert.equal(exclude(5,2.8),false);assert.equal(exclude(11,1),false);
 });
+
+test('incremental exclusion index preserves original exact queries over many batches and layers',async()=>{
+ const {treeExclusionsWork}=await import('../src/atlanta-tree-placement.js');
+ const ring=(x,z,w=8)=>[[x,z],[x+w,z],[x+w,z+w],[x,z+w],[x,z]];
+ const buildings=Array.from({length:300},(_,i)=>({polygons:[{outer:ring((i%20)*15,Math.floor(i/20)*15),holes:[ring((i%20)*15+3,Math.floor(i/20)*15+3,2)]}]}));
+ const parking=[{polygons:[{outer:ring(400,0)}]},{tags:{parking:'multi-storey'},polygons:[{outer:ring(420,0)}]},{tags:{parking:'underground'},polygons:[{outer:ring(440,0)}]}];
+ const triangle=x=>[x,0,-12,x,0,-10,x+8,0,-12,x+8,0,-12,x,0,-10,x+8,0,-10];
+ const pavement={sidewalk:Array.from({length:500},(_,i)=>triangle(i*2)).flat()};
+ const deeper=x=>triangle(x).map((v,i)=>i%3===2?v-10:v);
+ const roadPieces=[{layer:0,vertices:deeper(400)},{layer:1,vertices:deeper(420)},{layer:0,tunnel:true,vertices:deeper(440)},{layer:0,structure:true,vertices:deeper(460)}];
+ const input={buildings,parking,pavement,roadPieces},sync=treeExclusions(input),it=treeExclusionsWork(input,73);let next,steps=0;while(!(next=it.next()).done)steps++;
+ assert.ok(steps>=17,'multiple small batches actually emitted');const staged=next.value;
+ for(let z=-25;z<=230;z+=2.5)for(let x=-5;x<=480;x+=2.5)assert.equal(staged(x,z),sync(x,z),[x,z].join(','));
+ assert.equal(staged(1,1),true);assert.equal(staged(4,4),false);assert.equal(staged(404,4),true);assert.equal(staged(424,4),false);assert.equal(staged(444,4),false);assert.equal(staged(404,-21),true);assert.equal(staged(424,-21),false);assert.equal(staged(444,-21),false);assert.equal(staged(464,-21),false);
+});
