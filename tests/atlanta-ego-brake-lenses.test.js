@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as THREE from 'three';
+import {makeAtlantaEgoBrakeLenses} from '../src/atlanta-ego-brake-lenses.js';
+
+const T=THREE;
+const lens=(name='TeslaRedLampLens')=>new T.MeshStandardMaterial({name,color:new T.Color().setRGB(.45,.018,.012),emissive:new T.Color().setRGB(.1,.005,.002),emissiveIntensity:1,roughness:.27,metalness:.1});
+const emission=m=>[...m.emissive.toArray(),m.emissiveIntensity];
+test('authored rear lens clones once per ego material; exact idle, brake, release and no shared NPC/cache mutation',()=>{
+ const g=new T.Group(),geometry=new T.BoxGeometry(),original=lens(),reflector=lens('TeslaRearReflector'),legacy=lens('RedLight'),headlight=lens('TeslaHeadlightLens'),unrelated=lens('TeslaRedLampLensTrim');
+ const npc=new T.Mesh(geometry,original),owners=[original,reflector,legacy,headlight,unrelated];
+ const a=new T.Mesh(geometry,owners),b=new T.Mesh(geometry,original);g.add(a,b);
+ const idle=emission(original),old=owners.map(emission),lights=makeAtlantaEgoBrakeLenses(g,{enabled:true});
+ assert.ok(lights);
+ assert.notEqual(a.material,owners);assert.notEqual(a.material[0],original);
+ assert.equal(a.material[0],b.material);
+ for(let i=1;i<owners.length;i++)assert.equal(a.material[i],owners[i]);
+ assert.equal(a.geometry,geometry);assert.equal(b.geometry,geometry);
+ assert.deepEqual(emission(a.material[0]),idle);
+ const version=a.material[0].version;
+ lights.update(true);assert.deepEqual(emission(a.material[0]),[...new T.Color(0xd0150e).toArray(),1.25]);
+ lights.update(true);
+ assert.deepEqual(owners.map(emission),old);assert.equal(npc.material,original);assert.deepEqual(emission(npc.material),idle);
+ assert.equal(a.material[0].version,version,'no recompile on emission update');
+ assert.equal(a.material[0].roughness,original.roughness);assert.equal(a.material[0].metalness,original.metalness);assert.deepEqual(a.material[0].color.toArray(),original.color.toArray());
+ lights.update(false);assert.deepEqual(emission(a.material[0]),idle);
+ lights.update(null);lights.update(1);assert.deepEqual(emission(a.material[0]),idle);
+});
+test('disabled default/mobile, missing exact lens or unsupported material remain byte-for-byte reference unchanged',()=>{
+ const root=new T.Group(),geometry=new T.BoxGeometry(),original=lens(),mesh=new T.Mesh(geometry,original);root.add(mesh);
+ assert.equal(makeAtlantaEgoBrakeLenses(root),null);assert.equal(mesh.material,original);
+ assert.equal(makeAtlantaEgoBrakeLenses(root,{enabled:false}),null);assert.equal(mesh.material,original);
+ const other=new T.Group(),wrong=new T.Mesh(geometry,lens('teslaredlamplens')),basic=new T.Mesh(geometry,new T.MeshBasicMaterial({name:'TeslaRedLampLens'}));other.add(wrong,basic);
+ const old=[wrong.material,basic.material];assert.equal(makeAtlantaEgoBrakeLenses(other,{enabled:true}),null);assert.deepEqual([wrong.material,basic.material],old);
+ const s=readFileSync(new URL('../src/atlanta-drive.js',import.meta.url),'utf8');
+ assert.match(s,/mobileGraphics=matchMedia\("\(pointer:coarse\)"\)\.matches/);
+ assert.match(s,/makeAtlantaEgoBrakeLenses\(hero,\{enabled:rendered&&!mobileGraphics\}\)/);
+ assert.match(s,/heroBrakeLenses\?\.update\(p\.braking\)/);
+});
+test('actual reviewed ego GLB contains exactly one distinct rear lens primitive, separate reflectors and headlamps',()=>{
+ const b=readFileSync(new URL('../src/assets/packed-model3-surface-lamps-reviewed.glb',import.meta.url));
+ const doc=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString('utf8'));
+ const primitives=n=>doc.meshes.flatMap(m=>m.primitives).filter(p=>doc.materials[p.material]?.name===n);
+ const lamps=primitives('TeslaRedLampLens'),reflectors=primitives('TeslaRearReflector'),heads=primitives('TeslaHeadlightLens');
+ assert.equal(lamps.length,1);assert.equal(reflectors.length,1);assert.equal(heads.length,1);
+ const lamp=doc.accessors[lamps[0].attributes.POSITION],refl=doc.accessors[reflectors[0].attributes.POSITION];
+ assert.equal(lamp.count,589);assert.equal(refl.count,120);
+ assert.ok(lamp.min[1]>refl.max[1]);assert.ok(lamp.max[2]<0);
+ const authored=doc.materials[lamps[0].material];
+ assert.deepEqual(authored.emissiveFactor,[.1,.005,.002]);assert.ok(!authored.emissiveTexture);
+});

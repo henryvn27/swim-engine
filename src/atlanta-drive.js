@@ -1,3 +1,4 @@
+import {makeAtlantaEgoBrakeLenses} from './atlanta-ego-brake-lenses.js';
 import {applyStreetWear} from './atlanta-road-wear.js';
 import {buildParkedFleetGroup} from './atlanta-parked-view.js';
 import {REDEEMER_SITE_GROUND} from './atlanta-redeemer-ground.js';
@@ -59,7 +60,7 @@ const runtime=await createAtlantaPilot({roads:data.roads,paths:data.paths,contro
 const scene=new THREE.Scene();scene.background=new THREE.Color('#a4bed1');scene.fog=new THREE.FogExp2('#a4bed1',.0017);const sky=makeSky();scene.add(sky);
 const hemi=new THREE.HemisphereLight('#edf4ff','#7a8271',2.2);scene.add(hemi);const sun=new THREE.DirectionalLight('#fff3dc',2.2);sun.position.set(-3500,5500,-1400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);
-const graphics=search.get("graphics"),facadeMaterial=graphics==="materials"?createFacadeMaterialCache():null;const rendered=atlantaRenderedLighting(graphics);configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,drive:true,mobile:matchMedia("(pointer:coarse)").matches});
+const graphics=search.get("graphics"),facadeMaterial=graphics==="materials"?createFacadeMaterialCache():null;const rendered=atlantaRenderedLighting(graphics),mobileGraphics=matchMedia("(pointer:coarse)").matches;configureAtlantaRenderer(renderer,sun,hemi,{enabled:rendered,drive:true,mobile:mobileGraphics});
 if(facadeMaterial)atlantaEnvironment(renderer,scene);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.32,1800);
 const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAnisotropy()),grass=atlantaTurfTexture(renderer.capabilities.getMaxAnisotropy());grass.repeat.set(1,1);
@@ -103,6 +104,7 @@ function maybeStream(p,now){
 addEventListener('pagehide',()=>loader?.dispose(),{once:true});
 const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),model=gltf.scene,hero=new THREE.Group(),carModel=new THREE.Group();model.rotation.y=Math.PI;carModel.add(model);carModel.updateMatrixWorld(true);
 let box=new THREE.Box3().setFromObject(carModel),size=box.getSize(new THREE.Vector3());carModel.scale.set(ATLANTA_MODEL3.mirrorWidth/size.x,ATLANTA_MODEL3.height/size.y,ATLANTA_MODEL3.length/size.z);carModel.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(carModel);const centre=box.getCenter(new THREE.Vector3());carModel.position.set(-centre.x,-box.min.y-.68,-centre.z);hero.add(carModel);hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(hero);
+const heroBrakeLenses=makeAtlantaEgoBrakeLenses(hero,{enabled:rendered&&!mobileGraphics});
 let ambient=null,ambientError=null,ambientSignals=null,lastFaultCount=0;
 if(ambientRequested)try{
  const varied=import.meta.env.DEV&&search.get('fleet')==='varied';
@@ -118,7 +120,7 @@ let previous=performance.now(),acc=0;
 const routeClient=makeAtlantaRouteClient(dataRoot);addEventListener('pagehide',()=>routeClient.dispose(),{once:true});
  navigation=mountAtlantaNavigation({store,paths,requestRoute:routeClient.route,getFix:()=>{const p=runtime.pose(),x=Math.round(p.x/5)*5,z=Math.round(p.z/5)*5;return {point:[x,z],x,z,headingRad:Math.round((p.yaw+Math.PI)*180/Math.PI/5)*5*Math.PI/180,time:performance.now()/1000,confidence:.85,accuracyM:5};},onPause:()=>{down.clear();touch.clear();acc=0;},onResume:()=>{down.clear();touch.clear();acc=0;previous=performance.now();}});
 function updateHero(){
- const p=runtime.pose();hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
+ const p=runtime.pose();heroBrakeLenses?.update(p.braking);hero.position.set(p.x,p.y,p.z);hero.quaternion.set(p.q.x,p.q.y,p.q.z,p.q.w);const backX=Math.sin(p.yaw),backZ=Math.cos(p.yaw);
  const portrait=camera.aspect<.85,back=portrait?12.5:9,height=portrait?5.2:4.2,ahead=portrait?8:13;
  const desired=new THREE.Vector3(p.x+backX*back,p.y+height,p.z+backZ*back);camera.position.lerp(desired,.16);camera.lookAt(p.x-backX*ahead,p.y+1.15,p.z-backZ*ahead);sky.position.copy(camera.position);if(rendered)aimAtlantaSun(sun,p.x,p.y,p.z,{drive:true});else{sun.target.position.set(p.x,p.y,p.z);sun.position.set(p.x-22,p.y+40,p.z-15);}document.querySelector('#speed').textContent=String(Math.round(p.speed*2.23694));
  return p;
