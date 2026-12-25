@@ -17,5 +17,29 @@ test('actual mapped 537 terrace beds and side pads remain supported, nonoverlapp
  assert.ok(d.sidewalks.stats.edgewood537PlantTriangles>0);assert.ok(d.sidewalks.stats.edgewood537MaxBorderRise<.25,'only shallow source-observed edging, not invented retaining walls');
  for(const b of EDGEWOOD_537_PLANT_BEDS)for(let x=b.x0+.03;x<b.x1-.03;x+=.1)for(let z=b.z0+.03;z<b.z1-.03;z+=.1){const k=x<b.x0+.15||x>b.x1-.15||z<b.z0+.15||z>b.z1-.15?'siteBorder':'sitePlant',y=h(k,x,z),land=h('land',x,z);assert.ok(Number.isFinite(y)&&Number.isFinite(land));assert.ok(y-land>=.015&&y-land<.25,{x,z,k,y,land});assert.equal(keys.filter(k=>Number.isFinite(h(k,x,z))).length,1);for(const [dx,dz]of[[.1,0],[0,.1]]){const v=h(k,x+dx,z+dz);if(Number.isFinite(v))maxSlope=Math.max(maxSlope,Math.abs(y-v)/.1);}count++;}
  assert.equal(count,4116);assert.ok(maxSlope<.11,{maxSlope});
- for(const [rings,max]of [[EDGEWOOD_537_SIDE_PADS,.16],[EDGEWOOD_537_BRICK_MARGINS,.24]]){let n=0;for(let x=1632.03;x<1653.52;x+=.13)for(let z=-620.83;z<-613.95;z+=.13){if(!rings.some(r=>inside(r,x,z)))continue;n++;const y=top(x,z),land=h('land',x,z);assert.ok(Number.isFinite(y)&&Number.isFinite(land)&&y>=land+.02);assert.equal(keys.filter(k=>Number.isFinite(h(k,x,z))).length,1);for(const [dx,dz]of[[.13,0],[0,.13]])if(rings.some(r=>inside(r,x+dx,z+dz)))assert.ok(Math.abs(y-top(x+dx,z+dz))/.13<max,{x,z});}assert.ok(n>1500);}
+ for(const [rings,max]of [[EDGEWOOD_537_SIDE_PADS,.16],[EDGEWOOD_537_BRICK_MARGINS,.24]]){let n=0;for(let x=1632.03;x<1653.52;x+=.13)for(let z=-620.83;z<-613.95;z+=.13){if(!rings.some(r=>inside(r,x,z)))continue;n++;const y=top(x,z),land=h('land',x,z);assert.ok(Number.isFinite(y)&&Number.isFinite(land)&&y>=land+.02);const active=keys.filter(k=>Number.isFinite(h(k,x,z)));if(active.length===2){
+ // Combined 525 lower public sidewalk may move the exact shared 537
+ // brick/sidewalk edge onto a sample point. Accept only coincident
+ // material edge contact, not a projected double surface or a gap.
+ assert.deepEqual(active,['sidewalk','brickWalkway']);assert.ok(Math.abs(h(active[0],x,z)-h(active[1],x,z))<.001,{x,z});
+ assert.equal(keys.filter(k=>Number.isFinite(h(k,x,z-.002))).length,1,{x,z});assert.equal(keys.filter(k=>Number.isFinite(h(k,x,z+.002))).length,1,{x,z});
+ }else assert.equal(active.length,1);
+ for(const [dx,dz]of[[.13,0],[0,.13]])if(rings.some(r=>inside(r,x+dx,z+dz)))assert.ok(Math.abs(y-top(x+dx,z+dz))/.13<max,{x,z});}assert.ok(n>1500);}
+ // The connected public walk is on the lower source grade; never flatten
+ // the distinct raised 537 terrace to hide a modeled seam.
+ const {edgewood525WalkTarget}=await import('../src/atlanta-edgewood-525-frontage.js');
+ const walkKeys=['sidewalk','walkway','concreteWalkway','brickWalkway','verge'];
+ const walk=(x,z)=>Math.max(...walkKeys.map(k=>h(k,x,z)??-Infinity));
+ let seamCount=0,clip=0,gaps=0,maxStep=0,maxSourceDiff=0;
+ for(let x=1631.53;x<1635.5;x+=.1)for(let z=-622.96;z<-619;z+=.1){
+  seamCount++;const y=walk(x,z),land=h('land',x,z),q=edgewood525WalkTarget(x,z);
+  if(!Number.isFinite(y)&&!Number.isFinite(land))gaps++;
+  if(Number.isFinite(y)&&Number.isFinite(land)&&land>y+.025)clip++;
+  if(q&&q.w>.5&&Number.isFinite(y))maxSourceDiff=Math.max(maxSourceDiff,Math.abs(y-q.h));
+  for(const [dx,dz]of[[.1,0],[0,.1]]){const v=walk(x+dx,z+dz);if(Number.isFinite(y)&&Number.isFinite(v))maxStep=Math.max(maxStep,Math.abs(v-y));}
+ }
+ assert.equal(seamCount,1600);assert.equal(gaps,0);assert.equal(clip,0);
+ assert.ok(maxStep<.08&&maxSourceDiff<.30,{maxStep,maxSourceDiff});
+ const low=walk(1631,-611.25),upper=walk(1634,-611.25);
+ assert.ok(upper-low>.80&&upper-low<.95,{low,upper});
 });
