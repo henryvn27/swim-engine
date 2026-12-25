@@ -42,3 +42,28 @@ regressions: 9/9, actual Tech 60-second fleet route 92.40m manual progress,
 minimum four wheel contacts, zero player impacts/support faults, nine
 hidden replacements and nineteen junction passes. No browser/GPU run or
 deployment yet.
+
+## Matched public-street visual/contact proof
+
+Exact 9b35970 and 4de5c61 Chromium/Metal screenshots from the same
+public Linden Avenue camera, 1440×900, identical location and FOV;
+street and raised street viewpoints. The former view rendered a
+flat continuous facade with the mapped protrusion missing. The corrected
+view shows that actual parent footprint protrusion as one continuous
+one-level mass, with a joined roof and no duplicate or floating component
+on the subject. Street center pixel's first rendered wall changed from
+z=-2306.818651 to z=-2312.1250003 at x=371.555. Independent Rapier ray
+against the actual emitted district wall, from (371.555,3.254273381,
+-2315.125) along +z, hit exactly 3m at
+(371.555,3.254273381,-2312.125). Corrected actual camera center hit
+(371.555,3.254273357,-2312.125000317) agrees to under 1 mm; before
+render/physics differed 5.306m along the z axis. Zero page or console
+errors in both captures. Browser teardown hung after successful captures;
+only individually verified owned Chrome processes were terminated,
+then absence and private dev server shutdown verified. GPU released.
+
+Local proof files: `/tmp/swim-office-volume-{before,after}-{street,elevated}.png`
+and matching logs. The wider render still has other unrelated generic
+building/ground details to improve. This fixes selected physical/visual
+footprint geometry, not a claim of surveyed exterior appearance or
+production deployment.
