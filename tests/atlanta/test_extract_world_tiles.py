@@ -66,6 +66,28 @@ class WorldTiles(unittest.TestCase):
             self.assertEqual(len(relation_areas[0]["polygons"][0]["holes"]),1)
             self.assertTrue(controls[0]["connected"])
 
+    def test_exact_crossing_marking_tags_survive_control_export(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=ET.Element("osm",version="0.6")
+            for i,lon in enumerate([-84.389,-84.3885,-84.388,-84.3875],1):
+                node=ET.SubElement(root,"node",id=str(i),lon=str(lon),lat="33.749",version="1",user="private-name")
+                if i in (2,3):
+                    for k,v in {"highway":"crossing","crossing":"marked","crossing:markings":"ladder:paired" if i==2 else "no","addr:housenumber":"99"}.items():
+                        ET.SubElement(node,"tag",k=k,v=v)
+            way=ET.SubElement(root,"way",id="100",version="1")
+            for i in range(1,5):ET.SubElement(way,"nd",ref=str(i))
+            ET.SubElement(way,"tag",k="highway",v="primary")
+            path=pathlib.Path(td)/"fixture.osm";ET.ElementTree(root).write(path,encoding="utf-8")
+            out=pathlib.Path(td)/"dataset";manifest=M.extract(path,out,(-84.4,33.74,-84.37,33.76),512,"test","fixture")
+            controls={}
+            for t in manifest["tileIndex"]:
+                with gzip.open(out/t["path"],"rt") as f:payload=json.load(f)
+                controls.update((c["id"],c) for c in payload["controls"])
+            self.assertEqual(controls["2"]["tags"]["crossing:markings"],"ladder:paired")
+            self.assertEqual(controls["3"]["tags"]["crossing:markings"],"no")
+            self.assertTrue(controls["2"]["connected"] and controls["3"]["connected"])
+            self.assertNotIn("addr:housenumber",controls["2"]["tags"])
+
     def test_ambiguous_unclosed_relation_not_fabricated(self):
         self.assertIsNone(M.rings_from_parts([([1,2],[[0,0],[1,0]])]))
     def test_directed_ring_graph(self):

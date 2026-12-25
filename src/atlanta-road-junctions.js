@@ -2,6 +2,7 @@
 // Approaches and the intersection reuse identical mouth-edge vertices, so
 // the visible road and wheel collider are one continuous paved surface.
 import {grade,laneSpec} from './atlanta-world-geometry.js';
+import {crosswalkStyle,crosswalkBands} from './atlanta-crosswalk-style.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -214,25 +215,24 @@ export function joinRoadJunctions(roads,pieces,controls=[],{serviceJunctionNodes
    for(let i=0;i<ss.length;i++){
     const s=ss[i],node=String(a.r.nodes[i]),control=crossingByNode.get(node),tag=control?.tags??{};
     if(marked.has(node)||Math.abs(s-a.s)<1||Math.sign(s-a.s)!==a.sign||Math.abs(s-a.s)>j.radius-.75)continue;
-    const crossing=tag.highway==='crossing'&&tag.crossing!=='unmarked'&&tag['crossing:markings']!=='no'&&tag.crossing!=='no';
+    const style=crosswalkStyle(control),crossing=!!style;
     const spec=laneSpec(a.r.tags),incoming=spec.oneWay===-a.sign;
     const stop=tag.highway==='stop'&&incoming;
     if(!crossing&&!stop)continue;
-    // Mapping locates the crosswalk; paint style is a modeled pair of lines
-    // unless source specifically says zebra. No fictional stop bars.
-    const zebra=crossing&&(tag.crossing==='zebra'||/zebra|ladder/.test(tag['crossing:markings']??''));
-    const offsets=zebra?[0]:crossing?[-.75,.75]:[0],depth=zebra?.8:.13,mark=[];
-    for(const offset of offsets){const l=sample(a.r,s+offset-depth,j.elevated),r=sample(a.r,s+offset+depth,j.elevated);if(!l||!r)continue;
-     const n=Math.ceil(Math.hypot(l[1][0]-l[0][0],l[1][2]-l[0][2])/.45);
-     for(let i=0;i<n;i++){
-      if(zebra&&i%2)continue;
-      const a=.018+.964*i/n,b=.018+.964*(i+1)/n;
-      const corners=[mix(l[0],l[1],a),mix(l[0],l[1],b),mix(r[0],r[1],a),mix(r[0],r[1],b)];
+    // Source style shared with the strip painter, bounded by the same
+    // receiving road cross-section and the actual junction triangle heights.
+    const middle=sample(a.r,s,j.elevated);if(!middle)continue;
+    const width=Math.hypot(middle[1][0]-middle[0][0],middle[1][2]-middle[0][2]);
+    const n=Math.max(1,Math.ceil(width/.45)),stopBand={lo:-.13,hi:.13,across:Array.from({length:n},(_,i)=>[.018+.964*i/n,.018+.964*(i+1)/n])};
+    const bands=crossing?crosswalkBands(style,width):[stopBand],mark=[];
+    for(const band of bands){const l=sample(a.r,s+band.lo,j.elevated),r=sample(a.r,s+band.hi,j.elevated);if(!l||!r)continue;
+     for(const [u,v] of band.across){
+      const corners=[mix(l[0],l[1],u),mix(l[0],l[1],v),mix(r[0],r[1],u),mix(r[0],r[1],v)];
       let usable=true;for(const v of corners){const h=junctionSurfaceHeight({vertices},v[0],v[2]);if(h==null){usable=false;break}v[1]=h+.026}
       if(usable)mark.push(...tri(corners[0],corners[1],corners[2]),...tri(corners[1],corners[3],corners[2]));
      }
     }
-    if(mark.length){paint.push({colour:'white',vertices:mark,node,kind:crossing?'mapped-crosswalk':'mapped-stop-line'});marked.add(node);}
+    if(mark.length){paint.push({colour:'white',vertices:mark,node,kind:crossing?'mapped-crosswalk':'mapped-stop-line',...(crossing?{style:style.kind,styleSource:style.source}:{})});marked.add(node);}
    }
   }
   for(const {road,range} of ranges){if(!cuts.has(road))cuts.set(road,[]);cuts.get(road).push(range)}

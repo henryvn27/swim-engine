@@ -1,4 +1,5 @@
 import {grade,laneSpec} from './atlanta-world-geometry.js';
+import {crosswalkStyle,crosswalkBands,crosswalkExclusionExtent} from './atlanta-crosswalk-style.js';
 // Illustrative markings based on tagged lane counts/directions, not surveyed
 // paint. Uses the exact rendered/physical road triangles instead of a second
 // approximate road path. No input to perception depends on these metadata.
@@ -48,7 +49,7 @@ export function roadMarkings(piece,cuts=[],suppressed=null){
 // whose fan could not be built. The junction painter owns its own markings;
 // do not duplicate them. Interpolate exact strip edges and heights.
 export function mappedStripCrossings(roads,pieces,controls=[],suppressed=null){
- const eligible=new Map(controls.filter(c=>c.connected&&c.tags.highway==='crossing'&&c.tags.crossing!=='no'&&c.tags.crossing!=='unmarked'&&c.tags['crossing:markings']!=='no').map(c=>[String(c.id),c]));
+ const eligible=new Map(controls.filter(c=>c.connected&&crosswalkStyle(c)).map(c=>[String(c.id),c]));
  const painted=new Set([...(suppressed??[]),...pieces.flatMap(p=>p.junction?(p.paint??[]).filter(m=>m.kind==='mapped-crosswalk').map(m=>String(m.node)):[])]);
  const byRoad=new Map(),out=[];
  for(const p of pieces)if(!p.junction&&!p.structure&&!p.tunnel&&p.spec){if(!byRoad.has(p.roadId))byRoad.set(p.roadId,[]);byRoad.get(p.roadId).push(p);}
@@ -57,17 +58,15 @@ export function mappedStripCrossings(roads,pieces,controls=[],suppressed=null){
   for(let i=0;i<r.nodes.length;i++){
    if(i)station+=Math.hypot(r.points[i][0]-r.points[i-1][0],r.points[i][1]-r.points[i-1][1]);
    const id=String(r.nodes[i]),cross=eligible.get(id);if(!cross||painted.has(id))continue;
-   const tags=cross.tags,zebra=tags.crossing==='zebra'||/zebra|ladder/.test(tags['crossing:markings']??''),depth=zebra?.8:.13,vertices=[];
-   const bands=zebra?[0]:[-.75,.75];
-   if(!bands.every(offset=>row(station+offset-depth)&&row(station+offset)&&row(station+offset+depth)))continue;
-   for(const offset of bands){const centre=station+offset,l=row(centre-depth),m=row(centre),q=row(centre+depth);if(!l||!m||!q)continue;
-    const n=Math.ceil(Math.hypot(m[1][0]-m[0][0],m[1][2]-m[0][2])/.45);
+   const style=crosswalkStyle(cross),centre=row(station),vertices=[];
+   if(!centre)continue;
+   const width=Math.hypot(centre[1][0]-centre[0][0],centre[1][2]-centre[0][2]),bands=crosswalkBands(style,width);
+   if(!bands.every(b=>row(station+b.lo)&&row(station+(b.lo+b.hi)/2)&&row(station+b.hi)))continue;
+   for(const band of bands){const l=row(station+band.lo),m=row(station+(band.lo+band.hi)/2),q=row(station+band.hi);
     const corner=(a,f)=>{const v=lerp(a[0],a[1],f);v[1]+=.031;return v;};
-    for(let j=0;j<n;j++){if(zebra&&j%2)continue;const f0=.018+.964*j/n,f1=.018+.964*(j+1)/n;
-     for(const [a,b] of [[l,m],[m,q]]){const c0=corner(a,f0),c1=corner(a,f1),c2=corner(b,f0),c3=corner(b,f1);vertices.push(...c0,...c1,...c2,...c2,...c1,...c3);}
-    }
+    for(const [f0,f1] of band.across)for(const [a,b] of [[l,m],[m,q]]){const c0=corner(a,f0),c1=corner(a,f1),c2=corner(b,f0),c3=corner(b,f1);vertices.push(...c0,...c1,...c2,...c2,...c1,...c3);}
    }
-   if(vertices.length){out.push({colour:'white',vertices,node:id,kind:'mapped-crosswalk'});painted.add(id);}
+   if(vertices.length){out.push({colour:'white',vertices,node:id,kind:'mapped-crosswalk',style:style.kind,styleSource:style.source});painted.add(id);}
   }
  }
  return out;
@@ -78,7 +77,7 @@ export function mappedStripCrossings(roads,pieces,controls=[],suppressed=null){
 // bounded by actual mapped approach crossings when present. Never treat
 // unrelated geometrically crossing bridges as a signalized intersection.
 export function signalPaintExclusions(roads,controls=[]){
- const signals=new Set(controls.filter(c=>c.connected&&c.tags.highway==='traffic_signals').map(c=>String(c.id))),crossings=new Set(controls.filter(c=>c.connected&&c.tags.highway==='crossing'&&c.tags.crossing!=='no'&&c.tags.crossing!=='unmarked'&&c.tags['crossing:markings']!=='no').map(c=>String(c.id))),nodes=new Map(),out=new Map();
+ const signals=new Set(controls.filter(c=>c.connected&&c.tags.highway==='traffic_signals').map(c=>String(c.id))),crossings=new Map(controls.filter(c=>c.connected&&crosswalkStyle(c)).map(c=>[String(c.id),crosswalkStyle(c)])),nodes=new Map(),out=new Map();
  for(const road of roads){const t=road.tags;if(!road.nodes||grade(t).layer!==0||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||/motorway|_link/.test(t.highway??''))continue;
   const stations=[0];for(let i=1;i<road.points.length;i++)stations.push(stations[i-1]+Math.hypot(road.points[i][0]-road.points[i-1][0],road.points[i][1]-road.points[i-1][1]));
   for(let i=0;i<road.nodes.length;i++){const id=String(road.nodes[i]);if(!signals.has(id))continue;const list=nodes.get(id)??[];list.push({road,i,stations,width:laneSpec(t).width});nodes.set(id,list);}
@@ -86,7 +85,7 @@ export function signalPaintExclusions(roads,controls=[]){
  for(const list of nodes.values()){
   const arms=list.reduce((n,q)=>n+(q.i>0?1:0)+(q.i<q.road.nodes.length-1?1:0),0);if(arms<3||list.length<2)continue;
   for(const q of list){const base=q.stations[q.i],otherWidth=Math.max(...list.filter(r=>r!==q).map(r=>r.width)),radius=Math.min(16,otherWidth/2+1),bounds=[base-radius,base+radius];
-   for(const sign of [-1,1])for(let i=q.i+sign;i>=0&&i<q.stations.length;i+=sign){const s=q.stations[i];if(Math.abs(s-base)>18)break;if(crossings.has(String(q.road.nodes[i]))){const k=sign<0?0:1;bounds[k]=sign<0?Math.min(bounds[k],s-1.05):Math.max(bounds[k],s+1.05);break;}}
+   for(const sign of [-1,1])for(let i=q.i+sign;i>=0&&i<q.stations.length;i+=sign){const s=q.stations[i];if(Math.abs(s-base)>18)break;if(crossings.has(String(q.road.nodes[i]))){const k=sign<0?0:1,extent=crosswalkExclusionExtent(crossings.get(String(q.road.nodes[i])));bounds[k]=sign<0?Math.min(bounds[k],s-extent):Math.max(bounds[k],s+extent);break;}}
    const ranges=out.get(q.road.id)??[];ranges.push(bounds);out.set(q.road.id,ranges);
   }
  }
