@@ -37,7 +37,7 @@ export function varsityRetainingWall(raw,adjusted){
 }
 // Keep the main commercial floor near the front entrance, while the
 // open drive-in canopy uses its actual engineered apron and deck base.
-export function landmarkBaseHeight(id,frame,elev){if(String(id)==='108693219')return elev(frame.x,frame.z+frame.d*.5)??elev(frame.x,frame.z)??0; // Public south frontage proxy, not survey.
+export function landmarkBaseHeight(id,frame,elev){if(['108693219','108693220'].includes(String(id)))return elev(frame.x,frame.z+frame.d*.5)??elev(frame.x,frame.z)??0; // Public south frontage proxy, not survey.
  if(String(id)==='173532783')return elev(frame.x-frame.w*.5,frame.z)??elev(frame.x,frame.z)??0; // Historic museum: west public-frontage proxy, not survey.
  if(String(id)==='r18436011:0')return elev(254,-2852)??elev(frame.x,frame.z); // Public upper terrace; measured grade near 310.7m.
  if(String(id)==='234938419')return elev(100,-2860)??elev(frame.x,frame.z); // Low west public approach proxy 301.775m NAVD88.

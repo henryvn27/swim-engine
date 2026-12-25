@@ -612,3 +612,14 @@ test('Edgewood corner public retail uses its actual footprint and measured roof,
  assert(n.box.max.x<Math.min(...next.ring.map(p=>p[0]))+.25);
  assert(near.userData.name.includes('retail')&&near.userData.footprint===record.ring);
 });
+
+test('Edgewood one-storey public exterior uses robust roof core and both neighboring bounds',()=>{
+ const id='108693220',b=buildings.get(id),frame=landmarkFrame(b.ring),elev=(x,z)=>11.97+(z-frame.z-frame.d*.5)*.04;
+ const near=createAtlantaLandmark(b,elev,{detail:'near'}),far=createAtlantaLandmark(b,elev,{detail:'far'}),n=measure(near),f=measure(far);
+ assert(Math.abs(near.position.y-11.97)<1e-8);assert(Math.abs(n.box.max.y-17.52)<.001);assert(Math.abs(f.box.max.y-n.box.max.y)<.001);
+ assert(n.triangles>f.triangles&&n.triangles<3000);
+ const west=measure(createAtlantaLandmark(buildings.get('108693219'),()=>11.34,{detail:'near'})).box;
+ assert(west.max.y-n.box.max.y>3.3);
+ assert(n.box.min.x>=west.max.x-.25);
+ assert(n.box.max.x<=Math.min(...buildings.get('108693212').ring.map(p=>p[0]))+.25);
+});
