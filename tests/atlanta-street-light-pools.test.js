@@ -29,3 +29,14 @@ test('day removes lights entirely; empty streamed group clears all previous ligh
  assert.ok(scene.children.every(o=>!o.isSpotLight||o.intensity===0));
  pool.set(group,0);assert.ok(scene.children.every(o=>!o.isSpotLight));
 });
+test('lower post-top lighting and softer penumbra preserve a restrained local glow',()=>{
+ const {scene,group}=fixtures(),pool=makeAtlantaStreetLightPools(scene);
+ const post=new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.5,1),new THREE.MeshBasicMaterial(),1);
+ post.userData.atlantaLampHead=true;
+ post.setMatrixAt(0,new THREE.Matrix4().makeTranslation(5,4.2,0));group.add(post);
+ pool.set(group,1);pool.position({position:new THREE.Vector3(15,3,10)});
+ const active=scene.children.filter(o=>o.isSpotLight&&o.intensity>0);
+ assert.equal(active[0].intensity,120);
+ assert.ok(active.slice(1).every(l=>l.intensity===300));
+ assert.ok(active.every(l=>l.penumbra>=.9));
+});
