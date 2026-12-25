@@ -532,6 +532,7 @@ test('Redeemer public exterior retains measured tower and lower separate roof si
  assert(ys.some(y=>Math.abs(y-13.52)<.015));
  assert(ys.some(y=>Math.abs(y-7.95)<.015));
  assert(m.userData.heightSource.includes('USGS'));
+});
 
 test('Fox Marquee Club is the adjoining northeast wing, not a second overlap volume',async()=>{
  const {resolveBuildingVolumes}=await import('../src/atlanta-building-volumes.js');
