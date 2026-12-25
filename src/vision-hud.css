@@ -670,3 +670,89 @@ body[data-vision-parking=true] #vision-sensors figure[data-parking-scan=obstacle
  body[data-vision-generation=ap2] #vision-radar-status::before,
  body[data-vision-generation=ap2] #vision-sonar-status::before{content:attr(data-compact);font-size:8px;line-height:1.05}
 }
+
+/* Discoverable demo controls, with a viewport-bounded picker and guide.
+   Menus intentionally float over the scene rather than extending the HUD
+   below the screen. The normal driving layout remains unchanged. */
+#vision-guide-button[hidden],#vision-parking-entry[hidden],#vision-guide[hidden],#vision-start-hint[hidden],body.pause-open #vision-guide{display:none!important}
+#vision-guide-button,#vision-parking-entry{
+ color:#bbbfc5;background:#090b0def;border:1px solid #ffffff26;border-radius:4px;
+ font-size:12px;font-weight:600;text-shadow:none;padding:7px 12px;
+}
+#vision-guide-button:hover,#vision-parking-entry:hover{background:#151a20;border-color:#ffffff80}
+#vision-guide-button[aria-expanded=true]{color:#91caff;border-color:#469fee;background:#12324d}
+#vision-shelf #vision-start-hint{grid-column:1/-1;margin:0;color:#aeb5bd;font-size:10px;line-height:1.2;text-align:center}
+#vision-shelf #vision-eras,#vision-guide,#vision-scenario-menu{
+ position:fixed;top:max(65px,calc(env(safe-area-inset-top) + 55px));
+ max-height:calc(100dvh - max(65px,calc(env(safe-area-inset-top) + 55px)) - max(12px,env(safe-area-inset-bottom)));
+ overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+ margin:0;background:#101418f7;border:1px solid #ffffff35;border-radius:4px;
+ color:#e8edf3;padding:11px;box-sizing:border-box;
+}
+#vision-shelf #vision-eras{left:max(16px,env(safe-area-inset-left));width:min(326px,calc(100vw - 32px));z-index:12;}
+#vision-guide{right:max(16px,env(safe-area-inset-right));width:min(350px,calc(100vw - 32px));z-index:12;}
+.vision-popover-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+#vision-guide h2,#vision-eras h2{margin:0;color:#f4f5f6;font-size:15px;font-weight:700}
+#vision-shelf #vision-era-close,#vision-guide-close{
+ min-height:30px;width:30px;padding:0;border:1px solid #ffffff35;border-radius:3px;background:#181c20;
+ color:#e8edf3;font-size:18px;font-weight:400;line-height:1;cursor:pointer;
+}
+#vision-guide-close:focus-visible,#vision-shelf #vision-era-close:focus-visible,#vision-guide a:focus-visible{outline:2px solid #91caff;outline-offset:2px}
+#vision-eras .vision-version-intro{margin:0 0 10px;line-height:1.4}
+#vision-eras .vision-version-future{font-size:11px;font-weight:600;color:#b8c1cc;margin:12px 0 2px}
+#vision-guide p,#vision-guide small{font-size:11px;line-height:1.4;margin:0 0 9px;color:#b8c1cc}
+.vision-guide-steps{padding-left:20px;margin:0 0 12px;display:grid;gap:10px;font-size:11px;line-height:1.4;color:#b8c1cc}
+.vision-guide-steps li{padding-left:2px}
+.vision-guide-steps strong,.vision-guide-manual strong{display:block;font-size:12px;color:#f4f5f6;font-weight:650;margin-bottom:2px}
+.vision-guide-manual{border-top:1px solid #ffffff25;padding-top:10px}
+#vision-guide .vision-project-link{display:flex;justify-content:space-between;align-items:center;color:#b9dfff;background:#12324d;border:1px solid #469fee;border-radius:3px;min-height:36px;padding:8px;font-size:12px;font-weight:650;text-decoration:none;margin:6px 0}
+#vision-guide .vision-project-link:hover{background:#1a4260}
+#vision-guide>small{display:block;margin:8px 0 0;font-size:10px}
+@media(max-width:700px){
+ #vision-guide-button,#vision-parking-entry,#vision-scenario-button{padding:7px 8px;font-size:11px}
+ #vision-shelf #vision-eras,#vision-guide,#vision-scenario-menu{top:max(58px,calc(env(safe-area-inset-top) + 48px));max-height:calc(100dvh - max(58px,calc(env(safe-area-inset-top) + 48px)) - max(12px,env(safe-area-inset-bottom)))}
+ #vision-shelf #vision-eras,#vision-guide{right:max(12px,env(safe-area-inset-right));left:max(12px,env(safe-area-inset-left));width:auto}
+}
+@media(max-height:450px){
+ #vision-shelf #vision-start-hint{display:none}
+ #vision-shelf #vision-eras,#vision-guide,#vision-scenario-menu{top:max(46px,calc(env(safe-area-inset-top) + 38px));max-height:calc(100dvh - max(46px,calc(env(safe-area-inset-top) + 38px)) - max(8px,env(safe-area-inset-bottom)))}
+ #vision-guide-button,#vision-parking-entry,#vision-scenario-button{padding:5px 8px;font-size:11px}
+}
+#vision-guide .vision-project-link{justify-content:flex-start;gap:8px}
+body:not(.vision-mode) #vision-project-back{display:none!important}
+#vision-project-back{display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px;color:#dbe8f4;border:1px solid #ffffff32;border-radius:4px;font-size:13px;font-weight:650;text-decoration:none}
+#vision-project-back:hover{background:#ffffff12}
+#vision-project-back:focus-visible{outline:2px solid #91caff;outline-offset:2px}
+#vision-shelf #vision-eras,#vision-guide{background:#101418}
+#vision-era-early,#vision-era-hw2{background:#181c20;border-color:#ffffff36}
+#vision-era-early:hover,#vision-era-hw2:hover{background:#20252a}
+#vision-era-hw2[aria-pressed=true],#vision-era-early[aria-pressed=true]{background:#183349;border-color:#4899d6}
+@media(max-width:360px){
+ .vision-mode header{left:max(10px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));gap:4px}
+ .vision-mode header .brand{gap:4px;flex-shrink:0}
+ .vision-mode header .brand svg{width:42px}
+ .vision-mode header .brand::after{font-size:10px}
+ #vision-guide-button,#vision-parking-entry,#vision-scenario-button{padding-inline:5px;font-size:10px}
+ .vision-mode .header-right #pause{width:32px}
+}
+@media(max-height:680px) and (max-width:700px){#vision-shelf #vision-start-hint{display:none}}
+#vision-eras button,#vision-guide button,#vision-scenario-menu button{touch-action:pan-y}
+#vision-eras .vision-popover-heading,#vision-guide .vision-popover-heading{
+ position:sticky;top:-11px;z-index:1;background:#101418;margin:-11px -11px 6px;padding:11px 11px 6px;
+}
+#vision-scenario-menu .vision-scenario-header{position:sticky;top:-11px;z-index:1;background:#101418;padding:6px 0}
+@media(max-width:360px) and (max-height:680px) and (orientation:portrait){
+ #vision-drive-inputs{gap:4px;padding:3px 5px}
+ #vision-drive-inputs .vision-input-wheel,#vision-drive-inputs .vision-input-pedal{gap:2px;min-width:25px}
+ #vision-drive-inputs .vision-input-wheel svg,#vision-drive-inputs .vision-pedal-model{width:22px;height:22px}
+ #vision-drive-inputs .vision-input-wheel span,#vision-drive-inputs .vision-input-pedal span{font-size:8px}
+ body[data-vision-generation=ap2] #vision-drive-inputs{bottom:calc(112px + 2 * (var(--ap2-tile)*.5625 + 36px) + 6px)}
+}
+@media(max-width:360px) and (max-height:680px) and (orientation:portrait){
+ #vision-drive-inputs{padding-block:2px}
+ #vision-drive-inputs .vision-input-wheel svg,#vision-drive-inputs .vision-pedal-model{width:18px;height:18px}
+}
+@media(max-width:360px) and (max-height:680px) and (orientation:portrait){
+ #vision-drive-inputs{gap:2px;padding-inline:3px}
+ #vision-drive-inputs .vision-pedal-value{min-width:17px}
+}
