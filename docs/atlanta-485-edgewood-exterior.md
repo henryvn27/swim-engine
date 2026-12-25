@@ -19,9 +19,13 @@ its original dimensions while the upper masonry height is adjusted.
 The rear and side grades remain approximate and can be higher than the front.
 
 The first held browser run confirmed the three paired upper sash groups
-and dark lower storefront but was rejected for clipping. The new model is
-CPU-verified and must still pass matched actual browser review after this
-correction. Both near/far profiles preserve the source absolute roof and
+and dark lower storefront but was rejected for clipping. The corrected model passed actual streamed-city review in three 1280×800
+frames: across-road street center and west/east oblique approaches. The
+center street image shows the lower painted storefront frame and glazing
+clear of the sidewalk, and both oblique images show the continuous flat
+roof, attached frontage and no visible support gap. The camera differs
+slightly from the initial held street frame; the oblique coordinates match
+the preceding generic-storefront style review. Zero console page errors. Both near/far profiles preserve the source absolute roof and
 the tests raycast visible lower glass in the actual assembled geometry
 while verifying adjoining footprint clearance. Historic/adjacent generic
 buildings remain approximate; this is an honest stylized exterior, not
