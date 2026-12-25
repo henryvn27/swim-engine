@@ -182,3 +182,23 @@ impacts. RoadGround, curb, existing lots/frontage, obstacle hashes
 identical. No road-to-forecourt access is asserted. Actual matched
 visual review pending; neighboring 525 building remains generic in
 this isolated branch until separately assembled.
+
+### Reconciled public exterior review
+
+The standalone six rendered frames of the final planted margin candidate show
+the two shallow concrete-edged beds and continuous central plaza. The old
+steep angular grass troughs are no longer conspicuous inside those beds.
+The broader visual still has small green side tongues, simplified grass,
+unresolved paving-block and thin-rail detail, and generic adjoining buildings.
+The adjacent 525 model was not present in these comparisons; the combined
+curb-side seam remains an explicit inspection gate.
+
+The original stack was replayed onto a12035a with both 501 and 760 ground
+and pavement routing preserved. A 102-test targeted run passed. Exact
+actual-world district SHA-256 comparisons with that base at centers 489
+(radius 80m), 501 (65m), and 760 (100m) matched the fourteen checked
+road, land, lot, frontage, curb, walkway, verge, planting, apron,
+obstacle and combined physical mesh streams; the 537 district (110m)
+changed only the intended land and local paving/planting streams, not
+road, lot, frontage, curb or obstacle streams. These are finite district
+checks, not a statement of citywide equivalence or accessible routes.
