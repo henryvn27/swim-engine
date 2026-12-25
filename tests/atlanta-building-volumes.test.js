@@ -13,3 +13,10 @@ test('canopy alone does not remove underlying outline; custom model replaces con
  const p=box('p',0,0,20,20,{building:'retail'}),a=box('a',0,0,20,20,{'building:part':'roof'});
  assert.equal(resolveBuildingVolumes([p,a]).buildings.length,2);assert.deepEqual(resolveBuildingVolumes([p,a],new Set(['p'])).buildings.map(v=>v.id),['p']);
 });
+test('scanline coverage preserves concavity, courtyard holes, and shared boundaries',()=>{
+ const p={...box('p',0,0,40,40,{building:'office',height:'10'}),ring:[[0,0],[40,0],[40,20],[20,20],[20,40],[0,40],[0,0]],holes:[[[5,5],[15,5],[15,15],[5,15],[5,5]]]};
+ const a={...box('a',0,0,40,20,{'building:part':'yes',height:'11'}),holes:p.holes};
+ const b=box('b',0,20,20,40,{'building:part':'yes',height:'12'});
+ const out=resolveBuildingVolumes([p,a,b]);assert.equal(out.outlines,1);assert.deepEqual(out.buildings.map(v=>v.id),['a','b']);
+ const incomplete=resolveBuildingVolumes([p,b]);assert.equal(incomplete.outlines,0);assert.deepEqual(incomplete.buildings.map(v=>v.id),['p','b']);
+});
