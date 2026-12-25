@@ -1,6 +1,7 @@
 // Public mapped rail *scenery* pilot. No railroad network graph, actual
 // freight assignment, operations, real-time tracking or access geometry.
 import * as THREE from 'three';
+import {scenicRailMaterial,appendScenicRailUV} from './atlanta-rail-material.js';
 const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const finite=p=>Array.isArray(p)&&p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
@@ -71,21 +72,21 @@ function joinRibbonSegments(left,right,groundAt,isClear){
 // `isVisualGroundClear` belongs to the synthetic scene (e.g. paved road
 // footprint/terrain verification). Never infer crossing/bridge clearance.
 export function createMappedRailScenery(features,{cx=0,cz=0,radius=760,groundAt,isVisualGroundClear=()=>false,maxSegments=5000}={}){
- if(typeof groundAt!=='function')throw new TypeError('groundAt required');const group=new THREE.Group(),bed=[],rails=[],stats={mapped:0,rendered:0,hiddenOrUnresolved:0,segments:0};
+ if(typeof groundAt!=='function')throw new TypeError('groundAt required');const group=new THREE.Group(),bed=[],rails=[],bedUV=[],railUV=[],stats={mapped:0,rendered:0,hiddenOrUnresolved:0,segments:0};
  for(const item of visibleMappedRail(features,{cx,cz,radius})){stats.mapped++;if(item.visibility!=='surface'){stats.hiddenOrUnresolved++;continue;}
-  const pts=subdivide(item.feature.points),before=stats.segments,accepted=[];
+  const pts=subdivide(item.feature.points),before=stats.segments,accepted=[];let station=0;
   for(let i=1;i<pts.length&&stats.segments<maxSegments;i++){
-   const a=pts[i-1],b=pts[i],mid=mix(a,b,.5);if(distanceToSegment([cx,cz],a,b)>radius||!visualClear(a,b,isVisualGroundClear))continue;
+   const a=pts[i-1],b=pts[i],mid=mix(a,b,.5),s0=station;station+=d(a,b);if(distanceToSegment([cx,cz],a,b)>radius||!visualClear(a,b,isVisualGroundClear))continue;
    const heights=[a,mid,b].map(p=>groundAt(...p));if(!heights.every(Number.isFinite)||Math.max(...heights)-Math.min(...heights)>2.5)continue;
    // Broad conventional scenic ribbon; not a surveyed rail cross-section.
    const ribbons=ribbonSpecs.map(()=>[]);
-   if(ribbonSpecs.every(([offset,width,raise],k)=>ribbon(ribbons[k],a,b,offset,width,groundAt,raise))){accepted.push({a,b,index:i,ribbons});stats.segments++;}
+   if(ribbonSpecs.every(([offset,width,raise],k)=>ribbon(ribbons[k],a,b,offset,width,groundAt,raise))){accepted.push({a,b,index:i,ribbons,s0,s1:station});stats.segments++;}
   }
   for(let i=1;i<accepted.length;i++)if(d(accepted[i].a,[cx,cz])+2.1<radius)joinRibbonSegments(accepted[i-1],accepted[i],groundAt,isVisualGroundClear);
-  for(const {ribbons} of accepted){bed.push(...ribbons[0]);rails.push(...ribbons[1],...ribbons[2]);}
+  for(const {ribbons,s0,s1} of accepted){bed.push(...ribbons[0]);rails.push(...ribbons[1],...ribbons[2]);appendScenicRailUV(bedUV,s0,s1);appendScenicRailUV(railUV,s0,s1);appendScenicRailUV(railUV,s0,s1);}
   if(stats.segments>before)stats.rendered++;else stats.hiddenOrUnresolved++;
  }
- for(const [name,vertices,color] of [['rail-bed',bed,0x77756f],['rail-lines',rails,0x444b4e]])if(vertices.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));mesh.name=name;group.add(mesh);}
+ for(const [name,vertices,uv,material] of [['rail-bed',bed,bedUV,'bed'],['rail-lines',rails,railUV,'steel']])if(vertices.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(g,scenicRailMaterial(material));mesh.name=name;group.add(mesh);}
  group.name='Public mapped rail exterior scenery pilot';group.userData={illustrative:true,stats};return{group,stats};
 }
 function pathData(points,groundAt){const stations=[0],samples=[];for(let i=0;i<points.length;i++){const [x,z]=points[i],y=groundAt(x,z);if(!Number.isFinite(y))return null;samples.push([x,y+.105,z]);if(i)stations.push(stations[i-1]+d(points[i-1],points[i]));}return{samples,stations,length:stations.at(-1)};}

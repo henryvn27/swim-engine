@@ -3,7 +3,7 @@ import {createFreightExterior,FREIGHT_UNITS}from'../src/atlanta-freight-exterior
 import {classifyRailVisual,visibleMappedRail,createMappedRailScenery,illustrativeFreightPaths,placeIllustrativeFreight}from'../src/atlanta-rail-scenery.js';
 const line=(id,railway='rail',tags={},points=[[0,-300],[0,300]])=>({id,geometryType:'line',points,tags:{railway,...tags}});
 const clear={groundAt:()=>0,isVisualGroundClear:()=>true};
-function cost(model){let calls=0,triangles=0;model.traverse(o=>{if(o.isMesh){calls++;triangles+=o.geometry.attributes.position.count/3;assert.equal(o.material.map,null);assert(o.geometry.attributes.position.array.every(Number.isFinite));}});return{calls,triangles};}
+function cost(model,{scenicRail=false}={}){let calls=0,triangles=0;model.traverse(o=>{if(o.isMesh){calls++;triangles+=o.geometry.attributes.position.count/3;assert(scenicRail?o.material.map?.isDataTexture:o.material.map===null);assert(o.geometry.attributes.position.array.every(Number.isFinite));}});return{calls,triangles};}
 test('ordinary visible conventional rail is illustrative freight eligible, not a real freight assignment',()=>{
  assert.deepEqual(classifyRailVisual(line('rail')),{category:'conventional',visibility:'surface',freightIllustration:true});assert.equal(classifyRailVisual(line('metro','subway')).freightIllustration,false);assert.equal(classifyRailVisual(line('tram','tram')).freightIllustration,false);
  for(const tags of [{bridge:'yes'},{layer:'1'},{tunnel:'yes'},{layer:'-1'},{location:'underground'},{service:'yard'},{service:'siding'},{usage:'industrial'},{access:'private'},{access:'no'}])assert.equal(classifyRailVisual(line('x','rail',tags)).freightIllustration,false,JSON.stringify(tags));
@@ -13,7 +13,7 @@ test('ordinary visible conventional rail is illustrative freight eligible, not a
 test('scenic rail geometry is bounded, batched and requires explicit game-ground clearance',()=>{
  const features=[line('rail'),line('metro','subway'),line('bridge','rail',{bridge:'yes'}),line('tunnel','subway',{tunnel:'yes'})];
  assert.equal(createMappedRailScenery(features,{groundAt:()=>0}).stats.segments,0);
- const result=createMappedRailScenery(features,{...clear,maxSegments:19});assert.equal(result.stats.segments,19);assert.equal(result.group.children.length,2);assert.deepEqual(cost(result.group),{calls:2,triangles:19*6});
+ const result=createMappedRailScenery(features,{...clear,maxSegments:19});assert.equal(result.stats.segments,19);assert.equal(result.group.children.length,2);assert.deepEqual(cost(result.group,{scenicRail:true}),{calls:2,triangles:19*6});
  const denied=createMappedRailScenery([line('rail')],{groundAt:()=>0,isVisualGroundClear:(x,z)=>Math.abs(x)<1});assert.equal(denied.stats.segments,0,'lateral rail bed cannot cross an occupied scene');
  const invalid=createMappedRailScenery([line('rail')],{groundAt:()=>null,isVisualGroundClear:()=>true});assert.equal(invalid.stats.segments,0);
 });
