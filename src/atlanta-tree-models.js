@@ -82,6 +82,31 @@ function branchGeometry(shape){
  }
  const merged=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());return merged;
 }
+// Conservative radial envelope by normalized crown-height band. Triangle
+// intersections with each band plane are included: alpha-card interiors and
+// branch faces cannot extend beyond this radius. Both LODs share one fit.
+const bandCache=new Map();
+export function treeCrownBands(kind){
+ if(bandCache.has(kind))return bandCache.get(kind);
+ const bands=Array.from({length:8},(_,i)=>({lo:i/8,hi:(i+1)/8,radius:0}));
+ const include=(geometry,yAt)=>{
+  const p=geometry.attributes.position,indices=geometry.index;
+  for(let i=0;i<(indices?.count??p.count);i+=3){
+   const points=[0,1,2].map(j=>{const k=indices?indices.getX(i+j):i+j;return [p.getX(k),yAt(p.getY(k)),p.getZ(k)]});
+   for(const b of bands){
+    const push=(a)=>{b.radius=Math.max(b.radius,Math.hypot(a[0],a[2]));};
+    for(const a of points)if(a[1]>=b.lo-1e-8&&a[1]<=b.hi+1e-8)push(a);
+    for(let j=0;j<3;j++){const a=points[j],c=points[(j+1)%3];for(const y of [b.lo,b.hi]){
+     if((a[1]-y)*(c[1]-y)>=0)continue;const t=(y-a[1])/(c[1]-a[1]);push([a[0]+(c[0]-a[0])*t,y,a[2]+(c[2]-a[2])*t]);
+    }}
+   }
+  }
+  geometry.dispose();
+ };
+ for(const near of [true,false])include(treeCrownGeometry(kind,near),y=>(y+1)/2);
+ include(branchGeometry(TREE_PROFILES[kind].branches),y=>.38+y*.5);
+ bandCache.set(kind,bands);return bands;
+}
 function trunkGeometry(multi,near){
  if(!multi){const g=new THREE.CylinderGeometry(.105,.25,1,near?9:6,near?3:1);if(near){const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),w=1+.08*Math.sin(5*a+4*y);p.setXYZ(i,x*w+.055*Math.sin((y+.5)*Math.PI),y,z*w); }p.needsUpdate=true;g.computeVertexNormals();}return g;}
  // Three tapered stems branching from a common root, constrained within the
@@ -132,8 +157,8 @@ export function* treeMeshWork(trees,group,elev,mat,cx,cz){
  const push=(bins,key,spec,row)=>{if(!bins.has(key))bins.set(key,{...spec,rows:[]});bins.get(key).rows.push(row);};
  let work=0;for(const t of trees){
   if(++work%256===0)yield;
-  const near=Math.hypot(t.x-cx,t.z-cz)<185,kind=treeSpeciesProfile(t),spec=TREE_PROFILES[kind],ground=elev(t.x,t.z)??0,h=t.height;
-  const base=Math.max(1,Math.min(h-.8,t.crownBase??h*spec.base)),crownH=Math.max(.6,h-base),r=t.crownRadius,seed=t.x*19+t.z*31,rotation=random(seed)*Math.PI*2,stem=Math.max(.25,Math.min(1.5,h*.075,(t.trunkClearance-.10)/.30));
+  const near=Math.hypot(t.x-cx,t.z-cz)<185,kind=treeSpeciesProfile(t),spec=TREE_PROFILES[kind],ground=t.renderGround??elev(t.x,t.z)??0,h=t.height;
+  const base=Math.max(1,Math.min(h-.8,t.renderCrownBase??t.crownBase??h*spec.base)),crownH=Math.max(.6,h-base),r=t.crownRadius,seed=t.x*19+t.z*31,rotation=random(seed)*Math.PI*2,stem=Math.max(.25,Math.min(1.5,h*.075,(t.trunkClearance-.10)/.30));
   const row={t,ground,h,base,crownH,r,seed,rotation,stem};
   push(crowns,kind+':'+near,{kind,near},row);push(trunks,spec.bark+':'+near,{kind:spec.bark,near},row);if(near){push(branches,spec.branches,{kind:spec.branches,near},row);if(Math.hypot(t.cx-t.x,t.cz-t.z)>.08)leaning.push(row);}
  }

@@ -10,8 +10,9 @@ import {finishViewWork,finishViewWorkAsync,labelViewWork} from './atlanta-view-w
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {treeExclusionsWork,treeSpacing} from './atlanta-tree-placement.js';
+import {treeTravelIndexWork,fitTreeTravelClearance} from './atlanta-tree-travel-clearance.js';
 import {buildingClearanceIndexWork,fitTreeCrown} from './atlanta-tree-clearance.js';
-import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile,treeCrownGeometry,lowFoliageMaterial} from './atlanta-tree-models.js';
+import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile,treeCrownGeometry,lowFoliageMaterial,treeCrownBands,TREE_PROFILES} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
 import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking,parkingGroundSupport,parkingUsesGroundSupport,parkingSharesRoadLevel} from './atlanta-parking-surface.js';
 import {buildPcmOvalLandscape,planPcmShrubs,planPcmTerraceHedge,pcmLandscapeNear} from './atlanta-pcm-oval-landscape.js';
@@ -39,14 +40,20 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const envelopes=(world.buildings??[]).flatMap(b=>{const e=ATLANTA_LANDMARKS[String(b.id).replace(/^w/,'')]?.siteEnvelope;if(!e)return [];
   return (b.polygons??[]).map(p=>{const xs=p.outer.map(q=>q[0]),zs=p.outer.map(q=>q[1]),a=Math.min(...xs)-(e.west??0),b=Math.max(...xs)+(e.east??0),c=Math.min(...zs)-(e.north??0),d=Math.max(...zs)+(e.south??0);return {polygons:[{outer:[[a,c],[b,c],[b,d],[a,d],[a,c]]}]};});});
  const clearance=yield* labelViewWork(buildingClearanceIndexWork([...allBuildings,...envelopes]),'scenery:building-clearance-index');yield 'scenery:building-clearance-index';let step=0;
+ const travelIndex=yield* labelViewWork(treeTravelIndexWork(roadPieces,pavement),'scenery:tree-travel-index');
+ const baseTreeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);
+ const treeGround=(x,z)=>pavement?.treePits?.find(p=>Math.hypot(p.x-x,p.z-z)<.15)?.y??baseTreeGround(x,z);
+ let travelTrimmed=0,travelUnresolved=0,travelRetained=0,travelRaised=0,travelMeasuredRaised=0,travelRadiusReduced=0;
  const exactSpacing=treeSpacing([],1.0),inventorySpacing=treeSpacing([],2.4),estimatedSpacing=treeSpacing([],4.8);
  let removedStems=0,pavingConflicts=0,trimmedCrowns=0,minCrownClearance=Infinity;
  const addTree=t=>{
   if(pavingBlocked(t.x,t.z)){removedStems++;pavingConflicts++;return false;}
   if(blocked(t.x,t.z)||exactSpacing.near(t.x,t.z)){removedStems++;return false;}
   const height=t.height??t.h??8,visualProfile=treeSpeciesProfile({...t,height}),radius=t.radius??treeDefaultRadius({...t,height,visualProfile});
-  const fitted=fitTreeCrown({...t,height,visualProfile,radius:Math.max(.8,Math.min(radius,height*.8))},clearance);
+  let fitted=fitTreeCrown({...t,height,visualProfile,radius:Math.max(.8,Math.min(radius,height*.8))},clearance);
   if(!fitted){removedStems++;return false;}if(fitted.trimmed)trimmedCrowns++;
+  const originalFit=fitted,renderGround=treeGround(t.x,t.z)??0;fitted=fitTreeTravelClearance(fitted,renderGround,travelIndex,treeCrownBands(visualProfile),TREE_PROFILES[visualProfile].base,clearance);fitted={...fitted,renderGround};
+  if(fitted.travelTrimmed){travelTrimmed++;travelRetained+=fitted.travelRetained;const originalBase=Math.max(1,Math.min(fitted.height-.8,fitted.crownBase??fitted.height*TREE_PROFILES[visualProfile].base));if(fitted.renderCrownBase>originalBase+1e-6){travelRaised++;if(fitted.crownBase!=null)travelMeasuredRaised++;}if(fitted.crownRadius<originalFit.crownRadius-1e-6)travelRadiusReduced++;}if(fitted.travelClearanceUnresolved)travelUnresolved++;
   minCrownClearance=Math.min(minCrownClearance,clearance(fitted.cx,fitted.cz,Math.max(22,fitted.crownRadius+10)).d-fitted.crownRadius);
   trees.push(fitted);exactSpacing.add(fitted);estimatedSpacing.add(fitted);if(fitted.inventory)inventorySpacing.add(fitted);return true;
  };
@@ -111,7 +118,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  }
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g){if(turfColors.has(c))shadeTurf(g);group.add(new THREE.Mesh(g,mat(c)));}geos.forEach(x=>x.dispose());yield 'scenery:landscape-material-merge';}
- const baseTreeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);const treeGround=(x,z)=>pavement?.treePits?.find(p=>Math.hypot(p.x-x,p.z-z)<.15)?.y??baseTreeGround(x,z);yield* labelViewWork(treeMeshWork(trees,group,treeGround,mat,cx,cz),'scenery:tree-mesh');
+ yield* labelViewWork(treeMeshWork(trees,group,treeGround,mat,cx,cz),'scenery:tree-mesh');
  // Optional local visual QA observer; no change to normal vegetation.
  if(onVisualTreeBounds)onVisualTreeBounds(trees.map(t=>({x:t.x,z:t.z,cx:t.cx,cz:t.cz,crownRadius:t.crownRadius,radius:t.radius})));
  const furniturePoints=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&Array.isArray(f.point)&&nearby(...f.point)).map(f=>f.point);
@@ -131,7 +138,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const barrierTrunks=treeSpacing(trees,.55);
  const barrierPlan=yield* labelViewWork(planPublicBarriersWork(data.barriers,{roads:world.roads,paths:world.paths,groundAt:baseTreeGround,blocked:(x,z)=>blocked(x,z)||blockedEstimated(x,z)||barrierTrunks.near(x,z),cx,cz}),'scenery:barrier-plan');
  const publicBarriers=addPublicBarriers(barrierPlan,group,mat);yield 'scenery:barrier-mesh';
- return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:furniture.lamps,streetFurniture:furniture,estimatedOverhead,publicBarriers,areaLayers:batches.size};
+ return {trees:trees.length,mappedTrees:trees.filter(t=>t.mapped).length,inventoryTrees:trees.filter(t=>t.inventory).length,removedStems,pavingConflicts,trimmedCrowns,travelTrimmed,travelUnresolved,travelRaised,travelMeasuredRaised,travelRadiusReduced,travelRetained:travelTrimmed?travelRetained/travelTrimmed:1,minCrownClearance:Number.isFinite(minCrownClearance)?minCrownClearance:null,canopyTrees:trees.filter(t=>t.canopy).length,lamps:furniture.lamps,streetFurniture:furniture,estimatedOverhead,publicBarriers,areaLayers:batches.size};
 }
 export const addScenery=(...args)=>finishViewWork(sceneryWork(...args));
 export const addSceneryAsync=(...args)=>finishViewWorkAsync(sceneryWork(...args));
