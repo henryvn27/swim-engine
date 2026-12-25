@@ -1,4 +1,4 @@
-import {EDGEWOOD_537_FORECOURT_RING,EDGEWOOD_537_WALK_JOIN_RING,edgewood537ObservedHeight,edgewood537SupportsPoint,edgewood537GroundBlend,repairEdgewood537Pavement} from './atlanta-edgewood-537-forecourt.js';
+import {EDGEWOOD_537_FORECOURT_RING,EDGEWOOD_537_WALK_JOIN_RING,EDGEWOOD_537_PLANT_BEDS,EDGEWOOD_537_SIDE_PADS,EDGEWOOD_537_BRICK_MARGINS,edgewood537BedSoil,edgewood537BedRim,edgewood537BedPlane,edgewood537ObservedHeight,edgewood537SupportsPoint,edgewood537GroundBlend,repairEdgewood537Pavement} from './atlanta-edgewood-537-forecourt.js';
 import {parkingPolygonGeometry} from './atlanta-parking-surface.js';
 import {weldMeasuredWalkBoundary} from './atlanta-measured-walk-seam.js';
 import {campusWalkGround} from './atlanta-campus-walk-ground.js';
@@ -751,23 +751,61 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  // then clip it to already emitted travel and pedestrian surfaces. This
  // creates only the missing exterior concrete, no driveway or route.
  if(edgewood537Ground){
-  const level=(x,z)=>edgewood537Ground(x,z)+.048;level.detailAt=()=>true;level.supportAt=edgewood537Ground;
+  const level=(x,z)=>edgewood537Ground(x,z)+.048;level.detailAt=(p,q,r)=>[p,q,r].some(v=>v[1]<-618.2&&v[0]>=1640.9&&v[0]<=1648);level.supportAt=edgewood537Ground;
   const joinLevel=(x,z)=>{
    const g=level(x,z);let best=null;
-   for(const item of occupied.query([x-.65,z-.65,x+.65,z+.65]))if(item.owner==='sidewalk')for(let i=0;i<3;i++){
-    const q=project(item.p[i],item.p[(i+1)%3],x,z);if(q.d<=.65&&(!best||q.d<best.d))best=q;
+   for(const item of occupied.query([x-.85,z-.85,x+.85,z+.85]))if(item.owner==='sidewalk')for(let i=0;i<3;i++){
+    const q=project(item.p[i],item.p[(i+1)%3],x,z);if(q.d<=.85&&(!best||q.d<best.d))best=q;
    }
    if(!best||Math.abs(best.p[1]-g)>.25)return g;
-   const t=clamp(1-best.d/.65,0,1),w=t*t*(3-2*t);return Math.max(edgewood537Ground(x,z)+.035,g+(best.p[1]-g)*w);
+   const t=clamp(1-best.d/.85,0,1),w=t*t*(3-2*t);return Math.max(edgewood537Ground(x,z)+.035,g+(best.p[1]-g)*w);
   };joinLevel.detailAt=()=>true;joinLevel.supportAt=edgewood537Ground;
-  for(const [ring,dest,key,gradeAt] of [[EDGEWOOD_537_FORECOURT_RING,concreteWalkway,'edgewood537ForecourtTriangles',level],[EDGEWOOD_537_WALK_JOIN_RING,brickWalkway,'edgewood537WalkJoinTriangles',joinLevel]]){
-   const g=parkingPolygonGeometry({outer:ring,holes:[]},elev,{surfaceHeight:gradeAt,fineSpacing:dest===brickWalkway?.65:1.6}),a=g.attributes.position,index=g.index.array,start=dest.length;
+  const marginLevel=(bed)=>(x,z)=>{
+   // The actual broad brick strip at each planted margin is continuous
+   // between the old road sidewalk and the low photo-supported planter.
+   // Distribute the old sidewalk-height discrepancy across its full width,
+   // rather than dropping abruptly into the approximate measured soil.
+   let best=null;for(const item of occupied.query([x-2.5,z-2.5,x+2.5,z+2.5]))if(item.owner==='sidewalk')for(let i=0;i<3;i++){
+    const q=project(item.p[i],item.p[(i+1)%3],x,z);if(!best||q.d<best.d)best=q;
+   }
+   const g=edgewood537Ground(x,z)+.035,target=Math.max(edgewood537BedPlane(bed,x,bed.z0)+.035,edgewood537Ground(x,bed.z0)+.035),v=Math.max(0,bed.z0-z),y=best&&best.d+v>EPS?(best.p[1]*v+target*best.d)/(best.d+v):target;
+   const central=bed.name==='west'?1641.6-x:x-1647.35,t=clamp(central/.6,0,1),w=t*t*(3-2*t);
+   return Math.max(g,joinLevel(x,z)*(1-w)+y*w);
+  };
+  const margins=EDGEWOOD_537_BRICK_MARGINS.map((r,i)=>{const grade=marginLevel(EDGEWOOD_537_PLANT_BEDS[i]);grade.detailAt=()=>true;grade.supportAt=edgewood537Ground;return [r,brickWalkway,'edgewood537BrickMarginTriangles',grade];});
+  for(const [ring,dest,key,gradeAt] of [[EDGEWOOD_537_FORECOURT_RING,concreteWalkway,'edgewood537ForecourtTriangles',level],...EDGEWOOD_537_SIDE_PADS.map(r=>[r,concreteWalkway,'edgewood537SidePadTriangles',level]),[EDGEWOOD_537_WALK_JOIN_RING,brickWalkway,'edgewood537WalkJoinTriangles',joinLevel],...margins]){
+   const g=parkingPolygonGeometry({outer:ring,holes:[]},elev,{surfaceHeight:gradeAt,spacing:1.6,fineSpacing:dest===brickWalkway?.65:.42}),a=g.attributes.position,index=g.index.array,start=dest.length;
    for(let i=0;i<index.length;i+=3){const t=[0,1,2].map(j=>{const k=index[i+j];return [a.getX(k),a.getY(k),a.getZ(k)];});emit(dest,tri(...t));}
    g.dispose();
    // Shared 537 exterior sidewalk boundary: same-level photo-supported
    // plane only; the owner sidewalk and all road/curb triangles are fixed.
    if(dest===brickWalkway)for(let i=start;i<dest.length;i+=3){const v=dest.slice(i,i+3),p=weldMeasuredWalkBoundary(v,occupied.query([v[0]-.002,v[2]-.002,v[0]+.002,v[2]+.002]),1);dest[i+1]=p[1];}
-   stats[key]=(dest.length-start)/9;
+   stats[key]=(stats[key]??0)+(dest.length-start)/9;
+  }
+  // Actual photo-supported shallow planted strips with low concrete edging.
+  // Grade is a regularized fit to adjacent direct class2 returns plus a
+  // modest visually estimated post-renovation soil/rim lift. No new wall
+  // between 525 and 537; the measured lower terrace remains distinct.
+  for(const bed of EDGEWOOD_537_PLANT_BEDS){
+   const outer=[[bed.x0,bed.z0],[bed.x1,bed.z0],[bed.x1,bed.z1],[bed.x0,bed.z1]],e=.15,inner=[[bed.x0+e,bed.z0+e],[bed.x1-e,bed.z0+e],[bed.x1-e,bed.z1-e],[bed.x0+e,bed.z1-e]];
+   const soil=(x,z)=>edgewood537BedSoil(bed,x,z);soil.detailAt=()=>true;
+   const g=parkingPolygonGeometry({outer:inner,holes:[]},elev,{surfaceHeight:soil,fineSpacing:1.0}),a=g.attributes.position,ids=g.index.array,plantStart=sitePlant.length;
+   for(let i=0;i<ids.length;i+=3){const t=[0,1,2].map(j=>{const k=ids[i+j];return [a.getX(k),a.getY(k),a.getZ(k)];});emit(sitePlant,tri(...t));}g.dispose();
+   stats.edgewood537PlantTriangles=(stats.edgewood537PlantTriangles??0)+(sitePlant.length-plantStart)/9;
+   const rim=p=>[p[0],edgewood537BedRim(bed,...p),p[1]],soilAt=p=>[p[0],edgewood537BedSoil(bed,...p),p[1]],bottom=p=>[p[0],edgewood537Ground(...p),p[1]];
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4,n=Math.ceil(Math.hypot(outer[i][0]-outer[j][0],outer[i][1]-outer[j][1])/.5);
+    for(let k=0;k<n;k++){
+     const A=mix(outer[i],outer[j],k/n),B=mix(outer[i],outer[j],(k+1)/n),C=mix(inner[i],inner[j],k/n),D=mix(inner[i],inner[j],(k+1)/n),a=rim(A),b=rim(B),c=rim(C),d=rim(D),lo=bottom(A),hi=bottom(B),s=soilAt(C),t=soilAt(D);
+     quad(siteBorder,a,b,c,d);
+     // A low, original cast-concrete edging closes the observed planter
+     // border; no speculative tall retaining wall. Record the actual rise
+     // so the site can be held if measured/visual support is insufficient.
+     const rise=Math.max(a[1]-lo[1],b[1]-hi[1]);stats.edgewood537MaxBorderRise=Math.max(stats.edgewood537MaxBorderRise??0,rise);
+     if(rise>.004&&rise<=.32)siteBorder.push(...a,...lo,...b,...b,...lo,...hi);
+     if(Math.min(c[1]-s[1],d[1]-t[1])>.004)siteBorder.push(...c,...d,...s,...d,...t,...s);
+    }
+   }
   }
  }
  // Lowest priority apron fills the artificial terrain-road offset where no

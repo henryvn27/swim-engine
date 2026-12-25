@@ -27,8 +27,8 @@ export function edgewood537SupportsPoint(x,z){return edgewood537GroundBlend(x,z)
 // Outward blending happens only in the sampled vicinity; the road surface
 // remains authoritative. The public-facing roof/deeper building land is
 // not surveyed by this crop and is not arbitrarily flattened.
-export const EDGEWOOD_537_FORECOURT_GROUND=Object.freeze({name:'edgewood-537-public-forecourt',x0:1628,z0:-626,width:16,height:12,spacing:2,containsPoint:edgewood537SupportsPoint,
- fineGroundAt(coarse,x,z){const b=coarse(x,z);if(!edgewood537SupportsPoint(x,z))return b;const h=edgewood537ObservedHeight(x,z);return b+(h-.04-b)*edgewood537GroundBlend(x,z);}
+export const EDGEWOOD_537_FORECOURT_GROUND=Object.freeze({name:'edgewood-537-public-forecourt',x0:1628,z0:-626,width:16,height:12,spacing:2,containsPoint:(x,z)=>edgewood537SupportsPoint(x,z)||!!edgewood537PlantInfluence(x,z),
+ fineGroundAt(coarse,x,z){const b=coarse(x,z);const h=edgewood537ObservedHeight(x,z),observed=edgewood537SupportsPoint(x,z)?b+(h-.04-b)*edgewood537GroundBlend(x,z):b;return edgewood537PlantSupport(observed,x,z);}
 });
 // Exact corrected shared sidewalk/verge triangles can be re-sampled only
 // where the new measured site ground would cover the prior low surface.
@@ -40,4 +40,43 @@ export function repairEdgewood537Pavement(vertices,groundAt,oldGroundAt,clearanc
  const subdiv=(a,b,c)=>{if(outside(a,b,c)){out.push(...a,...b,...c);return;}if(Math.max(len(a,b),len(b,c),len(c,a))<=1.05){out.push(...lift(a),...lift(b),...lift(c));return;}const u=mid(a,b),v=mid(b,c),w=mid(c,a);subdiv(a,u,w);subdiv(u,b,v);subdiv(w,v,c);subdiv(u,v,w);};
  for(let i=0;i<vertices.length;i+=9){const a=vertices.slice(i,i+3),b=vertices.slice(i+3,i+6),c=vertices.slice(i+6,i+9);if(outside(a,b,c)){out.push(...a,...b,...c);continue;}const probes=[a,b,c,mid(a,b),mid(b,c),mid(c,a),a.map((p,j)=>(p+b[j]+c[j])/3)];if(probes.some(p=>changed(p[0],p[2])&&groundAt(p[0],p[2])+clearance>p[1]+.004))subdiv(a,b,c);else out.push(...a,...b,...c);}
  return out;
+}
+
+// Actual post-renovation aerial shows two shallow rectangular planted strips
+// either side of the central walkway, with paved pads behind and a brick
+// sidewalk edge. The source photos show low concrete borders and planted
+// soil, NOT a generic depressed grass verge. These approximate footprints
+// are conservative traces within the 2024 image; the independent 525 lower
+// terrace starts west of this scope. The fitted planes below are regularized
+// fits to 2018–19 class-2 aggregates around each observed bed (18 west, 8
+// east, weighted by return counts; coefficients are local normalized u/v).
+// A 0.14m added soil top and 0.20m edging top are photo-based estimates of
+// the visible post-scan low borders, not surveyed planter/retaining walls.
+export const EDGEWOOD_537_PLANT_BEDS=Object.freeze([
+ Object.freeze({name:'west',x0:1632.2,x1:1641.25,z0:-619.03,z1:-616.25,p:Object.freeze([16.87,.6421,.095,-.2435,.1528,-.029])}),
+ Object.freeze({name:'east',x0:1647.75,x1:1653.46,z0:-619.05,z1:-616.25,p:Object.freeze([17.4035,.1433,.2043,.0286,.0143,-.0113])})
+]);
+export const EDGEWOOD_537_SIDE_PADS=Object.freeze([
+ // Preserve the independently measured lower-tier seam at the west end;
+ // do not make up a raised wall across the adjoining commercial plaza.
+ Object.freeze([[1635.7,-616.25],[1641.6,-616.25],[1641.6,-614.0],[1635.7,-614.0]].map(Object.freeze)),
+ Object.freeze([[1647.35,-616.25],[1653.46,-616.25],[1653.46,-614.0],[1647.35,-614.0]].map(Object.freeze))
+]);
+export const EDGEWOOD_537_BRICK_MARGINS=Object.freeze([
+ Object.freeze([[1632.2,-620.8],[1641.6,-620.8],[1641.6,-619.03],[1632.2,-619.03]].map(Object.freeze)),
+ Object.freeze([[1647.35,-620.8],[1653.46,-620.8],[1653.46,-619.05],[1647.35,-619.05]].map(Object.freeze))
+]);
+const clamp=(t,a,b)=>Math.max(a,Math.min(b,t));
+export function edgewood537BedPlane(b,x,z){const u=clamp((x-b.x0)/(b.x1-b.x0),0,1),v=clamp((z-b.z0)/(b.z1-b.z0),0,1),p=b.p;return p[0]+p[1]*u+p[2]*v+p[3]*u*u+p[4]*u*v+p[5]*v*v;}
+export const edgewood537BedSoil=(b,x,z)=>edgewood537BedPlane(b,x,z)+.14;
+export const edgewood537BedRim=(b,x,z)=>edgewood537BedPlane(b,x,z)+.20;
+export function edgewood537PlantInfluence(x,z){
+ if(x<1632.2||x>1653.46||z<-620.25||z>-615.0||x>=1641.6&&x<=1647.35)return null;
+ for(const b of EDGEWOOD_537_PLANT_BEDS){const dx=Math.max(b.x0-x,0,x-b.x1),dz=Math.max(b.z0-z,0,z-b.z1),d=Math.hypot(dx,dz);if(d<=1.2)return {bed:b,w:smooth(1-d/1.2)};}return null;
+}
+export function edgewood537PlantSupport(base,x,z){const region=edgewood537PlantInfluence(x,z);if(!region)return base;
+ // Gentle bounded soil-grade replacement around the actual bed. Outside
+ // the narrow planter margin, the independent measured road and lower
+ // adjoining terrace stay untouched. Fit does not invent tall fill.
+ const target=edgewood537BedPlane(region.bed,x,z)+.08;return base+(target-base)*region.w;
 }

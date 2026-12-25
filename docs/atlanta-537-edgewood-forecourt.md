@@ -129,3 +129,56 @@ connected low flat-roof row. The source-backed roof/facade and core
 paved support are a substantial improvement over baseline, but this
 site is **held** for a bounded margin/neighbor-grade correction and
 further visual inspection; no integration, deployment or access claim.
+
+### Bounded source-observed planting-margin follow-on
+
+The enlarged 2024 orthophoto crop (source pixels x345..540, y210..340)
+resolves the prior green depression problem: two rectangular planted
+strips lie on either side of the central path, west x~1632.0..1641.25,
+z−618.9..−616.25, east x~1647.75..1654.0 at the same z range. Grey paved
+side pads lie immediately south, and red brick walk runs along their
+north edge. The actual 2021 front and street-oblique photographs show
+low concrete planter edging and ornamental grass/shrub masses. These
+are original, conservative in-footprint reconstructions; the shared
+lower 525 terrace at x<1632.2 stays separate. Independent 525 source
+measurements from adjacent frontage establish a genuine ~0.81m rise
+into 537 near x1632,z−611, not an erroneous whole-site grade to flatten.
+The west side pad is conservatively trimmed to x≥1635.7 to avoid
+inventing a retaining wall or a high paved extension across that seam.
+
+Plant soil top is a regularized weighted quadratic fit to direct
+2018–19 class2 aggregates within 1.5m horizontal/2.2m longitudinal
+support of each observed bed (18 west, 8 east), using return-count
+weights and unit regularization of the curvature coefficients. Direct
+source residuals west −.110..+.059m, east −.008..+.023m. Approximate
+post-scan soil lift +.14m and low concrete edging +.20m from the 2021
+visible planter border. This is a photo-supported raised planter
+estimate, **not** a current measured landscape survey. Correspondence
+against sparse older IDW ground is uncertain: some reconstructed top
+points differ by −.16..+.48m, reflecting the pre-renovation terrace
+edge and occluded planting. Fit keeps every border low (maximum actual
+rise physical .211m; visual .208m), not a speculative high retaining
+wall. No correction west of 1632.2 or on the central path; actual land
+support only within the source planter and narrow 1.2m margin. No
+road, curb or unrelated site grade edits. Soil tops, low edge and the
+source-visible grey side pads/short brick margins share the common
+physical and visual emitted mesh. Original 12 modest grass tufts and
+two conical shrub silhouettes are deliberately illustrative foliage
+matching the broad source plant types, not an individual inventory
+(936 triangles, all strictly inside the beds; no exact tree claims).
+
+Final 83/83 tests, including both previously existing site guards and
+new actual source bed probes. 4,116 strict 10cm bed samples all have
+one supporting surface, no clipping or overlap, soil max grade9.1%;
+1,564 side-pad 13cm samples all supported, max grade~11.2%; 1,547
+brick-margin probes all supported, old high road retained, bounded
+local brick grade max~22%, no surveyed accessible-route claim. Original
+central paving/brick seam support tests still pass after localized
+refinement only at the exact shared ring. Real Rapier adjacent road
+42m drive has exact previous 722/722 wheel-contact sequence and end
+x1662.014404,z−626.805054, zero impacts; right-side and center
+already-inside-paving support passes remain 332/332 and174/174, zero
+impacts. RoadGround, curb, existing lots/frontage, obstacle hashes
+identical. No road-to-forecourt access is asserted. Actual matched
+visual review pending; neighboring 525 building remains generic in
+this isolated branch until separately assembled.

@@ -1,3 +1,4 @@
+import {createEdgewood537PlantingView} from './atlanta-edgewood-537-planting.js';
 import {ATLANTA_WIRE_PILOT_ROAD_IDS,ATLANTA_WIRE_PILOT_LAYOUT,illustrativeWireRoad,decorativeWireTreeClear,planIllustrativeWiresWork,addIllustrativeWires} from './atlanta-decorative-wires.js';
 import {planPublicBarriersWork,addPublicBarriers} from './atlanta-public-barriers.js';
 import {streetFurnitureGroundWork,planAtlantaStreetFurnitureWork,addAtlantaStreetFurniture} from './atlanta-street-furniture.js';
@@ -122,6 +123,8 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   const paint=pcmParkingPaint(paintMesh,elev);if(paint.vertices.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(paint.vertices,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#edede1')));}yield 'scenery:pcm-parking-paint';
  }
  if(Math.hypot(cx+190,cz+2517)<radius&&data.parking?.some(f=>f.id==='w234941901')){const values=varsityGroundPaint(elev,siteGrade),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#cbb658')));}
+ // Original low planting silhouettes within the verified 537 terrace beds.
+ if(pavement?.stats?.edgewood537PlantTriangles>0)group.add(createEdgewood537PlantingView());
  for(const [c,geos] of batches){const g=mergeGeometries(geos,false);if(g){if(turfColors.has(c))shadeTurf(g);group.add(new THREE.Mesh(g,mat(c)));}geos.forEach(x=>x.dispose());yield 'scenery:landscape-material-merge';}
  yield* labelViewWork(treeMeshWork(trees,group,treeGround,mat,cx,cz),'scenery:tree-mesh');
  // Optional local visual QA observer; no change to normal vegetation.
