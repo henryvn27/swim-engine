@@ -1,3 +1,4 @@
+import {campusWalkGround,CAMPUS_WALK_SITE_GROUND} from './atlanta-campus-walk-ground.js';
 import {createPavementTerrainClipper} from './atlanta-pavement.js';
 // Ordinary mapped same-level roadway takes precedence over a conflicting
 // coarse heightfield. Freeways, elevated/grade-separated footprints, tunnels
@@ -92,19 +93,30 @@ export function selectRoadTerrainCuts(land,pieces,{clearance=.025,pavement=null}
  // These are already emitted shared physical surfaces. Only bounded
  // neighbors of an actually conflicting road may be selected, and only
  // if the existing terrain obscures them as well.
- const ordinary=roads,nearRoad=makeIndex(ordinary),near=[];
- if(pavement&&ordinary.length)for(const kind of ['curb','sidewalk','verge']){
-  const rows=[];readFaces(pavement[kind]??[],{kind},rows);
+ const ordinary=roads,nearRoad=makeIndex(ordinary),near=[],measured=[],site=CAMPUS_WALK_SITE_GROUND,siteBounds=[site.x0-5,site.z0-5,site.x0+(site.width-1)*site.spacing+5,site.z0+(site.height-1)*site.spacing+5],measuredPossible=rows.some(r=>overlap(r.b,siteBounds));let measuredRoadIndex=null;
+ if(pavement&&(ordinary.length||measuredPossible))for(const kind of ['curb','sidewalk','verge']){
+  const pavementRows=[];readFaces(pavement[kind]??[],{kind},pavementRows);
   const range=kind==='verge'?8.2:kind==='sidewalk'?5.0:.5;
-  for(const r of rows){
-   const [x0,z0,x1,z1]=r.b;
-   if(!crossesProtected(r)&&[...nearRoad([x0-range,z0-range,x1+range,z1+range])].some(q=>faceDistance(r.t,q.t)<=range))near.push(r);
+  for(const r of pavementRows){
+   const [x0,z0,x1,z1]=r.b,bounds=[x0-range,z0-range,x1+range,z1+range];
+   const ordinaryNeighbor=ordinary.length&&[...nearRoad(bounds)].some(q=>faceDistance(r.t,q.t)<=range);
+   // An independently observed public sidewalk can be buried even when
+   // its adjoining ordinary road is not. Require measured support over
+   // the existing face, plus an actual eligible same-level road nearby.
+   // This is a source-confidence gate, not a city-wide terrain cut.
+   const supported=measuredPossible&&kind==='sidewalk'&&overlap(r.b,siteBounds)&&r.t.every(v=>(campusWalkGround(v[0],v[2])?.w??0)>=.5)&&(campusWalkGround((r.t[0][0]+r.t[1][0]+r.t[2][0])/3,(r.t[0][2]+r.t[1][2]+r.t[2][2])/3)?.w??0)>.8;
+   const measuredNeighbor=supported&&[...(measuredRoadIndex??=makeIndex(rows))(bounds)].some(q=>faceDistance(r.t,q.t)<=range);
+   if((ordinaryNeighbor||measuredNeighbor)&&!crossesProtected(r)){if(ordinaryNeighbor)near.push(r);if(measuredNeighbor)measured.push(r);}
   }
  }
  const edge=near.length?selectConflicts(land,near,clearance):{selected:[],maxBurial:0};
- const selected=[...roads,...edge.selected],vertices=new Float32Array(selected.length*9);
+ // The measured pavement plane is authoritative to a 5mm simulator
+ // tolerance; exact footprint subtraction is shared by physics and view.
+ const exposed=measured.length?selectConflicts(land,measured,.005):{selected:[],maxBurial:0};
+ const edgeSelected=[...new Set([...edge.selected,...exposed.selected])];
+ const selected=[...roads,...edgeSelected],vertices=new Float32Array(selected.length*9);
  for(let i=0;i<selected.length;i++)vertices.set(selected[i].t.flat(),i*9);
- return {vertices,maxBurial,edgeMaxBurial:edge.maxBurial,triangles:selected.length,roadTriangles:roads.length,edgeTriangles:edge.selected.length,ways:new Set(roads.map(r=>r.way)).size};
+ return {vertices,maxBurial,edgeMaxBurial:Math.max(edge.maxBurial,exposed.maxBurial),triangles:selected.length,roadTriangles:roads.length,edgeTriangles:edgeSelected.length,measuredEdgeTriangles:exposed.selected.length,ways:new Set(roads.map(r=>r.way)).size};
 }
 export function createRoadTerrainClipper(cuts,{closeEdges=true}={}){
  if(!cuts?.vertices?.length)return land=>land;

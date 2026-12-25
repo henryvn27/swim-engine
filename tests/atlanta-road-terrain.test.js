@@ -40,3 +40,17 @@ test('actual mapped Boulevard road and existing curb/sidewalk transition retain 
  assert.ok(checked>300);assert.ok(oldBurial>0);assert.equal(newBurial,0);assert.equal(holes,0);
  console.log({checked,oldBurial,newBurial,holes,roadTriangles:cuts.roadTriangles,edgeTriangles:cuts.edgeTriangles});
 });
+
+test('independently supported campus sidewalk is exposed even when adjoining ordinary road is clear; protected or unsupported faces remain untouched',()=>{
+ const x0=-518,x1=-516,z0=-2942,z1=-2941,z2=-2940,road=piece('ordinary',quad(x0,z0,x1,z1,-20.5)),walk={sidewalk:quad(x0,z1,x1,z2,-20.5)},land=mesh([...quad(x0,z0,x1,z1,-20.75),...quad(x0,z1,x1,z2,-20.38),...quad(x1,z0,x1+1,z2,-20.38)]),roadBefore=JSON.stringify(road),walkBefore=JSON.stringify(walk);
+ const result=reconcileRoadTerrain(land,[road],walk),fixed=prepareGroundIndex(result.land);
+ assert.equal(result.cuts.roadTriangles,0);assert.equal(result.cuts.measuredEdgeTriangles,2);
+ assert.equal(meshHeightNear([fixed],-517,-2940.5,-20.4,1),null);
+ assert.ok(Math.abs(meshHeightNear([fixed],-515.5,-2940.5,-20.4,1)+20.38)<.001);
+ assert.equal(JSON.stringify(road),roadBefore);assert.equal(JSON.stringify(walk),walkBefore);
+ const bridge=piece('different-level',quad(x0,z1,x1,z2,-16),{layer:1,structure:{kind:'bridge'}});
+ const blocked=reconcileRoadTerrain(land,[road,bridge],walk);assert.equal(blocked.land,land);assert.equal(blocked.cuts.measuredEdgeTriangles,0);
+ const noRoad=reconcileRoadTerrain(land,[],walk);assert.equal(noRoad.land,land);
+ const move=v=>v.map((a,i)=>i%3===0?a+250:a),foreignLand=mesh(move([...land.vertices])),foreignRoad={...road,vertices:move(road.vertices)},foreignWalk={sidewalk:move(walk.sidewalk)};
+ const unsupported=reconcileRoadTerrain(foreignLand,[foreignRoad],foreignWalk);assert.equal(unsupported.land,foreignLand);assert.equal(unsupported.cuts.measuredEdgeTriangles,0);
+});

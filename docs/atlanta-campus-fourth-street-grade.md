@@ -95,3 +95,38 @@ without conflict: the grade patch has identical stable patch ID
 fb6ab2d4233c76f4711fa7eac4d3d72e3e6160ee to f481500. The exact scoped
 geometry and routing regression suite passed 40/40 on the integrated
 source (including the restored full-atlas fixture).
+
+## Adjacent right sidewalk terrain exposure follow-up
+
+The actual driver view exposed a separate triangular turf problem on
+right-hand Fourth Street sidewalk. Reconstructing the exact driver
+district (cx=-534, cz=-2956.47, radius 720) found no mapped landcover
+polygon in the affected crop. The emitted physical base land was above
+the unchanged sidewalk at 685/26,413 10 cm grid points (>1.2 cm), 479
+exceeding 2.5 cm; maximum burial was 0.12764 m. Every affected point
+has accepted public ground support confidence >=.9. The previous shared
+terrain reconciler considered sidewalk candidates only alongside a
+buried road; the corrected street itself was clear, leaving the
+independent sidewalk conflict outside the old candidate criteria.
+
+The existing exact terrain-plane clipping and closure rule now also
+accepts a separately measured public sidewalk face, only when its three
+vertices have source support >=.5, centroid >.8, and its projection is
+within 5 m of actual ordinary same-level road geometry. The same
+structural/grade separation exclusions apply. The 5 mm conflict gate
+is a simulator tolerance, not a surveyed curb requirement. No road,
+sidewalk or terrain grade value is moved; the pre-existing pavement
+plane takes precedence over terrain only in the selected exact face
+footprint. No other pavement type or unmeasured district is enabled.
+
+Exact before/after full driver-district CPU audit: selected cut faces
+373→406, 33 newly measured sidewalk triangles; 685 buried samples→0,
+max burial 0.12764→0 m. All 26,413 sidewalk samples have matching
+physical/visual support with no holes; 5,679 inside the selected
+footprint have support. Zero >1 mm height changes outside the cut.
+Road, lot, physical pavement, bridge, structural-piece and obstacle
+geometry hashes are identical. The permanent actual atlas regression
+covers 7,478 samples in the affected narrow strip, zero burial or
+missing support. Separate synthetic tests cover clear-road/obscured-
+walk success and the protected bridge, absent-road, and unsupported
+site exclusions. Actual matched render verification pending.

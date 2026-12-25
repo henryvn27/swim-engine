@@ -55,3 +55,19 @@ test('actual public atlas campus walk keeps continuous clipped sidewalk/footway 
  const qh=(x,z)=>meshHeightNear([q.sidewalks.physical],x,z,-20.7,1.5),a=qh(-515.14753377,-2954.98606748),b=qh(-515.12619377,-2954.97304498);
  assert.ok(Math.abs(a-b)<.005,JSON.stringify({a,b}));console.log({n,max,seam:[a,b]});
 });
+
+test('actual Fourth Street driver district exposes measured right sidewalk without changing physical pavement support',{skip:!fs.existsSync(worldPath)||!fs.existsSync(sceneryPath)},async()=>{
+ const open=base=>AtlantaTileStore.open('unused',{fetchBytes:p=>fs.readFileSync(new URL('../public/'+base+'/'+p,import.meta.url))}),atlas=await open('atlanta-world-v2'),scenery=await open('atlanta-scenery-v1'),cx=-534,cz=-2956.47,world=await atlas.around(cx,cz,1050),s=await scenery.around(cx,cz,1050);
+ const q=buildAtlantaDistrict({...world,parking:s.parking,buildings:visualBuildings(world.buildings),terrain,cx,cz,radius:720}),collider=q.colliderGround.map(m=>m.sampleIndex?m:prepareGroundIndex(m)),sidewalk=prepareGroundIndex({vertices:q.sidewalks.sidewalk,indices:Uint32Array.from({length:q.sidewalks.sidewalk.length/3},(_,i)=>i)}),land=prepareGroundIndex(q.land);
+ let count=0,buried=0,maxBurial=0;
+ // Exact observed right-side sidewalk strip. Original source correction
+ // left 685 buried 10cm-grid samples across the larger driver view;
+ // all these local public face samples must have actual pavement support.
+ for(let x=-523;x<=-504.5;x+=.10)for(let z=-2944;z<=-2931;z+=.10){
+  const y=meshHeightNear([sidewalk],x,z,-20.7,4);if(y==null)continue;count++;
+  const g=meshHeightNear([land],x,z,y,3),v=meshHeightNear(q.ground,x,z,y,.15),c=meshHeightNear(collider,x,z,y,.15);
+  if(g!=null){maxBurial=Math.max(maxBurial,g-y);if(g-y>.012)buried++;}
+  assert.ok(Number.isFinite(v)&&Number.isFinite(c)&&Math.abs(v-c)<.001&&Math.abs(v-y)<.001,JSON.stringify({x,z,y,v,c}));
+ }
+ assert.ok(count>1000);assert.equal(buried,0);assert.ok(q.sidewalks.roadTerrainCuts.measuredEdgeTriangles>0);console.log({count,buried,maxBurial});
+});
