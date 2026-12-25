@@ -191,3 +191,19 @@ passes also unchanged. Targeted tests 18/18. The earlier 6,053 lot
 coverage checks and zero terrain clipping/road overlap remain valid.
 All source imagery and raw point data remain local. No driveway/access
 or new traffic path is created. Actual third browser review pending.
+
+Third actual matched browser review: five 1280×800 Chromium frames
+(`final-corner-street`, `final-corner-lotEast`, `final-corner-overhead`,
+`final-corner-danielEdge`, `final-corner-matchedEast`) completed with zero
+page errors. Comparison to the prior `corrected-*` captures at identical
+cameras confirms the previously conspicuous narrow green wedge at the
+lot-facing sidewalk turn is gone in the overhead, and the Daniel-edge
+view has a continuous, smoother curved walk rather than the old jagged
+boundary. No visible floating slab or new abrupt steep ramp in those
+views. A thin green hairline remains near the outer blend, and the
+unrelated opposite-side corner remains generic and fragmented. The
+source sidewalk/lot transition also differs in width/material from the
+remaining broad generic grass buffer. The observed improvement is
+therefore local geometry/continuity, **not** a completed exact streetscape,
+accessible-ramp certification, or proof of legal/physical lot access.
+The retained high road profile needs a separate source-grade review.
