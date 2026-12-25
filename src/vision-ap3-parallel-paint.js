@@ -21,7 +21,21 @@ export function recoverParallelPaint(bundle,primary,prior){
  const hits=(raw,optics,maxDepth=f.z)=>pixelsByRow(raw,true,true).rows.flatMap(r=>r.hits).filter(p=>p.color==='white').map(p=>({p,g:pixelGround(p,optics)})).filter(v=>v.g&&v.g.z>=n.z-3&&v.g.z<=maxDepth).map(v=>({...v,w:sign*(line(v.g.z)-v.g.x)}));
  if(f.z-n.z<15)return recoverObservedExtension(hits(main,AP2_MAIN,40),hits(narrow,AP2_NARROW,40),n,f,sign);
  const a=hits(main,AP2_MAIN),b=hits(narrow,AP2_NARROW),near=a.filter(v=>v.w>=3.35&&v.w<=4.2),far=b.filter(v=>v.g.z>=n.z&&v.w>=3.35&&v.w<=4.2),narrowOuter=b.filter(v=>v.g.z>=n.z&&Math.abs(v.w)<.15);
- if(near.length<12||far.length<7||narrowOuter.length<12||Math.max(...narrowOuter.map(v=>v.g.z))-Math.min(...narrowOuter.map(v=>v.g.z))<8)return null;
+ if(narrowOuter.length<12||Math.max(...narrowOuter.map(v=>v.g.z))-Math.min(...narrowOuter.map(v=>v.g.z))<8)return null;
+ if(near.length<12||far.length<7){
+  // Native narrow optics can resolve more of the very same shared dash
+  // than the main camera. The strong/secondary sample budget is symmetric
+  // only for this independently depth-aligned active-crossing recovery:
+  // require the existing 12+7 distinct-row minimum, actual cross-camera
+  // depth correspondences, and all original metric fit/conflict checks.
+  if(primary.partial!=='inner'||!(primary.observedOuterConfidence>=.60))return null;
+  const rows=points=>new Set(points.map(v=>v.p.y)).size;
+  if(rows(near)<7||rows(far)<12||near.length+far.length<19)return null;
+  const matched=(a,b)=>a.filter(v=>b.some(p=>Math.abs(v.g.z-p.g.z)<=2));
+  const mn=matched(near,far),mf=matched(far,near),span=points=>Math.max(...points.map(v=>v.g.z))-Math.min(...points.map(v=>v.g.z));
+  if(rows(mn)<4||rows(mf)<4||span(mn)<4||span(mf)<4)return null;
+  return recoverDepthAlignedPaint(near,far,narrowOuter,outer,n,f,sign);
+ }
  // Association uses measured widths, not an assumed lane-center position.
  // Refuse inconsistent or competing clusters across the two native cameras.
  const am=median(near.map(v=>v.w)),bm=median(far.map(v=>v.w));
