@@ -33,17 +33,25 @@ export function edgewood525Exterior(m,f){
    for(let j=1;j<cols;j++)box(s-w*.5+j*w/cols,y+.07,.06,h-.14,.045,frame,.133);
    for(let j=1;j<rows;j++)box(s,y+j*h/rows-.026,w-.17,.052,.045,frame,.133);
   };
-  // Two industrial glass/steel openings; the entrance is the easternmost
+  // Two industrial glass/steel openings; the entrance is the westernmost
   // bay in the actual source photo. Optional details are bounded geometry.
-  for(const [s,w] of [[.50,.28],[.835,.23]]){
+  for(const [s,w] of [[.50,.28],[.165,.23]]){
    glazing(l*s,l*w,.12,3.95,m.near?7:4,4);
    box(l*s,2.72,l*w-.08,.26,.09,frame,.157);
    box(l*s,.045,l*w+.03,.055,.13,sill,.088);
   }
-  glazing(l*.16,l*.282,.02,3.87,m.near?4:2,3);
-  box(l*.16,2.95,l*.286,.25,.72,frame,.385);
-  box(l*.16,3.19,l*.286,.07,.76,coping,.40);
-  box(l*.16,.015,l*.282,.04,.10,sill,.075);
+  const entry=l*.84,w=l*.282;
+  // Actual wide transom plus central two-leaf glazed entrance and fixed
+  // narrow side panels, distinct from the neighboring garage-like bays.
+  glazing(entry,w,3.06,.81,m.near?4:2,1);
+  box(entry,.02,w,2.82,.08,frame,.05);
+  for(const [u,v] of [[-.365,.23],[-.12,.23],[.12,.23],[.365,.23]]){
+   box(entry+w*u,.10,w*v-.04,2.62,.045,glass,.10);
+   if(m.near)box(entry+w*u,1.32,w*v-.045,.047,.05,frame,.136);
+  }
+  box(entry,2.83,w+.06,.25,.72,frame,.385);
+  box(entry,3.07,w+.06,.07,.76,coping,.40);
+  box(entry,.015,w,.04,.10,sill,.075);
   // Original wall joint detail only, not reproduced lettering or signage.
   if(m.near)for(const u of [.322,.662,.722])box(l*u,.20,.012,deck-.22,.012,blueTrim,.062);
  });

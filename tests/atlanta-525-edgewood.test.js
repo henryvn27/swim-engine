@@ -26,6 +26,10 @@ test('525 Edgewood original contemporary cobalt public exterior and measured ste
   assert.ok(Math.abs(down(r,1621,-588).point.y-EDGEWOOD_525_REAR_ROOF)<.001);
   for(const t of [.055,.42,.70,.96])assert.equal(front(m,t,EDGEWOOD_525_DATUM+4.8).object.material.color.getHex(),0x205d95);
   for(const t of [.135,.49,.82])assert.ok([0x4e626a,0x303236].includes(front(m,t,EDGEWOOD_525_DATUM+1.32)?.object.material.color.getHex()));
+  // Entry canopy physically projects from the west/right bay, matching
+  // current public photos (camera on north side facing south).
+  const west=front(m,.84,EDGEWOOD_525_DATUM+2.94),east=front(m,.16,EDGEWOOD_525_DATUM+2.94);
+  assert.ok(west?.point.z<east?.point.z-.30,'actual facade canopy not mirrored');
  }
 });
 const {roads,paths,controls}=read('./fixtures/atlanta-525-edgewood-frontage.json');
