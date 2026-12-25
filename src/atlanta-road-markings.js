@@ -10,7 +10,7 @@ function segment(piece,f0,f1,c,half){
  const a=line(f0,-1),b=line(f0,1),d=line(f1,-1),e=line(f1,1);
  return [...a,...b,...d,...d,...b,...e];
 }
-export function roadMarkings(piece,cuts=[],suppressed=null){
+export function roadMarkings(piece,cuts=[],suppressed=null,dashPhase=0){
  if(piece.junction)return (piece.paint??[]).filter(m=>!suppressed?.has(String(m.node)));
  const {spec,highway,length,station}=piece;
  if(!spec||length<=0||!highway||!(/^(motorway|trunk|primary|secondary|tertiary)/.test(highway)))return [];
@@ -20,7 +20,7 @@ export function roadMarkings(piece,cuts=[],suppressed=null){
  const add=(colour,centre,solid)=>{
   const emit=(a,b)=>{let ranges=[[a,b]];for(const [lo,hi] of cuts)ranges=ranges.flatMap(([x,y])=>hi<=x||lo>=y?[[x,y]]:[...(lo>x?[[x,lo]]:[]),...(hi<y?[[hi,y]]:[])]);for(const [x,y] of ranges)if(y-x>1e-5)marks.push({colour,vertices:segment(piece,(x-station)/length,(y-station)/length,centre,half)});};
   if(solid){emit(station,station+length);return;}
-  const period=12,paint=3,first=Math.floor(station/period)*period;
+  const period=12,paint=3,phase=Number.isFinite(dashPhase)?dashPhase:0,first=Math.floor((station+phase)/period)*period-phase;
   for(let a=first;a<station+length;a+=period){const f0=Math.max(station,a),f1=Math.min(station+length,a+paint);if(f1>f0)emit(f0,f1);}
  };
  if(layout){
