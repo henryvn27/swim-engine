@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,access} from 'node:fs/promises';
-import {EDGEWOOD_489_PAVED_RING,EDGEWOOD_489_PAVED_ID,EDGEWOOD_489_LOT_GROUND,edgewoodObservedPaving,edgewoodPavingDepth,edgewoodObservedLotHeight,edgewoodLotSurfaceGrade} from '../src/atlanta-edgewood-lot.js';
+import {EDGEWOOD_489_PAVED_RING,EDGEWOOD_489_PAVED_ID,EDGEWOOD_489_LOT_GROUND,edgewoodObservedPaving,edgewoodPavingDepth,edgewoodObservedLotHeight,edgewoodLotSurfaceGrade,repairEdgewood489Pavement} from '../src/atlanta-edgewood-lot.js';
 import {createAdaptiveGround,adaptiveGroundMesh} from '../src/atlanta-site-ground.js';
 import {parkingGroundMesh} from '../src/atlanta-parking-surface.js';
 import {prepareGroundIndex,meshHeightNear} from '../src/atlanta-physical-region.js';
@@ -35,6 +35,13 @@ test('measured source-based support follows actual triangulated land and degrade
  }
  assert.ok(n>1400);
 });
+test('bounded drape preserves unrelated triangles and raises only corrected source-supported land',()=>{
+ const unchanged=[0,3,0,1,3,0,0,3,1],local=[1518,12,-612,1519,12,-612,1518,12,-611];
+ const result=repairEdgewood489Pavement([...unchanged,...local],()=>13.8,{oldGroundAt:()=>12,clearance:.03});
+ assert.deepEqual(result.slice(0,9),unchanged);
+ assert.ok(result.length>18);for(let i=9;i<result.length;i+=3){assert.ok(result[i]>=1518&&result[i]<=1519);assert.ok(result[i+2]>=-612&&result[i+2]<=-611);assert.ok(Math.abs(result[i+1]-13.83)<1e-8);}
+ assert.deepEqual(repairEdgewood489Pavement(local,()=>12,{oldGroundAt:()=>12}),local);
+});
 const root=new URL('../public/',import.meta.url);
 const haveLocalTiles=await Promise.all(['atlanta-world-v2/manifest.json','atlanta-scenery-v1/manifest.json'].map(path=>access(new URL(path,root)))).then(()=>true,()=>false);
 test('actual mapped Edgewood pavement matches observed grade, covers its ring and avoids adjacent emitted roads and pedestrian geometry',{skip:!haveLocalTiles},async()=>{
@@ -53,4 +60,21 @@ test('actual mapped Edgewood pavement matches observed grade, covers its ring an
   n++;
  }
  assert.ok(n>1400);assert.ok(maxError<.06,{maxError});assert.ok(maxSlope<.12,{maxSlope});
+ // The prior held candidate preserved the old low grass verge verbatim,
+ // which produced visible triangular berms. Measure the actual shared
+ // corrected physical pedestrian/grass surfaces, not just the new lot.
+ const slopes=[],errors=[];
+ for(let x=1510;x<=1542;x+=.25)for(let z=-620;z<=-586;z+=.25){
+  const land=h(d.land,x,z);for(const [k,m] of Object.entries(adjacent)){
+   const y=h(m,x,z);if(Number.isFinite(y)&&Number.isFinite(land))assert.ok(land-y<=.025,{k,x,z,y,land});
+  }
+  if(edgewoodPavingDepth(x,z)<=-7||x<1513||x>1539||z<-618||z>-590)continue;
+  const expected=edgewoodObservedLotHeight(x,z),k=['verge','walkway'].find(k=>Number.isFinite(h(adjacent[k],x,z)));
+  if(expected==null||!k)continue;const y=h(adjacent[k],x,z);errors.push(Math.abs(y-expected));
+  for(const [dx,dz] of [[.25,0],[0,.25]]){const y2=h(adjacent[k],x+dx,z+dz);if(Number.isFinite(y2))slopes.push(Math.abs(y-y2)/.25);}
+ }
+ const p95=a=>a.sort((x,y)=>x-y)[Math.floor(a.length*.95)];
+ assert.ok(errors.length>1300&&slopes.length>2500);
+ assert.ok(p95(errors)<.09&&Math.max(...errors)<.2,{errors:p95(errors)});
+ assert.ok(p95(slopes)<.10&&Math.max(...slopes)<.32,{slopes:p95(slopes)});
 });

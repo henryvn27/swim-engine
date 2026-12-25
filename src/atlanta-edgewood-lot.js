@@ -28,8 +28,8 @@ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 // fake mound within the driving surface. Nearby terrain transitions are
 // approximations where the coarse world has not yet been measured.
 export const EDGEWOOD_489_LOT_GROUND=Object.freeze({
- name:'edgewood-489-public-pavement',x0:1510,z0:-620,width:17,height:18,spacing:2,
- fineGroundAt(coarse,x,z){const b=coarse(x,z),d=edgewoodPavingDepth(x,z),h=edgewoodObservedLotHeight(x,z);return h==null||d<=-3.2?b:b+(h-.045-b)*smooth((d+3.2)/1.0);}
+ name:'edgewood-489-public-pavement',x0:1506,z0:-624,width:21,height:21,spacing:2,
+ fineGroundAt(coarse,x,z){const b=coarse(x,z),d=edgewoodPavingDepth(x,z),h=edgewoodObservedLotHeight(x,z);return h==null||d<=-7?b:b+(h-.045-b)*smooth((d+7)/3.0);}
 });
 // Same actual emitted adaptive ground on the in-game physical surface and
 // the standalone visual inspector; no flat floating slab. Fine subdivision
@@ -39,4 +39,26 @@ export function edgewoodLotSurfaceGrade(groundAt,fallback){
  const grade=(x,z)=>groundAt(x,z)+.055;
  grade.detailAt=()=>true;grade.supportAt=groundAt;
  return grade;
+}
+
+// The former generic verge was graded toward the coarse land a metre below
+// the observed paving. Preserve its horizontal outline and road-side join,
+// but resample the local non-road top surface against the emitted fine land.
+// Only triangles intersecting the measured support band are subdivided; all
+// unrelated source triangles (including the actual road and vertical curb)
+// remain untouched. Midpoint interpolation retains each preexisting plane.
+export function repairEdgewood489Pavement(vertices,groundAt,{clearance=.035,oldGroundAt}={}){
+ if(!groundAt||!oldGroundAt)return vertices;
+ const out=[],changed=(x,z)=>groundAt(x,z)>oldGroundAt(x,z)+.002;
+ const lift=p=>changed(p[0],p[2])?[p[0],Math.max(p[1],groundAt(p[0],p[2])+clearance),p[2]]:p;
+ const midpoint=(a,b)=>a.map((x,i)=>(x+b[i])/2),len=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
+ const subdiv=(a,b,c,rows)=>{if(Math.max(len(a,b),len(b,c),len(c,a))<=.72){rows.push(...lift(a),...lift(b),...lift(c));return;}
+  const d=midpoint(a,b),e=midpoint(b,c),f=midpoint(c,a);subdiv(a,d,f,rows);subdiv(d,b,e,rows);subdiv(f,e,c,rows);subdiv(d,e,f,rows);
+ };
+ for(let i=0;i<vertices.length;i+=9){const a=vertices.slice(i,i+3),b=vertices.slice(i+3,i+6),c=vertices.slice(i+6,i+9);
+  const x=Math.min(a[0],b[0],c[0]),X=Math.max(a[0],b[0],c[0]),z=Math.min(a[2],b[2],c[2]),Z=Math.max(a[2],b[2],c[2]);
+  if(x>1546||X<1506||z> -584||Z< -624){out.push(...a,...b,...c);continue;}
+  const probes=[a,b,c,midpoint(a,b),midpoint(b,c),midpoint(c,a),a.map((v,j)=>(v+b[j]+c[j])/3)];
+  if(probes.some(p=>changed(p[0],p[2])&&groundAt(p[0],p[2])+clearance>p[1]+.004))subdiv(a,b,c,out);else out.push(...a,...b,...c);
+ }return out;
 }

@@ -69,4 +69,68 @@ frames; a 14m reverse-direction longitudinal drive maintained
 320/320. Both stayed inside the surfaced ring and had zero impacts.
 These are surface-support tests, **not evidence that a public road
 connects to the lot**. No new access/navigation is advertised.
-CPU tests pass; actual matched browser review remains pending.
+The first actual matched browser review **failed**: `after-street.png`
+and `after-lotEast.png` showed a jagged green berm and the lower old
+verge fragment. A previous matched street-corner frame also shows the
+preexisting fragmented generic walkway at the intersection. The first
+candidate was therefore held rather than integrated.
+
+## Local street-edge grade correction
+
+Reused all 180 valid aggregate class-2 cells of the original bounded
+crop (no additional source download). The observed paving perimeter
+remains identical: no inferred access, stall or route changes. Outward
+support extends at most 7m from the ring (3m smooth taper) subject to
+actual source interpolation support; neighboring road-clearance caps
+remain authoritative. The shared pavement builder retains existing
+horizontal sidewalk, verge and road-edge positions, adjusts only the
+lot-side outer edge and verge toe elevations, then resamples the
+locally affected top triangles against the exact emitted terrain. Road
+and curb endpoints/triangles are unchanged. Existing road crown is
+still approximate; source data do not establish surveyed curb/threshold
+heights or a new driveway. The surrounding area outside the corrected
+surface remains unfinished (including other-side generic verge and
+source-visible pavement omitted beyond the conservative ring).
+
+Measured old vs corrected actual physical district at 0.25m spacing:
+
+| Check | Held first candidate | Corrected candidate |
+| --- | ---: | ---: |
+| 3,014 local verge/walkway grades, p95 | 44.04% | 6.68% |
+| Same grades, maximum | 283.26% | 24.42% |
+| 1,624 measured surface height errors, p95 | 0.884 m | 0.062 m |
+| Same height errors, max | 0.990 m | 0.144 m |
+| Terrain clipping above local road/curb/walkway/verge | present | 0 samples |
+
+The steepest transition is outside the lot's driving surface, and the
+small number of >20% adjacent grade probes are not claimed to be an
+accessible pedestrian ramp. The 6,053 actual paved samples retain the
+same coverage, clearance and source consistency reported above. An
+independent standalone visual builder (12m base lattice, 2m refinement)
+found zero surface overlaps and zero terrain clipping, 2,728 local
+0.25m grade intervals (p95 8.58%, max 30.03%), and 1,482 height errors
+(p95 .065m, max .176m). This is a CPU mesh inspection, not a rendered
+visual pass. The opposite-side Daniel legacy corner is not inside the
+observed lot band and still needs separately supported review.
+
+Exact comparison to the held candidate: roadGround, frontage, curb,
+concrete/brick walkway, and both existing obstacle meshes and their
+indices are byte-identical. Only 49 of 626 ordinary sidewalk triangles
+change in place, 99 of 4,331 walkway triangles are replaced with 1,134
+local refined triangles, and 137 of 1,655 verge triangles are replaced
+with 1,802. Total additional triangles = 2,700. Union of all altered
+triangle bounds x1508.94..1544.18,z−623.32..−585.49; other triangles
+match exactly. All modifications are the same shared render/collider
+mesh, not a separate visual masking layer.
+
+Actual matched real Rapier tests before/after on **existing roads**:
+40m eastbound Edgewood: 690/690 contact frames, zero impacts, exact
+end x1548.047241,z−625.854797 in both. 25m southeastbound Daniel:
+434/434 contact frames, zero impacts, exact end x1545.358398,z−591.724304
+in both. The two original already-inside-lot runs maintain 342/342 and
+320/320 contacts, zero impacts. These results establish unchanged
+adjacent physical roadway behavior and support inside the proposed
+surface, not lot accessibility or authorized parking. Tests: 18/18
+including actual tiles, local grade/clipping/footprint, and existing
+pavement/curb continuity. A second matching browser visual review is
+required before this correction can be accepted.

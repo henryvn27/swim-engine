@@ -47,14 +47,14 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  const bridges=buildBridgeGeometry(pieces,terrainAt,paths),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
  const site=terrain.hillGrid,siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND],near=g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius);
  const groundOptions={baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)};
- // Existing pavement, other lots and collision walls keep their original
- // terrain sampler. The new measured public lot affects only land support
- // and its own shared physical/visual pavement, clipped to old sidewalks.
+ // Existing road, other lots and collision walls retain their original
+ // terrain context. Only the bounded local exterior and adjacent
+ // lot-side pedestrian/verge grades use the corrected measured ground.
  const contextAdaptive=[site,...siteGrids].some(near)?createAdaptiveGround({...groundOptions,siteGrids}):null;
  const adaptive=near(EDGEWOOD_489_LOT_GROUND)?createAdaptiveGround({...groundOptions,siteGrids:[...siteGrids,EDGEWOOD_489_LOT_GROUND]}):contextAdaptive;
  const fanGrade=serviceFanParkingGrade(pieces,genericGrade),pcmFanGrade=serviceFanParkingGrade(pieces,pcmGrade),supportedGrade=parkingGroundSupport(fanGrade,terrainAt,contextAdaptive);
  let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(edgewoodObservedPaving(pcmPavingForSite(parking,cx,cz,radius),cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>f.id===EDGEWOOD_489_PAVED_ID?edgewoodLotSurfaceGrade(adaptive?.groundAt,supportedGrade):isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmFanGrade:parkingUsesGroundSupport(f)?supportedGrade:parkingSharesRoadLevel(f)?fanGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
- const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:contextAdaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
+ const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:contextAdaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?adaptive?.groundAt:null});
  sidewalks.pcmOvalLandscape=buildPcmOvalLandscape(lots,pieces,terrainAt,cx,cz,radius);
  if(adaptive)land=integratePcmTerraceLowerGround(createPavementTerrainClipper(sidewalks)(land),sidewalks);
  const roadTerrain=reconcileRoadTerrain(land,pieces,sidewalks);land=roadTerrain.land;sidewalks.roadTerrainCuts=roadTerrain.cuts;

@@ -1,5 +1,6 @@
 import {weldMeasuredWalkBoundary} from './atlanta-measured-walk-seam.js';
 import {campusWalkGround} from './atlanta-campus-walk-ground.js';
+import {repairEdgewood489Pavement,edgewoodObservedLotHeight,edgewoodPavingDepth} from './atlanta-edgewood-lot.js';
 import {finishViewWork} from './atlanta-view-work.js';
 import {northPathWidth,northPathDetailed} from './atlanta-north-path-ground.js';
 import {NORTH_PEDESTRIAN_BRIDGE_WAYS} from './atlanta-north-pedestrian-bridge.js';
@@ -111,7 +112,7 @@ function pathSamples(r,spacing=1.5){
   for(let j=1,n=Math.ceil(l/step);j<=n;j++)p.push(mix(a,q,j/n));
  }return p;
 }
-export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
+export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[],edgewood489Ground=null}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),crossingRoadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
  const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],pcmApproachApron=[],pcmPlant=[],pcmBedCurb=[],pcmTipAsphalt=[],pcmTipConcrete=[],pcmMouthConcrete=[],pcmTerraceLawn=[],pcmTerraceConcrete=[],pcmTerraceFaces=[],pcmTerraceHedge=[],pcmTerraceLower=[],pcmTerraceSlope=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],pcmTurf=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,pcmRoadVergeStrips:0,pcmApproachApronTriangles:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p,owner=null)=>idx.add({p,owner},bounds(p));
@@ -175,7 +176,19 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   if(generic&&(campusWalkGround(outer[0],outer[2])?.w??0)>.8){const target=groundAt(outer[0],outer[2])+.04;if(Math.abs(target-outer[1])<=.45)outer[1]=target;}
   const rise=Math.abs(outer[1]-groundAt(outer[0],outer[2])),width=clamp(rise*2.3,.7,3.2);
   const toe=pt(walkWidth+width,0);toe[1]=groundAt(toe[0],toe[2])+.008;
-  const row={road:v,curb:c,outer,toe,mapped:!!m,h,generic,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
+  // Preserve exact generic curb/road endpoints and existing horizontal
+  // sidewalk/verge footprint. The former outer edge followed road crown
+  // rather than the independently measured ground on this one lot side.
+  // Regrade only endpoints with nearby source support; the local drape
+  // below resolves finer triangles against the actual emitted land.
+  const oldOuterY=outer[1],local=(x,z)=>edgewood489Ground&&x>=1506&&x<=1546&&z>=-624&&z<=-584&&edgewoodPavingDepth(x,z)>-7&&edgewoodObservedLotHeight(x,z)!=null;
+  if(m&&local(outer[0],outer[2])){
+   const measured=edgewoodObservedLotHeight(outer[0],outer[2]),target=Math.max(measured+.035,edgewood489Ground(outer[0],outer[2])+.045);
+   const t=clamp((edgewoodPavingDepth(outer[0],outer[2])+7)/3,0,1),w=t*t*(3-2*t);
+   outer[1]+=(target-outer[1])*w;
+  }
+  if(local(toe[0],toe[2]))toe[1]=edgewood489Ground(toe[0],toe[2])+.02;
+  const row={road:v,curb:c,outer,toe,mapped:!!m,h,generic,oldOuterY,material:m&&HILL_PATH_STYLE[String(m.path)]?.material};
   if(isEnd)cache.set(k,row);return row;
  };
  const emit=(dest,t,block=occupied,register=true,weldMeasured=false)=>{
@@ -479,7 +492,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   // A mapped sidewalk has enough local samples to follow curb ramps, while
   // the bare graded shoulder is just a continuous road-edge strip.
   const first=sample(e.a,e,true),last=sample(e.b,e,true),mid=sample(mix(e.a,e.b,.5),e);
-  const smooth=[first,last,mid].every(v=>v.mapped===first.mapped&&Math.abs(v.h-first.h)<.004&&Math.abs(len(v.road,v.outer)-len(first.road,first.outer))<.12)&&(![first,last,mid].some(v=>v.generic)||Math.abs(mid.outer[1]-(first.outer[1]+last.outer[1])/2)<.01);
+  const smooth=[first,last,mid].every(v=>v.mapped===first.mapped&&Math.abs(v.h-first.h)<.004&&Math.abs(len(v.road,v.outer)-len(first.road,first.outer))<.12)&&(![first,last,mid].some(v=>v.generic)||Math.abs(mid.oldOuterY-(first.oldOuterY+last.oldOuterY)/2)<.01);
   const n=smooth?1:Math.ceil(len(e.a,e.b)/1.5),rows=[first];for(let i=1;i<n;i++)rows.push(sample(mix(e.a,e.b,i/n),e));rows.push(last);
   for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mapped||b.mapped){stats.matchedEdges++;quad(curb,a.road,b.road,a.curb,b.curb);quad(a.material==='brick'&&b.material==='brick'?brickWalkway:sidewalk,a.curb,b.curb,a.outer,b.outer);}toeRows.push([a,b,(e.piece.hillPromenade||e.piece.hillMeasuredService)]);}
  }
@@ -846,6 +859,12 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     }
    }
   }
+ }
+ // Local measured correction applies identically to visible and collider
+ // triangles. The old road/curb geometry is still authoritative.
+ if(edgewood489Ground)for(const [surface,clearance] of [[verge,.03],[sidewalk,.045],[walkway,.045]]){
+  const corrected=repairEdgewood489Pavement(surface,edgewood489Ground,{clearance,oldGroundAt:groundAt});
+  surface.length=0;for(const v of corrected)surface.push(v);
  }
  stats.sidewalkTriangles=sidewalk.length/9;
  const batches=[sidewalk,curb,verge,midtownAsphaltApron,pcmApproachApron,pcmPlant,pcmBedCurb,pcmTipAsphalt,pcmTipConcrete,pcmMouthConcrete,pcmTerraceLawn,pcmTerraceConcrete,pcmTerraceFaces,pcmTerraceHedge,pcmTerraceLower,pcmTerraceSlope,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,pcmTurf,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
