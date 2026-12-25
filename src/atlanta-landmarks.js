@@ -10,6 +10,7 @@ import {landmarkBaseHeight} from './atlanta-site-grades.js';
 import {peachtree715Parking,circa730Parking} from './atlanta-parking-exteriors.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
+ '173532783':{name:'Historic Fire Station No. 6 · public museum exterior',height:11.43,model:'historicFireStationSix',heightSource:'NPS 2019 Historic Structure Report exterior: approximately 37 ft 6 in first-floor to rooftop; OSM mapped footprint'},
  'r4041025:0':{name:'North Avenue Apartments • north exterior',height:39.56,model:'northAvenueNorth',heightSource:'2018–19 USGS public roof p99 333.50m, ground DEM293.984m; source-supported mixed-height roof, exterior style estimates'},
  '43891014':{name:'North Avenue Apartments • east exterior',height:48.28,model:'northAvenueEast',heightSource:'2018–19 USGS public roof p99 336.05m, ground DEM287.943m; exterior style estimates'},
  '88727583':{name:'Corey Tower / ATL Tower',height:91.44,model:'coreyTower',heightSource:'operator CT101 300ft overall / 80ft×25ft display; OSM 91.44m and actual county overhead taper'},
@@ -2724,7 +2725,69 @@ function redeemerExterior(m,f){
   blocks(-24.67,-19.25,-12.70,16.35);blocks(-29.10,-1.51,4.44,7.55);
  }
 }
-const models={peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+// Non-operational historic firehouse museum; closed exterior panels only.
+// The west and north architectural rhythm follows public NPS photographs.
+function historicFireStationSix(m,f){
+ const r=f.ring,d=f.d,w=f.w,brick=0xa05241,brickDark=0x8f493b,brickLight=0xb56550,roof=0x756d65,stone=0xd1c0a3,wood=0x813e35,glass=0x62727c;
+ const x=-w/2+.015,mainZ=-d*.132,towerZ=d*.375,mainWidth=d*.735,towerWidth=d*.25;
+ m.prism(r,0,10.28,brick);m.prism(r,10.28,.13,roof);
+ // Raised coping on the three visible masonry elevations; modest corner bay.
+ for(const [px,pz,pw,pd] of [[x+.22,mainZ,.44,mainWidth], [0,-d/2+.14,w,.24],[0,d/2-.14,w,.24]]){
+  m.box(px,10.36,pz,pw,.60,pd,brickDark);m.box(px,10.96,pz,pw+.08,.10,pd+.08,stone);
+ }
+ // Separate taller south bay, pale parapet coping.
+ m.box(x+.25,0,towerZ,.58,11.32,towerWidth,brick);
+ m.box(x+.25,11.32,towerZ,.62,.11,towerWidth+.10,stone);
+ const front=x-.11;
+ const westBox=(z,y,width,height,color,depth=.09)=>m.box(front,y,z,depth,height,width,color);
+ const westArch=(z,y,width,height,color,trim=brickDark)=>{
+  const half=width*.5,base=height-half,pts=[[-half,0],[half,0],[half,base],...Array.from({length:13},(_,i)=>[Math.cos(i*Math.PI/12)*half,base+Math.sin(i*Math.PI/12)*half])];
+  const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))));g.rotateY(-Math.PI/2);g.translate(front-.07,y,z);m.add(g,color);
+  const p=(a,b)=>[front-.09,y+b,z+a];
+  for(let i=1;i<=12;i++){const a=(i-1)*Math.PI/12,b=i*Math.PI/12;m.beam(p(Math.cos(a)*(half+.095),base+Math.sin(a)*(half+.095)),p(Math.cos(b)*(half+.095),base+Math.sin(b)*(half+.095)),.16,trim);}
+  for(const s of [-1,1])m.beam(p(s*(half+.095),0),p(s*(half+.095),base),.15,trim);
+ };
+ // Broad asymmetric historic front. Painted solid arch, not an open passage.
+ westArch(mainZ,.16,3.65,4.52,wood,brickDark);
+ for(let i=0;i<4;i++){const z=mainZ+(i-1.5)*.72;westBox(z,1.30,.53,1.17,glass,.30);westBox(z,.43,.54,.52,brickDark,.29);}
+ for(let i=0;i<4;i++){const z=mainZ+(i-1.5)*.72;const t=(z-mainZ)/1.825,top=2.85+Math.sqrt(1-t*t)*1.45;westBox(z,2.72,.52,Math.max(.18,top-2.72),glass,.30);}
+ westBox(mainZ,2.57,3.65,.15,wood,.33);
+ westBox(mainZ,0,3.72,.10,stone,.23);
+ for(const s of [-1,1])for(let j=0;j<4;j++)westBox(mainZ+s*1.99,.25+j*.42,.40,.38,stone,.21);
+ // Five upper Romanesque arches, dark red sash and a shared pale sill.
+ for(let i=0;i<5;i++){
+  const z=mainZ+(i-2)*1.32;westArch(z,5.53,.91,2.24,glass,brickDark);
+  westBox(z,6.50,.94,.075,wood,.26);
+  if(m.near)westBox(z-.66,7.15,.26,.28,stone,.20);
+ }
+ westBox(mainZ,5.42,mainWidth-.55,.19,stone,.24);
+ westBox(mainZ,2.32,mainWidth-.20,.19,stone,.19);
+ // Restrained lower historic doorway and window relief; no access functionality.
+ westBox(mainZ-3.25,.14,1.13,2.08,wood,.27);westBox(mainZ-3.25,1.09,.85,.85,glass,.30);
+ westBox(mainZ+3.15,.70,.97,1.48,glass,.27);westBox(mainZ+3.15,.61,1.15,.11,stone,.22);
+ westBox(towerZ,.72,1.60,3.13,wood,.25);westBox(towerZ,3.00,1.20,.68,glass,.30);
+ westBox(towerZ,5.78,1.28,1.71,glass,.25);westBox(towerZ,5.63,1.57,.15,stone,.23);
+ westBox(towerZ,9.08,1.92,1.22,stone,.23);
+ if(m.near){
+  const font=new FontLoader().parse(exteriorFont);
+  const plaque=(label,z,y,size)=>{const g=new TextGeometry(label,{font,size,depth:.03,curveSegments:3,bevelEnabled:false});g.computeBoundingBox();const b=g.boundingBox;g.translate(-(b.min.x+b.max.x)/2,-b.min.y,0);g.rotateY(-Math.PI/2);g.translate(front-.13,y,z);m.add(g,0x8a7861);};
+  plaque('1894',towerZ,9.48,.39);plaque('No. 6',mainZ+3.15,3.33,.15);
+ }
+ for(const q of [mainZ-3.25,mainZ+3.15])westBox(q,3.11,.90,.70,stone,.19);
+ // Blind arcade / diamond-shaped decorative band, source-inspired relief.
+ const arcade=(len,center,place)=>{const n=Math.floor(len/.48);for(let j=0;j<n;j++){const z=center-len*.5+(j+.5)*len/n;place(z,9.91,.26,.50,brickDark);if(m.near){place(z,10.39,.32,.11,brickLight);place(z,9.08,.23,.23,brickDark);}}};
+ arcade(mainWidth-.35,mainZ,westBox);arcade(towerWidth-.3,towerZ,westBox);
+ // Public north street façade: flatter rectangular glazing and decorative cornice.
+ const nz=-d/2-.08;
+ for(let i=0;i<7;i++){const q=-w*.41+i*w*.82/6;hillWindow(m,q,nz,5.59,1.08,2.16,Math.PI,false,brickDark);}
+ for(let i=0;i<3;i++){const q=-w*.30+i*w*.30;hillWindow(m,q,nz,1.07,1.35,2.27,Math.PI,false,brickDark);}
+ for(let i=0;i<(m.near?42:15);i++)m.box(-w*.47+(i+.5)*w*.94/(m.near?42:15),9.94,nz,.24,.43,.16,brickDark);
+ // Original brick variation as thin horizontal courses, no photo textures.
+ if(m.near){for(let y=.24;y<10.28;y+=.18){if(y<.50||y>4.66&&y<5.31||y>7.80)westBox(mainZ,y,mainWidth-.15,.025,brickLight,.055);
+  m.box(0,y,nz,w*.97,.020,.019,brickLight);
+ }}
+}
+const models={historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

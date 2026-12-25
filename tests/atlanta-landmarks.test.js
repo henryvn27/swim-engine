@@ -580,3 +580,18 @@ test('both new exterior footprints avoid the actual nearby roadway mesh',async()
   assert(samples>30);
  }
 });
+
+test('historic fire station museum, not an active emergency site, retains measured roof height and west ornament',()=>{
+ const id='173532783',record=buildings.get(id),profile=ATLANTA_LANDMARKS[id];
+ assert.equal(record.tags.building,'museum');assert.equal(profile.height,37.5*.3048);
+ let near=createAtlantaLandmark(record,()=>18.5,{detail:'near'}),far=createAtlantaLandmark(record,()=>18.5,{detail:'far'});
+ const n=measure(near),f=measure(far);
+ assert(Math.abs(n.box.max.y-18.5-profile.height)<.001);
+ assert(Math.abs(f.box.max.y-n.box.max.y)<.001);
+ assert(n.triangles<9000&&f.triangles<n.triangles);
+ assert.equal(near.userData.osmId,id);
+ for(const o of near.children[0].children)assert(o.isMesh&&o.material.side===THREE.DoubleSide);
+ const plaques=near.children[0].children.find(o=>o.material.color.getHex()===0x8a7861);
+ assert(plaques);const a=plaques.geometry.attributes.position;
+ for(let i=0;i<a.count;i++)assert(a.getX(i)<-10.9);
+});
