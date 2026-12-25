@@ -21,3 +21,26 @@ test('driveway and lot use the same grade instead of ~quarter-meter overlapping 
  const mesh=parkingGroundMesh([lot],e,-223,-2481,20,{lotGrade:()=>grade});
  assert.ok(Math.abs(meshHeightNear([mesh],-223,-2482,1.5)-grade(-223,-2482))<.01);
 });
+
+test('mapped public lot removes only same-layer road interiors and meets exact unchanged road edges',async()=>{
+ const {varsityParkingGrade}=await import('../src/atlanta-varsity-site.js');
+ const {parkingGroundMesh}=await import('../src/atlanta-parking-surface.js');
+ const {meshHeightNear,prepareGroundIndex}=await import('../src/atlanta-physical-region.js');
+ const road={way:'mapped-fixture',layer:0,highway:'service',centre:[-186,-2531],vertices:[-190,1,-2533,-190,1.2,-2529,-182,1.4,-2533,-182,1.4,-2533,-190,1.2,-2529,-182,1.6,-2529]};
+ const bridge={...road,layer:1,vertices:road.vertices.map((v,i)=>i%3===1?v+4:v)};
+ const before=JSON.stringify([road,bridge]),e=()=>.4,grade=varsityParkingGrade([road,bridge],e);
+ const lot={id:'w234941901',tags:{parking:'surface'},polygons:[{outer:[[-193,-2536],[-179,-2536],[-179,-2526],[-193,-2526],[-193,-2536]]}]};
+ const mesh=prepareGroundIndex(parkingGroundMesh([lot],e,-186,-2531,20,{lotGrade:()=>grade}));
+ assert.equal(JSON.stringify([road,bridge]),before);
+ for(let x=-189.75;x<=-182.25;x+=.25)for(let z=-2532.75;z<=-2529.25;z+=.25)assert.equal(meshHeightNear([mesh],x,z,1,5),null);
+ for(let x=-189.75;x<=-182.25;x+=.25){
+  const y=1+(x+190)*.05;
+  assert.ok(Math.abs(meshHeightNear([mesh],x,-2533,y)-y)<.001);
+  assert.ok(Math.abs(meshHeightNear([mesh],x,-2533.025,y)-y)<.025);
+  assert.ok(Math.abs(meshHeightNear([mesh],x,-2529,y+.2)-(y+.2))<.001,JSON.stringify({x,expected:y+.2,actual:meshHeightNear([mesh],x,-2529,y+.2)}));
+ }
+ assert.ok(Math.abs(meshHeightNear([mesh],-186,-2535.8,.2)-.2)<.01);
+ // The normal geometry path is exactly unchanged unless the site callback is supplied.
+ const generic=parkingGroundMesh([lot],e,-186,-2531,20,{lotGrade:()=>()=>.2});
+ assert.ok(Math.abs(meshHeightNear([generic],-186,-2531,.2)-.2)<.0001);
+});

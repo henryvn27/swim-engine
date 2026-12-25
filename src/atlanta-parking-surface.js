@@ -34,7 +34,8 @@ export function parkingPolygonGeometry(p,elev,{surfaceHeight=null,fineSpacing=1.
    const probes=[[mid(p,q),(hp+hq)/2],[mid(q,r),(hq+hr)/2],[mid(r,p),(hr+hp)/2],[[(p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3],(hp+hq+hr)/3]];
    if(probes.some(([point,y])=>{const ground=surfaceHeight.supportAt(...point);return ground!=null&&ground+.025>y;})){split();return;}
   }
-  for(const [point,y] of [[p,hp],[q,hq],[r,hr]]){const [x,z]=point;indices.push(vertices.length/3);vertices.push(x,y,z);uv.push(x/6,z/6)}
+  const face=[[p[0],hp,p[1]],[q[0],hq,q[1]],[r[0],hr,r[1]]];
+  for(const part of surfaceHeight?.trimTriangle?.(face)??[face])for(const [x,y,z] of part){indices.push(vertices.length/3);vertices.push(x,y,z);uv.push(x/6,z/6)}
  }
  for(let i=0;i<source.index.count;i+=3)triangle(pt(source.index.array[i]),pt(source.index.array[i+1]),pt(source.index.array[i+2]));source.dispose();
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;

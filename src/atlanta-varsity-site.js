@@ -1,4 +1,5 @@
 import {ribbon} from './atlanta-world-geometry.js';
+import {createVarsityLotInterface} from './atlanta-varsity-lot-interface.js';
 // Original line geometry modeled using the 2024 Fulton County public aerial,
 // not a copied texture. Pixel measurements are approximate reference anchors.
 const local=([x,y])=>[741707+x/7-741952.0104808517,3737391.3601162923-(3739996-y/7)];
@@ -41,7 +42,24 @@ function frontageGrade(pieces,elev){
  return {edgeAt,height};
 }
 export const isVarsityParkingLot=id=>['w234941898','w234941901'].includes(String(id));
-export function varsityParkingGrade(pieces,elev){const grade=frontageGrade(pieces,elev).height;grade.detailAt=(p,q,r)=>Math.max(p[1],q[1],r[1])>-2486;return grade}
+export function varsityParkingGrade(pieces,elev){
+ const authored=frontageGrade(pieces,elev).height;
+ const base=(x,z)=>authored(x,z)??((elev(x,z)??0)-.2);
+ // Preserve the authored North Avenue curb apron, but anchor the rest of
+ // the already mapped parking surface to the shared service ribbons.
+ // This changes only lot height, not the existing roads or route graph.
+ const grade=createVarsityLotInterface(pieces,base);
+ grade.detailAt=(p,q,r)=>{
+  if(Math.max(p[1],q[1],r[1])>-2486)return true;
+  if(!grade.overlaps(p,q,r))return false;
+  const points=[p,q,r],h=points.map(v=>grade(...v));
+  if(Math.max(...points.map((v,i)=>Math.hypot(v[0]-points[(i+1)%3][0],v[1]-points[(i+1)%3][1])))>4)return true;
+  for(let i=0;i<3;i++){const j=(i+1)%3,x=(points[i][0]+points[j][0])/2,z=(points[i][1]+points[j][1])/2;if(Math.abs(grade(x,z)-(h[i]+h[j])/2)>.025)return true;}
+  const x=points.reduce((a,v)=>a+v[0],0)/3,z=points.reduce((a,v)=>a+v[1],0)/3;
+  return Math.abs(grade(x,z)-h.reduce((a,v)=>a+v,0)/3)>.025;
+ };
+ return grade;
+}
 export function regradeVarsityServicePieces(pieces,elev){
  const {height}=frontageGrade(pieces,elev);
  for(const p of pieces){if(!isVarsityServiceWay(p.way)||(p.layer??0)!==0||p.tunnel||p.structure)continue;
