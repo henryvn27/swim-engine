@@ -88,5 +88,27 @@ passed. Explicit `no`, unknown, exact paired marking, photo ID coordinate
 mismatch, rung/border distinction, and original grade support are covered.
 No real-world driving controller or privileged sensor information is involved.
 
-Actual matched browser visual QA pending; do not claim final visual approval
-from CPU evidence alone.
+## Matched browser proof
+
+Actual Chromium/Metal neighborhood renderer, same 1280×800 camera poses and
+identical loaded road/path/control counts and physical piece counts in base
+`b5c4d5b` and candidate `a311bb4`. All six matched before/after pairs inspected
+(three overhead and three street approaches). Separate local Vite caches;
+no console/page errors. Files `before-*` and `after-*` with the site name and
+`-overhead.png` or `-street.png`, plus `crosswalk-visual.log`.
+
+Peachtree/Auburn visibly displays three paired ladder crossings plus
+unchanged unspecified approach; Boulevard/Edgewood displays four correctly
+oriented single ladders; Ponce/Glen Iris displays the one reviewed long
+ladder with the shadowed/unspecified side unchanged. The parallel rungs run
+with vehicle travel and the transverse borders span the modeled receiving
+road. No clipping or off-road paint visible; the CPU support/physical hash
+test independently confirms this. Existing modeled road-width mismatch and
+unrelated coarse curb/terrain triangles remain visible, including downtown
+and Boulevard intersection corners. The new narrower-than-reality paint is
+intentionally not stretched across those gaps. No diagonal marking, invented
+paint style, building or geometry change included.
+
+Browser and both temporary Vite servers closed normally. This verifies the
+bounded style correction, not the completeness or surveyed accuracy of the
+three intersections.
