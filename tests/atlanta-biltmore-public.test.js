@@ -55,7 +55,7 @@ test('both detail levels remain in the public source envelope with only shallow 
   lod.updateMatrixWorld(true);
   for(const detail of ['near','far']){
    const model=createBiltmorePublicExterior(b,{detail});model.updateMatrixWorld(true);
-   let faces=0;model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;faces+=a.count/3;for(let i=0;i<a.count;i++){const v=new THREE.Vector3().fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);assert(Math.min(...rings.map(r=>distance(r,v.x,v.z)))<.30);}});
+   let faces=0;model.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;faces+=a.count/3;for(let i=0;i<a.count;i++){const v=new THREE.Vector3().fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);assert(Math.min(...rings.map(r=>distance(r,v.x,v.z)))<.55);}});
    assert(faces<(detail==='near'?11000:5500));
   }
  }

@@ -61,6 +61,7 @@ class Batch{
  tri(p,col){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p.flat(),3));g.computeVertexNormals();this.add(g,col);}
  panel(a,b,y,h,col,sign=1){if(h<=0)return;const p=[a[0],y,a[1]],q=[b[0],y,b[1]],Q=[b[0],y+h,b[1]],P=[a[0],y+h,a[1]];this.tri(sign>0?[p,Q,q,p,P,Q]:[p,q,Q,p,Q,P],col);}
  box(x,y,z,w,h,d,col,angle=0){const g=new THREE.BoxGeometry(w,h,d);g.rotateY(angle);g.translate(x,y+h/2,z);this.add(g,col);}
+ cylinder(x,y,z,rt,rb,h,col){const g=new THREE.CylinderGeometry(rt,rb,h,this.near?8:6);g.translate(x,y+h/2,z);this.add(g,col);}
  cap(r,y,col){const g=new THREE.ShapeGeometry(new THREE.Shape(r.map(([x,z])=>new THREE.Vector2(x,-z))));g.rotateX(-Math.PI/2);g.translate(0,y,0);this.add(g,col);}
  finish(){const group=new THREE.Group();for(const [color,geo] of this.parts){const merged=mergeGeometries(geo,false);if(merged)group.add(new THREE.Mesh(merged,new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide})));geo.forEach(g=>g.dispose());}return group;}
 }
@@ -95,22 +96,66 @@ export function createBiltmorePublicExterior(b,{detail='near'}={}){
   }
   const n=[dz/len*sign,-dx/len*sign],u=[dx/len,dz/len],P=(t,off)=>[a[0]+u[0]*t+n[0]*off,a[1]+u[1]*t+n[1]*off];
   const panel=(from,to,y,h,off,c)=>m.panel(P(from,off),P(to,off),y,h,c,sign);
-  // Lower frontage is deliberately generic, not a claim of the 2026–27
-  // changing storefront, doors, tenant identity or renovation completion.
-  panel(0,len,0,stableBase,0,C.base);
-  panel(0,len,stableBase,wallTop-stableBase,0,C.brick);
-  for(const y of [stableBase-.28,stableBase+.25,wallTop-1.02,wallTop-.38])panel(0,len,y,.22,.08,C.stone);
+  // Stable lower historic masonry and second-level sash bays shown in
+  // August 2026 public exterior photography. The mutable ground-level
+  // storefront/entry remains neutral, without tenant or access details.
+  const portico=main&&len>100,portA=len*.32,portB=len*.68;
+  panel(0,len,0,3.20,0,C.base);
+  panel(0,len,3.20,wallTop-3.20,0,C.brick);
+  for(const y of [1.18,2.35])panel(0,len,y,.045,.04,0xb0a189);
+  for(const y of [3.20,stableBase-.43,stableBase+.25,wallTop-4.0,wallTop-1.02,wallTop-.38])panel(0,len,y,.25,.10,C.stone);
   if(len<2.5)continue;
+  // Ordinary upper portion of the lower masonry tier. No ground-level
+  // door positions, shopfront names, or current renovation claims.
+  const lowerCount=Math.max(1,Math.round(len/(m.near?4.1:8.2))),lowerStep=len/lowerCount;
+  for(let k=0;k<lowerCount;k++){
+   const t=(k+.5)*lowerStep;if(portico&&t>portA-.5&&t<portB+.5)continue;
+   const width=Math.min(1.38,lowerStep*.52);
+   panel(t-width*.5-.12,t+width*.5+.12,4.10,3.62,.10,C.trim);
+   panel(t-width*.5,t+width*.5,4.22,3.38,.155,C.glass);
+   if(m.near){panel(t-.035,t+.035,4.22,3.38,.20,C.sash);panel(t-width*.5,t+width*.5,5.85,.065,.21,C.sash);}
+  }
+  if(portico){
+   // Approximate shallow relief of the surviving classical two-level
+   // portico, not its unsurveyed setback or access geometry. Historic
+   // paired columns, upper arched sash bays and horizontal entablature
+   // appear together in the 2025 and August 2026 actual photographs.
+   panel(portA,portB,3.20,stableBase-3.20,.045,C.stone);
+   panel(portA,portB,3.16,.42,.23,C.trim);
+   panel(portA,portB,stableBase-.75,.75,.26,C.trim);
+   const sets=7,sp=(portB-portA)/(sets-1);
+   for(let k=0;k<sets;k++){
+    const t=portA+k*sp;
+    for(const d of [-.51,.51]){
+     const at=t+d;if(at<portA-.65||at>portB+.65)continue;
+     const column=P(at,.05);
+     m.cylinder(column[0],3.52,column[1],.34,.38,stableBase-4.46,C.stone);
+     m.cylinder(column[0],3.31,column[1],.43,.43,.24,C.trim);
+     m.cylinder(column[0],stableBase-.93,column[1],.45,.36,.27,C.trim);
+    }
+    if(k<sets-1){
+      const t0=t+sp*.5,w=Math.min(2.4,sp*.46);
+      arch(m,v=>P(t0+v,.11),w+.28,4.20,4.15,C.trim,sign);
+      arch(m,v=>P(t0+v,.17),w,4.36,3.83,C.glass,sign);
+      if(m.near){panel(t0-.045,t0+.045,4.36,3.35,.23,C.sash);panel(t0-w*.5,t0+w*.5,6.35,.08,.24,C.sash);}
+    }
+   }
+  }
   // Architectural regular brick sash rhythm from stable upper public
   // exterior photographs. No interior, access or operational information.
   const count=Math.max(1,Math.round(len/(m.near?3.28:6.55))),step=len/count;
   for(let k=0;k<count;k++){
    const t=(k+.5)*step,width=Math.min(1.42,step*.53);
-   for(let kf=0;kf<8;kf++){
+   for(let kf=0;kf<9;kf++){
     const y=stableBase+1.15+kf*3.33;if(y+2.0>wallTop-3.45)break;
     panel(t-width*.5-.10,t+width*.5+.10,y-.11,2.36,.10,C.trim);
     panel(t-width*.5,t+width*.5,y,2.14,.155,C.glass);
     if(m.near){panel(t-.032,t+.032,y,2.14,.20,C.sash);panel(t-width*.5,t+width*.5,y+1.0,.065,.21,C.sash);}
+    if(main&&(kf===0||kf===7)&&y+2.72<wallTop-3.6){
+     // Simplified stable neo-Georgian triangular window pediment.
+     const A=P(t-width*.58,.19),B=P(t+width*.58,.19),V=P(t,.19),p0=[A[0],y+2.34,A[1]],p1=[B[0],y+2.34,B[1]],p2=[V[0],y+2.64,V[1]];
+     m.tri(sign>0?[p0,p2,p1]:[p0,p1,p2],C.trim);
+    }
    }
    const y=wallTop-3.7;
    if(main){
@@ -118,12 +163,12 @@ export function createBiltmorePublicExterior(b,{detail='near'}={}){
     arch(m,v=>P(t+v,.16),width,y,2.50,C.glass,sign);
     if(m.near){panel(t-.035,t+.035,y,2.2,.21,C.sash);panel(t-width*.5,t+width*.5,y+1.05,.07,.21,C.sash);}
    }
-   if(m.near)for(const q of [-.45,.45]){const c=t+q*step;if(c>.15&&c<len-.15){const p=P(c,.10);m.box(p[0],wallTop-.62,p[1],.24,.26,.24,C.stone);}}
+   if(m.near&&t>.15&&t<len-.15){const p=P(t,.10);m.box(p[0],wallTop-.62,p[1],.24,.26,.24,C.stone);}
   }
   // Original long facade pale corner/interval pilasters, not repeated
   // arbitrary panels on the smaller recessed wings.
   if(main&&len>20){
-   const nPilaster=len>90?5:2;for(let k=0;k<nPilaster;k++){const t=.48+(len-.96)*k/(nPilaster-1);panel(Math.max(0,t-.36),Math.min(len,t+.36),stableBase,wallTop-stableBase-.2,.25,C.stone);}
+   const nPilaster=len>90?5:2;for(let k=0;k<nPilaster;k++){const t=.48+(len-.96)*k/(nPilaster-1);panel(Math.max(0,t-.49),Math.min(len,t+.49),stableBase,wallTop-stableBase-.2,.25,C.stone);}
   }
  }
  if(main){
