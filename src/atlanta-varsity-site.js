@@ -30,6 +30,15 @@ const serviceWays=new Set(['619100946','619100944','562662277','619100945','5626
 // generic parking/lot partition validation outside this context.
 export const VARSITY_AUDITED_SERVICE_JUNCTIONS=new Set(['5850811864','5850811865','5424016563','12434761159']);
 export const isVarsityServiceWay=way=>serviceWays.has(String(way));
+// Explicit driving-pilot start on the mapped one-way parking aisle
+// 562662280, rather than the outgoing driveway's North Avenue trunk node.
+// Original source endpoints (-160.18,-2532.6) → (-162.96,-2480.32),
+// asphalt parking_aisle, oneWay=yes; source access is not a permit.
+// Set back 10.68 m from the outgoing driveway on the same supported grade.
+const varsityStartZ=-2491,varsityStartDx=-162.96-(-160.18),varsityStartDz=-2480.32-(-2532.6),varsityStartX=-160.18+varsityStartDx*(varsityStartZ-(-2532.6))/varsityStartDz;
+const varsityStartSpawn=Object.freeze({x:varsityStartX,z:varsityStartZ,yaw:Math.atan2(-varsityStartDx,-varsityStartDz)});
+export const VARSITY_PARKING_START=Object.freeze({x:varsityStartX,z:varsityStartZ,way:'562662280',spawn:varsityStartSpawn,label:'The Varsity · mapped parking aisle'});
+
 const lotEdgeZ=x=>x>=-199.35&&x<=-170.35?-2478.9:-2480.55;
 function frontageGrade(pieces,elev){
  const road=pieces.filter(p=>frontageWays.has(String(p.way))).map(p=>[p.vertices.slice(0,3),p.vertices.slice(6,9)]).filter(([a,b])=>b[0]>a[0]);

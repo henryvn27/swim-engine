@@ -1,3 +1,4 @@
+import {VARSITY_PARKING_START} from './atlanta-varsity-site.js';
 import {makeAtlantaEgoBrakeLenses} from './atlanta-ego-brake-lenses.js';
 import {applyStreetWear} from './atlanta-road-wear.js';
 import {buildParkedFleetGroup} from './atlanta-parked-view.js';
@@ -40,7 +41,7 @@ import {optionalLocalCanopy} from './atlanta-canopy-preview.js';
 import {optionalCampusTrees} from './atlanta-campus-trees.js';
 import {DistrictLoader} from './atlanta-district-loader.js';
 import modelUrl from './assets/packed-model3-surface-lamps-reviewed.glb?url';
-const places={midtown:{x:223.60,z:-2610,way:'959690884',spawn:{x:223.60,z:-2610,yaw:-.058},label:'Midtown · Peachtree Street'},tech:{x:-680,z:-2454.91,way:'303454543',spawn:{x:-680,z:-2454.91,yaw:Math.atan2(-82.53,1.48)},label:'Georgia Tech · North Avenue'},connector:{x:609.2,z:-217.47,way:'316454382',label:'I-75 / I-85 Downtown Connector'},varsity:{x:-189.63,z:-2517.36,way:'38976991',label:'The Varsity · North Avenue'},varsityParking:{x:-163.1,z:-2465.1,way:'562662277',spawn:{x:-163.1,z:-2465.1,yaw:0},label:'The Varsity · mapped parking entrance'},ponceParking:{x:1995.3,z:-2518.38,way:'334574750',spawn:{x:1995.3,z:-2518.38,yaw:0},label:'Ponce City Market · North Avenue parking entrance'}};
+const places={midtown:{x:223.60,z:-2610,way:'959690884',spawn:{x:223.60,z:-2610,yaw:-.058},label:'Midtown · Peachtree Street'},tech:{x:-680,z:-2454.91,way:'303454543',spawn:{x:-680,z:-2454.91,yaw:Math.atan2(-82.53,1.48)},label:'Georgia Tech · North Avenue'},connector:{x:609.2,z:-217.47,way:'316454382',label:'I-75 / I-85 Downtown Connector'},varsity:{x:-189.63,z:-2517.36,way:'38976991',label:'The Varsity · North Avenue'},varsityParking:VARSITY_PARKING_START,ponceParking:{x:1995.3,z:-2518.38,way:'334574750',spawn:{x:1995.3,z:-2518.38,yaw:0},label:'Ponce City Market · North Avenue parking entrance'}};
 const search=new URLSearchParams(location.search),streaming=search.get('stream')==='1',ambientRequested=search.get('traffic')==='1',requested=search.get('place'),place=places[requested]?requested:'connector',startPoint=places[place];
 // Local optional population. Load every source before creating colliders,
  // so a failed model cannot leave an invisible obstacle.
