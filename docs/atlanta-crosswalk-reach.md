@@ -90,5 +90,26 @@ support, wrong road, moved source, grade separation and wrong orientation.
 16/16 JS focused tests pass including existing actual Rapier road junction
 traversals. No generated atlas or field survey changed.
 
-Actual matched browser verification pending. No claim of complete intersection
-accuracy or deployment.
+## Matched visual verification
+
+Five actual matched Chromium/Metal pairs, same 1280×800 framing and source
+data, exact base `e4e9a20` and candidate `da3a462`:
+`reach-{before,after}-peachtree-auburn-overhead.png`,
+`reach-{before,after}-peachtree-ne-street.png`,
+`reach-{before,after}-peachtree-sw-street.png`,
+`reach-{before,after}-boulevard-edgewood-overhead.png`, and
+`reach-{before,after}-boulevard-east-street.png`; log `reach-visual.log`.
+All loaded source counts and rendered road piece counts identical, no
+console/page errors. Browser and both temporary servers exited.
+
+Overhead views show exactly two lengthened paired ladders at Peachtree and
+one lengthened single ladder at Boulevard, in original source directions.
+Street views confirm continuity of parallel rungs and transverse borders;
+no visible overlaps, incorrect angles, clipping or off-road paint. All
+other nearby markings visibly unchanged, independently verified exact
+vertex hashes. The broad synthetic intersection wedges and irregular
+curb/grass seams remain visible on both versions, so the expanded crosses
+still stop short of some modeled fan edges; they deliberately match only
+the bounded source-photo corridor. This is a verified **partial reach
+improvement**, not a cure for the underlying fan or a claim of accurate
+curb-to-curb geometry. No deployment.
