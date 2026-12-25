@@ -35,4 +35,16 @@ Run `node --test tests/atlanta-varsity-parking-start.test.js` for the
 source/direction and route checks (actual route test skips when the
 optional local atlas is absent). Set `ATLANTA_ACTUAL_PARKING_START=1`
 with the local world/scenery mounts for the actual physics gate.
-Browser validation of the new explicit start remains pending.
+## Actual local browser proof (`34da309`)
+
+The explicit parking aisle preset rendered a stationary, correctly
+oriented car on the painted aisle. Actual public navigation search
+for Ponce City Market produced a 1.6 mi mapped public-road approach
+(138 rendered route vertices); Start guidance activated the minimap.
+Ordinary keyboard accelerator then brake moved the car 5.95 m, with
+four wheel contacts, zero impacts, no reverse or changed heading, and
+no page/request errors. The car stopped before the outgoing grade
+transition. The independent source route checks still abstain on
+ambiguous fresh fixes near the junction; continued display of an
+already planned route is not a fresh-snap decision. This is not proof
+of a full trip, parking authorization, automatic driving or legal access.
