@@ -84,3 +84,10 @@ test('fallback key avoids actual small-screen zoom route, sidebar, attribution, 
  assert.ok(box);assert(box.bottom<739,'key moves above the route crossing the default bottom position');assert(!avoid.some(b=>overlap(box,b)));assert.deepEqual(box,placeAtlantaMarkerKey(opts));
  const blocked={...opts,avoid:[{left:0,right:390,top:0,bottom:844}]};assert.equal(placeAtlantaMarkerKey(blocked),null,'never choose a rectangle obscuring mandatory UI');
 });
+test('narrow 320px key finds free left-side space beside the actual zoomed route',()=>{
+ const width=320,height=640,avoid=[{left:3,right:266,top:3,bottom:338},{left:265,right:320,top:3,bottom:157},{left:6,right:240,top:609,bottom:640},{left:210,right:320,top:588,bottom:640}],markers=[marker('you','You',[46,578],10)],route=[[46,578],[41,545],[35,545],[35,585],[282,582],[282,491],[258,489],[237,471],[233,448],[240,405],[241,361],[225,333]];
+ const wide=placeAtlantaMarkerKey({width,height,keyWidth:240,keyHeight:78,avoid,markers,route});
+ assert.equal(wide,null);
+ const narrow=placeAtlantaMarkerKey({width,height,keyWidth:182,keyHeight:96,avoid,markers,route});
+ assert.ok(narrow);assert(narrow.right<220);assert(narrow.bottom<545);assert(narrow.top>338);
+});
