@@ -287,3 +287,43 @@ measurements. A matched playable district handoff still needs separately
 controlled verification using the same datasets, route and graphics
 configuration, recording transfer/preparation stages, pending-frame
 intervals, swap result, physical contact and absence of errors.
+
+### Matched actual playable handoff browser check
+
+Using exact local sources `3cb1f3c` (baseline) and `35ffea5` (reuse),
+fresh Chromium contexts at 1440 × 900, device pixel ratio 1,
+same Tech/North starting place, baseline graphics, streaming on, ambient
+traffic and optional canopy/campus layers off. Used ordinary keyboard
+accelerator input at a moderate 10–12m/s speed, then released throttle
+and braked to a stable stop once the actual district handoff became
+pending. Measured one actual successful district swap per run. Reversed
+order across two matched pairs (candidate/base and base/candidate).
+
+All four accepted runs recorded four wheels in contact throughout and
+at swap, zero observed impacts, no failed swaps, browser errors or
+failed HTTP responses. The first pair's region centers differed 1cm
+with identical road piece count, building and tree output statistics.
+The second pair's centers differed 16.6cm; one road piece and tree
+statistics differed at the clip boundary, so its workload is comparable,
+not byte-matched. The exact CPU geometry comparison above controls
+that distinction independently.
+
+| Actual browser measure | Base pair 1 | Reuse pair 1 | Base pair 2 | Reuse pair 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Crossing/bridge/frontage step | 31.5ms | 12.6ms | 33.3ms | 11.7ms |
+| Total road view CPU | 131.8ms | 119.5ms | 141.2ms | 106.8ms |
+| Whole preparation (reported) | 2304.4ms | 2295.8ms | 2362.2ms | 2299.1ms |
+| Swap install | 3.0ms | 3.3ms | 3.3ms | 3.3ms |
+| Pending frame interval p99 | 16.8ms | 16.8ms | 16.8ms | 16.8ms |
+| Pending max frame interval | 66.7ms | 66.6ms | 49.9ms | 66.7ms |
+| Pending frame intervals >33.4ms / >50ms | 1/1 | 1/1 | 1/0 | 1/1 |
+| Pending frame intervals >100ms | 0 | 0 | 0 | 0 |
+
+Pending p95 and post-swap p95/p99 were approximately 16.7–16.8ms
+in all four. The handoff-window maximum was about 66.7ms in all four.
+An earlier uncontrolled prolonged-accelerator comparison let the
+baseline reach a roadside embankment and lose three wheel contacts;
+that pair is explicitly excluded from the accepted playable comparison.
+The measured result supports reduced road preparation work and
+successful normal playable handoff with the scoped optimization, not
+a demonstrated whole-browser FPS or long-frame improvement.
