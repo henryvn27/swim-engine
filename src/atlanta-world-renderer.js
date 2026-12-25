@@ -4,6 +4,7 @@ import {MIDTOWN_SITE_GROUND} from './atlanta-midtown-ground.js';
 import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
+import {EDGEWOOD_537_ID,EDGEWOOD_537_PUBLIC_FRONTAGE_DATUM} from './atlanta-edgewood-537-exterior.js';
 import {EDGEWOOD_489_LOT_GROUND} from './atlanta-edgewood-lot.js';
 import {SPRING760_SITE_GROUND} from './atlanta-spring760-site.js';
 import {applyAtlantaBillboardAd} from './atlanta-billboard-ads.js';
@@ -105,7 +106,7 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
  // Flush preceding generic work, isolate each model, then resume the same
  // 14-item generic batches. Geometry, model construction and order stay
  // identical; a single unusually heavy authored model can still overrun.
- for(const b of visual){const authored=ids.has(String(b.id));if(authored){workCount=0;yield 'building:geometry-batch';}else if(++workCount%14===0)yield 'building:geometry-batch';const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,publicFrontage=['173532783','108693219','108693220','108693212'].includes(String(b.id)),landmarkElev=String(b.id)==='665458585'?()=>EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM:String(b.id)==='665458584'?()=>EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM:String(b.id)==='665458583'?()=>EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM:publicFrontage?(actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75)):(HILL_APPROACH_POINTS[String(b.id)]||String(b.id)==='r18436011:0')&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:dynamicLandmarkLOD?'lod':distance<300?'near':'far'});
+ for(const b of visual){const authored=ids.has(String(b.id));if(authored){workCount=0;yield 'building:geometry-batch';}else if(++workCount%14===0)yield 'building:geometry-batch';const p=b.ring[0],distance=Math.hypot(p[0]-cx,p[1]-cz),s=buildingStyle(b),actualGround=latestGround?.groundAt??externalGroundAt,publicFrontage=['173532783','108693219','108693220','108693212'].includes(String(b.id)),landmarkElev=String(b.id)===EDGEWOOD_537_ID?()=>EDGEWOOD_537_PUBLIC_FRONTAGE_DATUM:String(b.id)==='665458585'?()=>EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM:String(b.id)==='665458584'?()=>EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM:String(b.id)==='665458583'?()=>EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM:publicFrontage?(actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75)):(HILL_APPROACH_POINTS[String(b.id)]||String(b.id)==='r18436011:0')&&actualGround?actualGround:elev,landmark=createAtlantaLandmark(b,landmarkElev,{detail:dynamicLandmarkLOD?'lod':distance<300?'near':'far'});
   if(landmark){
    if(!landmark.userData.openStructure&&!landmark.userData.authoredFoundation&&!['234941899','234941900'].includes(String(b.id))){const v=foundationVertices(b.ring,landmark.position.y,actualGround??elev,actualGround?0:.85);if(v.length)g.add(triangles(v,'#918b83'));}
    applyAtlantaBillboardAd(landmark);g.add(landmark);landmarks++;yield 'building:landmark-single';continue;
