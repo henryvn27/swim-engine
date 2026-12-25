@@ -45,7 +45,7 @@ export function buildingStyle(building){
 // deterministic visual estimates; no untagged business entrance is claimed.
 // The budget is spread across every face and floor, never spent on the first
 // facade (which formerly left the upper floors of large towers blank).
-export function facadeWindows(building,{distance=0,limit=1400,style=buildingStyle(building),roof=null}={}){
+export function facadeWindows(building,{distance=0,limit=1400,style=buildingStyle(building),roof=null,lightingMetadata=false}={}){
  if(distance>260||!Number.isInteger(limit)||limit<1||/^(shed|roof|carport|canopy)$/.test(building.tags?.building??''))return [];
  const source=building.ring;if(!source?.length||source.length<3||!Number.isFinite(style.levels)||style.levels<1)return [];
  const ring=source[0][0]===source.at(-1)[0]&&source[0][1]===source.at(-1)[1]?source:[...source,source[0]];
@@ -69,7 +69,7 @@ export function facadeWindows(building,{distance=0,limit=1400,style=buildingStyl
    const w=Math.min(spacing*widthFactor,maxW),h=Math.min(floorHeight*heightFactor,maxH),y=industrial?Math.min(eave-h*.5-.08,eave*.78):Math.min(eave-h*.5-.08,level*floorHeight+floorHeight*center);
    if(y-h*.5<.05||w<=0||h<=0)continue;
    const variant=hash(building.id+':'+f.i+':'+level+':'+k)%4;
-   windows.push({edge:f.i,x:f.a[0]+f.ux*spacing*k+f.nx*.045,z:f.a[1]+f.uz*spacing*k+f.nz*.045,y,width:w,height:h,yaw:Math.atan2(f.nx,f.nz),profile,color:style.glassColor,variant});
+   windows.push({edge:f.i,x:f.a[0]+f.ux*spacing*k+f.nx*.045,z:f.a[1]+f.uz*spacing*k+f.nz*.045,y,width:w,height:h,yaw:Math.atan2(f.nx,f.nz),profile,color:style.glassColor,variant,...(lightingMetadata?{level,offset:spacing*k}:{})});
   }
  }
  return windows.length<=limit?windows:Array.from({length:limit},(_,i)=>windows[Math.min(windows.length-1,Math.floor((i+.5)*windows.length/limit))]);

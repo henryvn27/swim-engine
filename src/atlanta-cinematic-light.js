@@ -2,6 +2,7 @@
 // simulation of building lights or the meteorological state of Atlanta.
 import * as THREE from 'three';
 import {makeAtlantaStreetLightPools} from './atlanta-street-light-pools.js';
+import {setAtlantaWindowGlow} from './atlanta-window-glow.js';
 const palettes={
  day:{horizon:0xb4cada,zenith:0x487caf,fog:0xa9bed0,hemiSky:0xeaf2ff,hemiGround:0x65755c,hemi:2.35,sunColor:0xfff2df,sun:2.15,direction:[-.48,.83,-.28],glow:0xfff2d6,disk:.010,lights:0},
  sunset:{horizon:0xf7a477,zenith:0x526fa5,fog:0x9d8291,hemiSky:0xc4ccec,hemiGround:0x6c4439,hemi:1.22,sunColor:0xffbd7e,sun:2.9,direction:[-.91,.25,-.33],glow:0xffc58a,disk:.016,lights:.23},
@@ -28,32 +29,14 @@ export function makeAtlantaCinematicLight(scene,hemi,sun){
    if(fox){fox.updateMatrixWorld(true);l.position.copy(fox.localToWorld(new THREE.Vector3(55.1,4.5,-5.9+(i?2.4:-2.4))));}
   }
  }
- // Only the explicitly tagged, already-rendered generic window panes and
- // existing mapped lamp heads become emissive; no new fictitious buildings.
+ // Keep existing practical lamp/marquee emission; generic windows receive
+ // the separate glass-only illustrative treatment.
  function illuminate(group,amount){
-  // Reuse the actual window transforms. A deterministic subset receives a
-  // warm or cool light so nighttime footage doesn't make every office glow.
-  const targets=[];group.traverse(o=>{if(o.isMesh&&(o.userData.atlantaWindow||o.userData.atlantaLampHead||o.userData.foxMarqueeLight))targets.push(o);});
+  const targets=[];group.traverse(o=>{if(o.isMesh&&(o.userData.atlantaLampHead||o.userData.foxMarqueeLight))targets.push(o);});
   for(const o of targets){
    if(!o.userData.cinematicMaterial){const old=o.material;o.material=old.clone();o.userData.cinematicMaterial=true;}
    if(o.userData.foxMarqueeLight){if(o.material.emissive){o.material.emissive.set(o.material.color.getHex()===0xffdf9e?0xffbe62:0xf2c17a);o.material.emissiveIntensity=.55+amount*3.2;}continue;}
-   if(o.material.emissive){o.material.emissive.set(o.userData.atlantaLampHead?0xffd398:0x8ca2be);o.material.emissiveIntensity=amount*(o.userData.atlantaLampHead?2.1:.08);}
-   if(!o.userData.atlantaWindow||!o.isInstancedMesh)continue;
-   if(!o.userData.filmPanes){
-    const warm=[],cool=[],m=new THREE.Matrix4(),out=new THREE.Matrix4(),shift=new THREE.Matrix4().makeTranslation(0,0,.025);
-    for(let i=0;i<o.count;i++){
-     o.getMatrixAt(i,m);const e=m.elements,hash=(Math.floor(e[12]*79)^Math.floor(e[13]*193)^Math.floor(e[14]*157))>>>0;
-     const rand=((Math.imul(hash,2654435761)>>>0)%100);
-     if(rand<31)(rand<21?warm:cool).push(out.multiplyMatrices(m,shift).clone());
-    }
-    o.userData.filmPanes=[warm,cool].map((values,i)=>{
-     const pane=new THREE.InstancedMesh(o.geometry,new THREE.MeshBasicMaterial({color:i?0xc7deff:0xffcf88,side:THREE.DoubleSide}),values.length);
-     values.forEach((matrix,j)=>pane.setMatrixAt(j,matrix));pane.instanceMatrix.needsUpdate=true;pane.visible=false;o.add(pane);return pane;
-    });
-   }
-   for(const [i,pane] of o.userData.filmPanes.entries()){
-    pane.visible=amount>.15;pane.material.color.set(i?0xc7deff:0xffcf88).multiplyScalar(amount>.5?.90:.22);
-   }
+   if(o.material.emissive){o.material.emissive.set(0xffd398);o.material.emissiveIntensity=amount*2.1;}
   }
  }
  function set(mode,group){
@@ -62,7 +45,7 @@ export function makeAtlantaCinematicLight(scene,hemi,sun){
   hemi.color.set(p.hemiSky);hemi.groundColor.set(p.hemiGround);hemi.intensity=p.hemi;
   sun.color.set(p.sunColor);sun.intensity=p.sun;sun.position.set(...p.direction).multiplyScalar(8000);
   uniform.horizon.value.set(p.horizon);uniform.zenith.value.set(p.zenith);uniform.glow.value.set(p.glow);uniform.sunDirection.value.set(...p.direction).normalize();uniform.disk.value=p.disk;
-  illuminate(group,p.lights);lightFox(group,p.lights);streetLights.set(group,p.lights);
+  illuminate(group,p.lights);setAtlantaWindowGlow(group,p.lights);lightFox(group,p.lights);streetLights.set(group,p.lights);
  }
  return {set,position:camera=>{sky.position.copy(camera.position);streetLights.position(camera);}};
 }
