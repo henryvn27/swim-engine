@@ -126,3 +126,24 @@ test('original foliage and soil texture are deterministic, bounded and contain d
  const g=treeCrownGeometry('oak',true);assert.ok(g.attributes.uv.count===g.attributes.position.count&&g.attributes.position.count/3<600);
  g.dispose();
 });
+
+test('public terrace fore-edge stays on measured terrain, excludes road and lot, and supports visible hedge masses',async()=>{
+ const {PCM_WEST_FORE_EDGE}=await import('../src/atlanta-pcm-public-islands.js'),{planPcmTerraceHedge}=await import('../src/atlanta-pcm-oval-landscape.js');
+ const fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220});
+ const h=(m,x,z,y)=>meshHeightNear([m],x,z,y,5),all=prepareGroundIndex(d.sidewalks.physical),surfaces=[mesh(d.sidewalks.pcmTerraceHedge),mesh(d.sidewalks.pcmTerraceLower)];
+ for(const [i,{ring}] of PCM_WEST_FORE_EDGE.entries()){
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);let count=0,filled=0,maxDelta=0,roadPairs=0,maxRoadGap=0;
+  for(let x=Math.min(...xs)+.026;x<Math.max(...xs);x+=.10)for(let z=Math.min(...zs)+.026;z<Math.max(...zs);z+=.10){
+   if(!inside(x,z,ring))continue;count++;const y=d.terrainAt(x,z),g=h(d.land,x,z,y),r=h(d.roadGround,x,z,y),l=h(d.lots,x,z,y),p=h(surfaces[i],x,z,y);
+   if(p==null){assert.ok(r!=null||l!=null||h(all,x,z,y)!=null);continue;}
+   filled++;assert.ok(r==null||Math.abs(r-p)<.003,JSON.stringify({i,x,z,p,g,r,l}));assert.equal(l,null,JSON.stringify({i,x,z,p,g,r,l}));if(i===0){assert.ok(p>=g-.012,JSON.stringify({x,z,p,g}));maxDelta=Math.max(maxDelta,Math.abs(p-g));}else {assert.equal(g,null,JSON.stringify({x,z,p,g}));for(const [dx,dz] of [[.025,0],[-.025,0],[0,.025],[0,-.025]]){const q=h(d.roadGround,x+dx,z+dz,y);if(q!=null){roadPairs++;maxRoadGap=Math.max(maxRoadGap,Math.abs(p-q));}}}
+  }
+  assert.ok(count>3000&&filled>2000);assert.ok(maxDelta<(i===0?.14:.75),JSON.stringify({i,maxDelta}));
+  if(i===1)assert.ok(roadPairs>=40&&maxRoadGap<.012,JSON.stringify({roadPairs,maxRoadGap}));
+  console.log('terrace fore-edge',{i,count,filled,maxDelta,roadPairs,maxRoadGap});
+ }
+ const shrubs=planPcmTerraceHedge(d.sidewalks.pcmTerraceHedge,d.terrainAt);
+ assert.ok(shrubs.length>=12&&shrubs.length<=24,JSON.stringify(shrubs));assert.deepEqual(shrubs,planPcmTerraceHedge(d.sidewalks.pcmTerraceHedge,d.terrainAt));
+ for(const {x,y,z,radius} of shrubs)for(let i=0;i<8;i++){const t=i*Math.PI/4,a=x+radius*Math.cos(t),b=z+radius*Math.sin(t);assert.ok(meshHeightNear([surfaces[0]],a,b,y,.7)!=null);assert.equal(h(d.roadGround,a,b,y),null);assert.equal(h(d.lots,a,b,y),null);}
+ console.log('source hedge mass segments',shrubs.length);
+});

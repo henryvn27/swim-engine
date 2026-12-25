@@ -24,7 +24,7 @@ import {buildPcmOvalLandscape} from './atlanta-pcm-oval-landscape.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-parking-grade.js';
 import {visualBuildings} from './atlanta-tile-store.js';
-import {buildAtlantaPavements,sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
+import {buildAtlantaPavements,sampleDistrictGround,createPavementTerrainClipper,integratePcmTerraceLowerGround} from './atlanta-pavement.js';
 export function districtTerrain(elevation,cx,cz,radius,spacing=10){
  const n=Math.ceil(radius*2/spacing)+1,verts=[],idx=[];
  for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){const x=cx-radius+ix*spacing,z=cz-radius+iz*spacing,h=elevation(x,z);verts.push(x,(h??-20)-.85,z);if(ix&&iz){let i=iz*n+ix;idx.push(i-n-1,i-1,i-n,i-n,i-1,i)}}
@@ -47,7 +47,7 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmGrade:parkingUsesGroundSupport(f)?supportedGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
  sidewalks.pcmOvalLandscape=buildPcmOvalLandscape(lots,pieces,terrainAt,cx,cz,radius);
- if(adaptive)land=createPavementTerrainClipper(sidewalks)(land);
+ if(adaptive)land=integratePcmTerraceLowerGround(createPavementTerrainClipper(sidewalks)(land),sidewalks);
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({id:b.id,ring:b.ring,holes:[],tags:{building:"yes"}}));const buildingVolumes=resolveAtlantaBuildingVolumes(buildings,new Set(Object.keys(ATLANTA_LANDMARKS)));const buildingWalls=buildingWallMesh([...buildingVolumes.buildings,...supplemental],adaptive?.groundAt??terrainAt,cx,cz,radius);
  const walls=wall.length?{vertices:new Float32Array(wall),indices:Uint32Array.from({length:wall.length/3},(_,i)=>i)}:null;

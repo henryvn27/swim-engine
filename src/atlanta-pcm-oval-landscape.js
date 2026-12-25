@@ -2,7 +2,7 @@
 // Original 2024 public aerial outline; estimated curb profile, no change
 // to the underlying lot mesh, drive routes, access or traffic logic.
 import {ShapeUtils,Vector2} from 'three';
-import {PCM_OVAL_BEDS,insetPcmBed,PCM_VISIBLE_SHRUBS} from './atlanta-pcm-public-islands.js';
+import {PCM_OVAL_BEDS,insetPcmBed,PCM_VISIBLE_SHRUBS,PCM_WEST_FORE_EDGE} from './atlanta-pcm-public-islands.js';
 import {prepareGroundIndex,meshHeightNear} from './atlanta-physical-region.js';
 import {createPavementTerrainClipper} from './atlanta-pavement.js';
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -52,4 +52,17 @@ export function planPcmShrubs(entrance,oval,elev){
   if(r<.28)continue;result.push({x,y,z,radius:r,height:.37+r*.40,color:i%3});
  }
  return result;
+}
+
+// Original foliage masses along the visible hedge silhouette, not a
+// mapped count or inventory. Every crown is supported by the traced
+// physical planted strip; skip if another surface clipped that strip.
+export function planPcmTerraceHedge(ground,elev){
+ if(!ground?.length)return [];
+ const index=prepareGroundIndex(mesh(ground),2),ring=PCM_WEST_FORE_EDGE[0].ring,a=mix(ring[0],ring[3],.5),b=mix(ring[1],ring[2],.5),distance=len(a,b),n=Math.ceil(distance/.88),out=[];
+ for(let i=0;i<n;i++){const [x,z]=mix(a,b,(i+.5)/n),y=meshHeightNear([index],x,z,elev(x,z),2);if(y==null)continue;
+  const r=.56+.06*Math.sin(i*2.7),valid=Array.from({length:8},(_,k)=>k*Math.PI/4).every(t=>meshHeightNear([index],x+Math.cos(t)*r,z+Math.sin(t)*r,y,.7)!=null);
+  if(valid)out.push({x,y,z,radius:r,height:.76+.12*Math.sin(i*1.9),color:i%3});
+ }
+ return out;
 }

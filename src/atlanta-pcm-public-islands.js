@@ -62,3 +62,11 @@ export const PCM_MOUTH_TIES=Object.freeze([
  {material:'concrete',ring:[[539,870],[549,871],[550,886],[539,886]].map(world)},
  {material:'concrete',ring:[[449,777],[462,778],[463,795],[450,795]].map(world)}
 ]);
+
+// 2024 Fulton aerial at the same terrace: a dense planted fore-edge
+// and a pale lower apron before the distinct mapped service roadway.
+// Two 2020 obliques confirm the green mass; no exact wall/plant inventory.
+export const PCM_WEST_FORE_EDGE=Object.freeze([
+ {material:'hedge',ring:[[398,829],[454,830],[454,836],[398,835]].map(world)},
+ {material:'lowerConcrete',ring:[[397,845],[453,845],[453,855],[397,855]].map(world)}
+]);

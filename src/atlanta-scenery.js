@@ -13,7 +13,7 @@ import {buildingClearanceIndex,fitTreeCrown} from './atlanta-tree-clearance.js';
 import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile,treeCrownGeometry,lowFoliageMaterial} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
 import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking,parkingGroundSupport,parkingUsesGroundSupport} from './atlanta-parking-surface.js';
-import {buildPcmOvalLandscape,planPcmShrubs,pcmLandscapeNear} from './atlanta-pcm-oval-landscape.js';
+import {buildPcmOvalLandscape,planPcmShrubs,planPcmTerraceHedge,pcmLandscapeNear} from './atlanta-pcm-oval-landscape.js';
 import {pcmOvalParkingPaint} from './atlanta-pcm-oval-paint.js';
 import {pcmParkingPaint} from './atlanta-pcm-parking-paint.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
@@ -83,7 +83,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   for(const [key,color] of [['plant','#93816b'],['curb','#c2bfb5']]){
    const m=oval[key];if(!m.indices.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));const uv=new Float32Array(m.vertices.length/3*2);for(let i=0;i<m.vertices.length;i+=3){uv[i/3*2]=m.vertices[i]/6;uv[i/3*2+1]=m.vertices[i+2]/6;}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const o=new THREE.Mesh(g,mat(color));o.receiveShadow=true;group.add(o);
   }
-  const shrubs=planPcmShrubs(pavement?.pcmPlant,oval,elev);
+  const shrubs=[...planPcmShrubs(pavement?.pcmPlant,oval,elev),...planPcmTerraceHedge(pavement?.pcmTerraceHedge,elev)];
   // Original low foliage masses, not a plant inventory or a new collision
   // object. The curb and raised planting surface are physically shared.
   if(shrubs.length){const g=treeCrownGeometry('oak',true),o=new THREE.InstancedMesh(g,lowFoliageMaterial(mat),shrubs.length),temp=new THREE.Object3D();
