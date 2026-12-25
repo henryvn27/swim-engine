@@ -52,7 +52,7 @@ test('real Rapier echoes and body-frame motion are synchronized, passive, and fr
  try{
   assert.equal(session.capture(),null);world.step();session.afterStep(1/60,false);
   const p0=body.translation(),v0=body.linvel(),p=session.capture();
-  assert.ok(p);assert.equal(captures,1);assert.deepEqual(Object.keys(p).sort(),['camera','ego','generation','radar','time','ultrasonic']);
+  assert.ok(p);assert.equal(captures,1);assert.equal(session.stats().captureCount,1);assert.equal(session.stats().captureTime,p.time);assert.deepEqual(Object.keys(p).sort(),['camera','ego','generation','radar','time','ultrasonic']);
   assert.equal(p.camera.time,p.time);assert.equal(p.radar.time,p.time);assert.equal(p.ultrasonic.time,p.time);
   assert.deepEqual(Object.keys(p.ego).sort(),['lateral','longitudinal','reverse','speed','yawRate']);
   assert.equal(p.ultrasonic.sensors.length,12);
@@ -61,7 +61,7 @@ test('real Rapier echoes and body-frame motion are synchronized, passive, and fr
   assert.deepEqual(body.translation(),p0);assert.deepEqual(body.linvel(),v0);assert.equal(session.capture(),null);
   for(let i=0;i<5;i++){world.step();session.afterStep(1/60,false);assert.equal(session.capture(),null);}world.step();session.afterStep(1/60,false);assert.ok(session.capture());assert.equal(captures,2);
   const copy=session.latest();copy.camera.rgba[0]=19;assert.equal(session.latest().camera.rgba[0],0);
-  session.invalidate();assert.equal(session.latest(),null);assert.equal(session.capture(),null);
+  session.invalidate();assert.equal(session.latest(),null);assert.equal(session.stats().captureTime,null);assert.equal(session.capture(),null);
   staged.setEnabled(true);world.removeCollider(side,true);world.step();session.afterStep(1/60,false);
   const q=session.capture();assert.equal(q.generation,p.generation+1);assert.ok(q.radar.returns.find(r=>r.bearingDeg===0).rangeM<3);assert.equal(captures,3);
   session.setEnabled(false);world.step();session.afterStep(1/60,false);assert.equal(session.capture(),null);assert.equal(session.latest(),null);

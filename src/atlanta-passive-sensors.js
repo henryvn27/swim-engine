@@ -51,7 +51,7 @@ export function createCityForwardCapture({renderer,scene,hero,sky}){
 // the actual render objects before capture; no asynchronous sensor polling.
 // A successful scene/physics replacement invalidates the old generation.
 export function createCityPassiveSensorSession({world,body,captureRGB}){
- const motion=createEgoMotionSensor();let time=0,generation=0,nextCapture=0,latest=null,ego=null,stepped=false,enabled=true;
+ const motion=createEgoMotionSensor();let time=0,generation=0,nextCapture=0,latest=null,ego=null,stepped=false,enabled=true,captureCount=0;
  function invalidate({delay=0}={}){generation++;latest=null;stepped=false;ego=null;nextCapture=time+delay;}
  return {
   afterStep(dt,reverse){
@@ -70,12 +70,12 @@ export function createCityPassiveSensorSession({world,body,captureRGB}){
    if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==CAMERA_WIDTH*CAMERA_HEIGHT*4)throw Error('Invalid passive camera raster');
    const camera={id:CITY_PASSIVE_CAMERA.id,time,width:CAMERA_WIDTH,height:CAMERA_HEIGHT,rgba};
    const radar=sampleForwardRadar(world,body,{time}),ultrasonic=sampleUltrasonic(world,body,{time});
-   latest={generation,time,camera,radar,ultrasonic,ego:{...ego}};
+   latest={generation,time,camera,radar,ultrasonic,ego:{...ego}};captureCount++;
    return latest;
   },
   invalidate,
   setEnabled(value){const next=Boolean(value);if(next!==enabled){enabled=next;invalidate();}},
   latest(){return latest?structuredClone(latest):null;},
-  stats(){return{generation,time,enabled,fresh:!!latest};}
+  stats(){return{generation,time,enabled,fresh:!!latest,captureTime:latest?.time??null,captureCount};}
  };
 }
