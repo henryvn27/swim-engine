@@ -77,3 +77,43 @@ does not obscure either face. The original first capture showed an
 intersection, which was corrected and covered by a rendered mesh-bound
 regression before recapture. This verifies the one sampled stop's placement
 and visual envelope, not all mapped stops.
+
+## Older metro exterior (illustrative variant)
+
+The [December 2026 agency fleet project](https://itsmarta.com/newCQ400railcars.aspx)
+describes phased replacement, so depicting only new trains would misrepresent
+the broad visual transition. The [Trolley Museum of New York's preserved
+CQ310 entry](https://tmny.org/metropolitan-atlanta-rapid-transit-authority-marta-cq310-car-no-510/)
+gives the broad legacy car envelope as 75 ft long, 10 ft 6 in wide,
+11 ft 10 in high; the [agency museum donation release](https://itsmarta.com/marta-donates-railcar-to-museum.aspx)
+independently confirms 75 ft. This is a historical museum model calibration,
+not certification of present-day fleet assignments or the exact dimensions
+of a different class. Two additional publicly visible exterior references,
+[Railfanning's 2023 legacy side photograph](https://railfanning.org/encyclopedia/cq311/)
+and [a public platform-side CQ311 photograph](https://commons.wikimedia.org/wiki/File:Rebuilt_Hitachi_CQ311_at_Doraville_MARTA_Station.jpg),
+show the broad corrugated silver lower sides, dark upper window surround,
+near-vertical dark cab and three passenger-entry door groups characteristic
+of the older visual generation. These photos were consulted as visual
+references only; no source art, marks, vehicle numbers or livery artwork
+are included.
+
+`createLegacyMetroExterior` is an original neutral game-art pair,
+intentionally generic (not a replica of a named or numbered car).
+Each independent car is modeled to the historical broad envelope,
+with an approximated gently curved roof, cab glazing, silver ribbing and
+door/window shapes. Per-car positions can be independently rendered;
+there is no inferred train assignment, schedule, interior, cab control,
+operating detail or connection to actual services. The existing development
+rail pilot is unchanged and does not yet choose this model. The pair
+uses 4,144 near / 3,120 far triangles across 18 material-batched draw calls.
+Its rendered bounding envelope is approximately 45.45m × 3.24m
+× 3.55m (near), including raised visual window/door trim and wheel silhouettes.
+`node --test tests/atlanta-legacy-metro.test.js` validates the broad museum-era
+envelope, independent sections, material budget and absence of photo textures.
+
+The local Chromium model viewer verified front three-quarter, near side and
+far side shots. The rounded dark cab mask and glazing contrast read clearly;
+the lower ribbing simplifies with distance while the silhouette, doors and
+windows are retained. Actual ray tests identify the front/side glazing, cab
+mask and rib materials. This is standalone model verification, not a claim
+that the legacy model is already running on the mapped district railways.
