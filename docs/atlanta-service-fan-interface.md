@@ -219,3 +219,36 @@ impact and zero mesh disagreement. After restart the expanded fixture
 suite passes 64/65 with one actual-atlas test skipped because the public
 data has not yet been restored. New full-atlas and integrated visual
 proof remain pending. Candidate remains held.
+
+## Restored atlas and PCM stage8 integration verification
+
+The candidate source was replayed on stage8 base 5c0a507 as ff2543f,
+retaining the expanded terrace hedge and grass transition. The expanded
+fixture suite passed 68 tests (one actual-atlas test initially skipped
+before data restoration); that actual Midtown parking-land support test
+then passed separately using the restored dated public tiles. Five
+actual 240 m district crop audits found 150 guarded fans, 34,380 interior
+samples, zero overlapping road faces at the new fans, and all 4,698
+mapped lot-edge probes supported. Maximum boundary step 0.01556 m;
+zero fan/lot conflicts exceeding 0.15 m. Three endpoint samples were
+outside the 240 m crop at distances 256.00, 253.77 and 248.83 m
+(fans 12160500048, 6945790427, 5411925365). Repeating both PCM and
+Midtown at 280 m radius confirms zero unmatched mouth samples; these
+were finite-crop boundaries, not interior pavement defects.
+
+Actual Chromium 1440x900 matched baseline/candidate neighborhood
+captures use identical camera coordinates and restored source tiles.
+The PCM oval's upper-right curb follows the corrected continuous grade
+more closely; the lower lot appears uninterrupted and the Edgewood
+service fan does not show a raised slab. Existing unrelated curb/grass
+edges remain visible; this is not a claim every city surface is complete.
+The same candidate actual browser manual parking-entrance run (PCM
+normal start) traveled 68.9541 m, peak 22.6228 m/s, all four wheel
+contacts in 712/712 RAF samples, zero impacts and page errors. A local
+Edgewood fixture start at the audited seam crossed 8.7821 m from
+(635.6458,-73.7911) to (644.4221,-74.1105), peak 3.5184 m/s,
+404/404 four-contact RAF samples, zero impacts and page errors. The
+fixture start was supplied only by an isolated temporary QA server
+adapter; steering, throttle, braking and physical motion were actual
+browser gameplay. No controller inputs used map-truth pose; diagnostic
+pose was observed to release manual throttle and score the crossing.
