@@ -40,3 +40,17 @@ test('exact resolved main and low source parts replace only visual parent, and c
  const changed={...low,ring:low.ring.map(([x,z])=>[x+.1,z])},different={buildings:[main,changed,neighbor]};
  assert.equal(partitionCommercialRowVisual([b,main,changed],different),different);
 });
+test('mitered public cornice has one outward surface per tier, with no underlying overlapping wall',()=>{
+ const o=createCommercialRowPublicExterior(b,{detail:'near'});o.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(),sgn=Math.sign(ring.reduce((s,a,i)=>s+a[0]*ring[(i+1)%ring.length][1]-a[1]*ring[(i+1)%ring.length][0],0));
+ for(let i=0;i<3;i++){
+  const a=ring[i],z=ring[i+1],dx=z[0]-a[0],dz=z[1]-a[1],L=Math.hypot(dx,dz),nx=dz/L*sgn,nz=-dx/L*sgn;
+  for(let t=.13;t<.88;t+=.021)for(const [h,offset] of [[-.56,.075],[-.25,.18]]){
+   const x=a[0]+dx*t,z=a[1]+dz*t;
+   ray.set(new THREE.Vector3(x+nx*.5,COMMERCIAL_ROW_ROOF-300+h,z+nz*.5),new THREE.Vector3(-nx,0,-nz));
+   const hits=ray.intersectObject(o,true).filter(hit=>hit.distance<.70);
+   assert.equal(hits.length,1);assert.ok(Math.abs(hits[0].distance-(.5-offset))<.002);
+  }
+ }
+ let originals=0;o.traverse(m=>{if(m.isMesh&&m.material.map){assert.equal(m.material.map.isDataTexture,true);assert.equal(m.material.map.image.data.length,128*64*4);assert.equal(m.geometry.attributes.uv.count,m.geometry.attributes.position.count);originals++;}});assert.equal(originals,2);
+});
