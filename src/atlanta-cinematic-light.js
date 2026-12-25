@@ -1,6 +1,7 @@
 // Cinematic local review lighting for actual mapped geometry. Not a measured
 // simulation of building lights or the meteorological state of Atlanta.
 import * as THREE from 'three';
+import {makeAtlantaStreetLightPools} from './atlanta-street-light-pools.js';
 const palettes={
  day:{horizon:0xb4cada,zenith:0x487caf,fog:0xa9bed0,hemiSky:0xeaf2ff,hemiGround:0x65755c,hemi:2.35,sunColor:0xfff2df,sun:2.15,direction:[-.48,.83,-.28],glow:0xfff2d6,disk:.010,lights:0},
  sunset:{horizon:0xf7a477,zenith:0x526fa5,fog:0x9d8291,hemiSky:0xc4ccec,hemiGround:0x6c4439,hemi:1.22,sunColor:0xffbd7e,sun:2.9,direction:[-.91,.25,-.33],glow:0xffc58a,disk:.016,lights:.23},
@@ -19,6 +20,7 @@ export function makeAtlantaCinematicLight(scene,hemi,sun){
  // loaded model and is disabled when the landmark is not present.
  const foxPractical=[new THREE.PointLight(0xffc680,0,13,2),new THREE.PointLight(0xffc680,0,13,2)];
  scene.add(...foxPractical);
+ const streetLights=makeAtlantaStreetLightPools(scene);
  function lightFox(group,amount){
   let fox=null;group.traverse(o=>{if(o.userData.landmark&&o.userData.model==='fox')fox=o;});
   for(let i=0;i<foxPractical.length;i++){
@@ -60,7 +62,7 @@ export function makeAtlantaCinematicLight(scene,hemi,sun){
   hemi.color.set(p.hemiSky);hemi.groundColor.set(p.hemiGround);hemi.intensity=p.hemi;
   sun.color.set(p.sunColor);sun.intensity=p.sun;sun.position.set(...p.direction).multiplyScalar(8000);
   uniform.horizon.value.set(p.horizon);uniform.zenith.value.set(p.zenith);uniform.glow.value.set(p.glow);uniform.sunDirection.value.set(...p.direction).normalize();uniform.disk.value=p.disk;
-  illuminate(group,p.lights);lightFox(group,p.lights);
+  illuminate(group,p.lights);lightFox(group,p.lights);streetLights.set(group,p.lights);
  }
- return {set,position:camera=>sky.position.copy(camera.position)};
+ return {set,position:camera=>{sky.position.copy(camera.position);streetLights.position(camera);}};
 }
