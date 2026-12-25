@@ -14,7 +14,7 @@ import {mergeSurfaceTriangles} from './atlanta-road-network.js';
 import {HILL_APPROACH_POINTS} from './atlanta-hill-scale.js';
 import {shadeTurf,turfColors} from './atlanta-ground-material.js';
 import {finishViewWork,finishViewWorkAsync} from './atlanta-view-work.js';
-import {resolveBuildingVolumes} from './atlanta-building-volumes.js';
+import {resolveAtlantaBuildingVolumes} from './atlanta-building-volumes.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {visualBuildings} from './atlanta-tile-store.js';
@@ -28,7 +28,6 @@ import {windowGlowCode} from './atlanta-window-glow.js';
 import {facadeFinish,facadeUV,sceneFacadeMaterial,scenePhysicalFacadeMaterial,sceneFacadeWindowMaterial} from './atlanta-facade-material.js';
 import {roofProfile,withoutRoofTopCap} from './atlanta-building-roof.js';
 import {createAtlantaLandmark,ATLANTA_LANDMARKS,createAtlantaSupplementalBuildings} from './atlanta-landmarks.js';
-import {removeCoveredLandmarkParts} from './atlanta-scenery.js';
 import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
 import {buildAtlantaPavements,isRoadsidePiece,sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
@@ -69,8 +68,8 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield;const color=piece.hillPr
  return pieces.length;
 }
 function shapeFor(b){const s=new THREE.Shape(b.ring.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of b.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
-function* buildingWork(data,g,cx,cz){
- const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),resolved=resolveBuildingVolumes(removeCoveredLandmarkParts(visualBuildings(data.buildings),ids),ids),visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
+function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
+ const batches=new Map(),windows=new Map(),ids=new Set(Object.keys(ATLANTA_LANDMARKS)),resolved=prebuiltVolumes??resolveAtlantaBuildingVolumes(visualBuildings(data.buildings),ids),visual=resolved.buildings.filter(b=>b.ring.some(([x,z])=>Math.hypot(x-cx,z-cz)<760));
  // Keep common Lambert/optional physical material paths and shared textures.
  const genericFacade=facadeMaterial??(mat('#a5aaa8').isMeshStandardMaterial?scenePhysicalFacadeMaterial:sceneFacadeMaterial);
  let landmarks=0,workCount=0;yield;

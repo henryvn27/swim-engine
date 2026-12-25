@@ -19,7 +19,6 @@ import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-par
 import {varsityGroundPaint,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 export function pointInRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
 const inside=(p,x,z)=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRing(x,z,h));
-function centroid(r){return r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0])}
 const rand=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
 function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
 function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],roadPieces=[],campusTrees=[],parkingMesh=null,landGrid=null,pavement=null,onVisualTreeBounds=null}={}){
@@ -104,7 +103,4 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
 }
 export const addScenery=(...args)=>finishViewWork(sceneryWork(...args));
 export const addSceneryAsync=(...args)=>finishViewWorkAsync(sceneryWork(...args));
-export function removeCoveredLandmarkParts(buildings,landmarkIds){
- const models=buildings.filter(b=>landmarkIds.has(String(b.id)));
- return buildings.filter(b=>{if(!b.tags['building:part'])return true;if(models.some(m=>String(m.id)==='r18436011:0')&&['1343480984','1343480985','1343480986','1343480988','1343480989','1343480990','1343480991','1343481000'].includes(String(b.id)))return false;const p=centroid(b.ring);return !models.some(m=>pointInRing(...p,m.ring)&&b.ring.every(([x,z])=>pointInRing(x,z,m.ring)||Math.hypot(x-p[0],z-p[1])<2))});
-}
+export {removeCoveredLandmarkParts} from './atlanta-building-volumes.js';

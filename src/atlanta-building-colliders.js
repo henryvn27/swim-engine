@@ -1,9 +1,10 @@
-// Static walls follow mapped outer footprints only. Open canopies, multistory
+import {groundContactVolume} from './atlanta-building-volumes.js';
+// Static walls follow resolved ground-contact footprints only. Open canopies, multistory
 // car parks, elevation-separated building parts and bridge structures are not
 // treated as solid boxes; parking decks need their own mapped ramp geometry.
 export function isSolidBuilding(b){
  const t=b.tags??{},kind=t.building??'yes';
- return !t['building:part']&&!['roof','carport','parking','bridge','canopy','ruins'].includes(kind)&&t.parking!=='multi-storey'&&!['234941899','234941900'].includes(String(b.id))&&!(Number(t.layer)>0)&&!(Number(t['building:min_level'])>0);
+ return groundContactVolume(b)&&!['roof','carport','parking','bridge','canopy','ruins'].includes(kind)&&t.parking!=='multi-storey'&&!['234941899','234941900'].includes(String(b.id));
 }
 export function buildingWallMesh(buildings,elev,cx,cz,radius){
  const vertices=[],indices=[];

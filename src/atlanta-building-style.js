@@ -20,6 +20,7 @@ function colorTag(raw){return typeof raw==='string'&&/^#[\da-f]{6}$/i.test(raw)?
 export function buildingStyle(building){
  const t=building.tags??{}, kind=t.building??'yes',use=t['building:use']??kind;
  let h=buildingHeight(t);
+ if(Number.isFinite(building.resolvedBaseHeight)&&h.source==='estimated')h={height:building.resolvedBaseHeight,source:'estimated from mapped ground-contact part'};
  const ring=building.ring??[],area=Math.abs(ring.reduce((v,p,i)=>{const q=ring[(i+1)%ring.length];return v+p[0]*q[1]-q[0]*p[1]},0))/2;
  // Small unclassified footprints are approximations, not measured houses. Preserve all source heights and levels.
  if(h.source==='estimated'&&area>15&&area<320&&/^(yes|house|detached|residential|semidetached_house|terrace|bungalow)$/.test(use)){
