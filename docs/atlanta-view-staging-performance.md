@@ -135,3 +135,51 @@ staged/synchronous equality, no-op input identity, and multiple bounded
 yield points. Existing pavement, road-terrain, scenery and view-work
 focused tests pass. The remaining road clip, building and forest
 staging workloads are independent and unchanged.
+
+## Conservative no-op visual clip rejection
+
+An independent follow-up on `a72cf15` audited all 255 actual draped
+landcover meshes in that same prepared district. Exactly 253 lie strictly
+outside every active site rectangle and returned the unchanged input
+object under the existing sliced clipper. Even though no triangles could
+be cut or closed, the old visual iterator still assembled temporary
+triangle, vertex and index buffers for these meshes.
+
+The visual iterator now validates complete XYZ triples, finite coordinates,
+complete integer/in-range triangle indices and valid active site bounds.
+It tests overall mesh XZ bounds for **strict** disjointness from every site,
+including optional Circa and café-frontage sites. Only then can it return the
+input object unchanged. Touching, overlapping, malformed or nonfinite
+input still follows the prior clipping generator, with the same original
+face/cache/closure ordering. Very large input scans can yield. The separate
+physical synchronous clip callable intentionally bypasses the new scan and
+still drains the original sliced clip generator.
+
+A direct repeated staged-iterator comparison on the exact local atlas
+fixture (six counterbalanced runs each, baseline and candidate) produced:
+
+| Actual input set | Median original CPU | Median guarded CPU |
+| --- | ---: | ---: |
+| 253 strictly disjoint polygons | 17.31ms | 0.79ms |
+| All 255 candidate polygons | 49.63ms | 33.86ms |
+
+All 255 polygon SHA digests, existing cut/closure statistics and input
+identity judgments matched exactly in every pass; active site rectangles
+were the same. The measured aggregate no-op work dropped by about 95% and
+all-polygon clip work by about 32% on this CPU fixture, without changing
+the two polygons that actually require clipping. The complete separate
+staged view on the latest source has exactly the same baseline/candidate
+583 meshes, 3,916,466 vertices, view SHA
+`6a8fba9ffc2d7174f4d225121b5557c62c7a22c89e38bff28700fbf55097345e`
+and sampled physical mesh SHA
+`72a1ab137449d26b492b53200f067a8963833b9424360e1e7dc884be73176154`.
+The labelled site-clip phase sends fewer work boundaries (169→57);
+single cold staging measurements are noisy due to concurrent work, and
+this is not a whole-scene browser FPS claim.
+
+New guard regression tests prove a valid far mesh returns immediately with
+its original identity, whereas touching, intersecting any active site,
+nonfinite heights, out-of-range indices and malformed triangle indexing
+still enter the original loop. The preceding frozen exact synthetic
+clip/closure hash remains unchanged. Existing focused pavement, road
+terrain, scenery and view-work tests pass.

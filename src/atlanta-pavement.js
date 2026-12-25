@@ -1115,7 +1115,30 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
  // same loop, vertex cache, face order and closures. Staged scenery alone
  // can suspend input-triangle batches without installing partial geometry.
  const clipMesh=mesh=>finishViewWork(clipMeshWork(mesh));
- clipMesh.work=clipMeshWork;return clipMesh;
+ // Staged visual meshes outside *every* active site cannot have a cut
+ // or closure. Return the original object before allocating clip buffers.
+ // The physical synchronous callable above deliberately skips this scan.
+ clipMesh.work=function* visualClipMeshWork(mesh){
+  const v=mesh?.vertices,idx=mesh?.indices,validArray=a=>(Array.isArray(a)||ArrayBuffer.isView(a))&&Number.isInteger(a.length)&&a.length>=3&&a.length%3===0;
+  if(validArray(v)&&validArray(idx)&&sites.every(b=>b.every(Number.isFinite)&&b[0]<=b[2]&&b[1]<=b[3])){
+   let w=Infinity,n=Infinity,e=-Infinity,s=-Infinity,valid=true;
+   for(let i=0;i<v.length;i+=3){
+    if(i&&i%24576===0)yield;
+    const x=v[i],y=v[i+1],z=v[i+2];if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z)){valid=false;break;}
+    w=Math.min(w,x);e=Math.max(e,x);n=Math.min(n,z);s=Math.max(s,z);
+   }
+   // Strict disjointness only; touching or overlapping an active site
+   // retains the original exact clipped-loop semantics.
+   if(valid&&sites.every(b=>e<b[0]||w>b[2]||s<b[1]||n>b[3])){
+    for(let i=0;i<idx.length;i++){
+     if(i&&i%24576===0)yield;
+     if(!Number.isInteger(idx[i])||idx[i]<0||idx[i]>=v.length/3){valid=false;break;}
+    }
+    if(valid)return mesh;
+   }
+  }
+  return yield* clipMeshWork(mesh);
+ };return clipMesh;
 }
 
 // Exact emitted 760 Spring concrete replaces terrain in its narrow

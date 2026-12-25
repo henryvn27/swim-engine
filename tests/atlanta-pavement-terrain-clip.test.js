@@ -39,3 +39,21 @@ test('sliced application retains exact historical vertex/index/closure order and
  assert.equal(hash.digest('hex'),'e03166e282ba64d2cbeabc2aa8815b6170b4b13364300da1dfe318ed9a00cc56');
  const low=surface(-.5),noOp=clip.work(low);while(!(step=noOp.next()).done){}assert.equal(step.value,low);assert.equal(clip(low),low);
 });
+
+test('visual clip early-out requires valid mesh strictly outside every active clip site',()=>{
+ const grid=(x0,z0)=>{
+  const v=[],indices=[];for(let z=0;z<=16;z++)for(let x=0;x<=16;x++)v.push(x0+x,.7,z0+z);
+  for(let z=0;z<16;z++)for(let x=0;x<16;x++){const i=z*17+x;indices.push(i,i+17,i+1,i+1,i+17,i+18);}
+  return {vertices:Float32Array.from(v),indices:Uint32Array.from(indices)};
+ };
+ const clip=createPavementTerrainClipper({stats:{circaTerraceRisers:1,cafeFrontageTriangles:1}},{west:-1,east:41,north:-1,south:41});
+ const far=grid(100,100),first=clip.work(far).next();assert(first.done,'strictly disjoint valid input should complete without entering clipping batches');assert.equal(first.value,far);assert.equal(clip(far),far);
+ // Touching either boundary, overlapping any optional site, malformed
+ // coordinates or index information must still execute the original loop.
+ const nonfinite=grid(100,100);nonfinite.vertices[1]=NaN;
+ const badIndex=grid(100,100);badIndex.indices[badIndex.indices.length-1]=999999;
+ const malformed={...far,indices:far.indices.slice(0,-1)};
+ for(const mesh of [grid(41,10),grid(10,10),grid(216,-2835),grid(1540,-620),nonfinite,badIndex,malformed]){
+  const it=clip.work(mesh);assert.equal(it.next().done,false,'must not early-out if touching/overlapping any site or malformed');it.return();
+ }
+});
