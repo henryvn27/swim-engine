@@ -3482,7 +3482,7 @@ export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='chapin')group.traverse(o=>{if(!o.isMesh||![0x98604d,0xa47057].includes(o.material.color.getHex()))return;
  // Apply the shared metric running-bond only to the existing source-backed
  // Chapin brick wall/lintel bins, after final measured height calibration.
- facadeUV(o.geometry,'brick');o.material.map=sceneFacadeMaterial(o.material.color.getHex(),'brick').map;o.material.needsUpdate=true;
+ facadeUV(o.geometry,'chapin-brick');o.material.map=sceneFacadeMaterial(o.material.color.getHex(),'chapin-brick').map;o.material.needsUpdate=true;
  });if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
  const model=detail==='lod'?new THREE.LOD():new THREE.Group();
  if(detail==='lod'){model.addLevel(make(true),0);model.addLevel(make(false),Math.max(420,Math.max(f.w,f.d,profile.height)*6.5));}

@@ -5,7 +5,7 @@ export const flatRoofDetailEnabled=(graphics,flag,mobile)=>graphics==='materials
 export const facadeFinish=(style,role,{flatRoofDetail=false}={})=>role==='roof'?(flatRoofDetail&&style.roofShape==='flat'?'flat-roof':'roof'):role==='foundation'?'stone':({brick:'brick',glass:'glass',metal:'metal',wood:'wood',concrete:'concrete',stone:'stone',masonry:'stone'}[style.material]??'plaster');
 export function facadeUV(geometry,finish){
  const p=geometry.attributes.position,n=geometry.attributes.normal,uv=new Float32Array(p.count*2);
- const period=finish==='brick'?.48:finish==='roof'?2:finish==='flat-roof'?8:finish==='metal'?1.6:finish==='concrete'?2.4:finish==='wood'?1.2:1.1;
+ const period=(finish==='brick'||finish==='chapin-brick')?.48:finish==='roof'?2:finish==='flat-roof'?8:finish==='metal'?1.6:finish==='concrete'?2.4:finish==='wood'?1.2:1.1;
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i);
   if(Math.abs(ny)>.8){uv[i*2]=x/period;uv[i*2+1]=z/period;}
@@ -19,11 +19,14 @@ export function facadePixels(finish,size=128){
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const i=(y*size+x)*4,u=x/size,v=y/size,grain=hash(x,y)-.5;
   let light=.97+grain*.06,bump=.54+grain*.09;
-  if(finish==='brick'){
+  if(finish==='brick'||finish==='chapin-brick'){
    // 0.48 m tile: two 24 cm bricks by six 8 cm courses; staggered bonds.
    const row=Math.floor(v*6),mortarY=v*6-row,shift=u*2+(row%2)*.5,mortarX=shift-Math.floor(shift);
    const mortar=Math.min(mortarY,1-mortarY)<.055||Math.min(mortarX,1-mortarX)<.025;
-   light=mortar?.98:.91+hash(Math.floor(shift),row)*.04+grain*.025;bump=mortar?.27:.67+grain*.06;
+   // Only this independently reviewed historic public facade has a
+   // slightly stronger original joint/brick contrast. Identical geometry
+   // and joint mask, same restrained height map and deterministic grain.
+   light=finish==='chapin-brick'?(mortar?.995:.84+hash(Math.floor(shift),row)*.015+grain*.012):(mortar?.98:.91+hash(Math.floor(shift),row)*.04+grain*.025);bump=mortar?.27:.67+grain*.06;
   }else if(finish==='roof'){const seam=(v*12)%1<.06;light=.92+(seam?-.08:.035)+grain*.04;bump=seam?.40:.58+grain*.07;}
   else if(finish==='flat-roof'){
    // Original 8m membrane tile: four broad 2m strips, long staggered
@@ -49,7 +52,7 @@ export function createFacadeMaterialCache({physical=true}={}){const textures=new
  return (color,finish)=>{
   const key=color+'|'+finish;if(materials.has(key))return materials.get(key);
   if(!textures.has(finish)){const p=facadePixels(finish);textures.set(finish,{map:texture(p.color,p.size,true),bumpMap:texture(p.height,p.size)});}
-  const glass=finish==='glass',shared=textures.get(finish),m=physical?new THREE.MeshStandardMaterial({color,...shared,bumpScale:glass?0:finish==='brick'?.005:finish==='flat-roof'?.003:.008,metalness:glass?.18:0,roughness:glass?.32:(finish==='roof'||finish==='flat-roof')?.78:.88,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color,map:shared.map,side:THREE.DoubleSide});
+  const glass=finish==='glass',shared=textures.get(finish),m=physical?new THREE.MeshStandardMaterial({color,...shared,bumpScale:glass?0:(finish==='brick'||finish==='chapin-brick')?.005:finish==='flat-roof'?.003:.008,metalness:glass?.18:0,roughness:glass?.32:(finish==='roof'||finish==='flat-roof')?.78:.88,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color,map:shared.map,side:THREE.DoubleSide});
   m.userData.atlantaSharedFacade=true;materials.set(key,m);return m;
  };
 }
