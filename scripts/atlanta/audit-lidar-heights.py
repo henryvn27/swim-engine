@@ -72,7 +72,7 @@ def export_ground(a,bbox,origin,source,path):
     grid={'schema':1,'name':'hill-lidar-ground','source':source,'sourceMetadata':'https://www.fisheries.noaa.gov/inport/item/67264/full-list','acquisition':'Winter 2018/Spring 2019 statewide USGS 3DEP','sourceHorizontal':'EPSG:3857 (EPT), reprojected to EPSG:26916','verticalDatum':'NAVD88 (GEOID12B), EPSG:5703, absolute orthometric metres','originProjectedMetres':origin,'worldAxes':'x=east,z=south','classification':2,'sourcePointCount':len(ground),'supportRadiusMetres':2,'minPoints':4,'x0':float(x0),'z0':float(z0),'spacing':step,'width':w,'height':h,'nodata':-9999,'elevations':elevations,'sampleCounts':counts,'p10p90SpreadMetres':spreads,'coverage':sum(v!=-9999 for r in elevations for v in r)/(w*h)}
     path.write_text(json.dumps(grid,separators=(',',':'))+'\n')
 
-def summarize(a,buildings,ids):
+def summarize(a,buildings,ids,coarse_roof_bins=False):
     results={}
     for id in ids:
         b=buildings[id];inside,edge=poly_distance(a[:,:2],b['ring']);isRoof=(a[:,3]==6)&inside
@@ -93,6 +93,16 @@ def summarize(a,buildings,ids):
         x=c*(q[:,0]-fx)+s*(q[:,1]-fz);z=-s*(q[:,0]-fx)+c*(q[:,1]-fz)
         sub={'42706710':{'frontCenter':(np.abs(x)<4)&(z>9)},'42706690':{'westExtension':x<6.8,'eastHistoric':x>8},'42706709':{'tower':(np.abs(x+2.65)<4.2)&(np.abs(z-15.68)<4.45),'westWing':x<-9,'eastWing':x>7,'northWing':z<-8},'42830641':{'westMain':x<-5,'eastWing':x>0},'42830543':{'centerRoof':(np.abs(x)<5)&(np.abs(z)<5)},'42831047':{'southOriginal':z>26,'eastLongWing':(x>2.9)&(z<24),'westWing':(x<-7)&(z<24)},'42831050':{'centralRoof':(np.abs(z)<13)&(np.abs(x)<8)},'179212361':{'westModern':x<-1,'eastHistoric':x>5},'42831079':{'eastLongRoof':x>-2,'westProjection':x<-2,'northRoofEquipment':(z<-26)&(x>0),'northLong':(z<-12)&(x>-2),'centerLong':(np.abs(z)<12)&(x>-2),'southLong':(z>12)&(x>-2)},'42831083':{'centralRoof':(np.abs(x)<7)&(np.abs(z)<6),'southFront':z>7}}.get(id,{})
         item['roofSubregions']={k:{'count':int(mask.sum()),'p50p90p95p99max':quantile(q[mask,2],[50,90,95,99,100])} for k,mask in sub.items()}
+        if coarse_roof_bins and len(q):
+            # Public broad exterior massing only, never per-residence detail,
+            # roof access routes or raw point locations. Bin width 10 metres.
+            item['coarsePublicRoofBins']={}
+            for ix in range(math.floor(float(x.min()/10)),math.floor(float(x.max()/10))+1):
+                for iz in range(math.floor(float(z.min()/10)),math.floor(float(z.max()/10))+1):
+                    m=(x>=ix*10)&(x<(ix+1)*10)&(z>=iz*10)&(z<(iz+1)*10)
+                    if int(m.sum())>=20:
+                        item['coarsePublicRoofBins'][f'{ix*10},{iz*10}']={'count':int(m.sum()),'p50p90':quantile(q[m,2],[50,90])}
+
         if id=='42706712':
             p=a[inside];x=c*(p[:,0]-fx)+s*(p[:,1]-fz);z=-s*(p[:,0]-fx)+c*(p[:,1]-fz)
             item['standCrossSection']={}
@@ -144,7 +154,7 @@ def main():
     ap.add_argument('--dataset',default=DATASET)
     ap.add_argument('--bbox',type=float,nargs=4,default=[-777.0104808517,-2748.6398837077,-602.0104808517,-2438.6398837077],metavar=('X0','Z0','X1','Z1'))
     ap.add_argument('--ids',nargs='+',default=IDS);ap.add_argument('--buildings',type=Path,default=ROOT/'public/atlanta-data/buildings.json')
-    ap.add_argument('--max-bytes',type=int,default=20_000_000);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--ground-output',type=Path)
+    ap.add_argument('--coarse-roof-bins',action='store_true');ap.add_argument('--max-bytes',type=int,default=20_000_000);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--ground-output',type=Path)
     args=ap.parse_args()
     if not all(c.isalnum() or c in '_-' for c in args.dataset):raise ValueError('invalid dataset name')
     x0,z0,x1,z1=args.bbox
@@ -180,7 +190,7 @@ def main():
     a=np.concatenate(arrays)
     if args.ground_output:export_ground(a,args.bbox,[ex,ny],base+'/ept.json',args.ground_output)
     buildings={b['id']:b for b in json.loads(args.buildings.read_text())}
-    results=summarize(a,buildings,args.ids)
+    results=summarize(a,buildings,args.ids,args.coarse_roof_bins)
     args.output.write_text(json.dumps({'dataset':args.dataset,'source':base+'/ept.json','area':args.bbox,'pointCount':len(a),'classCounts':{str(int(k)):int(v) for k,v in zip(*np.unique(a[:,3],return_counts=True))},'downloadedBytes':fetch.used,'selectedNodes':len(select),'originProjectedMetres':[ex,ny],'results':results},indent=2)+'\n')
     print(f'{len(a):,} crop points, {fetch.used:,} downloaded bytes, {len(select)} local nodes')
 

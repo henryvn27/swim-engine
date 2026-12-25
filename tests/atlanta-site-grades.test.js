@@ -17,3 +17,7 @@ test('lilli Midtown floor samples the reference public west grade rather than th
  const e=(x,z)=>x*.03+z*.02;
  assert.equal(landmarkBaseHeight('886041059',{x:261,z:-2725},e),e(238,-2724));
 });
+test('Crest base anchors to the measured public east street approach, not a lower footprint center',()=>{
+ const e=(x,z)=>x*.025+z*.012;
+ assert.equal(landmarkBaseHeight('234938416',{x:169,z:-2788},e),e(217,-2775));
+});

@@ -169,3 +169,44 @@ MgOpen license copied in docs/licenses/atlanta-exterior-font-license.txt.
 No logo texture/source photo is embedded and no affiliation is claimed.
 The close detail view confirms the letters clear the parapet and do not
 reverse; the widened corner image has the full projected model margin.
+
+## Crest on Peachtree (opposite side of Third)
+
+The [former owner's exterior photos](https://churchillinvestments.com/property/710-peachtree-st-ne/)
+show the tall, cross-shaped light-ended masonry volumes and street podium.
+The [current property exterior gallery](https://www.crestonpeachtree.com/gallery)
+shows large colorful painted exterior surfaces, and a [September 2026
+Midtown DRC update](https://www.midtownatl.com/post/september-2026-drc-recap-ground-level-improvements-pitched-for-crest-on-peachtree)
+describes a proposed renovation of the two-story base; it is not evidence
+that the proposal has been built. The 2024 Fulton aerial independently
+shows the long narrow main slab, cross wings and low east podium.
+The public USGS bounded crop (81,341 points, 40,605 classified building)
+supports broad roof zones: about318m east podium, 353m cross wings,
+358.6m west slab, 362.7m main slab and maximum372.54m. Game base
+uses the public east street reference 308.605m. Roof and wall volumes
+are separate rather than extruding the whole OSM base at one height.
+No individual residences, floor plans, interior or access details modeled.
+The coarse 10m public roof-bin audit is a reusable massing tool; it reports
+aggregate roof medians, not raw point locations.
+
+The existing artwork's redistribution rights remain unverified. An original
+abstract color treatment conveys the broad painted exterior character but
+is deliberately not an exact reproduction of the mural. The checkerboard
+trial was visually rejected; the final candidate uses distinct large curves
+and shapes and a painted-brick surface. Public frontage pavement follows
+the known concrete path and 2024 aerial rather than a fabricated lawn,
+with a separate asphalt curbside band and no invented traffic lane or
+proposed future curb shift. Actual v4 east and aerial frames show removal of
+the continuous turf at this corner. Six real browser views had zero page
+errors; 47 focused tests passed, including separate roof-height witnesses,
+public street base, asphalt and sidewalk sample, and unchanged two-lane
+geometry. Storefront, roof relief, adjoining generic parking/office masses
+and certain outer street seams require further work.
+
+Actual repeated manual-drive check: the first 145 m sample sequence had one
+isolated three-wheel-contact frame near the existing Lilli edge (1,124/1,125
+four-contact samples, zero impacts/errors). The filmed repeat had all four
+wheel contacts on all 1,122 samples and zero impacts/errors. Its 8.77-second
+continuous 720p clip contains 262 distinct decoded frames; early recording
+hitches were outside the exported continuous segment. This is a bounded
+manual-driving demonstration, not a guarantee for every road edge.

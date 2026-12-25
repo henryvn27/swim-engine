@@ -151,3 +151,15 @@ test('715 Peachtree public plaza has a draped hard surface rather than a terrain
  }
  assert.ok(checked>1200,checked);
 });
+
+test('Crest public Third and Peachtree frontage retains a separate asphalt band and clear sidewalk without new traffic lanes',async()=>{
+ const load=async file=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+file+'.json',import.meta.url)));
+ const roads=await load('roads'),controls=await load('controls'),x=220,z=-2750;
+ const local=roads.filter(r=>r.points.some(p=>Math.hypot(p[0]-x,p[1]-z)<160));
+ const paths=[foot('1054088655',[[282.72,-2737.08],[237.34,-2739.21]],{surface:'concrete'}),foot('1038078358',[[218.35,-2754.14],[221.38,-2810.46]],{surface:'concrete'}),foot('1038078363',[[218.35,-2754.14],[175.73,-2755.19]],{surface:'concrete'})];
+ const world=buildRoadSurfaces(local,()=>0,{paths,controls}),pieces=world.nearby(x,z,95);
+ const p=buildAtlantaPavements(pieces,paths,()=>0),asphalt=triangleList(p.midtownAsphaltApron),concrete=triangleList(p.concreteWalkway);
+ assert.ok(surfaces(asphalt,223,-2770).length);
+ assert.ok(surfaces(concrete,219.3,-2770).length);
+ assert.ok(pieces.some(q=>q.way==='959690884'&&q.spec.width===6.3&&q.spec.lanes===2));
+});

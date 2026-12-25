@@ -464,3 +464,13 @@ test('715 Peachtree concrete fins stand in front of glass and its roof is not cl
   assert.ok(Math.abs(measure(m).box.max.y-44.85)<.02);
  }
 });
+
+test('Crest public exterior preserves separate surveyed podium, cross wings and high central volume',()=>{
+ const b=buildings.get('234938416');assert.equal(ATLANTA_LANDMARKS[b.id].height,63.94);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail});m.updateMatrixWorld(true);
+  const roof=(x,z)=>new THREE.Raycaster(m.localToWorld(new THREE.Vector3(x,100,z)),new THREE.Vector3(0,-1,0)).intersectObject(m,true)[0]?.point.y;
+  for(const [x,z,expected] of [[40,-20,9.3],[-38,0,50],[8,-23,44.36],[8,22,44.36],[25,0,54.12],[4,1,63.94]])assert.ok(Math.abs(roof(x,z)-expected)<.03,JSON.stringify({x,z,expected,actual:roof(x,z)}));
+  assert.ok(Math.abs(measure(m).box.max.y-63.94)<.02);
+ }
+});

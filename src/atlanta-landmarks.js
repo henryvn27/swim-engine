@@ -58,6 +58,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ '234938416':{name:'Crest on Peachtree',height:63.94,model:'crestPeachtree',heightSource:'USGS 2018–19 public exterior coarse roof zones 318–373m; current public east street reference ground 308.6m; 2024 Fulton aerial, historical and current public exterior photography'},
  '234938708':{name:'715 Peachtree',height:44.85,model:'peachtree715',heightSource:'USGS 2018–19 class6 main roof median349.56m, high crown max354.62m, near ground median309.74m/coarse DEM309.77m; Carter public exterior photography and Fulton 2024 aerial'},
  '886041059':{name:'lilli Midtown',height:90.5,model:'lilliMidtown',heightSource:'CTBUH architectural height 90.5m; structural engineer 128ft×68ft typical slab, 24 stories; ODA/developer exterior photography and 2024 county aerial'},
  '208355682':{name:'Hotel Indigo Midtown (Cox-Carlton)',height:45.67,model:'hotelIndigo',heightSource:'USGS 2018–19 roof p50 351.69m / p99 356.81m / max357.05m above DEM311.38m; NPS 1925 red-brick 12-story exterior and public opposing exterior photographs'},
@@ -1303,6 +1304,76 @@ function peachtree715(m,f){
  m.box(0,main+2.9,0,w*.46,1.35,d*.20,concrete);
  m.box(-w*.17,main+4.25,0,w*.16,.81,d*.14,concrete);
 }
+// Exterior-only massing of the 1951/52-era 18-story building. The OSM
+// polygon includes its much lower street podium: do not extrude it uniformly.
+function crestPeachtree(m,f){
+ const {ring:r,w,d}=f,brick=0xb57d67,white=0xddd9d1,mortar=0xdbb7a0,glass=0x687b83,roof=0xa6a093,base=9.3;
+ const p=(x0,x1,z0,z1)=>campusClipZ(campusClipX(r,x0,x1),z0,z1);
+ const west=p(-50,-27,-7.3,11.25),main=p(-27,32,-7.3,11.25),north=p(-2,17,-28.6,-7.3),south=p(-4.55,17,11.25,28.6);
+ m.prism(r,0,base,white);
+ // Area publicly photographed with a two-level retail facade; separate
+ // 2026 renovation remains proposed, not represented as completed work.
+ edges(r,(a,b,len,n)=>{
+  if(len<5||!(n[0]>.7||n[1]>.7))return;
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx),box=(t,y,ww,h,dd,off,col)=>m.box(a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off,ww,h,dd,col,ang);
+  for(let i=3;i<len-2;i+=m.near?4.0:8.0){box(i,.25,Math.min(3.3,len/4),3.1,.075,.06,glass);box(i,4.5,1.52,2.03,.07,.07,glass);}
+  box(len/2,3.65,len-.2,.35,.12,.08,0x62615d);
+  // Approximate the photographed dark storefront canopy; keep the
+  // projected volume above ground rather than a filled wall.
+  for(let t=4;t<len-2;t+=8.0){
+   const wide=Math.min(7.2,len-t+2);box(t,3.48,wide,.16,1.20,.45,0x444849);
+   if(m.near)box(t,3.34,wide,.20,.16,.96,0x444849);
+  }
+ });
+ const wall=(ring,h,wing)=>{
+  m.prism(ring,base,h-base-.16,brick);m.prism(ring,h-.16,.16,roof);
+  edges(ring,(a,b,len,n)=>{
+   if(len<2.8)return;
+   const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx);
+   const paint=(l,v,y0,y1,off,col)=>{if(v<=l||y1<=y0)return;const q=(t,y)=>[a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off];const A=q(l,y0),B=q(v,y0),C=q(v,y1),D=q(l,y1);m.faces([A,B,C,A,C,D],col);};
+   // The public photos show red/pink masonry and light vertical end walls.
+   // Use representative window rhythms not individualized unit layouts.
+   const end=Math.abs(n[0])>.75&&len<25;
+   if(end)paint(0,len,base,h-.17,.025,white);
+   const colorMural=(wing==='main'&&n[1]>.75)||(wing==='south'&&n[0]>.75);
+   if(colorMural){
+    // Original abstract facade-color placeholder inspired by the visible
+    // painted character. Not a reconstruction of the existing mural artwork.
+    const high=h-base-.35;
+    paint(0,len,base,h-.2,.039,0x71bcbf);
+    const artwork=(coords,color,layer)=>{
+     const poly=campusClipZ(campusClipX(coords.map(([u,v])=>[u*len,base+v*high]),0,len),base,h-.2);
+     if(poly.length<3)return;const point=([t,y])=>[a[0]+dx*t+n[0]*(.043+layer*.0024),y,a[1]+dz*t+n[1]*(.043+layer*.0024)];
+     for(const ids of THREE.ShapeUtils.triangulateShape(poly.map(([x,y])=>new THREE.Vector2(x,y)),[]))m.faces(ids.map(i=>point(poly[i])),color);
+    };
+    // Distinct original, large, flowing shapes rather than a grid of
+    // arbitrary color squares. This is not the actual protected artwork.
+    artwork([[-.25,.12],[.22,.12],[1.12,.84],[.90,1.2],[.59,.91]],0xd95f77,1);
+    artwork([[-.2,.77],[.11,1.2],[.52,.97],[.87,.40],[.37,.56]],0xe1b84d,2);
+    artwork([[-.12,.10],[.28,.42],[.82,.05],[.62,-.2],[.15,-.15]],0x466fae,3);
+    artwork([[.38,-.1],[.56,.19],[.90,.43],[1.1,.31],[1.1,.02],[.83,-.2]],0x75a96b,4);
+    const ellipse=(cx,cy,rx,ry,color,layer)=>{const n=m.near?28:14;artwork(Array.from({length:n},(_,i)=>{const t=2*Math.PI*i/n;return [cx+Math.cos(t)*rx,cy+Math.sin(t)*ry];}),color,layer);};
+    if(wing==='south'){ellipse(.27,.49,.22,.19,0xaa8fc5,5);ellipse(.83,.73,.30,.22,0x2f8fbc,6);}
+    else{ellipse(.12,.68,.21,.23,0x6eaa75,5);ellipse(.74,.34,.23,.16,0xe09a5c,6);ellipse(.88,.93,.20,.19,0xb18ac9,7);}
+   }
+   const floors=Math.max(1,Math.round((h-base-1.0)/3.1)),level=(h-base-.85)/floors,bays=Math.max(1,Math.round(len/(m.near?3.55:5.0)));
+   for(let k=0;k<floors;k++){
+    const y=base+.65+k*level;paint(0,len,y-.18,y-.07,.057,end?0xd1cec8:mortar);
+    for(let j=0;j<bays;j++){
+     const t=(j+.5)*len/bays,width=Math.min(1.85,len/bays*.57);
+     paint(t-width/2-.12,t+width/2+.12,y,y+1.38,.065,white);
+     paint(t-width/2,t+width/2,y+.10,y+1.26,.085,glass);
+     if(m.near)paint(t-.033,t+.033,y+.10,y+1.26,.098,white);
+    }
+   }
+  });
+ };
+ wall(west,50.0,'west');wall(main,54.12,'main');wall(north,44.36,'north');wall(south,44.36,'south');
+ // Coarse aerial/roof-height-supported volume above the main slab, not
+ // a detailed roof layout or access representation.
+ m.box(8,54.12,1,21.5,5.7,12.4,white);
+ m.box(4,59.82,1,13,4.12,7.6,brick);
+}
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
  m.prism(ring,0,19,0x737b80);glazing(m,ring,1,17,{spacing:3.5,floor:4,trim:0x87959a,width:.23});
@@ -2343,7 +2414,7 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,westin,marriott,hyatt,capitol};
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

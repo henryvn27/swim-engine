@@ -147,7 +147,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
  const lilliStreet=paths.some(r=>String(r.osmWay??r.id)==='1054088655');
  if(lilliStreet){
   const frontageRoad=(x,z)=>{let best=null;for(const e of roadEdges.query([x-10,z-10,x+10,z+10])){
-    if(!['959690884','42507974'].includes(String(e.piece.way)))continue;
+    if(!['959690884','42507974','9246349'].includes(String(e.piece.way)))continue;
     const q=project(e.a,e.b,x,z);if(!best||q.d<best.d)best=q;
    }return best?.p[1]??groundAt(x,z)+.04;};
   const strip=(a,b,c,d,dest,lift)=>{
@@ -180,6 +180,23 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     [[241.2,-2754.0],[312.7,-2751.0],[249.01,-2762.18],[313.11,-2759.25]]
    ];
    for(const q of plaza715)strip(...q,concreteWalkway,(x,z)=>Math.max(groundAt(x,z)+.06,frontageRoad(x,z)+.1));
+  }
+  // Across the intersection, the 2024 aerial and mapped concrete path
+  // establish broad public paving on the Crest podium frontage. This is
+  // the existing approximate curb line, not the proposed 2026 alteration.
+  if(paths.some(r=>String(r.osmWay??r.id)==='1038078358')){
+   const westAsphalt=[
+    [[226.2,-2754.3],[230.0,-2810.4],[219.7,-2754.3],[222.8,-2810.4]],
+    [[176.0,-2748.2],[219.1,-2748.6],[176.0,-2753.8],[219.1,-2752.8]],
+    [[219.1,-2748.6],[226.2,-2754.3],[219.1,-2752.8],[219.7,-2754.3]]
+   ];
+   for(const q of westAsphalt)strip(...q,midtownAsphaltApron,(x,z)=>Math.max(frontageRoad(x,z),groundAt(x,z)+.025));
+   const westConcrete=[
+    [[219.7,-2754.3],[222.8,-2810.4],[217.03,-2757.05],[219.9,-2810.4]],
+    [[176.0,-2753.8],[219.1,-2752.8],[175.93,-2759.23],[217.03,-2757.05]],
+    [[219.1,-2752.8],[219.7,-2754.3],[217.03,-2757.05],[217.03,-2757.05]]
+   ];
+   for(const q of westConcrete)strip(...q,concreteWalkway,(x,z)=>Math.max(frontageRoad(x,z)+.08,groundAt(x,z)+.06));
   }
  }
  const toeRows=[];
