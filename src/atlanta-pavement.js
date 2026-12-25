@@ -18,6 +18,7 @@ import {PCM_PLANTED_BEDS,PCM_BED_TIP_PAVING,PCM_MOUTH_TIES,PCM_WEST_TERRACE_BAND
 import {PCM_UPPER_LOTS} from './atlanta-pcm-grade-data.js';
 import {cafeFrontageTriangles,cafeFrontageGrade} from './atlanta-edgewood-cafe-frontage.js';
 import {pcmLowerApronGrade} from './atlanta-pcm-apron-grade.js';
+import {buildSpring760Apron} from './atlanta-spring760-site.js';
 const EPS=1e-5,grid=12;
 const xz=p=>[p[0],p[2]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
@@ -945,9 +946,67 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   const cornerGrade=(x,z)=>{const g=edgewood489Ground(x,z)+.052,q=nearRoad(x,z);return Math.max(g,q?q.p[1]+.12*rampFactor(q.p[0],q.p[2])-.14*Math.max(0,q.d-.13):g);};
   for(const surface of [sidewalk,walkway,verge]){const corrected=reconcileEdgewood489Corner(surface,cornerGrade);surface.length=0;for(const v of corrected)surface.push(v);}
  }
+ // 760 Spring: measured continuous concrete apron is a local replacement,
+ // not a raised overlay. Compute exactly matched longitudinal ends from
+ // the already-emitted generic ground/walk/verge, and then partition only
+ // overlapping ground-level walk/verge triangles. Existing curb/road
+ // surfaces are separate protected geometry.
+ const spring760Apron=[];
+ if(pieces.some(p=>String(p.way)==='234013259'&&!p.structure&&!p.tunnel&&p.layer===0)){
+  const site=[-170,-2974,-154,-2904],local=box=>intersects(box,site);
+  const oldIndex=new Spatial(),protectedIndex=new Spatial(),apronIndex=new Spatial();
+  const groundBatches=[sidewalk,walkway,brickWalkway,concreteWalkway,verge];
+  const scan=(batch,fn)=>{for(let i=0;i+8<batch.length;i+=9){
+   const t=[Array.from(batch.slice(i,i+3)),Array.from(batch.slice(i+3,i+6)),Array.from(batch.slice(i+6,i+9))],box=bounds(t);
+   if(local(box)&&Math.abs(area(...t))>EPS)fn(t,box);
+  }};
+  for(const batch of groundBatches)scan(batch,(t,box)=>oldIndex.add({p:t},box));
+  scan(curb,(t,box)=>protectedIndex.add({p:t},box));
+  for(const p of pieces)if(groundRoad(p))scan(p.vertices,(t,box)=>protectedIndex.add({p:t},box));
+  for(const mesh of reservedMeshes)if(mesh)for(let i=0;i<mesh.indices.length;i+=3){
+   const t=[0,1,2].map(j=>Array.from(mesh.vertices.slice(mesh.indices[i+j]*3,mesh.indices[i+j]*3+3))),box=bounds(t);
+   if(local(box)&&Math.abs(area(...t))>EPS)protectedIndex.add({p:t},box);
+  }
+  const oldSurface=(x,z)=>{
+   let h=groundAt(x,z);const box=[x-.001,z-.001,x+.001,z+.001],v=[x,0,z];
+   for(const {p} of oldIndex.query(box)){const sign=area(...p)>0?1:-1;
+    if(p.every((a,j)=>sign*area(a,p[(j+1)%3],v)>=-EPS))h=Math.max(h,heightOn(p,x,z));
+   }
+   return h;
+  };
+  const sectionBreaks=(z,west,east)=>{
+   const out=[];
+   for(const {p} of oldIndex.query([west,z-.001,east,z+.001]))for(let i=0;i<3;i++){
+    const a=p[i],b=p[(i+1)%3];
+    if(z<Math.min(a[2],b[2])-EPS||z>Math.max(a[2],b[2])+EPS)continue;
+    if(Math.abs(b[2]-a[2])<EPS){out.push(a[0],b[0]);continue;}
+    out.push(a[0]+(b[0]-a[0])*clamp((z-a[2])/(b[2]-a[2]),0,1));
+   }
+   return out;
+  };
+  const apron=buildSpring760Apron(pieces,groundAt,oldSurface,sectionBreaks);
+  for(const [a,b,c] of apron.triangles)emit(spring760Apron,tri(a,b,c),protectedIndex,false);
+  scan(spring760Apron,(t,box)=>apronIndex.add({p:t},box));
+  if(spring760Apron.length){
+   for(const batch of groundBatches){
+    const replacement=[];
+    for(let i=0;i+8<batch.length;i+=9){
+     const t=[batch.slice(i,i+3),batch.slice(i+3,i+6),batch.slice(i+6,i+9)],box=bounds(t);
+     if(!local(box)||Math.abs(area(...t))<EPS){replacement.push(...batch.slice(i,i+9));continue;}
+     let polys=[t];
+     for(const a of apronIndex.query(box)){if(!intersects(box,a.box))continue;polys=polys.flatMap(p=>intersects(bounds(p),a.box)?subtract(p,a.p):[p]);if(!polys.length)break;}
+     if(polys.length===1&&polys[0]===t)replacement.push(...batch.slice(i,i+9));
+     else for(const p of polys)for(let j=1;j<p.length-1;j++){const q=tri(p[0],p[j],p[j+1]);if(Math.abs(area(...q))>EPS)replacement.push(...q.flat());}
+    }
+    batch.length=0;for(const v of replacement)batch.push(v);
+   }
+   for(const v of spring760Apron)concreteWalkway.push(v);
+   stats.spring760ApronTriangles=spring760Apron.length/9;stats.spring760UnsupportedRows=apron.unsupported;
+  }
+ }
  stats.sidewalkTriangles=sidewalk.length/9;
  const batches=[sidewalk,curb,verge,midtownAsphaltApron,pcmApproachApron,pcmPlant,pcmBedCurb,pcmTipAsphalt,pcmTipConcrete,pcmMouthConcrete,pcmTerraceLawn,pcmTerraceConcrete,pcmTerraceFaces,pcmTerraceHedge,pcmTerraceLower,pcmTerraceSlope,promenadeVerge,walkway,brickWalkway,concreteWalkway,stairWalls,stairCheekTop,stairCheekWalls,sitePlant,siteBorder,siteSeam,pcmTurf,siteInterfaces],vertices=new Float32Array(batches.reduce((s,p)=>s+p.length,0));let i=0;for(const p of batches){vertices.set(p,i);i+=p.length;}
- return {pcmMouthConcrete:new Float32Array(pcmMouthConcrete),pcmTerraceLawn:new Float32Array(pcmTerraceLawn),pcmTerraceConcrete:new Float32Array(pcmTerraceConcrete),pcmTerraceFaces:new Float32Array(pcmTerraceFaces),pcmTerraceHedge:new Float32Array(pcmTerraceHedge),pcmTerraceLower:new Float32Array(pcmTerraceLower),pcmTerraceSlope:new Float32Array(pcmTerraceSlope),pcmTipAsphalt:new Float32Array(pcmTipAsphalt),pcmTipConcrete:new Float32Array(pcmTipConcrete),pcmPlant:new Float32Array(pcmPlant),pcmBedCurb:new Float32Array(pcmBedCurb),pcmTurf:new Float32Array(pcmTurf),pcmApproachApron:new Float32Array(pcmApproachApron),treePits,midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
+ return {spring760Apron:new Float32Array(spring760Apron),pcmMouthConcrete:new Float32Array(pcmMouthConcrete),pcmTerraceLawn:new Float32Array(pcmTerraceLawn),pcmTerraceConcrete:new Float32Array(pcmTerraceConcrete),pcmTerraceFaces:new Float32Array(pcmTerraceFaces),pcmTerraceHedge:new Float32Array(pcmTerraceHedge),pcmTerraceLower:new Float32Array(pcmTerraceLower),pcmTerraceSlope:new Float32Array(pcmTerraceSlope),pcmTipAsphalt:new Float32Array(pcmTipAsphalt),pcmTipConcrete:new Float32Array(pcmTipConcrete),pcmPlant:new Float32Array(pcmPlant),pcmBedCurb:new Float32Array(pcmBedCurb),pcmTurf:new Float32Array(pcmTurf),pcmApproachApron:new Float32Array(pcmApproachApron),treePits,midtownAsphaltApron:new Float32Array(midtownAsphaltApron),sidewalk:new Float32Array(sidewalk),curb:new Float32Array(curb),walkway:new Float32Array(walkway),verge:new Float32Array(verge),bridgeWalkway:new Float32Array(bridgeWalkway),brickWalkway:new Float32Array(brickWalkway),concreteWalkway:new Float32Array(concreteWalkway),stairWalls:new Float32Array(stairWalls),stairCheekTop:new Float32Array(stairCheekTop),stairCheekWalls:new Float32Array(stairCheekWalls),sitePlant:new Float32Array(sitePlant),siteBorder:new Float32Array(siteBorder),siteSeam:new Float32Array(siteSeam),siteInterfaces:new Float32Array(siteInterfaces),promenadeVerge:new Float32Array(promenadeVerge),promenadeRoad:new Float32Array(pieces.filter(p=>p.hillPromenade||p.hillMeasuredService).flatMap(p=>p.vertices)),stats,physical:{vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}};
 }
 
 // Cut only the portions of the existing ground that would otherwise sit on
@@ -1054,6 +1113,12 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
  };
 }
 
+// Exact emitted 760 Spring concrete replaces terrain in its narrow
+// public footprint alone. No other site or building terrain is cut here.
+export function createSpring760TerrainClipper(pavement,{closeEdges=true}={}){
+ if(!pavement?.spring760Apron?.length)return land=>land;
+ return createPavementTerrainClipper(pavement,{west:-170,east:-154,north:-2974,south:-2904,onlyTypes:['spring760Apron'],forceClip:true,exposedClosure:true,preserveAllVertical:true,closeEdges});
+}
 export const createPavementTerrainClipper=(...args)=>finishViewWork(createPavementTerrainClipperWork(...args));
 
 // The exact observed lower apron supplants generic interpolated terrain

@@ -6,6 +6,7 @@ import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
 import {EDGEWOOD_489_LOT_GROUND,EDGEWOOD_489_PAVED_ID,edgewoodObservedPaving,edgewoodLotSurfaceGrade} from './atlanta-edgewood-lot.js';
+import {SPRING760_SITE_GROUND} from './atlanta-spring760-site.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND,pcmPavingForSite} from './atlanta-pcm-site.js';
 import {STADIUM_FIELD_GROUND} from './atlanta-stadium-ground.js';
@@ -28,7 +29,7 @@ import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {serviceFanParkingGrade} from './atlanta-parking-road-interface.js';
 import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-parking-grade.js';
 import {visualBuildings} from './atlanta-tile-store.js';
-import {buildAtlantaPavements,sampleDistrictGround,createPavementTerrainClipper,integratePcmTerraceLowerGround} from './atlanta-pavement.js';
+import {buildAtlantaPavements,sampleDistrictGround,createPavementTerrainClipper,createSpring760TerrainClipper,integratePcmTerraceLowerGround} from './atlanta-pavement.js';
 import {reconcileRoadTerrain} from './atlanta-road-terrain.js';
 export function districtTerrain(elevation,cx,cz,radius,spacing=10){
  const n=Math.ceil(radius*2/spacing)+1,verts=[],idx=[];
@@ -46,7 +47,7 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
 const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt),pcmGrade=pcmMeasuredParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt,paths),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
- const site=terrain.hillGrid,siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND],near=g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius);
+ const site=terrain.hillGrid,siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND,SPRING760_SITE_GROUND],near=g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius);
  const groundOptions={baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)};
  // Existing road, other lots and collision walls retain their original
  // terrain context. Only the bounded local exterior and adjacent
@@ -59,6 +60,7 @@ const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParking
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:cafeAdaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?adaptive?.groundAt:null});
  sidewalks.pcmOvalLandscape=buildPcmOvalLandscape(lots,pieces,terrainAt,cx,cz,radius);
  if(adaptive)land=integratePcmTerraceLowerGround(createPavementTerrainClipper(sidewalks)(land),sidewalks);
+ land=createSpring760TerrainClipper(sidewalks)(land);
  const roadTerrain=reconcileRoadTerrain(land,pieces,sidewalks);land=roadTerrain.land;sidewalks.roadTerrainCuts=roadTerrain.cuts;
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
  const supplemental=ATLANTA_HILL_SUPPLEMENTAL.map(b=>({id:b.id,ring:b.ring,holes:[],tags:{building:"yes"}}));const buildingVolumes=resolveAtlantaBuildingVolumes(buildings,new Set(Object.keys(ATLANTA_LANDMARKS)));const buildingWalls=buildingWallMesh([...buildingVolumes.buildings,...supplemental],contextAdaptive?.groundAt??terrainAt,cx,cz,radius);

@@ -5,6 +5,7 @@ import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
 import {EDGEWOOD_489_LOT_GROUND} from './atlanta-edgewood-lot.js';
+import {SPRING760_SITE_GROUND} from './atlanta-spring760-site.js';
 import {applyAtlantaBillboardAd} from './atlanta-billboard-ads.js';
 import {NORTH_PATH_SITE_GROUND} from './atlanta-north-path-ground.js';
 import {PCM_SITE_GROUND} from './atlanta-pcm-site.js';
@@ -35,7 +36,7 @@ import {facadeFinish,facadeUV,sceneFacadeMaterial,scenePhysicalFacadeMaterial,sc
 import {roofProfile,withoutRoofTopCap} from './atlanta-building-roof.js';
 import {createAtlantaLandmark,ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_489_PUBLIC_FRONTAGE_DATUM,createAtlantaSupplementalBuildings} from './atlanta-landmarks.js';
 import {buildBridgeGeometry} from './atlanta-bridge-geometry.js';
-import {buildAtlantaPavements,isRoadsidePiece,sampleDistrictGround,createPavementTerrainClipper,integratePcmTerraceLowerGround} from './atlanta-pavement.js';
+import {buildAtlantaPavements,isRoadsidePiece,sampleDistrictGround,createPavementTerrainClipper,createSpring760TerrainClipper,integratePcmTerraceLowerGround} from './atlanta-pavement.js';
 import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js';
 import {regradeHillPromenadePieces,HILL_PROMENADE_WAYS} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
@@ -51,6 +52,7 @@ function land(cx,cz,r=1000,spacing=12){
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx-r+i*spacing,z=cz-r+j*spacing;vs.push(x,(elev(x,z)??0)-.75,z);if(i&&j){const a=j*n+i;idx.push(a-n-1,a-1,a-n,a-n,a-1,a)}}
   source={vertices:new Float32Array(vs),indices:new Uint32Array(idx)};
  }
+ source=createSpring760TerrainClipper(latestPavement)(source);
  const corrected=reconcileRoadTerrain(source,latestPieces,latestPavement);
  if(latestPavement)latestPavement.roadTerrainCuts=corrected.cuts;
  const m=integratePcmTurfVisual(corrected.land,latestPavement),g=new THREE.BufferGeometry();
@@ -65,7 +67,7 @@ function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
  latestPieces=pieces;
  const signalCuts=signalPaintExclusions(roads,data.controls),pathPaint=northPathCrossingPaint(data.paths??[],pieces,elev);
- const siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND],near=g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000);
+ const siteGrids=[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAMPUS_WALK_SITE_GROUND,SPRING760_SITE_GROUND],near=g=>siteGridIntersects(g,cx-1000,cz-1000,cx+1000,cz+1000);
  if(!prebuilt&&[siteGrid,...siteGrids,CAFE_SITE_GROUND,EDGEWOOD_489_LOT_GROUND].some(near)){
   const roadIndex=prepareGroundIndex(mergeSurfaceTriangles(pieces)),options={baseGroundAt:(x,z)=>(elev(x,z)??-20)-.75,cx,cz,radius:1000,spacing:12,siteGrid,roadSurfaceAt:(x,z,y)=>meshHeightNear([roadIndex],x,z,y,1.5)};
   contextGround=[siteGrid,...siteGrids].some(near)?createAdaptiveGround({...options,siteGrids}):null;

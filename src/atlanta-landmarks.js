@@ -63,6 +63,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '42706702':{name:'Aaron S. French Building',height:12.80,model:'french',heightSource:'USGS lidar main roof 310.3m, rear protrusion 311.49m, nearest 5m ground median 298.69m',siteEnvelope:{west:1.2,east:1.2,north:1.2,south:3.45}},
  '42706703':{name:'Lyman Hall Building',height:12.41,model:'lyman',heightSource:'USGS lidar roof apex 309.29m, measured entrance ground 296.88m'},
  '42706709':{name:'Georgia Tech • Tech Tower',height:34.0,model:'tech',heightSource:'2018-19 public USGS lidar apex 334.27m above 300.29m game base; 1.219m letters vendor-confirmed'},
+ '42706863':{name:'760 Spring Street · Economic Development Building',height:25.09,model:'economicDevelopment760',heightSource:'USGS 2018–19 broad roof312.86m and upper exterior320.47m above existing center DEM295.383m; 4-storey OSM; two Georgia Tech 2025 exterior photos and 2024 county aerial'},
  'r3321072:0':{name:'Georgia Tech Hotel & Conference Center',height:31.96,model:'techSquareHotel',heightSource:'USGS 2018-19 main roof 321.3m, robust upper 326.3m, max326.97m; game center DEM295.01m; 8-story official opening release, 2007/2019 public exterior photographs and 2024 county aerial'},
  'r3321073:0':{name:'Georgia Tech Global Learning Center',height:25.34,model:'techSquareGLC',heightSource:'USGS 2018-19 roof core314.1m, robust upper318.07m, lower roof306.3m; game center DEM292.73m; Georgia Tech and architect public exterior photographs and 2024 aerial'},
  '714119667':{name:'Coda at Tech Square',height:118.9,model:'coda',heightSource:'OSM and CTBUH confirmed architectural height'},
@@ -3237,7 +3238,91 @@ function techSquareGLC(m,f){
  techSquareLanternBase(m,frontA,frontB,2.4,[0,-1]);
  techSquareLanternBase(m,[v[0]-.10,v[1]],[a[0]-.10,a[1]],2.4,[-1,0]);
 }
-const models={edgewoodCafeExterior,techSquareHotel,techSquareGLC,edgewoodCorbeledRetail,edgewoodDarkBrickRetail,edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+// Narrow public Economic Development Building immediately south of the
+// original Tech Square hotel. Roof screen is a single broad exterior mass;
+// no specific equipment, rooftop routing or interior detail is modeled.
+function economicDevelopment760(m,f){
+ const r=f.ring,brick=0xaf7659,brickCourse=0xab7257,pale=0xd7d9d1,roof=0xd3d2cb,glass=0x47616a,dark=0x354752,frame=0xb4bbba;
+ m.prism(r,0,13.25,brick);
+ m.prism(r,13.25,4.17,pale);
+ m.prism(r,17.42,.058,roof);
+ band(m,r,17.42,pale,.16);
+ const patch=(a,b,n,u,w,y,h,offset,color)=>{
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+  const q=t=>[a[0]+dx*t+n[0]*offset,a[1]+dz*t+n[1]*offset];
+  techSquarePanel(m,q(u-w/2),q(u+w/2),y,h,color);
+ };
+ const window=(a,b,n,u,w,y,h,color,mullions=1)=>{
+  patch(a,b,n,u,w+.16,y-.11,h+.22,.055,pale);
+  patch(a,b,n,u,w,y,h,.10,color);
+  if(m.near)for(let k=1;k<=mullions;k++)patch(a,b,n,u-w/2+w*k/(mullions+1),.07,y,h,.145,frame);
+ };
+ const skip=(x,z,w,low)=>x+w/2>5.5&&(z+w/2>29.4||low<8.5&&Math.abs(z)<3.5+w/2);
+ edges(r,(a,b,len,n)=>{
+  if(len<1.2)return;
+  if(m.near&&len>=3){
+   // Subtle original masonry relief, not an external photograph or texture.
+   for(let y=.4;y<13.18;y+=.42)patch(a,b,n,len*.5,len,y,.016,.014,brickCourse);
+  }
+  for(const [low,height,spacing,width,glassColor,mulls,top] of [
+   [.48,3.12,7.0,5.65,dark,3,false],
+   [5.1,2.18,3.72,1.92,glass,1,false],
+   [9.44,2.18,3.72,1.92,glass,1,false],
+   [14.06,2.78,5.2,4.6,glass,3,true],
+  ]){
+   if(len<3&&!top)continue;
+   const count=Math.max(1,Math.round(len/(m.near?spacing:spacing*1.9)));
+   for(let k=0;k<count;k++){
+    const u=(k+.5)*len/count,t=u/len,w=Math.min(width,len/count*(top?.93:.84)),px=a[0]+(b[0]-a[0])*t,pz=a[1]+(b[1]-a[1])*t;
+    if(skip(px,pz,w,low))continue;
+    window(a,b,n,u,w,low,height,glassColor,mulls);
+    if(low<1)patch(a,b,n,u,w+.3,3.67,.57,.06,pale);
+   }
+  }
+ });
+ // Central step in the actual mapped east facade: broad dark glazed
+ // exterior relief and pale horizontal framing, not an interior/entry plan.
+ for(let k=5;k<8;k++){
+  const a=r[k],b=r[k+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=[(b[1]-a[1])/len,-(b[0]-a[0])/len];
+  patch(a,b,n,len*.5,len,.28,8.25,.11,dark);
+  for(const y of [3.4,7.85])patch(a,b,n,len*.5,len,y,.35,.155,pale);
+  if(m.near){
+   for(let y=1.8;y<7.7;y+=1.6)patch(a,b,n,len*.5,len,y,.08,.17,frame);
+   const nCols=Math.max(1,Math.round(len/1.15));
+   for(let j=0;j<=nCols;j++)patch(a,b,n,j*len/nCols,.07,.28,8.25,.19,frame);
+  }
+ }
+ // Photographed tall glazed south corner, within the original public outline.
+ for(const [a,b] of [[r[9],r[10]],[r[10],r[11]]]){
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=[(b[1]-a[1])/len,-(b[0]-a[0])/len];
+  patch(a,b,n,len*.5,len,.55,16.1,.115,glass);
+  for(let y=4.1;y<16.75;y+=4.1)patch(a,b,n,len*.5,len,y,.13,.17,frame);
+ }
+ // Actual public building-name/address lettering, original stroke meshes.
+ const digits={'7':[[0,1,1,1],[1,1,.25,0]],'6':[[1,1,.15,1],[.15,1,0,.65],[0,.65,0,.1],[0,.1,.8,0],[.8,0,1,.45],[1,.45,0,.45]],'0':[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]]};
+ const east=r[4][0]+.13,word='760 SPRING STREET NW',center=-13.8,h=.40,span=9.3,ww=h*.62;
+ m.box(east-.02,3.63,center,.11,.65,span+.45,pale);
+ if(m.near)for(let k=0;k<word.length;k++)for(const [a,b,c,d] of digits[word[k]]??glyph[word[k]]??[]){
+  const u=(k-(word.length-1)/2)*span/(word.length-1),p=(s,t)=>[east+.06,3.78+t*h,center-(u+(s-.5)*ww)];
+  m.beam(p(a,b),p(c,d),h*.09,0x5f6262);
+ }
+ // Broad exterior rectangular roof enclosure aligned to the measured west
+ // central high-return region. No rooftop machinery or detailed access.
+ const sx=-5.1,sz=5.1,w=7.4,d=11.5,base=17.478,screenHeight=7.612,screenColor=0xa7abab;
+ // County overhead shows an exposed screened enclosure, not a closed cube.
+ // Model only the four broad outer screen planes, pale vertical framing
+ // and their top edge; no equipment, interior structure or access route.
+ for(const z of [sz-d/2,sz+d/2]){
+  m.box(sx,base,z,w-.32,screenHeight,.32,screenColor);
+  for(let x=sx-w/2+.7;x<sx+w/2-.3;x+=m.near?1.5:3)m.box(x,base+.06,z,.14,screenHeight-.12,.37,0x919899);
+ }
+ for(const x of [sx-w/2,sx+w/2]){
+  m.box(x,base,sz,.32,screenHeight,d+.32,screenColor);
+  for(let z=sz-d/2+.7;z<sz+d/2-.3;z+=m.near?1.5:3)m.box(x,base+.06,z,.37,screenHeight-.12,.14,0x919899);
+ }
+ m.box(sx,base,sz,w-.4,.045,d-.4,0x9ea39e);
+}
+const models={economicDevelopment760,edgewoodCafeExterior,techSquareHotel,techSquareGLC,edgewoodCorbeledRetail,edgewoodDarkBrickRetail,edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

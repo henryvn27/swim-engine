@@ -807,3 +807,24 @@ test('Tech Square upper pale strips partition masonry without coplanar wall over
   m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
  }
 });
+
+test('760 Spring retains measured flat roof, inset high screen and separated facade heights',()=>{
+ const b=buildings.get('42706863'),terrain=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/terrain.json',import.meta.url)));
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,elevationSampler(terrain),{detail});m.updateMatrixWorld(true);
+  const cast=(p,d)=>new THREE.Raycaster(m.localToWorld(new THREE.Vector3(...p)),new THREE.Vector3(...d).applyQuaternion(m.quaternion)).intersectObject(m,true);
+  for(const [x,z] of [[0,-20],[-5,20],[0,20],[5,0]])assert.ok(Math.abs(cast([x,70,z],[0,-1,0])[0]?.point.y-312.86)<.02);
+  assert.ok(Math.abs(cast([-8.8,70,5],[0,-1,0])[0]?.point.y-320.47)<.02);
+  assert.ok(cast([-5,70,5],[0,-1,0])[0]?.point.y<313.0,'source-visible open-top screen is not a solid cube');
+  for(const z of [-25,-18,16,22]){
+   const hits=cast([30,15.4,z],[-1,0,0]),colors=hits.filter(h=>h.distance<hits[0].distance+.40).map(h=>h.object.material.color.getHex());
+   assert.ok(colors.includes(0xd7d9d1),'upper pale wall');
+   assert.ok(!colors.includes(0xaf7659),'brick and pale walls are not coplanar');
+  }
+  const recess=cast([30,6.2,1.25],[-1,0,0])[0];
+  assert.equal(recess?.object.material.color.getHex(),0x354752,'central public-facing glazed relief');
+  assert.equal(cast([30,15.4,1],[-1,0,0])[0]?.object.material.color.getHex(),0x47616a,'upper glass strip continues over central recess');
+  if(detail==='near'){let framing=0;m.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0xb4bbba){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)if(p.getX(i)>8.5&&Math.abs(p.getZ(i))<5.7&&p.getY(i)>.28&&p.getY(i)<8.53)framing++;}});assert.ok(framing>36,'central glazing contains original mullion geometry');}
+  m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+ }
+});
