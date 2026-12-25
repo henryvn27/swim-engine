@@ -20,6 +20,7 @@ import {parkingGroundMesh,parkingGroundSupport,parkingUsesGroundSupport} from '.
 import {varsityFrontage,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 import {buildingWallMesh} from './atlanta-building-colliders.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
+import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-parking-grade.js';
 import {visualBuildings} from './atlanta-tile-store.js';
 import {buildAtlantaPavements,sampleDistrictGround,createPavementTerrainClipper} from './atlanta-pavement.js';
 export function districtTerrain(elevation,cx,cz,radius,spacing=10){
@@ -36,12 +37,12 @@ export function buildAtlantaDistrict({roads,paths=[],controls=[],parking=[],buil
  const nearby=roads.filter(r=>inside(r,cx,cz,radius+100)),profiles=buildGradeProfiles(roads,{elevation:terrainAt,paths});
  const pieces=buildRoadSurfaces(nearby,terrainAt,{profiles,step:5,paths,controls}).nearby(cx,cz,radius);
  const hillPromenade=regradeHillPromenadePieces(pieces,terrain.hillGrid,terrainAt),hillService=regradeHillServicePieces(pieces,terrain.hillGrid);
-const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt);
+const siteGrade=varsityParkingGrade(pieces,terrainAt),genericGrade=mappedParkingGrade(pieces,terrainAt),pcmGrade=pcmMeasuredParkingGrade(pieces,terrainAt);
  const bridges=buildBridgeGeometry(pieces,terrainAt,paths),roadGround=prepareGroundIndex(mergeSurfaceTriangles(pieces));
  const site=terrain.hillGrid,within=[site,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND].some(g=>siteGridIntersects(g,cx-radius,cz-radius,cx+radius,cz+radius));
  const adaptive=within?createAdaptiveGround({baseGroundAt:(x,z)=>(terrainAt(x,z)??-20)-.85,cx,cz,radius,spacing:10,siteGrid:site,siteGrids:[STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([roadGround],x,z,y,1.5)}):null;
  const supportedGrade=parkingGroundSupport(genericGrade,terrainAt,adaptive);
- let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:parkingUsesGroundSupport(f)?supportedGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
+ let land=adaptive?adaptiveGroundMesh(adaptive):districtTerrain(terrainAt,cx,cz,radius,10);const lots=parkingGroundMesh(pcmPavingForSite(parking,cx,cz,radius),terrainAt,cx,cz,radius,{lotGrade:f=>isVarsityParkingLot(f.id)?siteGrade:isPcmMeasuredParkingLot(f.id)?pcmGrade:parkingUsesGroundSupport(f)?supportedGrade:genericGrade}),frontage=varsityFrontage(pieces,terrainAt).physical;
  const sidewalks=buildAtlantaPavements(pieces,paths.filter(r=>inside(r,cx,cz,radius+10)),terrainAt,{groundAt:adaptive?.groundAt??sampleDistrictGround(terrainAt,cx,cz,radius),reservedMeshes:[frontage]});
  if(adaptive)land=createPavementTerrainClipper(sidewalks)(land);
  const wall=Math.hypot(cx+190,cz+2517)<radius?varsityRetainingWall(rawTerrainAt,terrainAt):[];
