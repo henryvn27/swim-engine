@@ -6,13 +6,14 @@ export function laneSpec(tags) {
   const oneWay = tags.oneway === '-1' ? -1 : /^(yes|1|true)$/.test(tags.oneway ?? '') || (tags.oneway !== 'no' && (tags.highway === 'motorway' || tags.junction === 'roundabout')) ? 1 : 0;
   const forward = count(tags['lanes:forward']), backward = count(tags['lanes:backward']), shared = count(tags['lanes:both_ways']) ?? 0;
   const specified = count(tags.lanes) ?? (forward && backward ? forward + backward + shared : null);
-  const lanes = specified ?? (tags.highway === 'motorway' ? 3 : oneWay || tags.highway?.endsWith('_link') || tags.highway === 'service' ? 1 : 2);
+  const refLanes=count(tags.swimReferenceLanes);
+  const lanes = specified ?? refLanes ?? (tags.highway === 'motorway' ? 3 : oneWay || tags.highway?.endsWith('_link') || tags.highway === 'service' ? 1 : 2);
   const explicitWidth = metres(tags.width);
   const referenceWidth=Number.isFinite(tags.swimReferenceWidth)&&tags.swimReferenceWidth>0?tags.swimReferenceWidth:null;
   const width = explicitWidth ?? referenceWidth ?? lanes * (/^(motorway|trunk)/.test(tags.highway) ? 3.66 : tags.highway === 'service' ? 3.0 : 3.15);
   const f = oneWay === 1 ? lanes : oneWay === -1 ? 0 : forward ?? Math.ceil((lanes-shared)/2);
   const b = oneWay === -1 ? lanes : oneWay === 1 ? 0 : backward ?? Math.max(0, lanes-shared-f);
-  return {lanes, forward:f, backward:b, shared, oneWay, width, laneCountSource:specified ? 'osm' : 'estimated', widthSource:explicitWidth ? 'osm' : referenceWidth ? 'aerial-reference-estimate' : 'estimated'};
+  return {lanes, forward:f, backward:b, shared, oneWay, width, laneCountSource:specified ? 'osm' : refLanes ? 'aerial-reference-estimate' : 'estimated', widthSource:explicitWidth ? 'osm' : referenceWidth ? 'aerial-reference-estimate' : 'estimated'};
 }
 export function grade(tags) {
   const explicit = Number(tags.layer);

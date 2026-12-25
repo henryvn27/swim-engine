@@ -4,7 +4,18 @@ import {laneSpec,grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {joinRoadJunctions} from './atlanta-road-junctions.js';
 import {buildLaneLayouts,laneLayoutAt} from './atlanta-lane-layout.js';
 import {isVarsityServiceWay,regradeVarsityServicePieces} from './atlanta-varsity-site.js';
-const hillRoads=roads=>roads.map(r=>HILL_PROMENADE_WIDTH[String(r.osmWay??r.id)]&&!r.tags.width?{...r,tags:{...r.tags,swimReferenceWidth:HILL_PROMENADE_WIDTH[String(r.osmWay??r.id)]}}:r);
+// Coarse public roadway/deck measurements from county's 2024 aerial. Use
+// only where source width/lane count is absent; preserve current OSM direction.
+const publicBridgeWidths=Object.freeze({
+ '40868318':{road:19,deck:24,lanes:4},
+ '1051353373':{road:19,deck:25,lanes:4},
+ '1528183216':{road:20,deck:25,lanes:4}
+});
+const hillRoads=roads=>roads.map(r=>{
+ const id=String(r.osmWay??r.id),width=HILL_PROMENADE_WIDTH[id],bridge=publicBridgeWidths[id];
+ if(bridge)return {...r,tags:{...r.tags,...(!r.tags.width?{swimReferenceWidth:bridge.road}:{}),...(!r.tags.lanes&&!r.tags['lanes:forward']&&!r.tags['lanes:backward']?{swimReferenceLanes:bridge.lanes}:{}),swimReferenceDeckWidth:bridge.deck}};
+ return width&&!r.tags.width?{...r,tags:{...r.tags,swimReferenceWidth:width}}:r;
+});
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const key=(x,z,s)=>Math.floor(x/s)+','+Math.floor(z/s);
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -95,7 +106,9 @@ function prepare(roads,paths=[]){
   // parallel centreline offsets supply a deck envelope rather than drawing
   // them as detached ribbons on bare earth below the roadway.
   for(const s of merged)if(s.kind!=='fifth-plaza'){
-   const roadWidth=laneSpec(r.tags).width;let half=roadWidth/2+.55;
+   const roadWidth=laneSpec(r.tags).width;
+   if(r.tags.swimReferenceDeckWidth){s.width=Math.max(roadWidth+1.1,r.tags.swimReferenceDeckWidth);s.widthSource='public aerial envelope estimate';continue;}
+   let half=roadWidth/2+.55;
    for(const roadSeg of segs){
     if(s.end<roadSeg.station||s.start>roadSeg.station+roadSeg.len)continue;
     const a=roadSeg.a,b=roadSeg.b,dx=b[0]-a[0],dz=b[1]-a[1];

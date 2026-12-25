@@ -12,6 +12,30 @@ function edges(piece){
 }
 function face(a,b,c,d){return quad(a,b,c,d)}
 function mesh(vertices){return {vertices:Float32Array.from(vertices),indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)}}
+// Outer mouth vertices on the same .055m-lowered deck as each adjoining
+// approach. The ordered fan closes only the exterior perimeter.
+const junctionDeckCache=new WeakMap();
+function junctionDeck(p){
+ const cached=junctionDeckCache.get(p);if(cached)return cached;
+ const outer=new Map(),rim=[];
+ for(const m of p.mouths){
+  const [a,b]=m.ends,va=down(side(a,b,-m.deckExtra),.055),vb=down(side(b,a,-m.deckExtra),.055);
+  outer.set(a,va);outer.set(b,vb);rim.push(va,vb);
+ }
+ const center=down(p.vertices.slice(0,3),.055);
+ rim.sort((a,b)=>Math.atan2(a[2]-center[2],a[0]-center[0])-Math.atan2(b[2]-center[2],b[0]-center[0]));
+ const deck={outer,rim,center};junctionDeckCache.set(p,deck);return deck;
+}
+function junctionDeckHeight(p,x,z){
+ const {rim,center}=junctionDeck(p),a=center;
+ for(let i=0;i<rim.length;i++){
+  const b=rim[i],c=rim[(i+1)%rim.length],area=(q,r,s)=>(r[0]-q[0])*(s[2]-q[2])-(r[2]-q[2])*(s[0]-q[0]),den=area(a,b,c);
+  if(Math.abs(den)<1e-7)continue;
+  const q=[x,0,z],u=area(q,b,c)/den,v=area(a,q,c)/den,w=1-u-v;
+  if(Math.min(u,v,w)>=-1e-6)return u*a[1]+v*b[1]+w*c[1]+.055;
+ }
+ return null;
+}
 function distanceToSegment(p,a,b){const dx=b[0]-a[0],dz=b[2]-a[2],d=dx*dx+dz*dz,t=d?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[2]-a[2])*dz)/d)):0;return {distance:Math.hypot(p[0]-a[0]-dx*t,p[2]-a[2]-dz*t),y:a[1]+(b[1]-a[1])*t}}
 function boxAt(point,base,halfX,halfZ,angle=0){
  const [x,y,z]=point,c=Math.cos(angle),s=Math.sin(angle);
@@ -36,7 +60,27 @@ export function buildBridgeGeometry(pieces,elevation,paths=[]){
   }return true;
  }
  for(const p of pieces){
-  if(p.junction)continue;
+  if(p.junction){
+   if(p.structure?.kind!=='elevated-junction')continue;
+   // Join the exterior deck extensions around a single shared pavement fan.
+   // No transverse end rail or barrier across an incoming road mouth.
+   const {outer,rim,center}=junctionDeck(p),depth=p.structure.thickness;
+   for(let i=0;i<rim.length;i++){
+    const a=rim[i],b=rim[(i+1)%rim.length];
+    add('#a9aaa4',[...center,...b,...a],'ground');
+    add('#a0a29a',[...down(center,depth),...down(a,depth),...down(b,depth)]);
+   }
+   for(const [i,j] of p.boundaryEdges){
+    const a=outer.get(i),b=outer.get(j);
+    if(!a||!b)continue;
+    add('#93948e',face(a,down(a,depth),b,down(b,depth)));
+    // Connect rail cross sections exactly to adjacent approach rail ends.
+    const opposite=v=>p.mouths.find(m=>m.ends.includes(v)).ends.find(q=>q!==v);
+    const ai=side(a,outer.get(opposite(i)),.32),bi=side(b,outer.get(opposite(j)),.32),A=up(a,1.05),B=up(b,1.05),AI=up(ai,1.05),BI=up(bi,1.05);
+    add('#c0beb3',[...face(a,A,b,B),...face(ai,bi,AI,BI),...face(A,AI,B,BI)]);
+   }
+   continue;
+  }
   const [l0,r0,l1,r1]=edges(p);
   if(!p.structure){
    // Approach walls are only built alongside an actually elevated fill and
@@ -143,6 +187,7 @@ export function bridgeSurfaceHeight(pieces,x,z,tags={}){
  let result=null;
  for(const p of pieces){
   if(!p.structure)continue;
+  if(p.structure.kind==='elevated-junction'){if(tags.bridge&&tags.bridge!=='no'||Number(tags.layer)>0){const y=junctionDeckHeight(p,x,z);if(y!=null)result=result==null?y:Math.max(result,y);}continue;}
   if(p.structure.kind!=='fifth-plaza'&&!(tags.bridge&&tags.bridge!=='no'||Number(tags.layer)>0))continue;
   const [l0,r0,l1,r1]=edges(p),a=mix(l0,r0,.5),b=mix(l1,r1,.5);
   const d=distanceToSegment([x,0,z],a,b),w=p.structure.width??p.width+1.1;

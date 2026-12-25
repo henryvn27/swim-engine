@@ -83,3 +83,35 @@ heights, absence of ground-level path ribbon, and actual Rapier drives
 under the span: eastbound 47.1m (355/355 steps all four wheel contacts),
 westbound 40.0m (309/309), zero impacts. Browser visual verification
 still needed to assess the deck endpoints and rail presentation.
+
+### Joined public elevated streets near Centennial Olympic Park Drive
+
+A real simulator screenshot showed concrete rail edges across the driving
+surface at the three-arm connection of Centennial Olympic Park Drive and
+Andrew Young International Boulevard. The source-mapped roads share one actual
+OSM node and the same bridge layer, so they must form a connected paved surface,
+not three isolated ribbons. The previous 3.15/6.3 m default pavement widths
+were also inappropriate: the
+[2024 Fulton County public orthophoto](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer)
+shows broad multi-lane roads, approximately 19–20m paved width. The reference
+widths, 24–25m overall deck envelopes and four-lane markings are approximate,
+not surveyed. Current OSM direction and any explicitly mapped lane counts or
+widths take precedence; no directional change is inferred from older aerial
+imagery. The photo is a public visual reference only and is not shipped.
+
+At this reviewed public street junction (OSM ways 40868318, 1051353373 and
+1528183216; node 69349913), geometry now uses the same connected pavement
+fan as ordinary intersections and a continuous outer deck/rail perimeter.
+There is no concrete rail across an open roadway mouth. The elevated path
+surface matches the shared deck at the junction instead of falling to the
+terrain under it. Only vetted bridge widths and same-layer connected street
+arms qualify for this method; mixed layers, unconnected projection
+crossings, and unsurveyed ambiguous deck geometry are not filled.
+
+The new regression uses actual public road data and nearby mapped footways.
+The old simulation failed to complete a straight pass in 1,100 physics
+steps; the corrected geometry completed it in 906/906 four-wheel-contact
+samples; a second route turning onto Andrew Young completed with 794/794
+four-wheel-contact samples. Both had zero actual solid contacts or impacts.
+Three mapped crossing locations remain on the paved fan. These are simulation
+QA tests using prescribed test trajectories, not real driving claims.

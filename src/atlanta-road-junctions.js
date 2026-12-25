@@ -6,6 +6,8 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const unit=(a,b)=>{let d=dist(a,b);return [(b[0]-a[0])/d,(b[1]-a[1])/d]};
+const motorEligible=r=>!(/motorway|_link/.test(r.tags.highway??''))&&r.tags.junction!=='roundabout';
+const elevatedLayer=r=>r.tags.bridge&&r.tags.bridge!=='no'&&(!r.tags.tunnel||r.tags.tunnel==='no')&&motorEligible(r)?Math.max(0,grade(r.tags).layer):0;
 const eligible=r=>grade(r.tags).layer===0&&(!r.tags.bridge||r.tags.bridge==='no')&&(!r.tags.tunnel||r.tags.tunnel==='no')&&!/motorway|_link/.test(r.tags.highway??'')&&r.tags.junction!=='roundabout';
 const angle=(d)=>Math.atan2(d[1],d[0]);
 const signedArea=(a,b,c)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
@@ -39,13 +41,20 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
    const n=q.i+sign;if(n<0||n>=q.r.points.length)continue;const next=q.r.points[n];if(dist(q.point,next)<.02)continue;
    arms.push({...q,sign,d:unit(q.point,next),width:laneSpec(q.r.tags).width});
   }
-  if(arms.length<3||arms.length>6||arms.some(a=>!eligible(a.r))||arms.every(a=>a.r.tags.highway==='service'))continue;
+  if(arms.length<3||arms.length>6||arms.every(a=>a.r.tags.highway==='service'))continue;
+  const layer=elevatedLayer(arms[0].r),elevated=layer>0&&arms.every(a=>elevatedLayer(a.r)===layer);
+  if(!elevated&&arms.some(a=>!eligible(a.r)))continue;
+  if(elevated){
+   // Restrict to vetted public road surfaces with bounded, source-derived
+   // deck widths. Do not infer a plate at arbitrary grade-separated ramps.
+   if(arms.some(a=>!Number.isFinite(a.r.tags.swimReferenceDeckWidth)))continue;
+  }
   arms.sort((a,b)=>angle(a.d)-angle(b.d));let minGap=2*Math.PI;
   for(let i=0;i<arms.length;i++)minGap=Math.min(minGap,(angle(arms[(i+1)%arms.length].d)-angle(arms[i].d)+2*Math.PI)%(2*Math.PI));
   // Acute channelized merges deserve their own geometry. Do not invent a
   // broad junction plate spanning an ambiguous traffic island.
   if(minGap<Math.PI/4)continue;
-  let radius=Math.max(...arms.map(a=>a.width/2))/Math.tan(minGap/2)+1.4;
+  let radius=Math.max(...arms.map(a=>elevated?Math.max(a.width+1.1,a.r.tags.swimReferenceDeckWidth)/2:a.width/2))/Math.tan(minGap/2)+1.4;
   // Include mapped perimeter crosswalks close to the junction, then end
   // longitudinal lane paint beyond them. Do not stretch to distant crossings.
   for(const a of arms){const ss=stations.get(a.r.id);for(let i=0;i<ss.length;i++){
@@ -53,20 +62,20 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
    if(Math.sign(dx)===a.sign&&Math.abs(dx)<=18&&t?.highway==='crossing'&&t.crossing!=='unmarked'&&t['crossing:markings']!=='no')radius=Math.max(radius,Math.abs(dx)+1.5);
   }}
   if(radius>23||arms.some(a=>a.sign>0?a.total-a.s<radius+.08:a.s<radius+.08))continue;
-  proposed.push({id,point:rows[0].point,arms,radius});
+  proposed.push({id,point:rows[0].point,arms,radius,elevated,layer:elevated?layer:0});
  }
  // Do not merge adjacent short intersections into an invented super-junction.
  // Deterministic highest-degree/traffic-signal priority; remaining close
  // junctions retain their prior strips rather than creating a gap.
  const cuts=new Map(),junctions=[];
  proposed.sort((a,b)=>b.arms.length-a.arms.length||Number(crossingByNode.get(b.id)?.tags.highway==='traffic_signals')-Number(crossingByNode.get(a.id)?.tags.highway==='traffic_signals')||a.id.localeCompare(b.id));
- const sample=(r,s)=>{const p=(byRoad.get(r.id)??[]).find(p=>s>=p.station-1e-5&&s<=p.station+p.length+1e-5);return p&&!p.structure&&!p.tunnel?rowAt(p,s):null};
+ const sample=(r,s,elevated=false)=>{const p=(byRoad.get(r.id)??[]).find(p=>s>=p.station-1e-5&&s<=p.station+p.length+1e-5);return p&&!p.tunnel&&(elevated?p.structure?.kind==='bridge'&&p.structure.thickness===1.05:!p.structure)?rowAt(p,s):null};
  for(const j of proposed){const mouths=[],ranges=[],centerHeights=[];
   let bad=false;
   for(const a of j.arms){
    const target=a.s+a.sign*j.radius,range=[Math.min(a.s,target),Math.max(a.s,target)];
    if((cuts.get(a.r.id)??[]).some(c=>range[0]<c[1]+.05&&range[1]>c[0]-.05)){bad=true;break}
-   const ends=sample(a.r,target),center=sample(a.r,a.s);
+   const ends=sample(a.r,target,j.elevated),center=sample(a.r,a.s,j.elevated);
    if(!ends||!center){bad=true;break}
 
    // If a road curves so sharply that its mouth crosses another, retain
@@ -94,7 +103,7 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
     // unless source specifically says zebra. No fictional stop bars.
     const zebra=crossing&&(tag.crossing==='zebra'||/zebra|ladder/.test(tag['crossing:markings']??''));
     const offsets=zebra?[0]:crossing?[-.75,.75]:[0],depth=zebra?.8:.13,mark=[];
-    for(const offset of offsets){const l=sample(a.r,s+offset-depth),r=sample(a.r,s+offset+depth);if(!l||!r)continue;
+    for(const offset of offsets){const l=sample(a.r,s+offset-depth,j.elevated),r=sample(a.r,s+offset+depth,j.elevated);if(!l||!r)continue;
      const n=Math.ceil(Math.hypot(l[1][0]-l[0][0],l[1][2]-l[0][2])/.45);
      for(let i=0;i<n;i++){
       if(zebra&&i%2)continue;
@@ -108,7 +117,7 @@ export function joinRoadJunctions(roads,pieces,controls=[]){
    }
   }
   for(const {road,range} of ranges){if(!cuts.has(road))cuts.set(road,[]);cuts.get(road).push(range)}
-  junctions.push({junction:true,junctionId:j.id,roadId:'junction:'+j.id,way:null,highway:'junction',centre:j.point,width:j.radius*2,vertices,layer:0,structure:null,paint,boundaryEdges,mouths:mouths.map(m=>({roadId:m.a.r.id,station:m.target,ends:m.ends}))});
+  junctions.push({junction:true,junctionId:j.id,roadId:'junction:'+j.id,way:null,highway:'junction',centre:j.point,width:j.radius*2,vertices,layer:j.layer,structure:j.elevated?{kind:'elevated-junction',thickness:1.05}:null,paint,boundaryEdges,mouths:mouths.map(m=>({roadId:m.a.r.id,station:m.target,ends:m.ends,...(j.elevated?{deckExtra:(Math.max(m.a.width+1.1,m.a.r.tags.swimReferenceDeckWidth)-m.a.width)/2}:{})}))});
  }
  const result=[];
  for(const p of pieces){const ranges=cuts.get(p.roadId);if(!ranges?.length){result.push(p);continue}
