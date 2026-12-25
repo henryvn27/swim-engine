@@ -198,6 +198,21 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    ];
    for(const q of westConcrete)strip(...q,concreteWalkway,(x,z)=>Math.max(frontageRoad(x,z)+.08,groundAt(x,z)+.06));
   }
+  // Tech Corner's recent public exterior and the county overhead show
+  // a continuous paved public forecourt along Peachtree and Fourth,
+  // bounded by a tree/planting strip instead of a fabricated broad lawn.
+  if(paths.some(r=>String(r.osmWay??r.id)==='1345268672')){
+   const east754=[
+    [[224.56,-2901.69],[226.05,-2929.43],[227.8,-2901.4],[229.7,-2929.9]],
+    [[227.8,-2901.4],[229.7,-2929.9],[232.0,-2901.1],[233.4,-2929.8]]
+   ];
+   for(const q of east754)strip(...q,concreteWalkway,(x,z)=>Math.max(groundAt(x,z)+.055,frontageRoad(x,z)+.065));
+   const south754=[
+    [[149.88,-2899.29],[209.67,-2896.11],[149.77,-2897.24],[209.7,-2894.0]],
+    [[209.67,-2896.11],[224.56,-2901.69],[227.4,-2892.33],[229.2,-2901.4]]
+   ];
+   for(const q of south754)strip(...q,concreteWalkway,(x,z)=>groundAt(x,z)+.055);
+  }
   // Rambler's published completed street photographs show a continuous
   // concrete public sidewalk and storefront hardscape around Fourth.
   // Connect the existing source path to the exterior; no private route

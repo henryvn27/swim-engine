@@ -37,7 +37,8 @@ export function varsityRetainingWall(raw,adjusted){
 }
 // Keep the main commercial floor near the front entrance, while the
 // open drive-in canopy uses its actual engineered apron and deck base.
-export function landmarkBaseHeight(id,frame,elev){if(String(id)==='1300601309')return elev(234,-2857)??elev(frame.x,frame.z); // Coarse proxy matches the shared public plaza grade ~308.05m NAVD88; preconstruction sidewalk returns ~307.6m.
+export function landmarkBaseHeight(id,frame,elev){if(String(id)==='234938418')return elev(232,-2915)??elev(frame.x,frame.z); // Public east approach ~306.74m NAVD88.
+ if(String(id)==='1300601309')return elev(234,-2857)??elev(frame.x,frame.z); // Coarse proxy matches the shared public plaza grade ~308.05m NAVD88; preconstruction sidewalk returns ~307.6m.
  if(String(id)==='234938413')return elev(234,-2833)??elev(frame.x,frame.z); // Coarse datum proxy matched to measured public terrace ~308.6m.
  if(String(id)==='234938416')return elev(217,-2775)??elev(frame.x,frame.z); // Public east street grade; broad facade base.
  if(String(id)==='886041059')return elev(238,-2724)??elev(frame.x,frame.z); // Public west grade; USGS median 310.09m vs coarse 310.23m.

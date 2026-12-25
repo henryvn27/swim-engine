@@ -498,3 +498,26 @@ test('Rambler public exterior has recessed visible glass and supported top parap
   assert.ok(Math.abs(measure(m).box.max.y-63.1)<.4);
  }
 });
+
+test('Tech Corner separates measured main roof, high volume and low street podium with exposed glass',()=>{
+ const b=buildings.get('234938418');assert.equal(ATLANTA_LANDMARKS[b.id].height,74.04);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail});m.updateMatrixWorld(true);
+  const hit=(x,y,z,d)=>{const p=m.localToWorld(new THREE.Vector3(x,y,z)),q=m.localToWorld(new THREE.Vector3(x+d[0],y+d[1],z+d[2]));return new THREE.Raycaster(p,q.sub(p).normalize()).intersectObject(m,true)[0];};
+  for(const [x,z,h] of [[40,0,10.8],[10,13,67.4],[-18.5,0,74.04]]){const r=hit(x,100,z,[0,-1,0]);assert.equal(r?.object.material.color.getHex(),0xada79b);assert.ok(Math.abs(r.point.y-h)<.02,JSON.stringify({x,z,h,actual:r?.point.y}));}
+  const glass=hit(70,14,-2,[-1,0,0]);assert.equal(glass?.object.material.color.getHex(),0x4f8492);
+  assert.ok(Math.abs(measure(m).box.max.y-74.04)<.02);
+ }
+});
+
+test('Tech Corner public name is unobstructed by projecting crown columns',()=>{
+ const b=buildings.get('234938418'),m=createAtlantaLandmark(b,()=>0,{detail:'near'});m.updateMatrixWorld(true);
+ const word='TECH CORNER',h=1.48,w=h*.63,step=(22-w)/(word.length-1);
+ const points={T:[.5,1],E:[0,.5],C:[.5,1],H:[0,.5],O:[0,.5],R:[0,.5],N:[0,.5]};
+ for(let i=0;i<word.length;i++){const a=points[word[i]];if(!a)continue;
+  const z=-((i-(word.length-1)/2)*step+(a[0]-.5)*w),y=68+a[1]*h;
+  const p=m.localToWorld(new THREE.Vector3(50,y,z)),q=m.localToWorld(new THREE.Vector3(0,y,z));
+  const h0=new THREE.Raycaster(p,q.sub(p).normalize()).intersectObject(m,true)[0];
+  assert.equal(h0?.object.material.color.getHex(),0x333b40,'visible '+word[i]+' at '+i);
+ }
+});

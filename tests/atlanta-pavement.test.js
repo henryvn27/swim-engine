@@ -187,3 +187,13 @@ test('Rambler public Fourth and Peachtree sidewalk reaches facade without extend
  for(const [a,b] of [[225,-2862],[228,-2862],[230,-2870],[190,-2877.4],[165,-2878.9]]){const h=surfaces(t,a,b);assert.ok(h.length,JSON.stringify({a,b}));assert.ok(surfaces(physical,a,b).some(v=>Math.abs(v-h[0])<.001));}
  assert.ok(pieces.some(q=>q.way==='959690884'&&q.spec.width===6.3&&q.spec.lanes===2));
 });
+
+test('754 Peachtree public hardscape follows mapped east and Fourth paths against existing road geometry',async()=>{
+ const load=async file=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+file+'.json',import.meta.url)));
+ const roads=await load('roads'),controls=await load('controls'),x=230,z=-2916;
+ const local=roads.filter(r=>r.points.some(p=>Math.hypot(p[0]-x,p[1]-z)<210));
+ const paths=[foot('1054088655',[[282.72,-2737.08],[237.34,-2739.21]],{surface:'concrete'}),foot('1049120439',[[229.77,-2888.18],[227.4,-2892.33],[229.88,-2932.88]],{surface:'concrete'}),foot('1345268672',[[149.77,-2897.24],[227.4,-2892.33]],{surface:'concrete'})];
+ const world=buildRoadSurfaces(local,()=>0,{paths,controls}),pieces=world.nearby(x,z,110),p=buildAtlantaPavements(pieces,paths,()=>0),t=triangleList(p.concreteWalkway),physical=triangleList(p.physical.vertices);
+ for(const [a,b] of [[227,-2910],[229,-2916],[231,-2920],[175,-2896.5],[190,-2895.8]]){const h=surfaces(t,a,b);assert.ok(h.length,JSON.stringify({a,b}));assert.ok(surfaces(physical,a,b).some(v=>Math.abs(v-h[0])<.001));}
+ assert.ok(pieces.some(q=>q.way==='959690884'&&q.spec.width===6.3&&q.spec.lanes===2));
+});

@@ -58,6 +58,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ '234938418':{name:'Tech Corner · 754 Peachtree',height:74.04,model:'techCorner754',heightSource:'USGS 2018–19 main roof374.14m, crown377.49m, max380.78m, public street coarse datum306.74m; CBRE confirmed 16 floors and current exterior photos'},
  '1300601309':{name:'Rambler Atlanta',height:63.1,model:'ramblerAtlanta',heightSource:'2025 completed exterior; Niles Bolton architect confirms 19 floors; 63.1m estimated from public exterior proportions, not preconstruction lidar'},
  '234938413':{name:'Circa 730',height:46.38,model:'circa730',heightSource:'USGS 2018–19 main roof median349.19m, max354.96m; public east terrace ground308.58m (USGS 2018–19 near terrace about308.6m); renovated 2019 office exterior owner/architect photographs and county 2024 aerial'},
  '234938416':{name:'Crest on Peachtree',height:63.94,model:'crestPeachtree',heightSource:'USGS 2018–19 public exterior coarse roof zones 318–373m; current public east street reference ground 308.6m; 2024 Fulton aerial, historical and current public exterior photography'},
@@ -1425,6 +1426,65 @@ function circa730(m,f){
 }
 // 2025 public street exterior: original broad architectural surfaces from
 // the developer and architect's completed-building photographs.
+// Current commercial street exterior, original geometry from CBRE
+// completed-building public photographs and the 2024 county orthophoto.
+function techCorner754(m,f){
+ const {ring:r}=f,cream=0xd7cbbb,trim=0xe5d8c4,glass=0x4f8492,darkGlass=0x40636b,shadow=0x77756e,roof=0xada79b;
+ const tower=campusClipX(r,-43.1,33.15),low=r,baseH=10.8,main=67.4,crown=70.75;
+ // Broad east frontage/podium is really lower than the tower. Separate
+ // the actual measured roof levels rather than stacking the OSM envelope.
+ m.prism(low,0,baseH-.13,cream);m.prism(low,baseH-.13,.13,roof);
+ m.prism(tower,baseH,main-baseH-.13,cream);m.prism(tower,main-.13,.13,roof);
+ const storeys=14,level=(main-baseH-1.5)/storeys;
+ edges(tower,(a,b,len,n)=>{
+  if(len<1.4)return;
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx);
+  const box=(t,y,w,h,d,o,c)=>m.box(a[0]+dx*t+n[0]*o,y,a[1]+dz*t+n[1]*o,w,h,d,c,ang);
+  const pane=(l,h,y0,y1,off,col)=>{const v=(u,y)=>[a[0]+dx*u+n[0]*off,y,a[1]+dz*u+n[1]*off];const A=v(l,y0),B=v(h,y0),C=v(h,y1),D=v(l,y1);m.faces([A,B,C,A,C,D],col);};
+  const bays=Math.max(1,Math.round(len/7.2)),module=len/bays;
+  for(let j=0;j<bays;j++){
+   const left=j*module,right=(j+1)*module,mid=(left+right)/2;
+   const wallMargin=Math.min(.42,module*.14);
+   for(let k=0;k<storeys;k++){
+    const y=baseH+.42+k*level;pane(left+wallMargin,right-wallMargin,y,y+level*.73,.052,glass);
+    if(m.near&&module>4.3){
+     for(const f of [-1/3,0,1/3]){const c=mid+f*(module-1.15);pane(c-.023,c+.023,y,y+level*.73,.062,trim);}
+    }else if(module>3)pane(mid-.025,mid+.025,y,y+level*.73,.062,trim);
+   }
+   // Physical projecting structural piers and the zig-zag upper edge
+   // are the recognizable exterior form visible in both source photos.
+   box(left+.11,baseH,.34,main-baseH+.11,.33,.11,trim);
+  }
+  box(len-.11,baseH,.34,main-baseH+.11,.33,.11,trim);
+  const edgeCrown=(k,hi)=>{const pt=(t,y)=>[a[0]+dx*t+n[0]*.035,y,a[1]+dz*t+n[1]*.035];m.beam(pt(k,yRoof),pt(hi,yRoof),.22,shadow);};
+  const yRoof=main+.2;
+  if(len>4){
+   const count=Math.max(1,Math.floor(len/7.1));
+   for(let j=0;j<count;j++){const l=j*len/count,h=(j+1)*len/count;box((l+h)/2,main,h-l-.17,crown-main-.64,.23,.1,cream);box(l+.08,main,.30,crown-main,.40,.15,trim);edgeCrown(l,h);}
+  }
+ });
+ // Two-storey stone street-facing base, narrow low podium and canopy
+ // remain attached to the existing public frontage.
+ edges(low,(a,b,len,n)=>{
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx);
+  const box=(t,y,w,h,d,o,c)=>m.box(a[0]+dx*t+n[0]*o,y,a[1]+dz*t+n[1]*o,w,h,d,c,ang);
+  if(len<2)return;const count=Math.max(1,Math.floor(len/5.1));
+  for(let j=0;j<count;j++){const mid=(j+.5)*len/count,ww=Math.min(len/count*.73,4.4);box(mid,.9,ww,4.9,.09,.065,darkGlass);box(mid,6.8,ww,2.4,.09,.065,glass);
+   if(m.near){box(mid,3.2,ww,.08,.12,.115,trim);box(mid,.9,.08,4.9,.12,.115,trim);}
+  }
+ });
+ const ex=42.7; m.box(ex-.25,4.5,0,2.30,.33,23.4,shadow);
+ for(const z of [-10.6,-3.5,3.5,10.6])m.box(ex+.67,-.45,z,.24,4.95,.24,cream);
+ // Public overhead and LiDAR roof bands establish the single broad
+ // raised central roof volume, not the detailed arrangement of services.
+ const roofBlock=(x,w,h)=>{m.box(x,main,.35,w,h-.17,12.2,shadow);m.box(x,main+h-.17,.35,w,.17,12.2,roof);};
+ roofBlock(-18.5,16.6,74.04-main);roofBlock(-4.8,10.5,3.3);roofBlock(9.7,19.0,5.6);
+ // Publicly photographed narrow glazed tower-end name. Original stroke
+ // geometry, readable from the Peachtree-facing exterior, not an image.
+ glyph.N??=[[0,0,0,1],[0,1,1,0],[1,0,1,1]];
+ m.box(33.50,67.82,0,.15,1.96,22.35,cream);
+ if(m.near)varsityLetters(m,'TECH CORNER',{x:33.64,y:68.0,z:0,h:1.48,span:22,axis:'z',direction:-1},0x333b40);
+}
 function ramblerAtlanta(m,f){
  const {w,d,ring}=f,white=0xe6e0d2,stone=0xb0a99d,charcoal=0x636467,black=0x393b3e,glass=0x667b83,wood=0xad7850,roof=0x77746e,brick=0x6c625b;
  const hx=w/2,hz=d/2,podium=20.6,high=62.1,top=63.1;
@@ -2542,7 +2602,7 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,westin,marriott,hyatt,capitol};
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

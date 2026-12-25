@@ -287,3 +287,31 @@ junction for 301.7 m; all 2,479 samples retained four wheel contacts,
 zero impacts or errors, 16.8 ms p99 and 33.3 ms maximum frame time.
 All 844 tests and the production build passed. This is reuse of the
 ordinary visible drive controls, not an Autopilot or all-road pass.
+
+## Tech Corner, 754 Peachtree (public office exterior)
+
+Current [owner/CBRE building features](https://www.techcorneratlanta.com/features/)
+confirm 16 floors. Two actual completed exterior photographs from the
+[public gallery](https://www.techcorneratlanta.com/gallery/) show the
+cream vertical frame, blue-green divided strips of glass, distinct
+angular parapet, dark Tech Corner lettering and supported forecourt
+canopy. The [2024 Fulton County orthophoto](https://gismaps.fultoncountyga.gov/arcgispub2/rest/services/Imagery/Pictometry2024_NAIP/MapServer/export?bbox=742057,3740266,742212,3740351&bboxSR=26916&imageSR=26916&size=930,510&layers=show:3&format=jpg&f=image)
+and USGS 2018–19 coarse public roof measurements establish the stepped
+tower footprint and lower east street podium. The 155×85 m lidar crop
+contained 23,483 classified points, 9,687 building-class points,
+2.92 MB transfer; no raw source cloud is retained. Main roof median
+374.14 m, perimeter upper returns ~377.49 m, max 380.78 m NAVD88,
+public east approach ~306.7 m. Model base 306.74 m, heights 67.4 m,
+70.75 m and 74.04 m respectively; broad podium ~10.8 m. Original
+letter strokes, no photo/logo asset copies; the v3 sign correction moves
+the readable strokes in front of protruding crown piers and is tested
+with one physical ray per letter. Original canopy approximates the
+photographed exterior. Paved forecourt follows source public walkway
+and leaves the roadside planting strip, not a new driving lane.
+
+V4 actual seven browser views, zero page errors, including close
+unobstructed lettering, public street views and overhead. Extended manual
+drive through Midtown covered 351.2 m, all 2,888 samples four-wheel
+contact, zero impacts/errors, p99 and maximum 16.8 ms. All 847 tests and
+production build passed. Finer city furnishing, facade relief, tree
+planting geometry and exact roof details remain open.
