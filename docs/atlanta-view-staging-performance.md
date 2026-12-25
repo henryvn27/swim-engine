@@ -28,3 +28,59 @@ Both runs recorded one successful static handoff, no handoff failures, four whee
 Building and scenery output reports were identical, including 563 buildings, 51 landmarks, 2,248 trees, 1,927 inventory trees, 364 trimmed crowns and minimum crown clearance 0.45 m. District centers differed about 1 cm between the freshly matched runs; road piece counts may therefore differ at the clipping boundary. The candidate reproduced the exact district center and all reported road/building/scenery output values of the preceding same-data profiling run. Separate focused tests used identical inputs, comparing full scenery geometry/index arrays, instanced transforms and colors, and ordered fitted-tree bounds between synchronous and incremental staging. They also compare nearest segment/crown fit and exclusion queries across holes, parking levels and grade-separated roads.
 
 This measured fix was reconciled onto the later city source without changing its measured PCM fan grade/road-level parking policy or the newer 487/489 Edgewood frontage datums. The timings above refer to the specified measured source pair, not a new benchmark of that integration.
+
+## Mapped-tree travel fitting: current CPU staging audit
+
+A follow-up CPU-only audit on source `4738adb` used the same previously
+observed Tech/North Avenue handoff center, a freshly built actual local
+physical district, and staged Three.js geometry with ordinary neutral
+materials. Optional local canopy and campus inventories were off throughout
+this comparison. This measures Node CPU iterator work on the MacBook, not
+browser render FPS, GPU work, traffic, or an actual driven handoff.
+
+The current original scenery measured a 32.22ms mapped-tree step and four
+steps above 7ms. Additional diagnostic-only label boundaries separated the
+new landcover clipping work: current measured site clip max 27.86ms (one
+step above 7ms), road clip max 6.98ms (none). The mapped-tree loop still
+yielded only every 100 input candidates, despite the newer geometric
+travel-clearance work per tree. Its reproducible long batches were the
+bounded change selected; the site clip, buildings and road preparation
+remain separate bottlenecks.
+
+Twelve counterbalanced scenery builds reused exactly the same prepared
+district, with three runs each. The diagnostic-only boundary around mapped
+tree preparation and final partial batch was identical across variants.
+
+| Input candidates per batch | Median maximum mapped step | Steps >7ms (each run) | Median mapped CPU | Stage boundaries |
+| ---: | ---: | --- | ---: | ---: |
+| 100 | 9.80ms | 4 / 4 / 3 | 39.68ms | 5 |
+| 32 | 7.40ms | 0 / 1 / 5 | 36.51ms | 14 |
+| 16 | 3.57ms | 0 / 0 / 0 | 37.21ms | 28 |
+| 8 | 2.92ms | 0 / 0 / 0 | 35.39ms | 55 |
+
+All twelve had the same ordered scenery geometry, instanced data, fitting
+statistics and counts (35 scenery meshes, 2,228,526 vertices). A cold
+separate-process run with batch eight also reduced the longest mapped step
+to 15.04ms, versus 22.65–24.34ms in two batch-16 cold runs and 32.22–33.69ms
+in default-100 cold runs. The scheduler uses elapsed time rather than
+yield count, so the extra iterator boundaries do not independently force
+render-frame pauses.
+
+The committed change is only the mapped-tree batch size, eight instead of
+100, with no diagnostic-only label boundaries. A further exact-source CPU
+run showed longest mapped step 18.33ms and two >7ms steps versus the
+original 32.22ms and four; total cold mapped CPU time varied (91.0ms versus
+56.2ms originally). This is not a guaranteed per-step time bound or a
+throughput claim; warm repeated measurements support smaller atomic work,
+and cold results still retain some long work. The complete staged road,
+building and scenery mesh output and shared physical geometry digest
+were byte-identical between original and final source (573 meshes,
+3,895,877 vertices; SHA-256 view
+`2dec960b064a0bec83a2f8ed60da394a9071192026b113483dd89238a2a07374`;
+physical sampled mesh digest
+`9c52b2073788ecd868eb9a83edafaabb9ec6e4f7072026a848f16a18d08d591c`).
+The focused synthetic staging fixture asserts enough mapped-tree boundaries
+and retains its exact geometry buffers, transforms, colors and ordered
+fitted bounds comparison. Other tree-clearance and view-work tests pass.
+No crown or road geometry quality, material, collision, control or model
+data changes were made. Browser/whole-scene performance remains unmeasured.

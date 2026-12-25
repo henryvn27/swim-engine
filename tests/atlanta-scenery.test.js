@@ -14,6 +14,6 @@ test('labelled staging retains identical scenery buffers, instanced transforms a
  try{
   const expected=addScenery(data,sync,()=>0,mat,0,0,150,{world,roadPieces,onVisualTreeBounds:rows=>{bounds.sync=rows;}}),actual=await addSceneryAsync(data,staged,()=>0,mat,0,0,150,{world,roadPieces,onVisualTreeBounds:rows=>{bounds.staged=rows;}});
   assert.deepEqual(actual.value,expected);assert.deepEqual(signature(staged),signature(sync));assert.deepEqual(bounds.staged,bounds.sync);assert.ok(bounds.sync.length>100);
-  assert.ok(actual.phases['scenery:site-prep']&&actual.phases['scenery:road-building-exclusion-index'].steps>=4&&actual.phases['scenery:building-clearance-index'].steps>=2);assert.ok(actual.phases['scenery:tree-mesh']);assert.ok(actual.totalStepMs>=actual.worstStep);
+  assert.ok(actual.phases['scenery:site-prep']&&actual.phases['scenery:road-building-exclusion-index'].steps>=4&&actual.phases['scenery:building-clearance-index'].steps>=2);assert.ok(actual.phases['scenery:tree-mesh']);assert.ok(actual.phases['scenery:mapped-trees'].steps>=27,'mapped tree travel fitting must yield within each eight input candidates');assert.ok(actual.totalStepMs>=actual.worstStep);
  }finally{if(original)globalThis.requestAnimationFrame=original;else delete globalThis.requestAnimationFrame;sync.traverse(o=>o.geometry?.dispose());staged.traverse(o=>o.geometry?.dispose());for(const material of m.values())material.dispose();}
 });

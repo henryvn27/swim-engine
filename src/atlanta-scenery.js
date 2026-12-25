@@ -65,7 +65,10 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
   if(d>360&&rand(t.id+13)>.58)continue;
   addTree({...t,height:t.height??6+rand(t.id)*5,inventory:true,mapped:true});
  }
- for(const f of data.vegetation??[])if(f.geometryType==='point'&&f.tags.natural==='tree'&&nearby(...f.point)){if(++step%100===0)yield 'scenery:mapped-trees';
+ // Travel-envelope crown fitting can be costly for a mapped tree. A
+ // smaller batch bounds staging work without changing fitting, source
+ // ordering, geometry or the frame-budget scheduler's actual pauses.
+ for(const f of data.vegetation??[])if(f.geometryType==='point'&&f.tags.natural==='tree'&&nearby(...f.point)){if(++step%8===0)yield 'scenery:mapped-trees';
   const [x,z]=f.point,h=Number(f.tags.height);if(inventorySpacing.near(x,z))continue;
   addTree({x,z,height:Number.isFinite(h)&&h>2&&h<40?h:6+rand(x+z)*5,species:f.tags.species??f.tags.genus,mapped:true});
  }
