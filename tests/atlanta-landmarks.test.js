@@ -790,3 +790,19 @@ test('Tech Square glass lanterns do not contain competing masonry-window frame t
   m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
  }
 });
+
+test('Tech Square upper pale strips partition masonry without coplanar wall overlap',()=>{
+ for(const id of ['r3321072:0','r3321073:0'])for(const detail of ['near','far']){
+  const building=buildings.get(id),m=createAtlantaLandmark(building,()=>0,{detail});m.updateMatrixWorld(true);
+  const y=id==='r3321072:0'?24:19;
+  const cast=(x,h)=>new THREE.Raycaster(m.localToWorld(new THREE.Vector3(x,h,-60)),new THREE.Vector3(0,0,1).applyQuaternion(m.quaternion)).intersectObject(m,true);
+  for(const x of [-15,-13,-10,0,10]){
+   const hits=cast(x,y),front=hits.filter(h=>h.distance<hits[0].distance+.45).map(h=>h.object.material.color.getHex());
+   assert.ok(front.includes(0xd2d4cd),id+' outer pale top-storey wall');
+   assert.ok(!front.includes(0x97664c),id+' overlapping masonry causes z-fighting');
+  }
+  const x=id==='r3321072:0'?28.5:-23.4,base=cast(x,1.4)[0];
+  assert.equal(base?.object.material.color.getHex(),0x354d59,id+' public exterior plinth glazing');
+  m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+ }
+});

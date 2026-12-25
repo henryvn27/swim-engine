@@ -3150,6 +3150,21 @@ function techSquareWindows(m,r,y,h,levels,{spacing=4.25,ground=false,avoid=null}
   }
  });
 }
+function techSquarePanel(m,a,b,y,h,color){
+ const p=(u,v)=>[a[0]+u*(b[0]-a[0]),y+v*h,a[1]+u*(b[1]-a[1])];
+ m.faces([p(0,0),p(1,0),p(1,1),p(0,0),p(1,1),p(0,1)],color);
+}
+function techSquareLanternBase(m,a,b,h,normal){
+ const c=techSquarePalette,p=(u,offset=0)=>[a[0]+u*(b[0]-a[0])+normal[0]*offset,a[1]+u*(b[1]-a[1])+normal[1]*offset];
+ // Public exterior photographs show a light plinth framing dark glazing,
+ // not a featureless solid face. No interior or operational detail.
+ techSquarePanel(m,a,b,0,h,c.trim);
+ const lo=p(.23,.055),hi=p(.77,.055);
+ techSquarePanel(m,lo,hi,.25,h-.65,c.glassDark);
+ for(const u of [.23,.50,.77]){
+  const at=p(u,.10);m.beam([at[0],.25,at[1]],[at[0],h-.40,at[1]],.13,c.mullion);
+ }
+}
 function techSquareGlassFace(m,a,b,y,h,{columns=5,floors=8,pointed=false}={}){
  const c=techSquarePalette,dx=b[0]-a[0],dz=b[1]-a[1];
  const p=(u,v)=>[a[0]+u*dx,y+v*h,a[1]+u*dz];
@@ -3186,15 +3201,16 @@ function techSquareHotel(m,f){
  band(m,r,6.92,c.trim,.25);techSquareWindows(m,r,7.0,3.4,1,{avoid});m.prism(r,10.4,.045,c.roof);
  m.prism(lowSouth,10.44,4.10,c.brickLight);m.prism(lowSouth,14.54,.13,c.roof);
  techSquareWindows(m,lowSouth,10.44,3.9,1);
- m.prism(high,10.44,15.81,c.brick);techSquareWindows(m,high,10.44,12.2,4,{avoid});
+ m.prism(high,10.44,12.20,c.brick);techSquareWindows(m,high,10.44,12.2,4,{avoid});
  m.prism(high,22.64,3.62,c.trim);techSquareWindows(m,high,22.56,3.7,1,{avoid});
  band(m,high,26.25,c.trim,.2);m.prism(high,26.26,.055,c.roof);techSquareRoofRails(m,high,27.18);
  // Thin prominent glass lantern at the photographed northeast corner.
  // Keep it inside the mapped corner outline, with pale side piers.
- m.prism([[x,north],[east,north],[east,z],[x,z]],0,26.85,c.trim);
  const faceZ=north-.17,faceX=east+.17;
  techSquareGlassFace(m,[x,faceZ],[east,faceZ],4.2,27.76,{columns:m.near?5:2,floors:8,pointed:true});
  techSquareGlassFace(m,[faceX,north],[faceX,z],4.2,27.76,{columns:m.near?4:2,floors:8,pointed:false});
+ techSquareLanternBase(m,[x,faceZ],[east,faceZ],4.2,[0,-1]);
+ techSquareLanternBase(m,[faceX,north],[faceX,z],4.2,[1,0]);
  m.box((x+east)*.5,6.68,faceZ-.095,east-x,.74,.14,c.trim);
  if(m.near)varsityLetters(m,'GEORGIA TECH HOTEL',{x:(x+east)*.5,y:6.83,z:faceZ-.20,h:.37,span:Math.min(8.5,east-x-.6),direction:-1},0x313c43);
 }
@@ -3208,15 +3224,16 @@ function techSquareGLC(m,f){
  m.prism(r,0,13.53,c.brick);techSquareWindows(m,r,0,8.5,2,{ground:true,spacing:4.8,avoid});
  band(m,r,8.57,c.trim,.22);techSquareWindows(m,r,8.6,4.85,1,{avoid});
  m.prism(r,13.53,.07,c.roof);
- m.prism(high,13.6,7.75,c.brick);techSquareWindows(m,high,13.6,3.9,1,{spacing:4.2,avoid});
+ m.prism(high,13.6,3.90,c.brick);techSquareWindows(m,high,13.6,3.9,1,{spacing:4.2,avoid});
  m.prism(high,17.5,3.85,c.trim);techSquareWindows(m,high,17.5,3.8,1,{avoid});
  m.prism(high,21.35,.09,c.roof);band(m,high,21.43,c.trim,.22);
  // The northwest elongated triangular corner is a glazed lantern,
  // not an opaque tall rectangle. Pale horizontal sunshades follow it.
  const frontA=[a[0]-.08,a[1]-.13],frontB=[glassEnd[0],glassEnd[1]-.13];
- m.prism([a,glassEnd,[glassEnd[0],glassEnd[1]+3.8],v],0,21.5,c.trim);
  techSquareGlassFace(m,frontA,frontB,2.4,22.94,{columns:m.near?6:3,floors:8,pointed:true});
  techSquareGlassFace(m,[v[0]-.10,v[1]],[a[0]-.10,a[1]],2.4,22.94,{columns:m.near?4:2,floors:8,pointed:false});
+ techSquareLanternBase(m,frontA,frontB,2.4,[0,-1]);
+ techSquareLanternBase(m,[v[0]-.10,v[1]],[a[0]-.10,a[1]],2.4,[-1,0]);
 }
 const models={techSquareHotel,techSquareGLC,edgewoodCorbeledRetail,edgewoodDarkBrickRetail,edgewoodWhiteRetail,edgewoodTurquoiseRetail,edgewoodPlantRetail,edgewoodCornerRetail,historicFireStationSix,peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
