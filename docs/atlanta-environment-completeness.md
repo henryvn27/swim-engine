@@ -20,3 +20,20 @@ This checklist is shared by SWIM and SWIM FSD; a scene feature is not automatica
 5. Regression: normal traffic, occlusion, wet/night conditions, viewport/performance and no unintended changes to ranked/Daily. Retain representative failures rather than treating every abort as a pass.
 
 AP1/AP2 remain historical driver assistance, and AP3 targets 2018 highway navigation. City driving, pedestrian-director interpretation and a full modern FSD capability are future independent simulation milestones, not current production claims. This is an independent educational browser simulator, never a real-vehicle controller.
+
+## Street-level detail audit (added December 24, 2026)
+
+Do not wait for a player to find defects. For each representative street block, review two or three public images from distinct angles, then compare the whole in-game scene at street level. Expand geographically and by scene type. Source-backed location/geometry and estimated styling must remain distinguishable; no private addresses, identifiable people, protected imagery or unauthorized logos.
+
+| Detail class | What to check proactively |
+| --- | --- |
+| Street wear | Subtle patched asphalt, repaired utility cuts, cracks/pothole-like visual texture, worn but readable lane lines, faded turn arrows and crosswalks, no fabricated surveyed defects. Use deterministic local materials and preserve physical road behavior unless an explicit separate gameplay task changes it. |
+| Boundaries and streetscape | Actual mapped fences and walls where present, correct material/height category when recorded, sidewalks and curb ramps, poles, mailboxes, bus stop furniture, litter bins, bollards, curbside plants, storm drains, manholes, parking meters where documented. |
+| Activity and vehicles | Plausible variety of vehicle exterior types and colors; vehicles parked in mapped public parking geometry where there is room, loading/delivery activity and ordinary transit. No private license plates or live individual locations. |
+| Emergency-service scenery | Publicly mapped fire station exterior massing and recognizable original ambulance/fire-engine vehicle designs, not operational details or invented emergency responses. Distinguish source-backed exterior styling from interactive fictional scenes. |
+| Surface detail | Original, generic wall weathering and graffiti-style marks in plausible public contexts; no copying private or copyrighted artwork, no graffiti at unverified exact locations, avoid excessive visual clutter. |
+| Road geometry | Traffic signals, street signs, crosswalks, readable regulatory markings, properly connected driveways, physically continuous curbs, accurate broad bridges and rail silhouettes. |
+| Trees/green spaces | Distinct species profiles, trunk/canopy proportions, understory and hedges, grounded root zones, grass/soil/green-space boundaries, gaps and overhangs consistent with real photos. |
+| Time and weather | Day, sunset and night, streetlight placement and visible illumination, headlight and wet-road appearance; verify visual confidence separately from sensor capability. |
+
+Run this audit as a recurring QA step for every block, record missing classes and test at least one ordinary user drive before reporting the scene polished.
