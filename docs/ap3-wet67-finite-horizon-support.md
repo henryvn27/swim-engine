@@ -11,3 +11,30 @@ In the already-active AP3 full-but-sparse branch, after existing sparse recovery
 Against exact recorded target, native main inner 26 actual samples and narrow 28, shared depth 10.448–16.272 m, max residual .02114/.01153 m, slopes −.12810/−.12758. Independent outer fit agrees. Result width 3.76477/3.84100 m, pose offset 2.39342 m and heading −.12377 rad vs recorded 2.11324/−.10519. Standard radar and exterior helper independently return CAUTION, not clear; close injected stationary/moving echoes remain unresolved. No changes to radar, controller, admission, AP1 or AP2. No live causality/robustness claim.
 
 Baseline actual positive fails; preexisting negative cases pass. New tests cover malformed and out-of-frame coordinates, extra invalid or inconsistent endpoint samples, fake actual-white associations, insufficient finite support, missing and depth-shifted views, erased real inner paint with outside preserved, stale or mismatched prior, near occupied radar. AP3/AP1 focused suite 179/179. Offline baseline/candidate replay of seven previous wet67/wet43 actual fixtures produces identical full target objects (depth-aligned, native-inner, outer-ambiguity, isolated-glare, short-outer-extension, long-dash-dual, wet43 native-inner). No browser or deployment in this change.
+
+## Actual browser repetitions and compiled guards, December 25
+
+All RGB described here and in the preceding wet67 balanced/near-glare experiments consists of **synthetic SWIM simulator camera captures**, not road-going vehicle sensor data, real-world driving footage, or a Tesla dataset. "Actual" denotes a browser-simulator execution or original generated sensor pixels rather than a reconstructed mockup. These results cannot establish real-vehicle performance or safety.
+
+Exact `3423d79` was run twice via the ordinary Connector south → Downtown navigation controls at set 40 mph, normal traffic, wet physics and night/rain rendering. Both began stationary at x/z=0 with 58 traffic actors. The external QA harness read simulator telemetry only, including the three recovery indicators; route confirmation used the visible UI. No pose, speed or actuation injection, no third retry.
+
+| Metric | Repetition 1 | Repetition 2 |
+| --- | --- | --- |
+| Outcome | Arrived Downtown | First merge failed, both assists disengaged |
+| Confirmations/completed merges | 3/3 | 1/0 |
+| Final z / x (m) | 1512.536 / 41.186 | 121.818 / 0.638 |
+| Sim time / peak mph | 110.317 s / 40.346 | 11.783 s / 40.333 |
+| Sampled assist drops | 0/1037 | 1/110 |
+| Impacts / browser page errors | 0/0 | 0/0 |
+| Maximum nearby traffic count / lead-return samples | 8 / 35 | 7 / 28 |
+| Balanced main/narrow branch samples | 1 | 0 |
+| Near-glare trim samples | 0 | 0 |
+| Finite horizon support samples | 0 | 0 |
+
+At t63.617 s, z844.148 m, 28.385 mph during repetition 1's third crossing, the previously implemented balanced recovery appeared with seven actual main and 36 narrow detected samples and confidence .85. The two previous sampled targets were partial inner, radar status unresolved. At the following samples the crossing stayed active, ordinary perception acquired and radar returned clear by z846.635 m; the lane change and route finished with both assists engaged. This shows a real simulated execution of that earlier branch, but without deterministic counterfactual isolation it is not proof that it alone caused the recovery.
+
+In repetition 2, prior samples recorded low target confidence (.30–.31) and reacquisition; the controller's captured failure reason was `Inner: Competing target marking tracks are ambiguous`, not the previously clipped horizon case. Recorded source time 12.1357 s, controller time 12.1524 s, last measured-pose age .05 s, width 3.7467 / 3.8460 m, target unavailable and front status unresolved (no target camera or radar evidence). Both assists disengaged before completion. This remains a genuine maneuver failure even with zero impacts.
+
+Evidence directories `ap3-wet67-native-balance/candidate-3423d79-run1` and `candidate-3423d79-run2` under the retained local QA evidence contain exact `trace.json`, `plan.png`, `final.png`, `console.log`; the latter has `failure.json.gz`, raw synchronized sensor and controller data. The external harness `map-wet-night-finite-horizon-browser.mjs` records each marker at approximately 100 ms intervals. Neither new near-glare nor finite-horizon marker was sampled in either drive; this does not exclude a short unsampled use, but supplies no evidence of live causal improvement. Intermittent wet-night failures remain unresolved. Experimental dev code only, not release.
+
+Full suite on exact executable source `3423d79`: **682/682** passed. Default `VITE_SWIM_AP3_PREVIEW=true npm run build:fsd` passed with the existing inherited-preview override guard; separate `npm run build:fsd:ap3-preview` passed. Both excluded DEV inspector/fixture identifiers. Independent JS asset scan confirmed the three experimental recovery markers absent from the 33 default JS assets but present in the 46 opt-in preview assets. These were CPU compilation/inspection gates only, not a new compiled-browser test. No publishing, canonical changes or public AP3 enablement.
