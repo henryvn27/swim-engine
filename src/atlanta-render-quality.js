@@ -61,7 +61,11 @@ export function upgradeAtlantaLandmarkMaterials(group,facadeMaterial=null){
   let landmark=null;for(let p=o.parent;p&&p!==group;p=p.parent)if(p.userData.landmark){landmark=p.userData;break;}if(!landmark)return;
   const material=o.material,finish=landmarkFinishes[landmark.model]?.[material.color.getHex()];
   if(facadeMaterial&&finish){facadeUV(o.geometry,finish);o.material=facadeMaterial(material.color.getHex(),finish);material.dispose();return;}
-  const m=new THREE.MeshStandardMaterial({color:material.color,roughness:.82,metalness:0,emissive:material.emissive,emissiveIntensity:material.emissiveIntensity,side:material.side,transparent:material.transparent,opacity:material.opacity});
+  // Preserve only the reviewed Commercial Row material's original
+  // procedural brick map and authored metric UVs in optional rendered
+  // quality. Other Lambert upgrades retain their previous behavior.
+  const authoredMap=landmark.model==='commercialRowPublicExterior'&&material.userData.atlantaCommercialRowAuthoredMap===true&&o.geometry.attributes.uv?material.map:null;
+  const m=new THREE.MeshStandardMaterial({color:material.color,roughness:.82,metalness:0,emissive:material.emissive,emissiveIntensity:material.emissiveIntensity,side:material.side,transparent:material.transparent,opacity:material.opacity,map:authoredMap});
   o.material=m;material.dispose();
  });
 }

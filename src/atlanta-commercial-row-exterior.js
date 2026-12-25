@@ -43,7 +43,7 @@ class Batch{
   this.tri(sign>0?[p,Q,q,p,P,Q]:[p,q,Q,p,Q,P],c,sign>0?[A,C0,B,A,D,C0]:[A,B,C0,A,C0,D]);}
  box(x,y,z,w,h,d,c,ang){let g=new THREE.BoxGeometry(w,h,d);g.rotateY(ang);g.translate(x,y+h/2,z);this.add(g,c);}
  cap(r,y,c){const g=new THREE.ShapeGeometry(new THREE.Shape(r.map(([x,z])=>new THREE.Vector2(x,-z))));g.rotateX(-Math.PI/2);g.translate(0,y,0);this.add(g,c);}
- finish(){const out=new THREE.Group();for(const [c,parts] of this.parts){const g=mergeGeometries(parts);if(g)out.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide,map:this.near&&[C.brick,C.brick2].includes(c)?originalBrickMap():null})));parts.forEach(p=>p.dispose());}return out;}
+ finish(){const out=new THREE.Group();for(const [c,parts] of this.parts){const g=mergeGeometries(parts);if(g){const map=this.near&&[C.brick,C.brick2].includes(c)?originalBrickMap():null,material=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide,map});if(map)material.userData.atlantaCommercialRowAuthoredMap=true;out.add(new THREE.Mesh(g,material));}parts.forEach(p=>p.dispose());}return out;}
 }
 export function createCommercialRowPublicExterior(b,{detail='lod'}={}){
  if(!isCommercialRowPublicExterior(b))return null;

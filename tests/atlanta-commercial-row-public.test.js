@@ -54,3 +54,17 @@ test('mitered public cornice has one outward surface per tier, with no underlyin
  }
  let originals=0;o.traverse(m=>{if(m.isMesh&&m.material.map){assert.equal(m.material.map.isDataTexture,true);assert.equal(m.material.map.image.data.length,128*64*4);assert.equal(m.geometry.attributes.uv.count,m.geometry.attributes.position.count);originals++;}});assert.equal(originals,2);
 });
+
+test('rendered material upgrade preserves only the Commercial Row authored brick map and exact UVs',async()=>{
+ const {upgradeAtlantaLandmarkMaterials}=await import('../src/atlanta-render-quality.js');
+ const root=new THREE.Group(),row=createCommercialRowPublicExterior(b,{detail:'near'});root.add(row);
+ const originals=[];row.traverse(o=>{if(o.isMesh&&o.material.map)originals.push({mesh:o,map:o.material.map,uv:o.geometry.attributes.uv,positions:o.geometry.attributes.position});});
+ assert.equal(originals.length,2);
+ const ordinary=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({map:originals[0].map}));row.add(ordinary);
+ const other=new THREE.Group();other.userData={landmark:true,model:'otherLandmark'};root.add(other);
+ const otherMesh=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({map:originals[0].map}));otherMesh.material.userData.atlantaCommercialRowAuthoredMap=true;other.add(otherMesh);
+ upgradeAtlantaLandmarkMaterials(root);
+ for(const {mesh,map,uv,positions} of originals){assert.ok(mesh.material.isMeshStandardMaterial);assert.equal(mesh.material.map,map);assert.equal(mesh.geometry.attributes.uv,uv);assert.equal(mesh.geometry.attributes.position,positions);assert.equal(mesh.material.roughness,.82);assert.equal(mesh.material.metalness,0);}
+ assert.equal(ordinary.material.map,null);assert.equal(otherMesh.material.map,null);
+ const fresh=createCommercialRowPublicExterior(b,{detail:'near'});fresh.traverse(o=>{if(o.isMesh&&o.material.map)assert.ok(o.material.isMeshLambertMaterial);});
+});
