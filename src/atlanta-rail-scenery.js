@@ -24,19 +24,65 @@ function visualClear(a,b,isClear){const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot
 function ribbon(vertices,a,b,offset,width,groundAt,raise){const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)return false;const nx=dz/len,nz=-dx/len;
  const p=(v,side)=>{const x=v[0]+nx*(offset+width*side/2),z=v[1]+nz*(offset+width*side/2),y=groundAt(x,z);return Number.isFinite(y)?[x,y+raise,z]:null;};
  const aa=p(a,-1),ab=p(a,1),ba=p(b,-1),bb=p(b,1);if(!aa||!ab||!ba||!bb)return false;vertices.push(...aa,...ba,...bb,...aa,...bb,...ab);return true;}
+// Decorative edges of two adjacent accepted segments share the same mapped
+// bend. No route/track centerline, eligible segment, or terrain is changed.
+// The small-angle limit is the existing scenic train path turn guard.
+const normal=(a,b)=>{const l=d(a,b);return [(b[1]-a[1])/l,(a[0]-b[0])/l];};
+const ribbonSpecs=[[0,3.6,.045],[-.72,.09,.105],[.72,.09,.105]];
+const signedArea=(a,b,c)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
+// Check old and proposed whole ribbon triangles, not just the join vertices.
+// Sample spacing/tolerance are visual game geometry limits, not survey or
+// railroad engineering criteria. The caller owns the existing clearance.
+function supportedRibbon(v,raise,groundAt,isClear,original=v){
+ for(let i=0;i<v.length;i+=9){
+  const a=v.slice(i,i+3),b=v.slice(i+3,i+6),c=v.slice(i+6,i+9),old=original.slice(i,i+9);
+  if(signedArea(a,b,c)*signedArea(old.slice(0,3),old.slice(3,6),old.slice(6,9))<=0)return false;
+  const len=(p,q)=>Math.hypot(p[0]-q[0],p[2]-q[2]),n=Math.max(1,Math.ceil(Math.max(len(a,b),len(b,c),len(c,a))/.25));
+  for(let u=0;u<=n;u++)for(let w=0;w<=n-u;w++){
+   const q=a.map((x,j)=>(x*u+b[j]*w+c[j]*(n-u-w))/n),h=groundAt(q[0],q[2]);
+   if(!isClear(q[0],q[2])||!Number.isFinite(h)||Math.abs(q[1]-h-raise)>.08)return false;
+  }
+ }
+ return true;
+}
+function joinRibbonSegments(left,right,groundAt,isClear){
+ // Never bridge a skipped, clipped, budget-truncated or separate feature.
+ if(left.index+1!==right.index||left.b!==right.a)return;
+ const u=normal(left.a,left.b),v=normal(right.a,right.b),cos=u[0]*v[0]+u[1]*v[1];
+ if(cos>=1-1e-10||cos<.92)return;
+ const m=[(u[0]+v[0])/(1+cos),(u[1]+v[1])/(1+cos)];
+ // Keep the very small miter within the old +/-2.1m scenic guard. Very
+ // short source edges cannot safely own an angled full-width cross-section.
+ const shift=1.8*Math.max(d(m,u),d(m,v));
+ if(Math.hypot(...m)*1.8>2.1||Math.min(d(left.a,left.b),d(right.a,right.b))<Math.max(.5,4*shift))return;
+ const proposed=[left.ribbons.map(v=>v.slice()),right.ribbons.map(v=>v.slice())];
+ for(const [k,[offset,width,raise]] of ribbonSpecs.entries()){
+  const section=side=>{const o=offset+width*side/2,x=left.b[0]+m[0]*o,z=left.b[1]+m[1]*o,h=groundAt(x,z);return Number.isFinite(h)?[x,h+raise,z]:null;};
+  const lo=section(-1),hi=section(1);if(!lo||!hi)return;
+  proposed[0][k].splice(3,3,...lo);
+  for(const i of [2,4])proposed[0][k].splice(i*3,3,...hi);
+  for(const i of [0,3])proposed[1][k].splice(i*3,3,...lo);
+  proposed[1][k].splice(15,3,...hi);
+  for(const [j,old] of [left.ribbons[k],right.ribbons[k]].entries())
+   if(!supportedRibbon(old,raise,groundAt,isClear)||!supportedRibbon(proposed[j][k],raise,groundAt,isClear,old))return;
+ }
+ left.ribbons=proposed[0];right.ribbons=proposed[1];
+}
 // `isVisualGroundClear` belongs to the synthetic scene (e.g. paved road
 // footprint/terrain verification). Never infer crossing/bridge clearance.
 export function createMappedRailScenery(features,{cx=0,cz=0,radius=760,groundAt,isVisualGroundClear=()=>false,maxSegments=5000}={}){
  if(typeof groundAt!=='function')throw new TypeError('groundAt required');const group=new THREE.Group(),bed=[],rails=[],stats={mapped:0,rendered:0,hiddenOrUnresolved:0,segments:0};
  for(const item of visibleMappedRail(features,{cx,cz,radius})){stats.mapped++;if(item.visibility!=='surface'){stats.hiddenOrUnresolved++;continue;}
-  const pts=subdivide(item.feature.points),before=stats.segments;
+  const pts=subdivide(item.feature.points),before=stats.segments,accepted=[];
   for(let i=1;i<pts.length&&stats.segments<maxSegments;i++){
    const a=pts[i-1],b=pts[i],mid=mix(a,b,.5);if(distanceToSegment([cx,cz],a,b)>radius||!visualClear(a,b,isVisualGroundClear))continue;
    const heights=[a,mid,b].map(p=>groundAt(...p));if(!heights.every(Number.isFinite)||Math.max(...heights)-Math.min(...heights)>2.5)continue;
    // Broad conventional scenic ribbon; not a surveyed rail cross-section.
-   const start=bed.length,railStart=rails.length;
-   if(ribbon(bed,a,b,0,3.6,groundAt,.045)&&ribbon(rails,a,b,-.72,.09,groundAt,.105)&&ribbon(rails,a,b,.72,.09,groundAt,.105))stats.segments++;else{bed.length=start;rails.length=railStart;}
+   const ribbons=ribbonSpecs.map(()=>[]);
+   if(ribbonSpecs.every(([offset,width,raise],k)=>ribbon(ribbons[k],a,b,offset,width,groundAt,raise))){accepted.push({a,b,index:i,ribbons});stats.segments++;}
   }
+  for(let i=1;i<accepted.length;i++)if(d(accepted[i].a,[cx,cz])+2.1<radius)joinRibbonSegments(accepted[i-1],accepted[i],groundAt,isVisualGroundClear);
+  for(const {ribbons} of accepted){bed.push(...ribbons[0]);rails.push(...ribbons[1],...ribbons[2]);}
   if(stats.segments>before)stats.rendered++;else stats.hiddenOrUnresolved++;
  }
  for(const [name,vertices,color] of [['rail-bed',bed,0x77756f],['rail-lines',rails,0x444b4e]])if(vertices.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));mesh.name=name;group.add(mesh);}
