@@ -16,7 +16,16 @@ export function makeAtlantaStreetLightPools(scene){
   group.updateMatrixWorld(true);const instance=new THREE.Matrix4(),head=new THREE.Vector3();
   group.traverse(o=>{
    if(!o.isInstancedMesh||!o.userData.atlantaLampHead)return;
-   for(let i=0;i<o.count;i++){o.getMatrixAt(i,instance);head.setFromMatrixPosition(instance).applyMatrix4(o.matrixWorld);if([head.x,head.y,head.z].every(Number.isFinite))positions.push({p:head.clone(),intensity:o.geometry.type==='CylinderGeometry'?120:300});}
+   for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,instance);head.setFromMatrixPosition(instance).applyMatrix4(o.matrixWorld);
+    const aim=o.userData.atlantaParkLampAim?.[i];
+    // Only the two source-backed park fixtures supply their original arm
+    // bearing. Keep the emitter at its visible head. A modest illustrative
+    // ~25° path-facing tilt excludes the near shaft from the wide cone;
+    // every unannotated light remains precisely vertical.
+    const direction=Array.isArray(aim)&&aim.length===2&&aim.every(Number.isFinite)&&Math.abs(Math.hypot(...aim)-1)<.001?new THREE.Vector3(aim[0],0,aim[1]).transformDirection(o.matrixWorld):null;
+    if([head.x,head.y,head.z].every(Number.isFinite))positions.push({p:head.clone(),intensity:o.geometry.type==='CylinderGeometry'?120:300,direction});
+   }
   });
   if(!attached){for(const l of lights)scene.add(l,l.target);attached=true;}
   for(const l of lights)l.intensity=0;
@@ -27,7 +36,7 @@ export function makeAtlantaStreetLightPools(scene){
   for(let i=0;i<lights.length;i++){
    const l=lights[i],site=near[i],p=site?.p;
    l.intensity=p?amount*site.intensity:0;
-   if(p){l.position.set(p.x,p.y-.05,p.z);l.target.position.set(p.x,p.y-9,p.z);l.target.updateMatrixWorld(true);}
+   if(p){l.position.set(p.x,p.y-.05,p.z);l.target.position.set(p.x+(site.direction?.x??0)*4.2,p.y-9,p.z+(site.direction?.z??0)*4.2);l.target.updateMatrixWorld(true);}
   }
  }
  return {set,position};

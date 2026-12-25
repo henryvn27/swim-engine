@@ -95,4 +95,5 @@ test('Fourth Ward pedestrian fixtures use only approved anchors inside park and 
  assert.deepEqual(planAtlantaStreetFurniture(fixtures,{...args,walkways:[{...path,tags:{...path.tags,access:'private'}},...conflicts]}).items,base.items);
  const competing={id:'competing',points:[[2122,-2340],[2122,-2320]],tags:{highway:'footway'}};assert.equal(planAtlantaStreetFurniture(fixtures,{...args,walkways:[...args.walkways,competing]}).items[0].profile,undefined);
  const group=new THREE.Group();addAtlantaStreetFurniture(next,group,c=>new THREE.MeshLambertMaterial({color:c}));const heads=group.children[0].children.filter(m=>m.userData.atlantaLampHead);assert.equal(heads.reduce((n,q)=>n+q.count,0),5);assert(heads.every(m=>m.geometry.type==='CylinderGeometry'));
+ const aim=heads[0].userData.atlantaParkLampAim;assert.equal(aim.length,5);assert.equal(aim.filter(Boolean).length,2);assert.deepEqual(aim.slice(2),[null,null,null]);for(let i=0;i<2;i++)assert.deepEqual(aim[i],[Math.cos(next.items[i].angle),Math.sin(next.items[i].angle)]);
 });

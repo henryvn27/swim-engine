@@ -88,12 +88,12 @@ export function* planAtlantaStreetFurnitureWork(features,{walkways=[],roads=[],p
 export const planAtlantaStreetFurniture=(...args)=>finishViewWork(planAtlantaStreetFurnitureWork(...args));
 export function addAtlantaStreetFurniture(plan,group,mat){
  const buckets=new Map();
- const add=(shape,color,pos,size,yaw=0)=>{
+ const add=(shape,color,pos,size,yaw=0,parkAim=null)=>{
   const key=shape+'|'+color;let batch=buckets.get(key);if(!batch){batch={shape,color,items:[]};buckets.set(key,batch);}
-  batch.items.push({pos,size,yaw});
+  batch.items.push({pos,size,yaw,parkAim});
  };
  for(const f of plan.items){const cos=Math.cos(f.angle),sin=Math.sin(f.angle);
-  const part=(shape,color,u,y,v,sx,sy,sz)=>add(shape,color,[f.x+u*cos-v*sin,f.y+y,f.z+u*sin+v*cos],[sx,sy,sz],-f.angle);
+  const part=(shape,color,u,y,v,sx,sy,sz,parkAim=null)=>add(shape,color,[f.x+u*cos-v*sin,f.y+y,f.z+u*sin+v*cos],[sx,sy,sz],-f.angle,parkAim);
   if(f.kind==='bench'){
    const slat=f.material==='metal'?'#405458':'#84694c',frame='#333c3b';
    for(const u of [-.62,.62]){
@@ -117,7 +117,7 @@ export function addAtlantaStreetFurniture(plan,group,mat){
    part('box','#333c3b',.265,h-.045,0,.53,.09,.077);
    part('cylinder',color,.62,h-.045,0,.43,.13,.30);
    // Same head batch and intensity class as the original post-top lens.
-   part('cylinder','lamp-lens',.62,h-.125,0,.35,.025,.23);
+   part('cylinder','lamp-lens',.62,h-.125,0,.35,.025,.23,[cos,sin]);
   }else{
    const h=f.height,color='#727a77';
    part('cylinder','#585e5b',0,.19-f.slope*.5,0,.27,.38+f.slope,.27);
@@ -138,7 +138,7 @@ export function addAtlantaStreetFurniture(plan,group,mat){
   const geometry=batch.shape==='cylinder'?new THREE.CylinderGeometry(.5,.5,1,12):new THREE.BoxGeometry(1,1,1);
   const material=batch.color==='lamp-lens'?mat('#deddd1').clone():mat(batch.color);
   const mesh=new THREE.InstancedMesh(geometry,material,batch.items.length);mesh.name='atlanta-street-furniture-'+batch.shape+'-'+batch.color;
-  if(batch.color==='lamp-lens')mesh.userData.atlantaLampHead=true;
+  if(batch.color==='lamp-lens'){mesh.userData.atlantaLampHead=true;if(batch.items.some(q=>q.parkAim))mesh.userData.atlantaParkLampAim=batch.items.map(q=>q.parkAim);}
   for(const [i,item] of batch.items.entries()){o.position.set(...item.pos);o.scale.set(...item.size);o.rotation.set(0,item.yaw,0);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);}
   mesh.instanceMatrix.needsUpdate=true;mesh.receiveShadow=true;mesh.castShadow=batch.color!=='lamp-lens';root.add(mesh);
  }
