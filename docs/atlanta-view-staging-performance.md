@@ -330,3 +330,67 @@ moderate-speed test does not resolve this separate driving defect.
 The measured result supports reduced road preparation work and
 successful normal playable handoff with the scoped optimization, not
 a demonstrated whole-browser FPS or long-frame improvement.
+
+### District worker: conservative parking grade candidate rejection
+
+A normal keyboard-driven urban browser trial reached the district boundary
+while moving at about 22 mph, drove 205.39 m, then stopped at the planned
+finish. Its one successful region installation occurred after stopping.
+The pending interval was 9.68s; view/collider staging reported 2.587s.
+The visible car kept four wheel contacts and had no observed impacts.
+This locates a remaining load latency, not an FPS failure or proof of
+moving-install reliability.
+
+An isolated CPU reconstruction of the exact incoming district at source
+`502b1bb` used the same local world/scenery/canopy/inventory inputs.
+Cold/warm source loading took 94/4ms, geometry 9665/8911ms, transfer-buffer
+enumeration 30/43ms, and local structured clone with transfer 152/162ms.
+The local clone is not an actual browser worker IPC benchmark. The
+largest geometry phases were parking and pavement. A granular CPU
+profile separated parking lot construction (3710ms) from adaptive land
+(146ms); repeated nearest service-ribbon sampling was a hot call.
+
+A non-changing diagnostic counted 932,274 nearest queries and 10,893,688
+ribbon samples in this actual district. Of these, 9,747,337 (89.5%) were
+strictly outside a conservative expanded centreline envelope; all
+still ran in the diagnostic and none had distance inside the 2.1m ramp.
+The optimization adds this bounded metadata to the existing service
+ribbon entry, without changing its coarse grid insertion, candidate
+order, tie rules, sampling, fallback or detail/refinement semantics.
+The bound uses the maximum endpoint half-width + ramp + a small
+floating-point guard, rather than the original corner box; an angled
+or skewed end can influence a point beyond that raw box. Invalid
+bounds fall back to the previous calculation.
+
+| Matched actual CPU parking generation | Before | After |
+| --- | ---: | ---: |
+| Urban AB cold | 4157ms | 2775ms |
+| Urban AB warm | 4445ms | 2717ms |
+| Urban BA cold | 3500ms | 3110ms |
+| Urban BA warm | 3575ms | 2769ms |
+| Ponce independent cold | 5206ms | 4173ms |
+
+All five pairs retained exact complete worker-serial content digests
+(including all physical/visual typed arrays, source-order objects and
+shared references), exact ground/obstacle buffer digests, and equal
+transferable bytes. The urban median parking phase fell from 3866ms to
+2772ms (~28%); the separate Ponce sample fell ~20%. Independent
+adverse skew, short-segment, overlapping/equal-height candidate and
+boundary checks preserved grade and on-road decisions exactly. Focused
+tests additionally cover real Midtown lot surface support and shared
+render/physics surface construction.
+
+Other stages also vary with CPU contention and runtime warmup; these
+measurements support only the scoped parking-stage CPU reduction, not
+an aggregate load-time or citywide FPS guarantee. The candidate retains
+all geometry, support, handoff checks and tile/cache sizes. A future
+browser gate should measure full worker load and actual moving install
+under comparable conditions separately.
+
+The actual scoped source patch, reconciled on `7b341bd`, was rechecked
+against the unmodified parking function on that same source. Exact
+complete/physical digests and transferable bytes remained identical on
+both actual regions. Additional cold pairs were 5025→3452ms (urban)
+and 8070→5688ms (Ponce) for lot generation; concurrent machine load
+was different from the first runs. All 15 focused source tests passed,
+including the newly added independent unfiltered-reference comparison.
