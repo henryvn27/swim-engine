@@ -10,10 +10,11 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {treeExclusions,treeSpacing} from './atlanta-tree-placement.js';
 import {buildingClearanceIndex,fitTreeCrown} from './atlanta-tree-clearance.js';
-import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile} from './atlanta-tree-models.js';
+import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile,treeCrownGeometry,lowFoliageMaterial} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
 import {parkingPolygonGeometry,parkingGroundMesh,isSurfaceParking,parkingGroundSupport,parkingUsesGroundSupport} from './atlanta-parking-surface.js';
 import {buildPcmOvalLandscape,planPcmShrubs,pcmLandscapeNear} from './atlanta-pcm-oval-landscape.js';
+import {pcmOvalParkingPaint} from './atlanta-pcm-oval-paint.js';
 import {pcmParkingPaint} from './atlanta-pcm-parking-paint.js';
 import {mappedParkingGrade} from './atlanta-parking-connections.js';
 import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-parking-grade.js';
@@ -77,22 +78,24 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  // Shared exact physical raised island mesh; the inspector fallback
  // derives the same original source geometry from its own rendered lot.
  if(pcmLandscapeNear(cx,cz,radius)&&pavedLots.some(f=>f.id==='w431542501')){
-  const oval=pavement?.pcmOvalLandscape??buildPcmOvalLandscape(parkingMesh??parkingGroundMesh(pavedLots.filter(f=>f.id==='w431542501'),elev,cx,cz,radius,{lotGrade:f=>parkingUsesGroundSupport(f)?supportedGrade:genericGrade}),roadPieces,elev,cx,cz,radius);
+  const ovalLot=parkingMesh??parkingGroundMesh(pavedLots.filter(f=>f.id==='w431542501'),elev,cx,cz,radius,{lotGrade:f=>parkingUsesGroundSupport(f)?supportedGrade:genericGrade});
+  const oval=pavement?.pcmOvalLandscape??buildPcmOvalLandscape(ovalLot,roadPieces,elev,cx,cz,radius);
   for(const [key,color] of [['plant','#93816b'],['curb','#c2bfb5']]){
-   const m=oval[key];if(!m.indices.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));g.computeVertexNormals();const o=new THREE.Mesh(g,mat(color));o.receiveShadow=true;group.add(o);
+   const m=oval[key];if(!m.indices.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.vertices,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));const uv=new Float32Array(m.vertices.length/3*2);for(let i=0;i<m.vertices.length;i+=3){uv[i/3*2]=m.vertices[i]/6;uv[i/3*2+1]=m.vertices[i+2]/6;}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const o=new THREE.Mesh(g,mat(color));o.receiveShadow=true;group.add(o);
   }
   const shrubs=planPcmShrubs(pavement?.pcmPlant,oval,elev);
   // Original low foliage masses, not a plant inventory or a new collision
   // object. The curb and raised planting surface are physically shared.
-  if(shrubs.length){const g=new THREE.IcosahedronGeometry(1,2),o=new THREE.InstancedMesh(g,mat('#ffffff'),shrubs.length*3),temp=new THREE.Object3D();
-   for(const [i,q] of shrubs.entries())for(let k=0;k<3;k++){
-    const angle=k*Math.PI*2/3+i*.7,r=q.radius,spread=r*.28;
-    temp.position.set(q.x+Math.cos(angle)*spread,q.y+q.height*.46,q.z+Math.sin(angle)*spread);
-    temp.scale.set(r*.72,q.height*.63,r*.66);temp.rotation.y=angle;temp.updateMatrix();o.setMatrixAt(i*3+k,temp.matrix);
-    o.setColorAt(i*3+k,new THREE.Color(['#525e32','#62713e','#46572f'][(q.color+k)%3]));
+  if(shrubs.length){const g=treeCrownGeometry('oak',true),o=new THREE.InstancedMesh(g,lowFoliageMaterial(mat),shrubs.length),temp=new THREE.Object3D();
+   for(const [i,q] of shrubs.entries()){
+    const angle=i*2.399963,r=q.radius;
+    temp.position.set(q.x,q.y+q.height*.46,q.z);temp.scale.set(r*(.82+.09*Math.sin(i*4.1)),q.height*(.48+.035*Math.cos(i*3.7)),r*.93);
+    temp.rotation.y=angle;temp.updateMatrix();o.setMatrixAt(i,temp.matrix);
+    o.setColorAt(i,new THREE.Color(['#54623c','#627246','#485d35'][(q.color+i)%3]));
    }
    o.castShadow=true;o.receiveShadow=true;group.add(o);
-  }yield;
+  }
+  const paint=pcmOvalParkingPaint(ovalLot,oval,elev,roadPieces);if(paint.vertices.length){const g=new THREE.BufferGeometry(),v=paint.vertices;g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=[];for(let i=0;i<v.length;i+=3)uv.push(v[i]/6,v[i+2]/6);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();group.add(new THREE.Mesh(g,mat('#edede1')));}yield;
  }
  if(Math.hypot(cx-1960,cz+2570)<radius&&pavedLots.some(f=>f.id==='w334574756')){
   const paintMesh=parkingMesh??parkingGroundMesh(pavedLots.filter(f=>f.id==='w334574756'),elev,cx,cz,radius,{lotGrade:f=>isPcmMeasuredParkingLot(f.id)?pcmGrade:genericGrade});

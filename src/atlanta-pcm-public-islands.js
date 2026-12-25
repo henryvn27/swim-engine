@@ -41,3 +41,24 @@ export const PCM_VISIBLE_SHRUBS=Object.freeze([
  [531,804,3.1],[531,815,3.3],[531,827,3.5],[531,840,3.4],[531,852,3.5],[531,864,3.3],
  [582,788,2.5],[580,799,2.1],[589,802,2.0],[692,793,2.5],[695,802,2.2],[691,810,1.9],
 ].map(([x,y,r])=>({point:world([x,y]),radius:r/3})));
+
+// Upper west terrace public exterior: three long warm-toned bands
+// separated by pale pavement, visibly above the lower service passage.
+// Color/material/edge widths picked from the 2024 aligned aerial; the
+// measured class-2 ground establishes broad slope, not exact stair risers.
+export const PCM_WEST_TERRACE_BANDS=Object.freeze([
+ ['concrete',[[396,777],[455,779],[455,791],[397,790]]],
+ ['warm',[[397,790],[455,791],[455,799],[398,798]]],
+ ['concrete',[[398,798],[455,799],[455,805],[398,804]]],
+ ['warm',[[398,804],[455,805],[455,812],[398,811]]],
+ ['concrete',[[398,811],[455,812],[454,818],[398,817]]],
+ ['warm',[[398,817],[454,818],[454,824],[398,823]]],
+ ['concrete',[[398,823],[454,824],[454,829],[398,828]]],
+].map(([material,ring])=>Object.freeze({material,ring:ring.map(world)})));
+// Small visible light-paved corner ties adjoining the mapped west/east
+// sidewalk mouths; not an automatic sidewalk or expanded road.
+export const PCM_MOUTH_TIES=Object.freeze([
+ {material:'concrete',ring:[[448,870],[464,869],[464,886],[448,887]].map(world)},
+ {material:'concrete',ring:[[539,870],[549,871],[550,886],[539,886]].map(world)},
+ {material:'concrete',ring:[[449,777],[462,778],[463,795],[450,795]].map(world)}
+]);

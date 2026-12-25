@@ -75,9 +75,16 @@ export function pcmPublicGrassGround(x,z){
  const q=read(upper,x,z,3,273.8);if(!q)return null;
  return {h:q.h-300,w:smooth(depth/3)*smooth((3.2-q.nearest)/1.3)};
 }
+// Raised west terrace's measured class-2 surface, safely above the
+// distinct lower service road. Source only: never bridge y833+ drop.
+export function pcmWestTerraceGround(x,z){
+ const depth=boxDepth(x,z,1953.4,1975.0,-2555.7,-2536.9);
+ if(depth<=0)return null;const q=read(upper,x,z,3,274.0);if(!q)return null;
+ return {h:q.h-300,w:smooth(depth/1.5)*smooth((3.2-q.nearest)/1.3)};
+}
 export const PCM_SITE_GROUND=Object.freeze({name:'pcm-public-plaza-and-existing-lower-corridor',x0:bounds.x0,z0:bounds.z0,spacing:2,width:(bounds.x1-bounds.x0)/2+1,height:(bounds.z1-bounds.z0)/2+1,
  roadClearanceAt(x,z){return .20-.08*(Math.max(pcmPublicApproachGround(x,z)?.w??0,pcmPublicGrassGround(x,z)?.w??0));},
- fineGroundAt(coarse,x,z){const q=pcmGradeObservation(x,z),base=coarse(x,z);const ordinary=q?base+(q.h-(q.layer==='upper'&&upperLot(x,z)?.41:.32)-base)*q.w:base;const cross=pcmPublicApproachGround(x,z),grass=pcmPublicGrassGround(x,z),approach=(cross?.w??0)>=(grass?.w??0)?cross:grass;return approach?ordinary+(approach.h-.06-ordinary)*approach.w:ordinary;}});
+ fineGroundAt(coarse,x,z){const q=pcmGradeObservation(x,z),base=coarse(x,z);const ordinary=q?base+(q.h-(q.layer==='upper'&&upperLot(x,z)?.41:.32)-base)*q.w:base;const cross=pcmPublicApproachGround(x,z),grass=pcmPublicGrassGround(x,z),approach=(cross?.w??0)>=(grass?.w??0)?cross:grass;const h=approach?ordinary+(approach.h-.06-ordinary)*approach.w:ordinary,terrace=pcmWestTerraceGround(x,z);return terrace?h+(terrace.h-.035-h)*terrace.w:h;}});
 
 // Four small existing paved envelopes independently picked from the 2024
 // overhead, where mapped lot boundaries omit actual forecourt pavement

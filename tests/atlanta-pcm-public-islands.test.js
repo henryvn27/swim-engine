@@ -79,3 +79,46 @@ test('actual oval lot raised island geometry preserves original lot and road sup
  assert.deepEqual(repeat.plant.vertices,oval.plant.vertices);assert.deepEqual(repeat.curb.vertices,oval.curb.vertices);assert.deepEqual(d.lots.vertices,base);assert.deepEqual(d.roadGround.vertices,road);
  const shrubs=planPcmShrubs(d.sidewalks.pcmPlant,oval,d.terrainAt);assert.equal(shrubs.length,25);assert.deepEqual(shrubs,planPcmShrubs(d.sidewalks.pcmPlant,oval,d.terrainAt));assert.ok(shrubs.every(q=>q.height<1&&q.radius>0));
 });
+
+test('west terrace and source mouth ties use continuous measured ground, keep lower service road/lot intact',async()=>{
+ const {PCM_WEST_TERRACE_BANDS,PCM_MOUTH_TIES}=await import('../src/atlanta-pcm-public-islands.js'),{pcmWestTerraceGround}=await import('../src/atlanta-pcm-site.js');
+ const fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220});
+ const h=(m,x,z,y)=>meshHeightNear([m],x,z,y,5),all=prepareGroundIndex(d.sidewalks.physical),terr=[mesh(d.sidewalks.pcmTerraceWarm),mesh(d.sidewalks.pcmTerraceConcrete)],mouth=mesh(d.sidewalks.pcmMouthConcrete);
+ assert.ok(pcmWestTerraceGround(1962,-2540)?.w>0);assert.equal(pcmWestTerraceGround(1962,-2528),null);
+ let total=0,filled=0,maxDelta=0;
+ for(const [i,{material,ring}] of [...PCM_WEST_TERRACE_BANDS,...PCM_MOUTH_TIES].entries()){
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),m=i<7?terr[material==='warm'?0:1]:mouth;
+  for(let x=Math.min(...xs)+.026;x<Math.max(...xs);x+=.10)for(let z=Math.min(...zs)+.026;z<Math.max(...zs);z+=.10){
+   if(!inside(x,z,ring))continue;total++;const y=d.terrainAt(x,z),g=h(d.land,x,z,y),r=h(d.roadGround,x,z,y),l=h(d.lots,x,z,y),p=h(m,x,z,y);
+   if(p==null){assert.ok(r!=null||l!=null||h(all,x,z,y)!=null);continue;}filled++;
+   assert.equal(r,null);assert.equal(l,null);assert.ok(p>=g-.01);maxDelta=Math.max(maxDelta,Math.abs(p-g));
+  }
+ }
+ assert.ok(total>39000&&filled>25000);assert.ok(maxDelta<.07,JSON.stringify({maxDelta}));
+ // Adjacent warm/light bands meet at shared geometry, no built riser.
+ let seams=0,maxSeam=0;
+ for(let i=0;i<PCM_WEST_TERRACE_BANDS.length-1;i++){
+  const a=PCM_WEST_TERRACE_BANDS[i].ring[3],b=PCM_WEST_TERRACE_BANDS[i].ring[2];
+  for(let j=1;j<50;j++){const t=j/50,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,y=d.terrainAt(x,z),u=h(terr[0],x,z-.025,y)??h(terr[1],x,z-.025,y),v=h(terr[0],x,z+.025,y)??h(terr[1],x,z+.025,y);if(u==null||v==null)continue;seams++;maxSeam=Math.max(maxSeam,Math.abs(u-v));}
+ }
+ assert.ok(seams>180&&maxSeam<.06,JSON.stringify({seams,maxSeam}));
+ // The lower passage remains on actual road mesh and below the terrace.
+ const U=[1964,-2540],L=[1964,-2527.8],upper=h(terr[0],...U,d.terrainAt(...U))??h(terr[1],...U,d.terrainAt(...U)),lower=h(d.roadGround,...L,d.terrainAt(...L));
+ assert.ok(Number.isFinite(upper)&&Number.isFinite(lower)&&upper-lower>1.5,JSON.stringify({upper,lower}));
+ console.log('west upper source terrace and mouth',{total,filled,maxDelta,seams,maxSeam,upper,lower});
+});
+test('visible oval line fragments are on the exact original lot, not raised islands or roadway',async()=>{
+ const {pcmOvalParkingPaint}=await import('../src/atlanta-pcm-oval-paint.js'),fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220});
+ const oval=d.sidewalks.pcmOvalLandscape,paint=pcmOvalParkingPaint(d.lots,oval,d.terrainAt,d.pieces);
+ assert.equal(paint.fragmentsRendered,16);assert.ok(paint.skipped>0&&paint.vertices.length>6000);
+ assert.deepEqual(paint,pcmOvalParkingPaint(d.lots,oval,d.terrainAt,d.pieces));
+ const island=[oval.plant,oval.curb].map(m=>prepareGroundIndex(m,4));
+ for(let i=0;i<paint.vertices.length;i+=3){const [x,y,z]=paint.vertices.slice(i,i+3),base=meshHeightNear([d.lots],x,z,y,2);
+  assert.ok(Number.isFinite(base)&&Math.abs(y-base-.022)<1e-5);assert.equal(meshHeightNear(island,x,z,y,.22),null);assert.equal(meshHeightNear([d.roadGround],x,z,y,2),null);}
+});
+test('original foliage and soil texture are deterministic, bounded and contain detail rather than flat bubbles',async()=>{
+ const {pcmSurfacePixels}=await import('../src/atlanta-pcm-material.js'),{treeCrownGeometry}=await import('../src/atlanta-tree-models.js');
+ for(const kind of ['mulch','warm']){const a=pcmSurfacePixels(kind,64);assert.deepEqual(a,pcmSurfacePixels(kind,64));assert.equal(a.length,64*64*4);assert.ok(new Set(Array.from(a)).size>10);}
+ const g=treeCrownGeometry('oak',true);assert.ok(g.attributes.uv.count===g.attributes.position.count&&g.attributes.position.count/3<600);
+ g.dispose();
+});

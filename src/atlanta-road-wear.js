@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {applyPcmSurfaceMaterial} from './atlanta-pcm-material.js';
 // Original visual estimates, not surveyed defects. Physical pavement and
 // paint geometry remain authoritative; no displacement, alpha holes or grip.
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -34,7 +35,7 @@ function textures(anisotropy){if(!maps){const p=streetWearPixels();maps={asphalt
 // Paint uses its own opaque mipmapped map. Asphalt pays exactly one extra
 // filtered sample, retaining the existing fine detail/normal/roughness maps.
 export function applyStreetWear(material,color,anisotropy=1){
- if(!roadColors.has(color)&&!paintColors.has(color))return material;
+ if(!roadColors.has(color)&&!paintColors.has(color))return applyPcmSurfaceMaterial(material,color,anisotropy);
  const t=textures(anisotropy);
  if(paintColors.has(color)){material.map=t.paint;material.needsUpdate=true;return material;}
  if(!material.map)return material;

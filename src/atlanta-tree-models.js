@@ -108,6 +108,8 @@ function leafTexture(kind){
  }
  const t=new THREE.DataTexture(rgba,n,n);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;leafTextures.set(kind,t);return t;
 }
+// Reuse original foliage shading for bounded low landscape masses.
+export function lowFoliageMaterial(mat){const m=mat('#ffffff').clone();m.vertexColors=true;m.map=leafTexture('oak');m.alphaTest=.39;m.side=THREE.DoubleSide;return m;}
 // Original procedural vertical bark ridges. No image files/assets are used.
 const barkTextures=new Map();
 function barkTexture(kind){
