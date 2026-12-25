@@ -436,3 +436,17 @@ test('Hotel Indigo has a stone base, brick upper facade and open Peachtree canop
   assert(brick.every(([,y])=>y>=7.3),'stone base remains distinct from brick stories');
  }
 });
+
+test('lilli Midtown retains source-height roof setback and projecting white facade frames in both LODs',()=>{
+ const id='886041059',b=buildings.get(id);assert.equal(ATLANTA_LANDMARKS[id].height,90.5);
+ for(const detail of ['near','far']){
+  const model=createAtlantaLandmark(b,()=>0,{detail}),box=measure(model).box;
+  assert.ok(Math.abs(box.max.y-90.5)<.02);
+  const surfaces=new Map();model.traverse(o=>{if(o.isMesh){const p=o.geometry.attributes.position,hex=o.material.color.getHex(),arr=surfaces.get(hex)??[];for(let i=0;i<p.count;i++)arr.push([p.getX(i),p.getY(i),p.getZ(i)]);surfaces.set(hex,arr);assert.equal(o.material.transparent,false);}});
+  const white=surfaces.get(0xf1eee5),dark=surfaces.get(0x304b5d),glass=surfaces.get(0x7897a8);
+  assert(white.length&&dark.length&&glass.length);
+  assert(white.some(p=>Math.abs(p[1]-5.55)<.05)&&white.some(p=>Math.abs(p[1]-89.86)<.05));
+  assert(dark.some(p=>p[1]>60)&&glass.some(p=>p[1]>84));
+  assert(Math.max(...white.map(p=>p[2]))>Math.max(...glass.filter(p=>p[1]>84).map(p=>p[2]))+1,'upper mass has real roof setback');
+ }
+});

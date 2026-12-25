@@ -82,3 +82,28 @@ The second actual browser run used canvas capture at original time and again
 covered 89.7 m, four wheels in contact throughout, no impacts/errors, p95/p99
 16.7/16.8 ms and maximum 33.3 ms. The 720p 30 FPS private video was decoded
 and verified 325/325 distinct frames. Full shared automated suite: 829/829.
+
+## lilli Midtown (north neighbor) and local public pedestrian frontage
+
+The [CTBUH building record](https://www.skyscrapercenter.com/building/lilli-midtown/30351)
+reports an architectural height of 90.5 m, 24 floors. The [structural engineer](https://uzuncase.com/projects/lilli-midtown/)
+describes a typical 128 × 68 ft floor plate. The [architect](https://oda-architecture.com/projects/lilli/)
+and [developer](https://www.jpxworks.com/lilli-midtown) public exterior photography
+were compared from opposing and elevated angles; broad alternating white metal
+frames, two-story glazing rhythms, opaque recessed balcony volumes and setback
+roof mass are modeled in original near/far meshes. The reference photos are not
+embedded. Facade modules are representative, not individual residential-unit
+reconstructions. The street base and fine materials still need visual work.
+
+The previous public LiDAR ground patch was extended north to include the
+frontage (42,505 classified ground returns, 124 × 105 two-meter grid;
+49.67% valid cells). The public west approach anchors the building floor;
+the measured median elevation is 310.09 m vs coarse 310.23 m. The
+2024 Fulton County public aerial (Pictometry2024_NAIP) and mapped path
+geometries establish two concrete frontage strips. The exact clipping pass
+keeps the mapped road and other path geometry authoritative. In actual browser
+views, the whole tower fits from the elevated review, while intentionally
+close street views crop the roof and some opposing views are occluded by
+adjacent masses. The overly broad green strip at the public road edge,
+corner pavement seams, adjacent generic blocks, and finer storefront
+facade remain open; this is not visual acceptance of the block.

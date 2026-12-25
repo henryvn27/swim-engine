@@ -37,7 +37,8 @@ export function varsityRetainingWall(raw,adjusted){
 }
 // Keep the main commercial floor near the front entrance, while the
 // open drive-in canopy uses its actual engineered apron and deck base.
-export function landmarkBaseHeight(id,frame,elev){if(String(id)==='38977297')return elev(-190,-2479)??elev(frame.x,frame.z);return hillApproachBase(id,frame,elev)??elev(frame.x,frame.z)??0;}
+export function landmarkBaseHeight(id,frame,elev){if(String(id)==='886041059')return elev(238,-2724)??elev(frame.x,frame.z); // Public west grade; USGS median 310.09m vs coarse 310.23m.
+ if(String(id)==='38977297')return elev(-190,-2479)??elev(frame.x,frame.z);return hillApproachBase(id,frame,elev)??elev(frame.x,frame.z)??0;}
 export function foundationVertices(ring,base,elev,groundOffset=.85){
  const out=[];
  for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(length/3));

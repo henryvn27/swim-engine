@@ -13,3 +13,7 @@ test('foundation follows irregular terrain below a level building floor, not flo
  assert.ok(v.some((n,i)=>i%3===1&&n<0));
 });
 test('Varsity main floor samples public front entrance, not centroid on slope',()=>{const e=(x,z)=>z;assert.equal(landmarkBaseHeight('38977297',{x:-190,z:-2520},e),-2479);});
+test('lilli Midtown floor samples the reference public west grade rather than the slope at its footprint centroid',()=>{
+ const e=(x,z)=>x*.03+z*.02;
+ assert.equal(landmarkBaseHeight('886041059',{x:261,z:-2725},e),e(238,-2724));
+});

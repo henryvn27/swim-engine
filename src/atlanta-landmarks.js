@@ -55,6 +55,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ '886041059':{name:'lilli Midtown',height:90.5,model:'lilliMidtown',heightSource:'CTBUH architectural height 90.5m; structural engineer 128ft×68ft typical slab, 24 stories; ODA/developer exterior photography and 2024 county aerial'},
  '208355682':{name:'Hotel Indigo Midtown (Cox-Carlton)',height:45.67,model:'hotelIndigo',heightSource:'USGS 2018–19 roof p50 351.69m / p99 356.81m / max357.05m above DEM311.38m; NPS 1925 red-brick 12-story exterior and public opposing exterior photographs'},
  '886041064':{name:'The Georgian Terrace Hotel',height:78.90,model:'georgianTerrace',heightSource:'2018–19 USGS classified roof p95 381.74m, p99 385.757m, max389.49m, coarse DEM310.41m; 1911 historic volume and separate 1991 nineteen-story L-shaped addition from architect'},
  '208355446':{name:'Fox Theatre',height:35.80,model:'fox',heightSource:'2018–19 USGS roof p95 337.79m, high exterior minaret return 347.25m, ground DEM311.45m; 2024 Fulton aerial and official exterior views'},
@@ -1141,6 +1142,80 @@ function hotelIndigo(m,f){
  }
  for(const z of [-.35,2.49])m.box(-16.12,.2,z,.11,3.34,.11,0x585c60);
 }
+// Public exterior only. The architect's recognizable alternating white
+// frames and inset balconies are represented as broad, original facade
+// modules, not an exact reconstruction of any individual residence.
+function lilliMidtown(m,f){
+ const frame=0xf1eee5,glass=0x7897a8,glassDark=0x304b5d,glassPale=0xa1b5c2,recess=0x30383d,roof=0x777b7d,base=6.0;
+ const tower=campusClipZ(f.ring,-14,7.70),core=tower.map(([x,z])=>[x*.91,z*.89]);
+ const roofTop=83.6,level=(roofTop-base)/22,pair=level*2;
+ m.prism(f.ring,0,base-.20,glassDark);m.prism(f.ring,base-.20,.20,frame);
+ m.prism(core,base,roofTop-base,recess);
+ // The full width white horizontal rails anchor each two-storey band.
+ for(let i=0;i<=11;i++)m.prism(tower,base+i*pair-.45,.90,frame);
+ // Roofline photographed as a taller glazed portion and a lower terrace.
+ const crown=campusClipZ(tower,-14,-.5);
+ m.prism(crown,roofTop+.45,5.39,glass);m.prism(crown,89.04,.82,frame);
+ m.prism(campusClipZ(campusClipX(crown,-17.8,17.8),-12.2,-2.1),89.86,.64,recess);
+ const paint=(a,b,n,l,r,y0,y1,offset,col)=>{
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(r<=l||y1<=y0||len<.01)return;
+  const q=(t,y,o=offset)=>[a[0]+(b[0]-a[0])*t/len+n[0]*o,y,a[1]+(b[1]-a[1])*t/len+n[1]*o];
+  const A=q(l,y0),B=q(r,y0),C=q(r,y1),D=q(l,y1);m.faces([A,B,C,A,C,D],col);
+ };
+ const face=(a,b,len,n,edge)=>{
+  if(len<2.8)return;
+  const panels=Math.max(2,Math.round(len/2.55)),pitch=len/panels;
+  // True projecting exterior glass panels, dark setback strips and frame
+  // surrounds, with deterministic broad facade variation.
+  for(let group=0;group<11;group++){
+   const y=base+group*pair,deep=new Set();
+   paint(a,b,n,0,len,y-.45,y+.45,.08,frame);
+   if(group%3!==1){
+    const k=(group*3+edge*2+1)%Math.max(1,panels-1);
+    deep.add(k);if(panels>4&&group%2===0)deep.add(Math.min(panels-1,k+1));
+   }
+   if(panels>7&&group%3===0){const k=(group+edge+Math.floor(panels/2))%Math.max(1,panels-1);deep.add(k);if(group%2===0)deep.add(k+1);}
+   for(let j=0;j<panels;j++){
+    const l=j*pitch+.016,r=(j+1)*pitch-.016,inset=deep.has(j),d=inset?-1.18:.025;
+    for(let k=0;k<2;k++){
+     const floorY=y+k*level+(k===0?.50:.10),h=level-(k===0?.63:.61),col=((group*13+j*7+k*3+edge)%7<=1?glassPale:glass);
+     paint(a,b,n,l,r,floorY,floorY+h,d,inset?glassDark:col);
+     if(inset){
+      const at=(l+r)/2,cx=a[0]+(b[0]-a[0])*at/len-n[0]*.58,cz=a[1]+(b[1]-a[1])*at/len-n[1]*.58,ang=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+      m.box(cx,floorY-.06,cz,r-l,.18,1.16,recess,ang);
+     }
+     if(m.near){const mid=(l+r)/2;paint(a,b,n,mid-.034,mid+.034,floorY,floorY+h,d+.012,glassDark);}
+     if(inset){
+      // Exterior parapet is a simple visual plane, with depth from the
+      // outer frame to the opaque backing. No interior/room detail.
+      paint(a,b,n,l,r,floorY,floorY+.72,.045,glassDark);
+      if(m.near)for(let t=l+.25;t<r;t+=.50)paint(a,b,n,t,t+.035,floorY+.1,floorY+.72,.065,recess);
+     }
+    }
+    if(inset!==deep.has(j-1)){
+     paint(a,b,n,Math.max(0,l-.32),Math.min(len,l+.40),y+.43,y+pair-.43,.075,frame);
+     if(m.near){
+      const point=(t,h,o)=>[a[0]+(b[0]-a[0])*t/len+n[0]*o,h,a[1]+(b[1]-a[1])*t/len+n[1]*o];
+      for(const t of [l+.03]){const A=point(t,y+.43,.04),B=point(t,y+.43,-1.18),C=point(t,y+pair-.43,-1.18),D=point(t,y+pair-.43,.04);m.faces([A,B,C,A,C,D],recess);}
+     }
+    }
+   }
+  }
+ };
+ // Simplify near-collinear OSM vertices only for the visible facade band
+ // pattern; actual mapped outline is still used for the slab and foundation.
+ const r=tower.filter((p,i)=>{const a=tower[(i+tower.length-1)%tower.length],b=tower[(i+1)%tower.length];const v1=[p[0]-a[0],p[1]-a[1]],v2=[b[0]-p[0],b[1]-p[1]];return Math.abs(v1[0]*v2[1]-v1[1]*v2[0])/Math.max(.01,Math.hypot(...v1)*Math.hypot(...v2))>.025;});
+ edges(r,face);
+ edges(f.ring,(a,b,len,n)=>{if(len<2)return;
+  paint(a,b,n,.08,len-.08,.20,5.40,.035,glass);
+  paint(a,b,n,0,len,5.40,6.0,.065,frame);
+  const pitch=m.near?1.8:4.0;for(let t=pitch;t<len-.05;t+=pitch)paint(a,b,n,t-.045,t+.045,.24,5.56,.055,glassDark);
+  paint(a,b,n,.08,len-.08,2.8,2.93,.055,glassDark);
+ });
+ edges(crown,(a,b,len,n)=>{if(len<2)return;
+  for(let t=.10;t<len-.10;t+=m.near?1.6:4.0)paint(a,b,n,t,t+.052,84.0,89.38,.05,glassDark);
+ });
+}
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
  m.prism(ring,0,19,0x737b80);glazing(m,ring,1,17,{spacing:3.5,floor:4,trim:0x87959a,width:.23});
@@ -2181,7 +2256,7 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,westin,marriott,hyatt,capitol};
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

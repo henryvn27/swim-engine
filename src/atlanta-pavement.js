@@ -240,6 +240,21 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
   stats.hillSitePolygons++;
  }
  for(const r of paths)emitPath(r);
+ // 2024 public aerial shows the concrete pedestrian frontage continuous
+ // between the already-mapped public sidewalk and the lilli tower's north
+ // and west exterior lines. Fill only that visible strip; the clipping
+ // pass keeps road and existing sidewalk triangles authoritative.
+ if(paths.some(r=>String(r.osmWay??r.id)==='1054088655')){
+  const frontage=[
+   [[237.34,-2739.21],[282.72,-2737.08],[280.28,-2735.48],[240.95,-2736.79]],
+   [[237.34,-2739.21],[235.91,-2713.3],[240.15,-2713.17],[240.95,-2736.79]]
+  ];
+  for(const ring of frontage){
+   const points=ring.map(([x,z])=>[x,liftBase(x,z),z]);
+   for(const ids of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]))emit(concreteWalkway,tri(...ids.map(i=>points[i])));
+  }
+ }
+
  // Lowest priority apron fills the artificial terrain-road offset where no
  // actual sidewalk/path is present. Shared exact endpoints eliminate cracks.
  for(const [a,b,hillPromenade] of toeRows)quad(hillPromenade?promenadeVerge:verge,a.outer,b.outer,a.toe,b.toe);
