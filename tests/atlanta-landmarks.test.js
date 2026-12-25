@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as THREE from 'three';
-import {ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
+import {ATLANTA_LANDMARKS,EDGEWOOD_485_PUBLIC_FRONTAGE_DATUM,EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
 const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
 const buildings=new Map([...records,...outside].map(b=>[b.id,b]));
@@ -710,5 +710,24 @@ test('485 Edgewood holds measured public frontage datum and roof independently, 
   assert.equal(r?.object.material.color.getHex(),0x546974,'ground-floor glass remains readable');
   const glass=[];m.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0x546974){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++)glass.push(a.getY(i)+m.position.y);}});
   assert.ok(Math.min(...glass)>=12.76+.42,'lower glazing sits above documented grade, not clipped by the curb');
+ }
+});
+
+test('487 Edgewood source-backed dark brick storefront retains flat measured roof, six upper sash and grounded broad front',()=>{
+ const id='665458584',b=buildings.get(id),f=landmarkFrame(b.ring),source=JSON.parse(fs.readFileSync(new URL('../docs/atlanta-487-edgewood-frontage-ground.json',import.meta.url)));
+ assert.equal(source.elevations[4][3],313.06);assert.equal(source.sampleCounts[4][3],7);
+ assert.ok(Math.abs(EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM-(313.06-300))<1e-8);
+ const neighboringWest=buildings.get('665458583'),neighboringEast=buildings.get('665458585');
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>EDGEWOOD_487_PUBLIC_FRONTAGE_DATUM,{detail}),n=measure(m);
+  assert.ok(Math.abs(n.box.max.y-21.36)<.001);assert.ok(n.triangles<2000);
+  assert.ok(n.box.min.x>=Math.max(...neighboringWest.ring.map(p=>p[0]))-.32);
+  assert.ok(n.box.max.x<=Math.min(...neighboringEast.ring.map(p=>p[0]))+.32);
+  m.updateMatrixWorld(true);
+  const ray=(x,y)=>{const a=m.localToWorld(new THREE.Vector3(x,y,-f.d*.5-5)),b=m.localToWorld(new THREE.Vector3(x,y,0));return new THREE.Raycaster(a,b.sub(a).normalize()).intersectObject(m,true)[0]?.object.material.color.getHex();};
+  for(const x of [-f.w*.241,f.w*.241])for(const offset of [-1/3,0,1/3])assert.equal(ray(x+offset*f.w*.345,5.1),0x4b6472,'upper sash glass exposed');
+  assert.equal(ray(0,5.1),0x785349,'solid center brick pier preserved');
+  for(const x of [-f.w*.227,f.w*.227])assert.equal(ray(x,1.3),0x4b6472,'ground storefront glass exposed');
+  assert.equal(ray(0,1.3),0x333936,'closed noninteractive center facade');
  }
 });

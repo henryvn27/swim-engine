@@ -1,0 +1,98 @@
+{
+  "dataset": "GA_Statewide_B2_2018",
+  "source": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json",
+  "area": [
+    1496.0,
+    -627.0,
+    1510.0,
+    -590.0
+  ],
+  "pointCount": 1033,
+  "classCounts": {
+    "1": 129,
+    "2": 194,
+    "6": 710
+  },
+  "downloadedBytes": 1361150,
+  "selectedNodes": 3,
+  "originProjectedMetres": [
+    741952.0104808517,
+    3737391.3601162923
+  ],
+  "results": {
+    "665458584": {
+      "name": "public commercial exterior; historical tenant intentionally not used",
+      "roofCore": {
+        "0.4": {
+          "count": 314,
+          "p50p90p95p99p995p999max": [
+            321.05,
+            321.26,
+            321.284,
+            321.32,
+            321.334,
+            321.354,
+            321.36
+          ]
+        },
+        "1": {
+          "count": 265,
+          "p50p90p95p99p995p999max": [
+            321.05,
+            321.256,
+            321.278,
+            321.3,
+            321.307,
+            321.317,
+            321.32
+          ]
+        },
+        "2": {
+          "count": 160,
+          "p50p90p95p99p995p999max": [
+            321.04,
+            321.231,
+            321.26,
+            321.274,
+            321.282,
+            321.288,
+            321.29
+          ]
+        },
+        "3": {
+          "count": 69,
+          "p50p90p95p99p995p999max": [
+            321.04,
+            321.22,
+            321.24,
+            321.263,
+            321.267,
+            321.269,
+            321.27
+          ]
+        },
+        "4": {
+          "count": 0,
+          "p50p90p95p99p995p999max": []
+        }
+      },
+      "approachGround": {},
+      "interiorClassCounts": {
+        "1": 0,
+        "2": 4,
+        "6": 325
+      },
+      "nearGround": {
+        "count": 43,
+        "minP10P50P90Max": [
+          312.9,
+          313.012,
+          313.15,
+          313.616,
+          313.73
+        ]
+      },
+      "roofSubregions": {}
+    }
+  }
+}
