@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {NORTH_DASH_REFERENCE as ref,reviewedDashPhases,reviewedPieceDashPhase} from '../src/atlanta-reviewed-dash-phase.js';
+import {NORTH_DASH_REFERENCE as ref,WILLIAMS_DASH_REFERENCE as williams,reviewedDashPhases,reviewedPieceDashPhase} from '../src/atlanta-reviewed-dash-phase.js';
 import {roadMarkings} from '../src/atlanta-road-markings.js';
 import {laneSpec} from '../src/atlanta-world-geometry.js';
 const complete=r=>({...structuredClone(r),osmWay:r.id,clipped:false,category:'motor'});
@@ -34,4 +34,28 @@ test('north seam maintains exact 9m illustrative gap and cuts still clip phase-s
  const subset=p(15,6),part=intervals(roadMarkings(subset,[],null,reviewedPieceDashPhase(subset,phases)));
  const whole=intervals(shifted).flatMap(([a,b])=>Math.min(21,b)>Math.max(15,a)?[[Math.max(a,15),Math.min(b,21)]]:[]);
  assert.equal(part.length,whole.length);part.forEach((q,i)=>q.forEach((v,j)=>close(v,whole[i][j])));
+});
+test('Williams finite chain source phase is independent of previous North review and tile order',()=>{
+ const wa=complete(williams.upstream),wb=complete(williams.downstream),[na,nb]=source(),phase=reviewedDashPhases([wa,wb]).get(wb.id);
+ close(phase,4.8410504272355155);
+ const both=reviewedDashPhases([wb,na,wa,nb],[{id:'endpoint-crossing',connected:true,point:wb.points.at(-1),tags:{highway:'crossing',crossing:'traffic_signals'}}]);
+ close(both.get(wb.id),phase);close(both.get(nb.id),9.42080041283262);assert.equal(both.size,2);
+ // A new seam control suppresses only its own reference.
+ const guarded=reviewedDashPhases([wa,wb,na,nb],[{id:'seam',connected:true,point:wb.points[0]}]);
+ assert.equal(guarded.has(wb.id),false);close(guarded.get(nb.id),9.42080041283262);
+ for(const changed of [{...wa,points:[wa.points[0],[wa.points[1][0]+.01,wa.points[1][1]]]},{...wa,tags:{...wa.tags,lanes:'2'}},{...wa,clipped:true},null]){
+  assert.equal(reviewedDashPhases([wb,...(changed?[changed]:[])]).size,0);
+ }
+ assert.equal(reviewedDashPhases([wa,wb,{id:'new-branch',nodes:[wb.nodes[0],'b']}]).size,0);
+});
+test('Williams 3 lane one-way phase closes the seam gap without shifting existing exclusion windows',()=>{
+ const phases=reviewedDashPhases([complete(williams.upstream),complete(williams.downstream)]);
+ const spec=laneSpec(williams.downstream.tags),L=29.21768430163887;
+ const piece={roadId:williams.downstream.id,way:williams.downstream.id,station:0,length:L,layer:0,highway:'tertiary',spec,vertices:[0,0,-spec.width/2,0,0,spec.width/2,L,0,-spec.width/2,L,0,-spec.width/2,0,0,spec.width/2,L,0,spec.width/2]};
+ const phase=reviewedPieceDashPhase(piece,phases);close(phase,4.8410504272355155);
+ const old=intervals(roadMarkings(piece)),next=intervals(roadMarkings(piece,[],null,phase));
+ close(Math.min(...old.map(v=>v[0])),0);close(Math.min(...next.map(v=>v[0])),7.1589495727644845);
+ close(1.8410504272355155+Math.min(...next.map(v=>v[0])),9);
+ const cut=intervals(roadMarkings(piece,[[7.5,9.5]],null,phase));assert(cut.every(([l,r])=>r<=7.5+1e-8||l>=9.5-1e-8));
+ for(const over of [{spec:{...spec,oneWay:0}},{spec:{...spec,width:10}},{layer:1},{structure:{}},{laneLayout:{}},{station:NaN},{length:30}])assert.equal(reviewedPieceDashPhase({...piece,...over},phases),0);
 });

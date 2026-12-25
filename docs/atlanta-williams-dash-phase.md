@@ -1,0 +1,15 @@
+# Reviewed Williams Street dashed-paint continuity
+
+Second individually verified finite OSM source chain, using the existing reviewed phase helper. This is continuity of the game's illustrative 3m paint/9m gap cycle, not surveyed real-world lane paint.
+
+Williams Street Northwest, source ways 1428164321 (40.8410504272m) →1428164322 (29.2176843016m), at-grade node13129911694 [−332.39,−4122.17]. Same explicit tertiary one-way 3 lanes, asphalt, speed tag25mph, no control/junction within12m of split. Both road-piece endpoints physically share rows within0.001066m and station gap0. Upstream chain anchor10696536695 is existing mapped branch with driveway. Downstream endpoint13129051190 is existing mapped signalized crossing. The current renderer lacks that crosswalk mark already; this change does not create a crossing, change controls, or claim it is represented. Existing missing mark is a separate unresolved issue.
+
+Verified phase4.8410504272m from upstream source length. Both complete way IDs/nodes/points/tags/clipped/category signatures must match, branch/control guard unchanged. Actual piece must retain exact source lane spec, layer0, no structure/tunnel/junction/layout change and reviewed station range. Phase applies only to downstream white dashed markings; no new lanes, width, road surface, grade, topology, perception or traffic rules. Both complete ways coexist in replicated atlas tile(-1,-9); the downstream lies wholly inside it. Actual tile-store viewport loads at split/end with 1m radius and 350/720m larger radii all return the same source phase. The existing North Avenue review remains byte-identical in separate actual CPU audit after adding Williams.
+
+Actual shared render/physical CPU:
+- Original actual seam intervals before stripe end−1.84105m and next stripe start≈0m. Product after stripe end−1.84105m and next start7.15873m: gap8.99978m.
+- Full downstream 16 actual paint triangles ×66=1,056 supported physical probes, zero unsupported, zero self/other overlap, height bias from +.025m ≤0.0000122m.
+- All unrelated marks exact SHA aa7a71aea22dc2e27a9a4a20bd7233b045db1d30bb800991844faeb72113fb02; full shared road mesh SHA983cf3a782e8575034ee0548db536ccfca8ec3b0878ae1123cb5b1df4fdb4fc8; controls SHA1e30aa6f56263acf43bfa551810f974d628a23f2a4258c7e4e16da4384639db5; source roads SHA f4dddcd487f06921ee0c0e1270cc3d527dbf0809e362ac13d0a15279d64030ab. Exact baseline equality. 17/17 focused tests, including changed source fallback, separate-chain independence, existing exclusion windows and width/grade guards.
+- No endpoint crosswalk drawn before or after. Last modified downstream white stripe ends at22.16m instead of27.00m on 29.22m segment, not a new overlap with endpoint source control. No claim of accurate stop/crosswalk paint there.
+
+Local source/verification: qa-paint-continuity/second-chain-search.log, williams-product-proof.log, williams-viewport.log, north-after-williams.log, williams-tests.log. Actual visual gate pending. No new downloads or deployment.
