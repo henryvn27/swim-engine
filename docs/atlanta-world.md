@@ -98,7 +98,7 @@ mounted fixtures yielded identical HTML, references and asset counts
 (84 SWIM / 94 FSD top-level bundle entries). The separate dedicated
 preview build produced only its entry, icon and bundles. No deployment.
 
-### Passive local sensor bench (implementation; browser verification pending)
+### Passive local sensor bench (local DEV verification)
 
 An explicit loopback development query `citySensors=1` adds a passive
 sensor panel to the existing manual Atlanta pilot. It does not enable
@@ -132,6 +132,37 @@ anchor and orientation, raw vertical flip, renderer-state restoration,
 actual Rapier echo occlusion and disabled incoming collider, fresh
 generation/timestamps, read-only packet schema and unchanged sensor
 helpers. The dedicated production preview was built and verified to
-exclude the passive module, UI and observer. Actual city optical
-occlusion, rendered echo consistency, continuous moving handoff,
-mobile UI and performance require subsequent browser verification.
+exclude the passive module, UI and observer. Actual Chromium tests on the original isolated `0f995e5` bench,
+with the same source datasets and ordinary player controls, completed
+four cases:
+
+- Default manual (panel absent): 230.40 m, moving region installation
+  at 1.29 mph. Sensor panel enabled: 230.17 m, moving installation at
+  3.12 mph. Four wheel contacts throughout, zero impacts and no page or
+  request errors in both. A first default run immediately after closing
+  the map stalled at 3.42 m with no impact; after a one-second settle
+  and fresh ordinary accelerator press the repeated route completed.
+  This existing map-input edge case is not resolved by the sensor bench.
+- Sensor route: 239 observed captures, fresh generation 0 → 2 on map
+  pause/resume then 3 at district installation; no stale-generation swap.
+  Displayed 320×180 bytes exactly matched actual RGBA readback on each
+  sampled packet, all sensor timestamps agreed and the body-frame-only
+  packet schema held. Actual camera road view was unobstructed apart from
+  a few pixels of the car hood at its bottom edge.
+- Ambient pilot, stationary for seven seconds: eight actual NPC bodies,
+  zero support faults, 71 observed captures; 27 to 24 radar echoes in
+  sampled packets. No claim of vehicle identity or clear lane from raw
+  radar echoes. The sampled road/traffic views had no nearby ultrasonic
+  returns; actual Rapier unit tests cover occlusion and near hits.
+- 390×844 DPR2 mobile-browser emulation: normal touch Gas then Brake,
+  8.20 m, stopped with four wheel contacts, zero impacts/errors. Sensor
+  canvas matched raw pixels; pedals remained accessible. The expanded
+  collapsible panel partly covers the chase car, so this is a basic
+  usability gate, not polished mobile UI.
+
+Observed desktop default and sensor p99 frame intervals were both
+16.8 ms across these two scoped route runs, with maximum intervals of
+83.2 and 100 ms respectively; this is not a general FPS or overhead
+claim. Ambient/mobile were separate short tests, not physical-phone
+benchmarks. Actual city camera/radar/ultrasonic observations do not
+constitute parking, perception, navigation, or autonomous driving.
