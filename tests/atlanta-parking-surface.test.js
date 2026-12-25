@@ -28,3 +28,24 @@ test('generic same-level parking follows the supported terrain without filling r
  assert.equal(parkingUsesGroundSupport(f),true);
  for(const altered of [{...f,id:'w334574756'},{...f,id:'w234941901'},{...f,tags:{layer:1}},{...f,tags:{bridge:'yes'}},{...f,tags:{parking:'surface',covered:'yes'}}])assert.equal(parkingUsesGroundSupport(altered),false);
 });
+
+test('adaptive lot refinement propagates exact sampled shared edge vertices instead of a nonlinear grade T-junction',()=>{
+ const polygon={outer:[[-8,-6],[8,-6],[8,6],[-8,6],[-8,-6]],holes:[]};
+ const grade=(x,z)=>Math.sin(x*.7)*.22+Math.cos(z*.4)*.15;
+ // Two source triangles and their descendants refine differently.
+ grade.detailAt=(a,b,c)=>(a[0]+b[0]+c[0])/3<0;
+ const g=parkingPolygonGeometry(polygon,()=>0,{surfaceHeight:grade,spacing:6,fineSpacing:1.25}),v=g.attributes.position.array,idx=g.index.array;
+ const seen=new Map(),edges=new Map(),point=i=>[v[i*3],v[i*3+1],v[i*3+2]],key=p=>p[0]+','+p[2],onBoundary=(a,b)=>[-8,8].some(x=>a[0]===x&&b[0]===x)||[-6,6].some(z=>a[2]===z&&b[2]===z);
+ let area=0;
+ for(let i=0;i<idx.length;i+=3){
+  const tri=[point(idx[i]),point(idx[i+1]),point(idx[i+2])];area+=Math.abs((tri[1][0]-tri[0][0])*(tri[2][2]-tri[0][2])-(tri[1][2]-tri[0][2])*(tri[2][0]-tri[0][0]))/2;
+  for(let j=0;j<3;j++){
+   const a=tri[j],b=tri[(j+1)%3],ka=key(a),kb=key(b),k=ka<kb?ka+'|'+kb:kb+'|'+ka;
+   assert.ok(Math.abs(a[1]-grade(a[0],a[2]))<1e-6,'sampled grade unchanged');
+   if(seen.has(ka))assert.equal(seen.get(ka),a[1],'identical XZ vertex must have identical height');else seen.set(ka,a[1]);
+   const edge=edges.get(k)??{a,b,n:0};edge.n++;edges.set(k,edge);
+  }
+ }
+ for(const {a,b,n} of edges.values())assert.equal(n,onBoundary(a,b)?1:2,JSON.stringify({a,b,n}));
+ assert.ok(Math.abs(area-16*12)<1e-4,JSON.stringify({area}));assert.ok(idx.length/3<3000);g.dispose();
+});

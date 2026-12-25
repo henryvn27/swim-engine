@@ -159,3 +159,55 @@ sweep in an OS temporary directory (override with `SWIM_AUDIT_OUT`).
 The actual ordinary-speed browser pass, visual before/after and exact
 high-speed axle diagnosis support the shared interface; the broader
 city release decision still belongs to integrated QA.
+
+## Conforming parking tessellation integration checkpoint (held)
+
+On integration base 34d01ce, the newly authored PCM oval island test found
+one eastern-bed maximum raise of 0.17508 m instead of the bounded
+0.14865 m. The actual lot itself had a coarse/fine tessellation
+T-junction: the same source lot w431542501, a fine edge midpoint at
+(2052.050537, -2550.926270) sampled y=-25.561550 while a neighboring
+coarse unsplit edge interpolated about 10 cm higher. This was not a
+change in the modeled island raise or an actual source land height.
+
+The generic parking tessellator records its existing recursive midpoint
+splits and propagates identical sampled edge vertices to the opposite
+coarse leaf. Only affected leaves are retriangulated, preserving the
+same grade function, footprint, road partition, terrain support and
+layer exclusions. The exact witness now has five faces sharing the
+same midpoint height without disagreement; samples 2.35 cm apart have
+0.094 cm height difference versus the previous 10.07 cm lip. The
+existing oval test passes unchanged, eastern maximum raise 0.14213 m.
+Synthetic nonlinear grade interior edges are exactly paired and their
+source vertices share height; that test fails on the old implementation.
+
+Actual five district collinear edge/vertex discrepancy audit (>2 cm)
+before/after: Varsity 102/3, PCM 74/0, Midtown 527/310, Edgewood 26/0,
+Downtown 37/0. This broad audit includes independent nearby polygon
+edges, so the remaining witnesses require separate source/clip
+classification, not a claim that every edge is repaired. Largest
+previous/current discrepancies: Varsity 0.718/0.276 m, PCM
+0.123/0.00356 m, Midtown 0.0695/0.0549 m, Edgewood
+0.0468/0.0153 m, Downtown 0.0585/0.0153 m. Lot triangle growth is
+5.7–10.7%. Canonical point IDs, numeric edge maps, and sampled-grade
+reuse preserve exact lot vertices, indices and normals hashes compared
+to the first conforming implementation (PCM, Midtown, Edgewood) and
+reduce its CPU time. Counterbalanced actual district build medians old
+nonconforming/optimized conforming were PCM 1570/1558 ms, Midtown
+1307/1246 ms and Edgewood 393/416 ms; these are noisy local construction
+times, not FPS.
+
+Checkpoint: 64/65 expanded focused tests pass on this isolated
+integration (all seven PCM island, source fan, generic sidewalk and
+synthetic conforming tests pass). One high-throttle PCM fixture's
+original 354/354 wheel-contact assertion now reports 353/354 while
+covering 66.697 m without impacts. Exact 120 Hz replay reveals three
+right-rear substeps at z=-2566.119/-2566.279/-2566.439, speed
+19.32–19.15 m/s, force 0 and rest suspension length .37 m; the
+longer diagnostic ray finds continuous ground at
+.707300/.709876/.705374 m, beyond normal .705 m ray length. Actual
+source height agrees with the collider hit within 0.000001 m. Do not
+alter suspension or grade to make the test pass. Pending: formalize
+this as a dense source/collider support and legitimate-unload test
+with positive drive crossing, rerun focused suite and actual seam
+visual/drive. Candidate remains held.

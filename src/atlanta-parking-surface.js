@@ -23,23 +23,42 @@ export function parkingGroundSupport(grade,elev,surface){
 export function parkingPolygonGeometry(p,elev,{surfaceHeight=null,fineSpacing=1.25,spacing=6}={}){
  const shape=new THREE.Shape(p.outer.map(pVec));for(const h of p.holes??[])shape.holes.push(new THREE.Path(h.map(pVec)));
  const source=new THREE.ShapeGeometry(shape);source.rotateX(-Math.PI/2);const a=source.attributes.position;
- const vertices=[],uv=[],indices=[];const pt=i=>[a.getX(i),a.getZ(i)],mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],len=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+ const vertices=[],uv=[],indices=[],leaves=[],edgeSplits=new Map(),points=new Map(),heights=[];
+ const point=(x,z)=>{const k=x+','+z,existing=points.get(k);if(existing)return existing;const p=[x,z];p.id=points.size;points.set(k,p);return p;};
+ const pt=i=>point(a.getX(i),a.getZ(i)),mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],len=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+ const height=p=>{const [x,z]=p,id=p.id;if(id!==undefined&&heights[id]!==undefined)return heights[id];const h=surfaceHeight?.(x,z)??((elev(x,z)??0)-.2);if(id!==undefined)heights[id]=h;return h;};
+ // Recursive detail and terrain-support refinement can select different
+ // depths on either side of a shared source edge. Record every exact
+ // midpoint, then propagate it to the opposite leaf before emission.
+ // This avoids T-junction height discontinuities on nonlinear lot grade.
+ const edge=p=>p.id;
+ const edgeMid=(p,q)=>edgeSplits.get(Math.min(edge(p),edge(q)))?.get(Math.max(edge(p),edge(q)));
+ const splitEdge=(p,q)=>{const existing=edgeMid(p,q);if(existing)return existing;const m=point(...mid(p,q));if(len(p,m)>1e-8&&len(m,q)>1e-8){const lo=Math.min(edge(p),edge(q)),hi=Math.max(edge(p),edge(q));if(!edgeSplits.has(lo))edgeSplits.set(lo,new Map());edgeSplits.get(lo).set(hi,m);}return m;};
+ const edgeInterior=(p,q,out)=>{const m=edgeMid(p,q);if(!m)return;edgeInterior(p,m,out);out.push(m);edgeInterior(m,q,out);};
+ const emit=face=>{for(const part of surfaceHeight?.trimTriangle?.(face,(x,z)=>height([x,z]))??[face])for(const [x,y,z] of part){indices.push(vertices.length/3);vertices.push(x,y,z);uv.push(x/6,z/6);}};
  function triangle(p,q,r,depth=0){
   const detail=surfaceHeight?.detailAt?.(p,q,r)?fineSpacing:spacing;
   const longest=Math.max(len(p,q),len(q,r),len(r,p));
-  const split=()=>{const x=mid(p,q),y=mid(q,r),z=mid(r,p);triangle(p,x,z,depth+1);triangle(x,q,y,depth+1);triangle(z,y,r,depth+1);triangle(x,y,z,depth+1);};
+  const split=()=>{const x=splitEdge(p,q),y=splitEdge(q,r),z=splitEdge(r,p);triangle(p,x,z,depth+1);triangle(x,q,y,depth+1);triangle(z,y,r,depth+1);triangle(x,y,z,depth+1);};
   if(depth<9&&longest>detail){split();return;}
-  const height=([x,z])=>surfaceHeight?.(x,z)??((elev(x,z)??0)-.2),hp=height(p),hq=height(q),hr=height(r);
+  const hp=height(p),hq=height(q),hr=height(r);
   // Measured terrain is itself triangulated. Independent parking triangles
   // can interpolate below a ridge even if every corner has clearance.
   if(depth<9&&longest>.22&&surfaceHeight?.supportAt){
    const probes=[[mid(p,q),(hp+hq)/2],[mid(q,r),(hq+hr)/2],[mid(r,p),(hr+hp)/2],[[(p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3],(hp+hq+hr)/3]];
    if(probes.some(([point,y])=>{const ground=surfaceHeight.supportAt(...point);return ground!=null&&ground+.025>y;})){split();return;}
   }
-  const face=[[p[0],hp,p[1]],[q[0],hq,q[1]],[r[0],hr,r[1]]];
-  for(const part of surfaceHeight?.trimTriangle?.(face,(x,z)=>height([x,z]))??[face])for(const [x,y,z] of part){indices.push(vertices.length/3);vertices.push(x,y,z);uv.push(x/6,z/6)}
+  leaves.push({p,q,r,hp,hq,hr});
  }
  for(let i=0;i<source.index.count;i+=3)triangle(pt(source.index.array[i]),pt(source.index.array[i+1]),pt(source.index.array[i+2]));source.dispose();
+ for(const {p,q,r,hp,hq,hr} of leaves){
+  const ab=[],bc=[],ca=[];edgeInterior(p,q,ab);edgeInterior(q,r,bc);edgeInterior(r,p,ca);
+  if(!ab.length&&!bc.length&&!ca.length){emit([[p[0],hp,p[1]],[q[0],hq,q[1]],[r[0],hr,r[1]]]);continue;}
+  // Only a leaf with a real neighboring edge split needs a small fan.
+  // Shared edge samples use the same exact grade as the finer neighbor.
+  const vertex=p=>[p[0],height(p),p[1]],ring=[p,...ab,q,...bc,r,...ca].map(vertex),center=vertex([(p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3]);
+  for(let i=0;i<ring.length;i++)emit([center,ring[i],ring[(i+1)%ring.length]]);
+ }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 export function parkingGroundMesh(parking,elev,cx,cz,radius,{lotGrade=null}={}){
