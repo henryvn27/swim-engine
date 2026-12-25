@@ -826,7 +826,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
 // top of the surveyed/modelled paved surfaces. This avoids masking terrace
 // stair treads with interpolated terrain or vegetation. Bridge walkways are
 // intentionally excluded: the surface beneath an elevated bridge remains.
-export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true,forceClip=false,onlyTypes=null}={}){
+export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,north=-2750,south=-2450,closeEdges=true,forceClip=false,onlyTypes=null,exposedClosure=false}={}){
  const index=new Spatial(),sites=[[west,north,east,south],...(pavement?.stats?.circaTerraceRisers?[[212,-2842,228,-2817]]:[])],inSite=box=>sites.some(site=>intersects(box,site)),types=onlyTypes??['sidewalk','walkway','brickWalkway','concreteWalkway','stairWalls','stairCheekTop','siteBorder','sitePlant','curb','promenadeRoad','promenadeVerge','siteSeam'];
  // Reject out-of-site triangles using their identical numeric bounds before
  // allocating points/boxes. Yield bounded index construction in staged views;
@@ -874,7 +874,22 @@ export function* createPavementTerrainClipperWork(pavement,{west=-808,east=-586,
      // A clip polygon can share a collinear boundary segment with a second
      // triangle; deduplicate exact closure faces, avoiding z-fighting.
      const k=[xyzKey(a),xyzKey(b),xyzKey(A),xyzKey(B)].sort().join('|');if(wallKeys.has(k))continue;wallKeys.add(k);
-     const ia=vertex(a),ib=vertex(b),iA=vertex(A),iB=vertex(B);indices.push(ia,ib,iA,iA,ib,iB);terrainClosures++;
+     if(exposedClosure){
+      // The visible face must point toward the lower of the two real
+      // surfaces. For a cut apron below terrain, that means outward from
+      // the surviving land; for the opposite case it means inward.
+      // Split a polarity crossing exactly so the two triangles cannot
+      // self-overlap within the vertical interface plane.
+      const add=(p,q,P,Q)=>{
+       const da=P[1]-p[1],db=Q[1]-q[1],dir=(da+db)<0?1:-1;
+       const face=(u,v,w)=>{const U=v.map((x,i)=>x-u[i]),V=w.map((x,i)=>x-u[i]),dot=dir*((U[1]*V[2]-U[2]*V[1])*nx+(U[0]*V[1]-U[1]*V[0])*nz);if(Math.abs(dot)<1e-10)return;const i=vertex(u),j=vertex(v),k=vertex(w);indices.push(...(dot>0?[i,j,k]:[i,k,j]));};
+       face(p,q,P);face(P,q,Q);
+      };
+      const da=A[1]-a[1],db=B[1]-b[1];
+      if(da*db<0){const t=da/(da-db),M=mix(a,b,t);add(a,M,A,M);add(M,b,M,B);}
+      else add(a,b,A,B);
+     }else {const ia=vertex(a),ib=vertex(b),iA=vertex(A),iB=vertex(B);indices.push(ia,ib,iA,iA,ib,iB);}
+     terrainClosures++;
     }
    }
   };
@@ -895,5 +910,5 @@ export const createPavementTerrainClipper=(...args)=>finishViewWork(createPaveme
 // Close the real edge interface; no changes to existing road surfaces.
 export function integratePcmTerraceLowerGround(land,pavement){
  if(!pavement?.pcmTerraceLower?.length)return land;
- return createPavementTerrainClipper(pavement,{west:1955,east:1975,north:-2534,south:-2527,forceClip:true,onlyTypes:['pcmTerraceLower']})(land);
+ return createPavementTerrainClipper(pavement,{west:1955,east:1975,north:-2534,south:-2527,forceClip:true,onlyTypes:['pcmTerraceLower'],exposedClosure:true})(land);
 }

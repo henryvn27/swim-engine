@@ -168,3 +168,20 @@ test('lower apron shares a single measured-cross-grade plane and actual continuo
  assert.ok(Math.max(...residuals)<.55,JSON.stringify(residuals));
  console.log('exact lower apron whole-plane slope',{n,maxVertexResidual,minSlope,maxSlope,minLong,maxLong,minCross,maxCross,sourceCount:residuals.length,sourceMean:residuals.reduce((a,b)=>a+b,0)/residuals.length,sourceMax:Math.max(...residuals)});
 });
+
+test('actual clipped apron terrain wall faces the exposed lower side without sky holes',async()=>{
+ const THREE=await import('three'),{pcmLowerApronGrade}=await import('../src/atlanta-pcm-apron-grade.js'),{PCM_WEST_FORE_EDGE}=await import('../src/atlanta-pcm-public-islands.js');
+ const fixture=read('./fixtures/atlanta-pcm-site.json'),d=buildAtlantaDistrict({...fixture,terrain:read('../public/atlanta-data/terrain.json'),cx:1995.3,cz:-2518.38,radius:220}),grade=pcmLowerApronGrade(d.pieces);
+ const [a,b]=PCM_WEST_FORE_EDGE[1].ring,z=a[1],land=prepareGroundIndex(d.land),g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.BufferAttribute(d.land.vertices,3));g.setIndex(new THREE.BufferAttribute(d.land.indices,1));g.computeVertexNormals();
+ const front=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.FrontSide})),both=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));front.updateMatrixWorld();both.updateMatrixWorld();
+ const stats={higherTerrain:0,higherApron:0,frontHits:0,doubleHits:0};
+ for(let x=a[0]+.1;x<b[0]-.1;x+=.15){
+  const y=grade(x,z),outside=meshHeightNear([land],x,z-.05,y,5);if(outside==null||Math.abs(outside-y)<.03)continue;
+  const lower=outside>y?1:-1,center=y+(outside-y)*.5,r=new THREE.Raycaster(new THREE.Vector3(x,center,z+lower*.10),new THREE.Vector3(0,0,-lower),0,.20);
+  stats[lower>0?'higherTerrain':'higherApron']++;if(r.intersectObject(front,false).length)stats.frontHits++;if(r.intersectObject(both,false).length)stats.doubleHits++;
+ }
+ const n=stats.higherTerrain+stats.higherApron;assert.ok(stats.higherTerrain>=60&&stats.higherApron>=20,JSON.stringify(stats));
+ assert.equal(stats.doubleHits,n,JSON.stringify(stats));assert.equal(stats.frontHits,n,JSON.stringify(stats));
+ g.dispose();front.material.dispose();both.material.dispose();console.log('actual visible grade-interface rays',stats);
+});
