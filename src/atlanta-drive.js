@@ -7,7 +7,7 @@ import {MUSEUM_SITE_GROUND} from './atlanta-museum-ground.js';
 import {CAFE_SITE_GROUND} from './atlanta-edgewood-cafe-frontage.js';
 import {EDGEWOOD_525_SITE_GROUND} from './atlanta-edgewood-525-frontage.js';
 import {EDGEWOOD_SITE_GROUND} from './atlanta-edgewood-public-ground.js';
-import {createFacadeMaterialCache} from './atlanta-facade-material.js';
+import {createFacadeMaterialCache,flatRoofDetailEnabled} from './atlanta-facade-material.js';
 import {makeAtlantaRouteClient} from './atlanta-nav-route-client.js';
 import {mountAtlantaNavigation} from './atlanta-nav-ui.js';
 import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows,atlantaEnvironment,upgradeAtlantaLandmarkMaterials} from './atlanta-render-quality.js';
@@ -71,7 +71,7 @@ async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged
  const localGround=region.siteGround?(x,z)=>meshHeightNear([region.land],x,z,region.terrainAt(x,z)??0,9)??((region.terrainAt(x,z)??0)-.85):null;
  const hill=terrain.hillGrid,refined=region.siteGround?(x,z)=>[hill,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND,CAFE_SITE_GROUND,EDGEWOOD_525_SITE_GROUND].some(g=>siteGridIntersects(g,x,z,x+10,z+10)):null;
  const buildingGroundAt=(x,z)=>meshHeightNear([region.land],x,z,(region.terrainAt(x,z)??0)-.85,9)??meshHeightNear([region.sidewalks.physical,region.lots,region.frontage].filter(Boolean),x,z,(region.terrainAt(x,z)??0)-.85,9);
- const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt,{externalGroundAt:localGround,buildingGroundAt,facadeMaterial});
+ const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt,{externalGroundAt:localGround,buildingGroundAt,facadeMaterial,flatRoofDetail:flatRoofDetailEnabled(graphics,search.get('flatRoofs'),mobileGraphics)});
  const args=[world,group,region.cx,region.cz],sceneryArgs=[scenery,group,region.terrainAt,mat,region.cx,region.cz,760,{world,canopy,campusTrees,roadPieces:region.pieces,pavement:region.sidewalks,parkingMesh:region.lots,landGrid:{radius:region.radius,spacing:10,offset:-.85,...(localGround?{groundAt:localGround,refined,fineSpacing:2}:{})}}];
  if(staged){const road=await surfaceAndPaintAsync(...args,region.pieces,region.sidewalks,region.bridges?.visual),built=await buildingsAsync(...args,region.buildingVolumes),trees=await addSceneryAsync(...sceneryArgs);group.userData.viewWork={road,built,trees};if(!ambientRequested)signals(...args);}else{surfaceAndPaint(...args,region.pieces,region.sidewalks,region.bridges?.visual);buildings(...args,region.buildingVolumes);if(!ambientRequested)signals(...args);addScenery(...sceneryArgs);}
  if(region.parkedVehicles?.length)group.add(buildParkedFleetGroup(region.parkedVehicles,parkedSources));

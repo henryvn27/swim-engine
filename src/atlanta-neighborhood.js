@@ -1,6 +1,6 @@
 import {applyStreetWear} from './atlanta-road-wear.js';
 import {makeSky} from './sky.js';
-import {createFacadeMaterialCache} from './atlanta-facade-material.js';
+import {createFacadeMaterialCache,flatRoofDetailEnabled} from './atlanta-facade-material.js';
 import {atlantaRenderedLighting,configureAtlantaRenderer,aimAtlantaSun,atlantaApplyStaticShadows,atlantaEnvironment,upgradeAtlantaLandmarkMaterials} from './atlanta-render-quality.js';
 import {prepareAtlantaBillboardAds} from './atlanta-billboard-ads.js';
 import {makeAtlantaCinematicLight} from './atlanta-cinematic-light.js';
@@ -48,7 +48,7 @@ orbit.addEventListener('change',draw);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);draw()}
 addEventListener('resize',resize);resize();
 function dispose(g){g.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&!o.material.userData?.atlantaSharedFacade&&![...materialCache.values()].includes(o.material))o.material.dispose()})}
-const {land,surfaceAndPaint,buildings,signals,roadPieces,pavementMeshes,landSurface}=createAtlantaSceneBuilder(elev,mat,rawElev,{siteGrid,facadeMaterial,dynamicLandmarkLOD:true,windowLighting:new URLSearchParams(location.search).get('cinematic')==='1'&&['localhost','127.0.0.1'].includes(location.hostname)});
+const {land,surfaceAndPaint,buildings,signals,roadPieces,pavementMeshes,landSurface}=createAtlantaSceneBuilder(elev,mat,rawElev,{siteGrid,facadeMaterial,flatRoofDetail:flatRoofDetailEnabled(graphics,new URLSearchParams(location.search).get('flatRoofs'),matchMedia('(pointer:coarse)').matches),dynamicLandmarkLOD:true,windowLighting:new URLSearchParams(location.search).get('cinematic')==='1'&&['localhost','127.0.0.1'].includes(location.hostname)});
 async function loadAt(cx,cz,resetCamera=true){
  const id=++generation;document.querySelector('#status').textContent='Loading nearby 512 m tiles…';
  const [data,scenery,canopy,campusTrees]=await Promise.all([store.around(cx,cz,780),sceneryStore.around(cx,cz,780),canopyPreview?.around(cx,cz,760).catch(()=>[])??[],campusTreePreview?.around(cx,cz,760).catch(()=>[])??[]]);if(id!==generation)return;

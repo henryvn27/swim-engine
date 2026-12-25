@@ -50,7 +50,7 @@ import {foundationVertices,varsityRetainingWall} from './atlanta-site-grades.js'
 import {regradeHillPromenadePieces,HILL_PROMENADE_WAYS} from './atlanta-hill-promenade.js';
 import {roadFoundationVertices} from './atlanta-road-foundations.js';
 import {varsityFrontage,isVarsityServiceWay} from './atlanta-varsity-site.js';
-export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,dynamicLandmarkLOD=false,windowLighting=false}={}){
+export function createAtlantaSceneBuilder(elev,mat,rawElev=elev,{siteGrid=null,externalGroundAt=null,buildingGroundAt=null,facadeMaterial=null,flatRoofDetail=false,dynamicLandmarkLOD=false,windowLighting=false}={}){
 let latestPieces=[],latestPavement=null,latestGround=null,contextGround=null,cafeGround=null,latestSignalRows=[];
 function triangles(v,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));const uv=new Float32Array(v.length/3*2);for(let i=0;i<v.length;i+=3){uv[i/3*2]=v[i]/6;uv[i/3*2+1]=v[i+2]/6}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();const mesh=new THREE.Mesh(turfColors.has(color)?shadeTurf(g):g,mat(color));mesh.receiveShadow=true;return mesh}
 function land(cx,cz,r=1000,spacing=12){
@@ -137,7 +137,7 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
   if(!envelope.valid){if(envelope.roofOnly)unsupportedRoofCaps++;else omittedInvalidVolumes++;continue;}
   if(envelope.elevatedRoof&&!elevatedRoofSupport(b,envelope,base,visual,elev).supported){unsupportedRoofCaps++;continue;}
   const {roofTop,minHeight,shapedRoof}=envelope,geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.05,roofTop-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
-  const enqueue=(color,geometry,role='wall')=>{const finish=facadeFinish(s,role),key=color+'|'+finish;facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
+  const enqueue=(color,geometry,role='wall',eligibleFlatCap=false)=>{const finish=facadeFinish(s,role,{flatRoofDetail:flatRoofDetail&&eligibleFlatCap}),key=color+'|'+finish;facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
   const flatCap=shapedRoof?null:splitFlatRoofCap(geo);
   if(shapedRoof){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else if(flatCap){enqueue(s.wallColor,flatCap.wall);geo.dispose();}else enqueue(s.wallColor,geo);
@@ -145,7 +145,7 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
   const emittedGround=buildingGroundAt??actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75);
   const foundation=envelope.foundation?buildingFoundationVertices(b,base,emittedGround):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g,'foundation');}
   if(shapedRoof){enqueue(s.roofColor,triangleGeo(roof.vertices),'roof');if(roof.gableWalls.length)enqueue(s.wallColor,triangleGeo(roof.gableWalls));}
-  else if(flatCap)enqueue(s.roofColor,flatCap.roof,'roof');
+  else if(flatCap)enqueue(s.roofColor,flatCap.roof,'roof',!envelope.roofOnly&&['retail','office','hospitality','institutional'].includes(s.type)&&(!b.tags?.['roof:material']||['bitumen','tar_paper','asphalt','rubber'].includes(b.tags['roof:material'])));
   else {const face=new THREE.ShapeGeometry(shape).toNonIndexed();face.rotateX(-Math.PI/2);face.translate(0,base+roofTop+.075,0);enqueue(s.roofColor,face,'roof')}
 
   for(const w of !envelope.windows?[]:facadeWindows(b,{distance,limit:450,style:s,roof,lightingMetadata:windowLighting})){if(w.y-w.height*.5<minHeight-.01)continue;if(!windows.has(w.profile))windows.set(w.profile,[]);if(windows.get(w.profile).length<10000)windows.get(w.profile).push({...w,y:w.y+base,...(windowLighting?{glow:windowGlowCode(b.id,s.type,w)}:{})})}

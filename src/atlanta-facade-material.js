@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 // Render-only surface finish; scale is in world meters and no map geometry,
 // parking perception, or physical collider is modified.
-export const facadeFinish=(style,role)=>role==='roof'?'roof':role==='foundation'?'stone':({brick:'brick',glass:'glass',metal:'metal',wood:'wood',concrete:'concrete',stone:'stone',masonry:'stone'}[style.material]??'plaster');
+export const flatRoofDetailEnabled=(graphics,flag,mobile)=>graphics==='materials'&&flag==='1'&&!mobile;
+export const facadeFinish=(style,role,{flatRoofDetail=false}={})=>role==='roof'?(flatRoofDetail&&style.roofShape==='flat'?'flat-roof':'roof'):role==='foundation'?'stone':({brick:'brick',glass:'glass',metal:'metal',wood:'wood',concrete:'concrete',stone:'stone',masonry:'stone'}[style.material]??'plaster');
 export function facadeUV(geometry,finish){
  const p=geometry.attributes.position,n=geometry.attributes.normal,uv=new Float32Array(p.count*2);
- const period=finish==='brick'?.48:finish==='roof'?2:finish==='metal'?1.6:finish==='concrete'?2.4:finish==='wood'?1.2:1.1;
+ const period=finish==='brick'?.48:finish==='roof'?2:finish==='flat-roof'?8:finish==='metal'?1.6:finish==='concrete'?2.4:finish==='wood'?1.2:1.1;
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i);
   if(Math.abs(ny)>.8){uv[i*2]=x/period;uv[i*2+1]=z/period;}
@@ -24,6 +25,16 @@ export function facadePixels(finish,size=128){
    const mortar=Math.min(mortarY,1-mortarY)<.055||Math.min(mortarX,1-mortarX)<.025;
    light=mortar?.98:.91+hash(Math.floor(shift),row)*.04+grain*.025;bump=mortar?.27:.67+grain*.06;
   }else if(finish==='roof'){const seam=(v*12)%1<.06;light=.92+(seam?-.08:.035)+grain*.04;bump=seam?.40:.58+grain*.07;}
+  else if(finish==='flat-roof'){
+   // Original 8m membrane tile: four broad 2m strips, long staggered
+   // laps, subtle weathering. Generic visual estimate, never exact roof
+   // material/equipment or copied aerial pattern. No added geometry.
+   const strip=Math.floor(v*4),cross=v*4-strip,shift=(u+(strip%2)*.25)*2,end=shift-Math.floor(shift);
+   const seam=Math.min(cross,1-cross)<.016||Math.min(end,1-end)<.009;
+   const wav=Math.sin(2*Math.PI*u)*Math.cos(2*Math.PI*v),tone=(hash(strip,Math.floor(shift)%2)-.5)*.025;
+   light=.949+(seam?-.045:0)+.009*wav+tone+grain*.026;
+   bump=seam?.43:.55+grain*.045;
+  }
   else if(finish==='glass'){light=.98;bump=.5;}
   else if(finish==='stone'){light=.93+grain*.08;bump=.54+grain*.13;}
   else if(finish==='metal'){const seam=(u*8)%1<.045;light=seam?.83:.96+grain*.035;bump=seam?.35:.55;}
@@ -38,7 +49,7 @@ export function createFacadeMaterialCache({physical=true}={}){const textures=new
  return (color,finish)=>{
   const key=color+'|'+finish;if(materials.has(key))return materials.get(key);
   if(!textures.has(finish)){const p=facadePixels(finish);textures.set(finish,{map:texture(p.color,p.size,true),bumpMap:texture(p.height,p.size)});}
-  const glass=finish==='glass',shared=textures.get(finish),m=physical?new THREE.MeshStandardMaterial({color,...shared,bumpScale:glass?0:finish==='brick'?.005:.008,metalness:glass?.18:0,roughness:glass?.32:finish==='roof'?.78:.88,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color,map:shared.map,side:THREE.DoubleSide});
+  const glass=finish==='glass',shared=textures.get(finish),m=physical?new THREE.MeshStandardMaterial({color,...shared,bumpScale:glass?0:finish==='brick'?.005:finish==='flat-roof'?.003:.008,metalness:glass?.18:0,roughness:glass?.32:(finish==='roof'||finish==='flat-roof')?.78:.88,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color,map:shared.map,side:THREE.DoubleSide});
   m.userData.atlantaSharedFacade=true;materials.set(key,m);return m;
  };
 }
