@@ -71,3 +71,22 @@ export function describeAtlantaMarkerLabels(markers,hidden,{hasDestination=false
  const fallback=hasDestination&&(hasRoute?hidden.length>0:hidden.some(m=>m.id!=='you'))?rows:[];
  return {description:'Atlanta street map'+(rows.length?'. Markers: '+rows.map(r=>r.text).join('; '):''),fallback};
 }
+
+// Put the fallback key in actual free screen space, not over a route line,
+// marker, primary control or attribution. A compact grid of candidates is
+// cheap (at most a few dozen for a normal modal) and deterministic.
+export function placeAtlantaMarkerKey({width,height,keyWidth,keyHeight,avoid=[],markers=[],route=[]}){
+ if(!(keyWidth>0&&keyHeight>0&&width>=keyWidth+24&&height>=keyHeight+24))return null;
+ const xs=[12,width-keyWidth-12,(width-keyWidth)/2],bottom=height-keyHeight-38,ys=[];
+ for(let y=bottom;y>=8;y-=16)ys.push(y);
+ if(bottom>=8)ys.push(8);
+ const dots=markers.map(m=>({left:m.point[0]-m.ring-4,right:m.point[0]+m.ring+4,top:m.point[1]-m.ring-4,bottom:m.point[1]+m.ring+4}));
+ for(const y of ys)for(const x of xs){
+  const box={left:x,right:x+keyWidth,top:y,bottom:y+keyHeight};
+  if([...avoid,...dots].some(b=>intersects(b,box)))continue;
+  const padded={left:x-5,right:x+keyWidth+5,top:y-5,bottom:y+keyHeight+5};
+  let clear=true;for(let i=1;i<route.length;i++)if(segmentHitsBox(route[i-1],route[i],padded)){clear=false;break;}
+  if(clear)return box;
+ }
+ return null;
+}

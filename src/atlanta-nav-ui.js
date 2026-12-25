@@ -1,5 +1,5 @@
 import {createAtlantaPlaceIndex,ATLANTA_SEARCH_CATEGORIES,atlantaSearchCategory} from './atlanta-place-search.js';
-import {placeAtlantaRoadLabels,placeAtlantaMarkerLabels,groupAtlantaMapMarkers,describeAtlantaMarkerLabels} from './atlanta-map-labels.js';
+import {placeAtlantaRoadLabels,placeAtlantaMarkerLabels,groupAtlantaMapMarkers,describeAtlantaMarkerLabels,placeAtlantaMarkerKey} from './atlanta-map-labels.js';
 import {decodeGeoTile} from './atlanta-tile-store.js';
 import {manualRouteAction,requestAtlantaManualRoute,routeProgressAt} from './atlanta-manual-route.js';
 const $=(root,s)=>root.querySelector(s);
@@ -65,8 +65,15 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
   // prevents a previously shown key from making itself permanently needed.
   updateMarkerLegend(markers,markerLayout.hidden);
   if(!markerLegend.hidden){
-   avoid.push(boxOf(markerLegend));
-   markerLayout=placeAtlantaMarkerLabels(markers,layoutOptions);
+   const keyRect=markerLegend.getBoundingClientRect(),placement=placeAtlantaMarkerKey({width:w,height:h,keyWidth:keyRect.width,keyHeight:keyRect.height,avoid,markers,route:route?.points?.map(xy)??[]});
+   // If the entire view is occupied, retain the accessible role text and
+   // existing place/approach disclosures instead of obscuring the route.
+   markerLegend.style.visibility=placement?'visible':'hidden';
+   if(placement){
+    markerLegend.style.left=placement.left+'px';markerLegend.style.top=placement.top+'px';markerLegend.style.bottom='auto';
+    avoid.push(boxOf(markerLegend));
+    markerLayout=placeAtlantaMarkerLabels(markers,layoutOptions);
+   }
   }
   if(scale>.14){
    ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';

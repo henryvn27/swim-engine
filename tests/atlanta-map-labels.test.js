@@ -13,7 +13,7 @@ test('major roads win scarce space, duplicates collapse, labels fit and avoid UI
  assert.deepEqual(placeAtlantaRoadLabels(candidates,options).map(v=>[v.name,v.point]),[['Interstate 85',[150,90]],['Local Avenue',[150,130]]]);
 });
 
-import {placeAtlantaMarkerLabels,groupAtlantaMapMarkers,describeAtlantaMarkerLabels} from '../src/atlanta-map-labels.js';
+import {placeAtlantaMarkerLabels,groupAtlantaMapMarkers,describeAtlantaMarkerLabels,placeAtlantaMarkerKey} from '../src/atlanta-map-labels.js';
 const marker=(id,name,point,ring=8)=>({id,name,point,ring,color:id==='destination'?'#e84c57':'#0b66c6'});
 const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
 const measure=s=>s.length*6.8;
@@ -74,4 +74,13 @@ test('the readable fallback and accessible map name preserve marker roles withou
  assert.equal(describeAtlantaMarkerLabels(markers,[],opts).fallback.length,0);
  assert.equal(describeAtlantaMarkerLabels(markers,[markers[2]],opts).fallback.length,4);
  assert.equal(describeAtlantaMarkerLabels(markers,[markers[2]],{hasDestination:true,hasRoute:false}).fallback.length,0);
+});
+
+test('fallback key avoids actual small-screen zoom route, sidebar, attribution, scale and marker dots',()=>{
+ const width=390,height=844,avoid=[{left:3,right:336,top:3,bottom:442},{left:334,right:390,top:3,bottom:157},{left:7,right:280,top:810,bottom:844},{left:280,right:390,top:792,bottom:844}];
+ const markers=[marker('you','You',[62,739],10),marker('destination','Chipotle',[244,411],10),marker('approach','Street estimate',[255,414])];
+ const route=[[62,739],[50,739],[50,749],[334,749],[334,640],[295,638],[276,605],[286,502],[255,439],[255,414]];
+ const opts={width,height,keyWidth:240,keyHeight:68,avoid,markers,route},box=placeAtlantaMarkerKey(opts);
+ assert.ok(box);assert(box.bottom<739,'key moves above the route crossing the default bottom position');assert(!avoid.some(b=>overlap(box,b)));assert.deepEqual(box,placeAtlantaMarkerKey(opts));
+ const blocked={...opts,avoid:[{left:0,right:390,top:0,bottom:844}]};assert.equal(placeAtlantaMarkerKey(blocked),null,'never choose a rectangle obscuring mandatory UI');
 });
