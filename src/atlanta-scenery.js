@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {treeExclusionsWork,treeSpacing} from './atlanta-tree-placement.js';
 import {treeTravelIndexWork,fitTreeTravelClearance} from './atlanta-tree-travel-clearance.js';
+import {dmSmithBayIndex} from './atlanta-dm-smith-bay-clearance.js';
 import {buildingClearanceIndexWork,fitTreeCrown} from './atlanta-tree-clearance.js';
 import {treeMeshWork,treeDefaultRadius,treeSpeciesProfile,treeCrownGeometry,lowFoliageMaterial,treeCrownBands,TREE_PROFILES} from './atlanta-tree-models.js';
 import {ATLANTA_LANDMARKS,ATLANTA_HILL_SUPPLEMENTAL} from './atlanta-landmarks.js';
@@ -42,7 +43,8 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const envelopes=(world.buildings??[]).flatMap(b=>{const e=ATLANTA_LANDMARKS[String(b.id).replace(/^w/,'')]?.siteEnvelope;if(!e)return [];
   return (b.polygons??[]).map(p=>{const xs=p.outer.map(q=>q[0]),zs=p.outer.map(q=>q[1]),a=Math.min(...xs)-(e.west??0),b=Math.max(...xs)+(e.east??0),c=Math.min(...zs)-(e.north??0),d=Math.max(...zs)+(e.south??0);return {polygons:[{outer:[[a,c],[b,c],[b,d],[a,d],[a,c]]}]};});});
  const clearance=yield* labelViewWork(buildingClearanceIndexWork([...allBuildings,...envelopes]),'scenery:building-clearance-index');yield 'scenery:building-clearance-index';let step=0;
- const travelIndex=yield* labelViewWork(treeTravelIndexWork(roadPieces,pavement),'scenery:tree-travel-index');
+ const roadTravelIndex=yield* labelViewWork(treeTravelIndexWork(roadPieces,pavement),'scenery:tree-travel-index');
+ const bayIndex=dmSmithBayIndex(world.buildings??[],landGrid?.groundAt??elev),travelIndex=bayIndex?(x,z,r)=>[...roadTravelIndex(x,z,r),...bayIndex(x,z,r)]:roadTravelIndex;
  const baseTreeGround=landGrid?.groundAt??(landGrid?sampleDistrictGround(elev,cx,cz,landGrid.radius,landGrid.spacing,landGrid.offset):elev);
  const treeGround=(x,z)=>pavement?.treePits?.find(p=>Math.hypot(p.x-x,p.z-z)<.15)?.y??baseTreeGround(x,z);
  let travelTrimmed=0,travelUnresolved=0,travelRetained=0,travelRaised=0,travelMeasuredRaised=0,travelRadiusReduced=0;
