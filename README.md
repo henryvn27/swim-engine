@@ -1,10 +1,8 @@
 # SWIM Engine
 
-**Two driving experiences, one open-source simulator.**
-
 SWIM is a browser-based highway driving game. SWIM FSD is an interactive experiment in how driver-assistance systems perceive and control a car. Both run in the same 3D world with the same vehicles, traffic, and physics engine.
 
-[Play SWIM](https://henryvanness.com/games/swim) · [Try SWIM FSD](https://henryvanness.com/games/swim-fsd)
+[Play SWIM](https://henryvanness.com/games/swim) · [Try SWIM FSD](https://henryvanness.com/swim-fsd/simulator)
 
 ## SWIM
 
@@ -26,13 +24,13 @@ SWIM is about finding your way through traffic. The challenge is to build speed,
 
 ![SWIM FSD showing the Autopilot controls, forward camera, radar and ultrasonic sensor views](public/swim-vision-og.jpg)
 
-SWIM FSD lets you experiment with the technology behind historical driver assistance in a simulated environment. Instead of giving the controller the game’s exact lane and vehicle positions, it uses simulated sensor observations to decide how to steer, accelerate and brake.
+SWIM FSD lets you experiment with the technology behind historical driver assistance in a simulated environment. Instead of giving the controller the simulation’s exact lane and vehicle positions, it uses simulated sensor observations to decide how to steer, accelerate and brake.
 
 The first playable prototype recreates concepts from the 2015 Autopilot 7.0 era: lane assistance from one forward camera, radar-based adaptive cruise, nearby-object sensing, and experimental driver-requested lane changes. You can change the set speed and following distance, take control yourself, and trigger different traffic situations during a drive. The sensor views show what the simulated system is reading as it runs.
 
-The long-term goal is to explore subsequent generations of driver-assistance technology in the same environment. Later versions are not yet playable. The current prototype can lose tracking or disengage, particularly during difficult lane changes.
+The 2017 Enhanced Autopilot version adds eight visible camera feeds, expanded perception, and experimental parking and summon exercises. The versions use classical image processing, geometric sensor models and feedback control rather than a trained neural network. Later navigation and full self-driving versions are not publicly released. Either playable version can lose tracking or disengage.
 
-[Try SWIM FSD →](https://henryvanness.com/games/swim-fsd) · [Explore sensors, controls and versions](docs/fsd.md)
+[Try SWIM FSD →](https://henryvanness.com/swim-fsd/simulator) · [Project write-up](https://henryvanness.com/swim-fsd) · [Sensors, controls and versions](docs/fsd.md)
 
 *SWIM FSD is an independent educational simulator, not Tesla software or a production vehicle controller. It is not affiliated with Tesla and must not be used to control a real vehicle.*
 
