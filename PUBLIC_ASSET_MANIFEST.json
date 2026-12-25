@@ -971,6 +971,18 @@
       "sha256": "4bde92dc7e341cfb1d754dea111598144f0358a149174e7bd9e5eb18f9b24684",
       "license": "CC-BY-4.0",
       "source": "Embedded glTF asset.copyright: CARLA Team, CC-BY 4.0; SK_Jeep_Wrangler_Rubicon; adapted wheel-rig test fixture, not a runtime model. See docs/licenses/OSDS-CARLA.txt."
+    },
+    {
+      "path": "src/atlanta-exterior-font.json",
+      "sha256": "484cdb50457b2ec49737767d4345d3812a5f80529442b49baedb54b2408bea0a",
+      "license": "MgOpen font license (MAGENTA Ltd. 2004)",
+      "source": "Three.js 0.180.0 bundled Helvetiker Bold, renamed reduced glyph subset and verbatim license; docs/licenses/atlanta-exterior-font-license.txt"
+    },
+    {
+      "path": "public/assets/licenses/atlanta-exterior-font-license.txt",
+      "sha256": "35e8279356d7890871c4fce804d157e3f21456a7311ef2caab5cb4705c71b6bd",
+      "license": "MgOpen font license (MAGENTA Ltd. 2004)",
+      "source": "Three.js 0.180.0 bundled Helvetiker Bold, renamed reduced glyph subset and verbatim license; docs/licenses/atlanta-exterior-font-license.txt"
     }
   ],
   "distribution_note": "Only assets with documented redistribution provenance are included; unused/unverified recordings and model candidates are omitted. Original project code is MIT; individual assets retain the licenses listed."

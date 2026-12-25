@@ -70,11 +70,13 @@ export function sampleDistrictGround(elev,cx,cz,radius,spacing=10,offset=-.85){
   return u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
  };
 }
+const detailedMidtown=(x,z)=>x>=85&&x<=350&&z>=-2840&&z<=-2575;
+const detailedPath=(x,z)=>northPathDetailed(x,z)||detailedMidtown(x,z);
 function pathSamples(r,spacing=1.5){
  const p=[];
  for(let i=0;i<r.points.length;i++){
   const q=r.points[i];if(i===0){p.push(q);continue;}const a=r.points[i-1],l=Math.hypot(q[0]-a[0],q[1]-a[1]);if(l<EPS)continue;
-  const local=northPathDetailed(...a)||northPathDetailed(...q)||northPathDetailed((a[0]+q[0])/2,(a[1]+q[1])/2),step=local?Math.min(spacing,.7):spacing;
+  const local=detailedPath(...a)||detailedPath(...q)||detailedPath((a[0]+q[0])/2,(a[1]+q[1])/2),step=local?Math.min(spacing,.7):spacing;
   for(let j=1,n=Math.ceil(l/step);j<=n;j++)p.push(mix(a,q,j/n));
  }return p;
 }
@@ -149,11 +151,10 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     const q=project(e.a,e.b,x,z);if(!best||q.d<best.d)best=q;
    }return best?.p[1]??groundAt(x,z)+.04;};
   const strip=(a,b,c,d,dest,lift)=>{
-   const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/2));
-   for(let i=0;i<n;i++){
-    const q=(x,y,t)=>{const [xx,zz]=mix(x,y,t);return [xx,lift(xx,zz),zz];};
-    quad(dest,q(a,b,i/n),q(a,b,(i+1)/n),q(c,d,i/n),q(c,d,(i+1)/n));
-   }
+   const n=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]))/1.5));
+   const across=Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-c[0],a[1]-c[1]),Math.hypot(b[0]-d[0],b[1]-d[1]))/.75));
+   const q=(t,u)=>{const [xx,zz]=mix(mix(a,b,t),mix(c,d,t),u);return [xx,lift(xx,zz),zz];};
+   for(let i=0;i<n;i++)for(let j=0;j<across;j++)quad(dest,q(i/n,j/across),q((i+1)/n,j/across),q(i/n,(j+1)/across),q((i+1)/n,(j+1)/across));
   };
   // The west curb edge is ~1.35m roadward of the mapped path centerline;
   // on Third the photo shows a continuous asphalt edge and concrete strip.
@@ -170,6 +171,16 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    [[234.3,-2740.6],[237.3,-2740.55],[235.98,-2737.8],[240.95,-2736.79]]
   ];
   for(const q of pedestrian)strip(...q,concreteWalkway,(x,z)=>Math.max(frontageRoad(x,z)+.08,groundAt(x,z)+.06));
+  // Carter's public photos and county orthophoto establish concrete
+  // frontage around 715 Peachtree on the two streets, not a large lawn.
+  // Keep a narrow outer planting margin at the mapped public sidewalk.
+  if(paths.some(r=>String(r.osmWay??r.id)==='1054088656')){
+   const plaza715=[
+    [[241.2,-2754.0],[243.2,-2811.6],[249.01,-2762.18],[251.28,-2811.23]],
+    [[241.2,-2754.0],[312.7,-2751.0],[249.01,-2762.18],[313.11,-2759.25]]
+   ];
+   for(const q of plaza715)strip(...q,concreteWalkway,(x,z)=>Math.max(groundAt(x,z)+.06,frontageRoad(x,z)+.1));
+  }
  }
  const toeRows=[];
  for(const e of edges){
@@ -248,7 +259,7 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
    }else{
     if(onlyStairs)continue;
     const dest=style?.material==='brick'||style?.bands&&hillBand(mid)?brickWalkway:style?.material==='concrete'?concreteWalkway:walkway;
-    if(northPathDetailed(...points[i-1])&&northPathDetailed(...points[i])){
+    if(detailedPath(...points[i-1])&&detailedPath(...points[i])){
      // Drape the local path on the actual refined terrain across its full
      // width. A single wide quad can cut through a 2m terrain crest even
      // though both edge vertices were correctly elevated.

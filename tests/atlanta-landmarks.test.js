@@ -450,3 +450,17 @@ test('lilli Midtown retains source-height roof setback and projecting white faca
   assert(Math.max(...white.map(p=>p[2]))>Math.max(...glass.filter(p=>p[1]>84).map(p=>p[2]))+1,'upper mass has real roof setback');
  }
 });
+
+test('715 Peachtree concrete fins stand in front of glass and its roof is not clipped by a co-planar dark core',()=>{
+ const b=buildings.get('234938708');assert.equal(ATLANTA_LANDMARKS[b.id].height,44.85);
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(b,()=>0,{detail});m.updateMatrixWorld(true);
+  const hit=(x,y,z,d)=>{const p=m.localToWorld(new THREE.Vector3(x,y,z)),q=m.localToWorld(new THREE.Vector3(x+d[0],y+d[1],z+d[2]));return new THREE.Raycaster(p,q.sub(p).normalize()).intersectObject(m,true)[0];};
+  const fin=hit(-43,13.3,0,[1,0,0]),glass=hit(-43,13.3,2,[1,0,0]);
+  assert.equal(fin?.object.material.color.getHex(),0xd9d7d0);assert.equal(glass?.object.material.color.getHex(),0x506b78);
+  assert.ok(glass.distance-fin.distance>.75,'deep physical exterior reveal');
+  const roof=hit(-25,60,12,[0,-1,0]);assert.equal(roof?.object.material.color.getHex(),0x918b7c);
+  assert.ok(Math.abs(roof.point.y-39.79)<.015);
+  assert.ok(Math.abs(measure(m).box.max.y-44.85)<.02);
+ }
+});

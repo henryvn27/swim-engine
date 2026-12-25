@@ -3,6 +3,9 @@
 // documented in docs/atlanta-landmarks.md. No external imagery or texture assets.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {FontLoader} from 'three/addons/loaders/FontLoader.js';
+import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
+import exteriorFont from './atlanta-exterior-font.json' with {type:'json'};
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
@@ -55,6 +58,7 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '977377065':{name:'Kendeda Building',height:12.29,model:'kendeda',heightSource:'estimated canopy height; roof extents from county 2024 aerial',siteEnvelope:{west:16,east:3,north:1.2,south:4.5}},
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
+ '234938708':{name:'715 Peachtree',height:44.85,model:'peachtree715',heightSource:'USGS 2018–19 class6 main roof median349.56m, high crown max354.62m, near ground median309.74m/coarse DEM309.77m; Carter public exterior photography and Fulton 2024 aerial'},
  '886041059':{name:'lilli Midtown',height:90.5,model:'lilliMidtown',heightSource:'CTBUH architectural height 90.5m; structural engineer 128ft×68ft typical slab, 24 stories; ODA/developer exterior photography and 2024 county aerial'},
  '208355682':{name:'Hotel Indigo Midtown (Cox-Carlton)',height:45.67,model:'hotelIndigo',heightSource:'USGS 2018–19 roof p50 351.69m / p99 356.81m / max357.05m above DEM311.38m; NPS 1925 red-brick 12-story exterior and public opposing exterior photographs'},
  '886041064':{name:'The Georgian Terrace Hotel',height:78.90,model:'georgianTerrace',heightSource:'2018–19 USGS classified roof p95 381.74m, p99 385.757m, max389.49m, coarse DEM310.41m; 1911 historic volume and separate 1991 nineteen-story L-shaped addition from architect'},
@@ -1233,6 +1237,72 @@ function lilliMidtown(m,f){
   for(let t=.10;t<len-.10;t+=m.near?1.6:4.0)paint(a,b,n,t,t+.052,84.0,89.38,.05,glassDark);
  });
 }
+// Original public office exterior: the actual 1972 building's deep
+// white concrete grid, dark glazing, paired lower levels and wood surrounds.
+function peachtree715(m,f){
+ const {ring:r,w,d}=f,concrete=0xd9d7d0,dark=0x263843,glass=0x506b78,wood=0xa57447,slab=0xb6b1a5,roof=0x918b7c;
+ const lower=7.7,main=39.79,levels=8,step=(main-lower-1.2)/levels;
+ const inset=r.map(([x,z])=>[x*(1-1.65/w),z*(1-1.65/d)]);
+ m.prism(inset,0,main-.15,dark);
+ for(let i=0;i<=levels;i++)m.prism(r,lower+i*step-.32,i===levels?1.40:1.02,concrete);
+ m.prism(r,main-.12,.12,roof);
+ // The two photo-facing walls retain the same source footprint; individual
+ // windows are glazed behind the exterior concrete fins rather than decals.
+ edges(r,(a,b,len,n,edge)=>{
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx),nBay=Math.round(len/4.0),pitch=len/nBay;
+  const box=(t,y,ww,h,dd,off,col)=>m.box(a[0]+dx*t+n[0]*off,y,a[1]+dz*t+n[1]*off,ww,h,dd,col,ang);
+  const pane=(t,y,ww,h,off,col)=>{const v=(u,v)=>[a[0]+dx*u+n[0]*off,v,a[1]+dz*u+n[1]*off];const A=v(t-ww/2,y),B=v(t+ww/2,y),C=v(t+ww/2,y+h),D=v(t-ww/2,y+h);m.faces([A,B,C,A,C,D],col);};
+  for(let i=0;i<=nBay;i++){
+   const t=i*pitch;if(i===0||i===nBay){box(t,0,1.0,main-.17,.94,-.02,concrete);continue;}
+   box(t,lower-.33,.63,main-lower-1.15,.92,-.03,concrete);
+   // Near detail adds one continuous face cap; the existing horizontal
+   // bands intersect it, with real shaded depth around each cell.
+   if(m.near)box(t,lower+.63,.78,main-lower-1.80,.36,.32,concrete);
+   box(t,3.1,.52,4.0,.87,-.08,concrete);
+  }
+  for(let i=0;i<nBay;i++){
+   const t=(i+.5)*pitch;
+   for(let j=0;j<levels;j++){
+    const y=lower+j*step+.74;
+    pane(t,y,pitch-.70,step-1.10,-.64,glass);
+    if(m.near)pane(t,y,.047,step-1.10,-.60,dark);
+   }
+   pane(t,.30,pitch-.45,3.5,-.63,glass);
+   pane(t,4.20,pitch-.53,2.75,-.63,glass);
+   if(m.near)for(let k=-1;k<=1;k++)pane(t+k*(pitch-.7)/3,.30,.055,3.5,-.57,concrete);
+  }
+  box(len/2,3.95,len-.1,.32,.92,-.03,concrete);
+  if(n[0]<-.8||n[1]>.8){
+   // The publicly photographed commercial streetfront has wide warm
+   // timber surrounds on either end and pale center frames. No tenant
+   // sign assertions or interior/access reconstruction.
+   for(const [l,v,c] of [[.08,.33,wood],[.37,.65,concrete],[.70,.94,wood]]){
+    const mid=(l+v)*len/2,wide=(v-l)*len;
+    box(mid,3.12,wide,1.09,.77,.15,c);
+    box(l*len+.25,.08,.50,3.12,.65,.1,c);box(v*len-.25,.08,.50,3.12,.65,.1,c);
+    if(m.near&&c===wood)for(let y=3.22;y<4.12;y+=.15)box(mid,y,wide,.026,.035,.56,0x805132);
+   }
+  }
+ });
+ // The red public tenant name remains corroborated by Honeywell's own
+ // current location page and Georgia Tech's account of the rooftop letters.
+ // Use ordinary licensed typeface outlines in real relief, not a copied
+ // sign image or mirrored procedural line strokes.
+ const signage=(center,y,h,span)=>{
+  const font=new FontLoader().parse(exteriorFont);
+  const g=new TextGeometry('Honeywell',{font,size:1,depth:.12,curveSegments:m.near?5:2,bevelEnabled:false});
+  g.computeBoundingBox();const b=g.boundingBox;g.translate(-(b.min.x+b.max.x)/2,-b.min.y,0);
+  g.scale(span/(b.max.x-b.min.x),h/(b.max.y-b.min.y),1);
+  g.rotateY(-Math.PI/2);g.translate(-w*.5-.075,y,center);m.add(g,0xb62b32);
+ };
+ signage(d*.29,38.52,.84,9.8);
+ signage(0,7.64,.53,6.1);
+ // Flat gravel roof with visible pale high central volume. The maximum
+ // roof level is survey-derived; subvolume arrangement is approximate.
+ m.box(0,main,0,w*.70,2.9,d*.28,slab);
+ m.box(0,main+2.9,0,w*.46,1.35,d*.20,concrete);
+ m.box(-w*.17,main+4.25,0,w*.16,.81,d*.14,concrete);
+}
 function westin(m,f){
  const {ring,w,d}=f,blue=0x375268,r=Math.min(d,w)*.43,x=0,z=0;
  m.prism(ring,0,19,0x737b80);glazing(m,ring,1,17,{spacing:3.5,floor:4,trim:0x87959a,width:.23});
@@ -2273,7 +2343,7 @@ function northAvenueEast(m,f){
  m.box(0,44.2,-2.0,w*.84,3.9,23.5,brick);
  m.box(0,48.1,-2.0,w*.86,.18,23.7,stone);
 }
-const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,westin,marriott,hyatt,capitol};
+const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};

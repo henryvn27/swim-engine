@@ -129,3 +129,43 @@ The extended actual browser manual-driving check traversed 145.2 m northbound,
 past the lilli frontage and Third Street junction. All 1,127 collected
 frame samples retained four wheel contacts; zero impacts/browser errors,
 p95/p99/max 16.8 ms. No city Autopilot or general parking capability claimed.
+
+## 715 Peachtree (public commercial exterior, north side of Third)
+
+The [developer's public exterior photos](https://www.carterusa.com/office/715peachtree)
+show the deep pale concrete grid and dark glazing, timber storefront
+surrounds, and an exterior plaza. [Current owner](https://www.northwoodoffice.com/portfolio/atlanta/715-peachtree)
+and [Honeywell's current website](https://www.honeywell.com/us/en/careers/locations/us)
+confirm the address and occupant. [Georgia Tech's public article](https://www.scheller.gatech.edu/about-scheller/tech-square/scheller-goes-inside-honeywell.html)
+confirms the characteristic red sign at the top. The 2024 Fulton County
+aerial shows the flat gravel cap and lower central roof volumes. The USGS
+bounded crop (33,555 points; 7,647 building points in this footprint)
+reports main roof median349.56m, maximum354.62m, and near-ground median
+309.74m; coarse base 309.77m. The original near/far models have 39.79m
+main roof and 44.85m high roof, physically recessed glazing, pale frames
+and basic timber surrounds. No interior geometry, tenant-specific shop
+sign guesses or source images are included.
+
+Actual first six-angle review caught a co-planar dark core visible through
+the roof, despite generic geometry checks. The core was lowered below the
+roof cap, and an exact-material downward ray regression now verifies the
+light roof at 39.79m in both LODs. The street-facing white fin and recessed
+glass are physically distinguished by a >0.75m ray-depth witness. The
+public hard frontage is formed from mapped path and footprint bounds
+instead of a generic lawn. Expanded ground grid has 49,320 class-2 samples,
+133 × 133 two-meter cells, 45.76% supported. Drape internal strip surfaces
+and ordinary mapped paths over the refined ground, not only their edges.
+Actual v4 render removes roof z-fighting and most large pavement
+penetrations; small seams, narrow outer planting margin, photographed stone
+retaining wall, further neighboring buildings and traffic-light/street
+furniture details remain visually incomplete. The 145m actual manual
+northbound verification retained four wheel contacts over 1,140 frames,
+zero impacts/errors and p99/max 16.8ms, without ambient traffic.
+
+The final v6 review additionally confirms the red title-case exterior
+lettering is legible and faces west. It uses only a 2.3kB renamed glyph
+subset of Three.js's bundled Helvetiker Bold font, with the accompanying
+MgOpen license copied in docs/licenses/atlanta-exterior-font-license.txt.
+No logo texture/source photo is embedded and no affiliation is claimed.
+The close detail view confirms the letters clear the parapet and do not
+reverse; the widened corner image has the full projected model margin.

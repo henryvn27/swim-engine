@@ -135,3 +135,19 @@ test('public lilli Third/Peachtree visual apron keeps actual road and walkway me
   assert.ok(!(a.length&&b.length),JSON.stringify({xx,zz,a,b}));assert.ok(b.length<=1,JSON.stringify({xx,zz,b}));checked++;
  }assert.ok(checked>1900);
 });
+
+test('715 Peachtree public plaza has a draped hard surface rather than a terrain-covered lawn',async()=>{
+ const load=async file=>JSON.parse(await readFile(new URL('../public/atlanta-data/'+file+'.json',import.meta.url)));
+ const roads=await load('roads'),controls=await load('controls');const x=248,z=-2758;
+ const local=roads.filter(r=>r.points.some(p=>Math.hypot(p[0]-x,p[1]-z)<160));
+ const paths=[foot('1054088655',[[282.72,-2737.08],[237.34,-2739.21]],{surface:'concrete'}),foot('1038078352',[[237.34,-2739.21],[235.91,-2713.3]],{surface:'concrete'}),foot('1054088656',[[323.86,-2748.46],[237.78,-2752.97]],{surface:'concrete'}),foot('1038078361',[[237.78,-2752.97],[241.06,-2816.46]],{surface:'concrete'})];
+ const world=buildRoadSurfaces(local,()=>0,{paths,controls}),pieces=world.nearby(x,z,105);
+ const ground=(x,z)=>.16*Math.sin(x*.5)*Math.cos(z*.45)-.12;
+ const p=buildAtlantaPavements(pieces,paths,()=>0,{groundAt:ground});
+ const concrete=triangleList(p.concreteWalkway);
+ let checked=0;
+ for(let x=245.1;x<248.5;x+=.23)for(let z=-2807.8;z<-2760;z+=.39){
+  const h=surfaces(concrete,x,z);if(!h.length)continue;for(const y of h)assert.ok(y>ground(x,z)-.015,JSON.stringify({x,z,y}));checked++;
+ }
+ assert.ok(checked>1200,checked);
+});

@@ -72,3 +72,18 @@ near entrance is partly tree-obscured; the north approach is substantially
 occluded by its neighboring tower. The roadway grade and raised sidewalk/
 platform seams are also unresolved. A visual pass cannot be recorded until
 these defects and source comparison are reviewed.
+
+### Regression witness for a visual defect
+
+When a screenshot exposes a surface defect despite passing general tests,
+record an actual pixel-visible before/after at the same camera and add a
+small geometry witness for that exact failure. For roofs, raycast down to
+the intended exposed material and measured height on both LODs, not just
+the maximum model bounding box. The 715 Peachtree candidate passed its
+height and general mesh checks but had a coplanar dark core visible through
+the roof; this check rejects that failure. On broad paved sites, inspect the
+interior at a grazing street view and aerial angle, not just the outline;
+two sampled edges can conceal terrain poking through the middle. Drape
+the actual surface with interior samples and rerender. A near composition
+that intentionally crops the top is not a malformed building if the
+separate full silhouette and material ray checks pass.
