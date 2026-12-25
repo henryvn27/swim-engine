@@ -207,7 +207,15 @@ right-rear substeps at z=-2566.119/-2566.279/-2566.439, speed
 longer diagnostic ray finds continuous ground at
 .707300/.709876/.705374 m, beyond normal .705 m ray length. Actual
 source height agrees with the collider hit within 0.000001 m. Do not
-alter suspension or grade to make the test pass. Pending: formalize
-this as a dense source/collider support and legitimate-unload test
-with positive drive crossing, rerun focused suite and actual seam
-visual/drive. Candidate remains held.
+alter suspension or grade to make the test pass. The permanent fixture regression now validates all 707 real Rapier substeps
+and 12,192 dense swept wheel-path probes at no more than 2.5 cm spacing.
+It requires actual paved ground, visual/collider equality (<1 mm),
+long-ray hit agreement (<2 mm), at least 65 m of positive travel, zero
+impact, and no more than three unloaded wheel substeps. Any unloaded
+wheel must independently find ground just beyond its normal finite
+reach, with extended suspension and zero force. Exact observed result:
+66.697121 m, three legitimate unloads (maximum reach .709876 m), zero
+impact and zero mesh disagreement. After restart the expanded fixture
+suite passes 64/65 with one actual-atlas test skipped because the public
+data has not yet been restored. New full-atlas and integrated visual
+proof remain pending. Candidate remains held.
