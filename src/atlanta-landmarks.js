@@ -7,6 +7,7 @@ import {FontLoader} from 'three/addons/loaders/FontLoader.js';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import exteriorFont from './atlanta-exterior-font.json' with {type:'json'};
 import {landmarkBaseHeight} from './atlanta-site-grades.js';
+import {peachtree715Parking,circa730Parking} from './atlanta-parking-exteriors.js';
 
 export const ATLANTA_LANDMARKS=Object.freeze({
  'r4041025:0':{name:'North Avenue Apartments • north exterior',height:39.56,model:'northAvenueNorth',heightSource:'2018–19 USGS public roof p99 333.50m, ground DEM293.984m; source-supported mixed-height roof, exterior style estimates'},
@@ -59,6 +60,8 @@ export const ATLANTA_LANDMARKS=Object.freeze({
  '1355836113':{name:'George Tower | Scheller Tower',height:78,model:'georgeScheller',heightSource:'estimated from 18-story and 14-story towers'},
  '42792936':{name:'Crum and Forster Building',height:13.5,model:'crum',heightSource:'estimated from historic facade'},
  'r18436011:0':{name:'Redeemer Lutheran · public exterior',height:17.43,model:'redeemerExterior',heightSource:'USGS 2018–19 public roof max328.13m; nave326.03m, secondary324.22m; upper ground310.7m. 2024/2019 exterior views and county aerial'},
+ '234938709':{name:'715 Peachtree · parking deck exterior',height:19.38,model:'peachtree715Parking',heightSource:'2018–19 USGS high exterior return 329.55m, roof plateau 321.2–324.3m, coarse footprint ground310.17m; 2024 public aerial and published street exterior'},
+ '234938419':{name:'Circa 730 · parking deck exterior',height:8.44,model:'circa730Parking',heightSource:'2018–19 USGS roof plateau309.60m, near west public ground301.29m and coarse proxy301.775m; 2024 public aerial; exterior wall relief estimated'},
  '234938418':{name:'Tech Corner · 754 Peachtree',height:74.04,model:'techCorner754',heightSource:'USGS 2018–19 main roof374.14m, crown377.49m, max380.78m, public street coarse datum306.74m; CBRE confirmed 16 floors and current exterior photos'},
  '1300601309':{name:'Rambler Atlanta',height:63.1,model:'ramblerAtlanta',heightSource:'2025 completed exterior; Niles Bolton architect confirms 19 floors; 63.1m estimated from public exterior proportions, not preconstruction lidar'},
  '234938413':{name:'Circa 730',height:46.38,model:'circa730',heightSource:'USGS 2018–19 main roof median349.19m, max354.96m; public east terrace ground308.58m (USGS 2018–19 near terrace about308.6m); renovated 2019 office exterior owner/architect photographs and county 2024 aerial'},
@@ -2721,7 +2724,7 @@ function redeemerExterior(m,f){
   blocks(-24.67,-19.25,-12.70,16.35);blocks(-29.10,-1.51,4.44,7.55);
  }
 }
-const models={redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
+const models={peachtree715Parking,circa730Parking,redeemerExterior,foxMarqueeClub,midtownSmallRoof,northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,lilliMidtown,peachtree715,crestPeachtree,circa730,ramblerAtlanta,techCorner754,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
  const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
