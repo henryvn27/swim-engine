@@ -65,9 +65,19 @@ export function pcmPublicApproachGround(x,z){
  const q=read(upper,x,z,3,273.8);if(!q)return null;
  return {h:q.h-300,w:smooth(depth/3)*smooth((3.2-q.nearest)/1.3)};
 }
+// Existing source-supported turf around the original public approach.
+// Extend the measured ground itself, rather than stacking broad decorative
+// ramps above the intentionally recessed generic terrain. Keep the mapped
+// and reference-modeled paved lot polygons on their original clearance.
+export function pcmPublicGrassGround(x,z){
+ const depth=boxDepth(x,z,1977.4,2008,-2557.5,-2505.3);
+ if(depth<=0||upperLot(x,z)||pavementRings.some(r=>pointInside(x,z,r)))return null;
+ const q=read(upper,x,z,3,273.8);if(!q)return null;
+ return {h:q.h-300,w:smooth(depth/3)*smooth((3.2-q.nearest)/1.3)};
+}
 export const PCM_SITE_GROUND=Object.freeze({name:'pcm-public-plaza-and-existing-lower-corridor',x0:bounds.x0,z0:bounds.z0,spacing:2,width:(bounds.x1-bounds.x0)/2+1,height:(bounds.z1-bounds.z0)/2+1,
- roadClearanceAt(x,z){return .20-.08*(pcmPublicApproachGround(x,z)?.w??0);},
- fineGroundAt(coarse,x,z){const q=pcmGradeObservation(x,z),base=coarse(x,z);const ordinary=q?base+(q.h-(q.layer==='upper'&&upperLot(x,z)?.41:.32)-base)*q.w:base;const approach=pcmPublicApproachGround(x,z);return approach?ordinary+(approach.h-.06-ordinary)*approach.w:ordinary;}});
+ roadClearanceAt(x,z){return .20-.08*(Math.max(pcmPublicApproachGround(x,z)?.w??0,pcmPublicGrassGround(x,z)?.w??0));},
+ fineGroundAt(coarse,x,z){const q=pcmGradeObservation(x,z),base=coarse(x,z);const ordinary=q?base+(q.h-(q.layer==='upper'&&upperLot(x,z)?.41:.32)-base)*q.w:base;const cross=pcmPublicApproachGround(x,z),grass=pcmPublicGrassGround(x,z),approach=(cross?.w??0)>=(grass?.w??0)?cross:grass;return approach?ordinary+(approach.h-.06-ordinary)*approach.w:ordinary;}});
 
 // Four small existing paved envelopes independently picked from the 2024
 // overhead, where mapped lot boundaries omit actual forecourt pavement

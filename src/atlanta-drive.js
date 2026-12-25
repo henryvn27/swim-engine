@@ -29,6 +29,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {AtlantaTileStore,visualBuildings,decodeGeoTile} from './atlanta-tile-store.js';
 import {createAtlantaPilot} from './atlanta-world-runtime.js';
 import {createAtlantaSceneBuilder} from './atlanta-world-renderer.js';
+import {integratePcmTurfVisual} from './atlanta-pcm-turf-mesh.js';
 import {addScenery,addSceneryAsync} from './atlanta-scenery.js';
 import {asphaltTextures,groundTexture} from './world-textures.js';
 import {makeSky} from './sky.js';
@@ -63,7 +64,7 @@ const cache=new Map(),pavement=asphaltTextures(renderer.capabilities.getMaxAniso
 const mat=c=>{if(!cache.has(c)){let material;if(['#42474a','#797a76','#636664','#737570'].includes(c)){material=new THREE.MeshStandardMaterial({map:pavement.color,normalMap:pavement.normal,roughnessMap:pavement.roughness,color:c==='#42474a'?'#e2e0da':'#c8c7c2',normalScale:new THREE.Vector2(.47,.47),roughness:.93,side:THREE.DoubleSide});}
  else if(turfColors.has(c)){material=new THREE.MeshStandardMaterial({map:grass,color:c,vertexColors:true,roughness:1,side:THREE.DoubleSide});}else material=rendered?new THREE.MeshStandardMaterial({color:c,roughness:.87,metalness:0,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});applyStreetWear(material,c,renderer.capabilities.getMaxAnisotropy());cache.set(c,material)}return cache.get(c)};
 async function buildRegionView(region,world,scenery,canopy,campusTrees=[],staged=false){
- const group=new THREE.Group(),landGeo=new THREE.BufferGeometry();landGeo.setAttribute('position',new THREE.BufferAttribute(region.land.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(region.land.indices,1));const uv=new Float32Array(region.land.vertices.length/3*2);for(let i=0;i<region.land.vertices.length;i+=3){uv[i/3*2]=region.land.vertices[i]/5;uv[i/3*2+1]=region.land.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(shadeTurf(landGeo),mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
+ const group=new THREE.Group(),landGeo=new THREE.BufferGeometry(),visualLand=integratePcmTurfVisual(region.land,region.sidewalks);landGeo.setAttribute('position',new THREE.BufferAttribute(visualLand.vertices,3));landGeo.setIndex(new THREE.BufferAttribute(visualLand.indices,1));const uv=new Float32Array(visualLand.vertices.length/3*2);for(let i=0;i<visualLand.vertices.length;i+=3){uv[i/3*2]=visualLand.vertices[i]/5;uv[i/3*2+1]=visualLand.vertices[i+2]/5}landGeo.setAttribute('uv',new THREE.BufferAttribute(uv,2));landGeo.computeVertexNormals();const landMesh=new THREE.Mesh(shadeTurf(landGeo),mat('#879877'));landMesh.receiveShadow=true;group.add(landMesh);
  const localGround=region.siteGround?(x,z)=>meshHeightNear([region.land],x,z,region.terrainAt(x,z)??0,9)??((region.terrainAt(x,z)??0)-.85):null;
  const hill=terrain.hillGrid,refined=region.siteGround?(x,z)=>[hill,STADIUM_FIELD_GROUND,PCM_SITE_GROUND,NORTH_PATH_SITE_GROUND,REDEEMER_SITE_GROUND,MIDTOWN_SITE_GROUND,MUSEUM_SITE_GROUND,EDGEWOOD_SITE_GROUND].some(g=>siteGridIntersects(g,x,z,x+10,z+10)):null;
  const {surfaceAndPaint,surfaceAndPaintAsync,buildings,buildingsAsync,signals}=createAtlantaSceneBuilder(region.terrainAt,mat,region.rawTerrainAt,{externalGroundAt:localGround,facadeMaterial});

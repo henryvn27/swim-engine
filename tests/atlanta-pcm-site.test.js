@@ -108,7 +108,7 @@ test('PCM exposed public driveway edges receive bounded source-supported turf tr
  const noSource=planPcmPublicVerge(pieces,landAt,()=>null);assert.deepEqual(noSource,[]);
  for(const config of [{cx:1995.3,cz:-2518.38,radius:220,spacing:10,offset:.85},{cx:1990,cz:-2518,radius:240,spacing:12,offset:.75}]){
   const a=createAdaptiveGround({baseGroundAt:(x,z)=>e(x,z)-config.offset,...config,siteGrids:[PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([road],x,z,y,1.5)});
-  const strips=planPcmPublicVerge(pieces,a.groundAt),pav=buildAtlantaPavements(pieces,paths,e,{groundAt:a.groundAt}),seam=index(pav.siteSeam),walk=index(pav.walkway);
+  const strips=planPcmPublicVerge(pieces,a.groundAt),pav=buildAtlantaPavements(pieces,paths,e,{groundAt:a.groundAt}),seam=index(pav.pcmTurf),walk=index(pav.walkway);
   assert(pav.stats.pcmRoadVergeStrips>10);
   for(const q of strips){
    assert(['334574750','334574752'].includes(q.way));
@@ -129,4 +129,25 @@ test('PCM exposed public driveway edges receive bounded source-supported turf tr
   assert(covered>0&&tested>1000);assert.equal(overs,0);assert.deepEqual(road.vertices,original);
   console.log('PCM supported turf strips',config.spacing,pav.stats.pcmRoadVergeStrips,'coverage samples',covered,'road test',tested);
  }
+});
+
+test('source-traced public entrance apron fills missing hardscape only, and turf render is one continuous world-coordinate ground',async()=>{
+ const {buildAtlantaPavements}=await import('../src/atlanta-pavement.js'),{integratePcmTurfVisual}=await import('../src/atlanta-pcm-turf-mesh.js'),{adaptiveGroundMesh}=await import('../src/atlanta-site-ground.js');
+ const index=vertices=>prepareGroundIndex({vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)});
+ const a=createAdaptiveGround({baseGroundAt:(x,z)=>e(x,z)-.85,cx:1995.3,cz:-2518.38,radius:220,spacing:10,siteGrids:[PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([road],x,z,y,1.5)});
+ const p=buildAtlantaPavements(pieces,paths,e,{groundAt:a.groundAt}),apron=index(p.pcmApproachApron),walk=index(p.walkway),turf=index(p.pcmTurf),base=adaptiveGroundMesh(a),visual=integratePcmTurfVisual(base,p),visualIndex=prepareGroundIndex(visual),land=prepareGroundIndex(base);
+ assert(p.stats.pcmApproachApronTriangles>50);assert(visual.terrainCuts>0);
+ let area=0,roadOverlap=0,roadPenetration=0,footOverlap=0,hidden=0,groundSamples=0,missing=0,maxMismatch=0,seamEdge=0,maxEdge=0;
+ for(let x=1978;x<=2007;x+=.13)for(let z=-2557;z<=-2505;z+=.13){
+  const y=e(x,z),ah=meshHeightNear([apron],x,z,y,4),rh=meshHeightNear([road],x,z,y,4),wh=meshHeightNear([walk],x,z,y,4),g=meshHeightNear([land],x,z,y,4),t=meshHeightNear([turf],x,z,y,4),v=meshHeightNear([visualIndex],x,z,y,4);
+  if(Number.isFinite(ah)){area++;if(Number.isFinite(rh)){roadOverlap++;if(ah>rh+.003)roadPenetration++;}if(Number.isFinite(wh))footOverlap++;if(Number.isFinite(g)&&g-ah>.01)hidden++;
+   for(const [dx,dz] of [[.025,0],[-.025,0],[0,.025],[0,-.025]]){const rr=meshHeightNear([road],x+dx,z+dz,y,4);if(Number.isFinite(rr)){seamEdge++;maxEdge=Math.max(maxEdge,Math.abs(ah-rr));}}
+  }
+  const expected=Math.max(g??-Infinity,t??-Infinity);
+  if(Number.isFinite(expected)){groundSamples++;if(!Number.isFinite(v))missing++;else maxMismatch=Math.max(maxMismatch,Math.abs(expected-v));}
+ }
+ assert(area>100);assert(roadOverlap<=3);assert.equal(roadPenetration,0);assert.equal(footOverlap,0);assert.equal(hidden,0);assert.equal(missing,0);assert(maxMismatch<.025);assert(seamEdge>0);assert(maxEdge<.015);
+ assert(groundSamples>30000);
+ for(let i=0;i<visual.vertices.length;i+=3){assert(Math.abs(visual.uv[i/3*2]-visual.vertices[i]/5)<.0001);assert(Math.abs(visual.uv[i/3*2+1]-visual.vertices[i+2]/5)<.0001);}
+ console.log('PCM coherent apron and visual ground',JSON.stringify({area,roadOverlap,footOverlap,hidden,groundSamples,missing,maxMismatch,seamEdge,maxEdge,triangles:p.stats.pcmApproachApronTriangles,terrainCuts:visual.terrainCuts}));
 });
