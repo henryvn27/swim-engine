@@ -1,3 +1,4 @@
+import {distantFacadeSpec,distantFacadeUV} from './atlanta-distant-facade.js';
 import {redundantStackWindows} from './atlanta-stack-window-ownership.js';
 import {facadeCadencePartBounds,regularizeFacadeCadence} from './atlanta-facade-cadence.js';
 import {isCommercialRowPublicExterior,createCommercialRowPublicExterior,partitionCommercialRowVisual} from './atlanta-commercial-row-exterior.js';
@@ -144,10 +145,10 @@ function* buildingWork(data,g,cx,cz,prebuiltVolumes=null){
   if(!envelope.valid){if(envelope.roofOnly)unsupportedRoofCaps++;else omittedInvalidVolumes++;continue;}
   if(envelope.elevatedRoof&&!elevatedRoofSupport(b,envelope,base,visual,elev).supported){unsupportedRoofCaps++;continue;}
   const {roofTop,minHeight,shapedRoof}=envelope,geo=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.05,roofTop-minHeight),bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,base+minHeight,0);
-  const enqueue=(color,geometry,role='wall',eligibleFlatCap=false)=>{const finish=facadeFinish(s,role,{flatRoofDetail:flatRoofDetail&&eligibleFlatCap}),key=color+'|'+finish;facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
+  const enqueue=(color,geometry,role='wall',eligibleFlatCap=false,distant=null)=>{const finish=distant?.finish??facadeFinish(s,role,{flatRoofDetail:flatRoofDetail&&eligibleFlatCap}),key=color+'|'+finish;if(distant)distantFacadeUV(geometry,base,distant);else facadeUV(geometry,finish);if(!batches.has(key))batches.set(key,{color,finish,geos:[]});batches.get(key).geos.push(geometry)};
   const triangleGeo=values=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(values,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(values.length/3*2),2));g.computeVertexNormals();g.translate(0,base,0);return g};
   const flatCap=shapedRoof?null:splitFlatRoofCap(geo);
-  if(shapedRoof){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else if(flatCap){enqueue(s.wallColor,flatCap.wall);geo.dispose();}else enqueue(s.wallColor,geo);
+  if(shapedRoof){const body=withoutRoofTopCap(geo);enqueue(s.wallColor,body);if(body!==geo)geo.dispose();}else if(flatCap){enqueue(s.wallColor,flatCap.wall,'wall',false,distantFacadeSpec(b,s,envelope,distance));geo.dispose();}else enqueue(s.wallColor,geo);
   if(envelope.supports){for(const [x,z] of b.ring.slice(0,-1).filter((_,i)=>i%2===0)){const ground=elev(x,z)??base,top=base+minHeight,height=Math.max(.3,top-ground);const post=new THREE.BoxGeometry(.18,height,.18).toNonIndexed();post.translate(x,ground+height/2,z);enqueue('#777a75',post);}}
   const emittedGround=buildingGroundAt??actualGround??sampleDistrictGround(elev,cx,cz,1000,12,-.75);
   const foundation=envelope.foundation?buildingFoundationVertices(b,base,emittedGround):[];if(foundation.length){const g=triangleGeo(foundation);g.translate(0,-base,0);enqueue('#918b83',g,'foundation');}

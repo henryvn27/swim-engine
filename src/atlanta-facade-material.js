@@ -38,6 +38,14 @@ export function facadePixels(finish,size=128){
    light=.949+(seam?-.045:0)+.009*wav+tone+grain*.026;
    bump=seam?.43:.55+grain*.045;
   }
+  else if(finish==='skyline-punched'||finish==='skyline-curtain'){
+   // Original mipmapped neutral window/spandrel cadence. Multiplying the
+   // envelope's existing source/style tint preserves the broad wall color.
+   // Texture only: distance detail is not an exact opening survey.
+   const curtain=finish==='skyline-curtain',cx=Math.abs(u-.5),cy=Math.abs(v-.56),inside=cx<(curtain?.42:.31)&&cy<(curtain?.37:.31);
+   const glazing=inside&&cx<(curtain?.39:.28)&&cy<(curtain?.34:.28),mullion=curtain&&cx<.018;
+   light=glazing&&!mullion?.62+.095*v:inside?.80:.975;bump=.5;
+  }
   else if(finish==='glass'){light=.98;bump=.5;}
   else if(finish==='stone'){light=.93+grain*.08;bump=.54+grain*.13;}
   else if(finish==='metal'){const seam=(u*8)%1<.045;light=seam?.83:.96+grain*.035;bump=seam?.35:.55;}
