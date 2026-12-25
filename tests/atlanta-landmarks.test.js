@@ -9,7 +9,7 @@ const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildin
 const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
 const cafe=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-501-edgewood-footprint.json',import.meta.url)));
 const buildings=new Map([...records,...outside,...cafe].map(b=>[b.id,b]));
-function measure(model){let triangles=0,meshes=0;model.traverse(o=>{if(o.isMesh){meshes++;const p=o.geometry.attributes.position;assert(p.count>0&&p.count%3===0);for(let i=0;i<p.array.length;i++)assert(Number.isFinite(p.array[i]));triangles+=p.count/3;assert(!o.material.map&&!o.material.normalMap);}});return{meshes,triangles,box:new THREE.Box3().setFromObject(model,true)};}
+function measure(model){let triangles=0,meshes=0;model.traverse(o=>{if(o.isMesh){meshes++;const p=o.geometry.attributes.position;assert(p.count>0&&p.count%3===0);for(let i=0;i<p.array.length;i++)assert(Number.isFinite(p.array[i]));triangles+=p.count/3;const chapinBrick=model.userData.model==='chapin'&&[0x98604d,0xa47057].includes(o.material.color.getHex());if(chapinBrick){assert(o.material.map?.isDataTexture);assert.equal(o.geometry.attributes.uv.count,p.count);assert(!o.material.normalMap);}else assert(!o.material.map&&!o.material.normalMap);}});return{meshes,triangles,box:new THREE.Box3().setFromObject(model,true)};}
 
 test('named landmark sign meshes and full geometry are independent of streaming order',()=>{
  // Actual source-backed landmarks share original stroke glyphs. Constructing
