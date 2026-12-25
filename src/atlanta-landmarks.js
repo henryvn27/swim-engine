@@ -83,7 +83,7 @@ class MeshBatch{
  beam(a,b,width,color,emissive=0){const p=new THREE.Vector3(...a),q=new THREE.Vector3(...b),v=q.clone().sub(p),len=v.length();if(len<.001)return;const g=new THREE.BoxGeometry(width,len,width);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize()));g.translate(...p.add(q).multiplyScalar(.5));this.add(g,color,emissive);}
  roof(a,b,w,d,y,h,color){const r=rectangle(w,d,a,b),top=[a,y+h,b];this.faces(r.flatMap((p,i)=>[[p[0],y,p[1]],[r[(i+1)%4][0],y,r[(i+1)%4][1]],top]),color);}
  cylinder(x,y,z,top,bottom,h,color,sides=12){const g=new THREE.CylinderGeometry(top,bottom,h,sides,1,false);g.translate(x,y+h*.5,z);this.add(g,color);}
- faces(vertices,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));g.computeVertexNormals();this.add(g,color);}
+ faces(vertices,color,emissive=0){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));g.computeVertexNormals();this.add(g,color,emissive);}
  finish(){const group=new THREE.Group();for(const {color,emissive,g} of this.bins.values()){const merged=mergeGeometries(g,false);if(merged)group.add(new THREE.Mesh(merged,([0xc7cbc8,0xc9cecc].includes(color)?new THREE.MeshStandardMaterial({color,metalness:.18,roughness:.25,emissive:0xa4b3bc,emissiveIntensity:.15,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color,emissive,emissiveIntensity:emissive?.55:0,side:THREE.DoubleSide}))));g.forEach(x=>x.dispose());}return group;}
 }
 const area=r=>r.reduce((n,p,i)=>{const b=r[(i+1)%r.length];return n+p[0]*b[1]-p[1]*b[0];},0);
@@ -867,23 +867,28 @@ function fox(m,f){
  const r=f.ring,sand=0xbc9c72,cream=0xd6bc90,dark=0x8b7359,glass=0x354344,roof=0x77746c;
  // Exact mapped outline, lower Peachtree retail frontage and distinct tall
  // west auditorium mass from 2024 overhead and classified public roof returns.
- const baseRing=campusClipX(r,-60,52.8); // The mapped east tip includes the projecting public canopy.
+ const baseRing=campusClipX(r,-60,32); // The measured eastern storefront roof is lower.
+ const eastBase=campusClipX(r,32,52.8);
  m.prism(baseRing,0,8.9,sand);m.prism(baseRing,8.9,.16,roof);
- const west=campusClipX(r,-60,-13),mid=campusClipX(r,-13,20),east=campusClipX(r,20,46);
+ m.prism(eastBase,0,6.9,sand);m.prism(eastBase,6.9,.16,roof);
+ const west=campusClipX(r,-60,-13),mid=campusClipX(r,-13,20),east=campusClipZ(campusClipX(r,20,32),-32,0),eastNorth=campusClipZ(eastBase,-32,0);
  const ribbon=(ring,y)=>edges(ring,(a,b,len,n)=>{const v=(p,h)=>[p[0]+n[0]*.035,h,p[1]+n[1]*.035];m.faces([v(a,y),v(b,y),v(b,y+.15),v(a,y),v(b,y+.15),v(a,y+.15)],cream);});
  const westMain=campusClipZ(west,-29,28),midMain=campusClipZ(mid,-32,14);
  m.prism(westMain,9.06,17.0,sand);m.prism(westMain,26.06,.24,roof);
  m.prism(midMain,9.06,13.05,sand);m.prism(midMain,22.11,.2,0xb9b5a8);
  m.prism(east,9.06,9.35,sand);m.prism(east,18.41,.18,0xaeab9c);
- for(const [ring,h] of [[baseRing,8.9],[westMain,26.06],[midMain,22.11],[east,18.41]]){
-  for(let y=ring===baseRing?1.1:10.1;y<h-.35;y+=m.near?1.15:2.3)ribbon(ring,y);
+ // USGS 10-m roof bins show 318.3 m south/east storefronts and
+ // 322–323 m on the north edge, not one 330 m solid.
+ m.prism(eastNorth,7.06,4.0,sand);m.prism(eastNorth,11.06,.18,roof);
+ for(const [ring,h] of [[baseRing,8.9],[eastBase,6.9],[westMain,26.06],[midMain,22.11],[east,18.41],[eastNorth,11.06]]){
+  for(let y=ring===baseRing||ring===eastBase?1.1:ring===eastNorth?7.9:10.1;y<h-.35;y+=m.near?1.15:3.45)ribbon(ring,y);
   band(m,ring,h-.20,dark,.28);
  }
  // South/Ponce face: broad striped masonry, original arched ornaments;
  // tall central onion dome over the pronounced south architectural mass.
  const south=campusClipZ(campusClipX(r,-13,21),14,31.7);
  m.prism(south,9.06,10.2,sand);
- for(let h=10.1;h<19.1;h+=m.near?1.15:2.3)ribbon(south,h);
+ for(let h=10.1;h<19.1;h+=m.near?1.15:3.45)ribbon(south,h);
  const domeX=9.4,domeZ=24.8,base=19.26;
  m.cylinder(domeX,base,domeZ,4.9,5.0,1.0,cream,m.near?20:12);
  // Segmented curved profile instead of a conical cap; original patinated copper.
@@ -893,9 +898,9 @@ function fox(m,f){
  // Exterior minarets: one high on the southwest, two shorter ones lining
  // the Peachtree marquee. The rear apex is from the public roof survey.
  const minaret=(x,z,top,radius)=>{
-  const shaftTop=top-4.2,side=radius*1.66;
-  m.box(x,8.9,z,side,shaftTop-8.9,side,sand);
-  for(let h=10.1;h<shaftTop-.12;h+=m.near?1.25:2.5)m.box(x,h,z,side+.05,.12,side+.05,cream);
+  const shaftTop=top-4.2,side=radius*1.66,shaftBottom=x>32?6.85:8.9;
+  m.box(x,shaftBottom,z,side,shaftTop-shaftBottom,side,sand);
+  for(let h=10.1;h<shaftTop-.12;h+=m.near?1.25:3.75)m.box(x,h,z,side+.05,.12,side+.05,cream);
   m.box(x,shaftTop-.16,z,side+.27,.25,side+.27,cream);
   m.cylinder(x,shaftTop+.09,z,radius*1.02,radius*.89,.56,cream,8);
   m.cylinder(x,top-3.55,z,radius*.67,radius*.74,2.45,sand,8);
@@ -938,7 +943,40 @@ function fox(m,f){
  plate(1.08,sz-.34,.68,red);
  for(const direction of [-1,1]){plate(.96,sz+direction*.345-.025,.05,trim);plate(.88,sz+direction*.375-.02,.04,red);}
  for(const h of [10.2,17.9])m.beam([50.95,h,sz],[sx-1.35,h,sz],.24,red);
- for(const x of [sx-1.93,sx+1.93]){m.cylinder(x,8.25,sz,.11,.18,11.45,red,8);m.cylinder(x,19.70,sz,.06,.22,.42,red,8);}
+ for(const x of [sx-1.93,sx+1.93]){
+  m.cylinder(x,8.25,sz,.17,.18,11.45,red,10);
+  for(const base of [7.62,19.55]){
+   m.cylinder(x,base,sz,.25,.16,.14,red,10);m.cylinder(x,base+.14,sz,.22,.25,.22,red,10);
+   m.cylinder(x,base+.36,sz,.12,.22,.27,red,10);m.cylinder(x,base+.63,sz,.04,.12,.22,red,10);
+  }
+  if(m.near)for(let y=8.4;y<19.5;y+=.35)m.cylinder(x,y,sz,.20,.20,.07,red,8);
+ }
+ m.cylinder(sx,20.62,sz,.19,.25,.26,red,10);m.cylinder(sx,20.88,sz,.07,.19,.36,red,10);
+ // Warm individual lamp dots on the gilded outline and within the letters.
+ // Real sign uses thousands of lamps; this is a bounded representative pattern.
+ const bulb=0xffdf9e;
+ const dot=(x,y,z,r,dir=1)=>{const a=[x-r,y,z],b=[x,y-r,z],c=[x+r,y,z],d=[x,y+r,z];m.faces(dir>0?[a,b,c,a,c,d]:[c,b,a,d,c,a],bulb,0xffbe62)};
+ for(const dir of [-1,1]){
+  for(let i=0;i<outline.length;i++){
+   const a=outline[i],b=outline[(i+1)%outline.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(m.near?.19:.75)));
+   for(let j=0;j<n;j++){const t=j/n,x=sx+.92*(a[0]+(b[0]-a[0])*t),y=14+.92*(a[1]+(b[1]-a[1])*t-14);dot(x,y,sz+dir*.403,m.near?.047:.083,dir);}
+  }
+ }
+ // Raised gold bands and bulbs around the actual marquee display surround.
+ for(const z of [sz-5.32,sz+5.32]){
+  for(const h of [4.67,5.06]){
+   m.box(54.75,h,z,4.45,.10,.12,trim);
+   if(m.near)for(let x=52.80;x<56.9;x+=.19)dot(x,h+.05,z+Math.sign(z-sz)*.075,.038,Math.sign(z-sz));
+  }
+ }
+ for(const h of [4.68,5.06]){
+  m.box(57.02,h,sz,.12,.10,10.6,trim);
+  if(m.near)for(let z=sz-5.15;z<sz+5.17;z+=.21){
+   const x=57.09,y=h+.05,r=.038,a=[x,y,z-r],b=[x,y-r,z],c=[x,y,z+r],d=[x,y+r,z];
+   m.faces([a,b,c,a,c,d],bulb,0xffbe62);
+  }
+ }
+
  // Broad original channel letters, clear of the raised gilded surround:
  // F cap ends well below the decorative top; no coplanar strokes or frame overlap.
  const rr=(w,h,rad)=>smoothRect(w,h,rad).map(([u,v])=>[u,v+h/2]);
@@ -951,7 +989,12 @@ function fox(m,f){
   const y=16.22-i*3.05,to=arr=>arr.map(([u,v])=>new THREE.Vector2(sx+direction*u,y+v));
   const shape=new THREE.Shape(to(glyph.outer));if(glyph.hole)shape.holes.push(new THREE.Path(to(glyph.hole)));
   const g=new THREE.ExtrudeGeometry(shape,{depth:.075,bevelEnabled:false,steps:1});
-  g.translate(0,0,sz+direction*.43-(direction<0?.075:0));m.add(g,light);
+  g.translate(0,0,sz+direction*.43-(direction<0?.075:0));m.add(g,light,0xf2c17a);
+  if(m.near){
+   const inside=(poly,x,y)=>{let c=false;for(let k=0,l=poly.length-1;k<poly.length;l=k++){const a=poly[k],b=poly[l];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
+   const valid=(poly,x,y)=>[[x-.045,y],[x+.045,y],[x,y-.045],[x,y+.045]].every(([u,v])=>inside(poly,u,v));
+   for(let u=-.74;u<=.75;u+=.14)for(let v=.12;v<2.12;v+=.14)if(valid(glyph.outer,u,v)&&(!glyph.hole||!inside(glyph.hole,u,v)))dot(sx+direction*u,y+v,sz+direction*.513,.045,direction);
+  }
  }
 
 }
@@ -2141,7 +2184,7 @@ function northAvenueEast(m,f){
 const models={northAvenueNorth,northAvenueEast,coreyTower,weberSstIII,northOfficeMass,hamptonNorth,cocaColaNorth,bobbyDoddBowl,wardlaw,bobbyDoddWest,montgomeryKnight,guggenheim,dmSmith,oitEngineering,danielLab,coonBuilding,engineeringMechanics,studentSuccess,emerson,unresolvedUtilityPad,utilityCoolingExterior,savant,swann,chapin,holland,bradley,carnegie,french,lyman,decaturCourthouse,ponceCityMarket,pcmCourtyard,pcmTrestle,pcmShed,paideiaSmallRoof,paideiaRoofRanges,paideiaTudor,varsity,varsityCanopy,varsityParking,tech,coda,bank,stadium,google,ey,kendeda,georgeScheller,crum,fox,georgianTerrace,hotelIndigo,westin,marriott,hyatt,capitol};
 export function createAtlantaLandmark(building,elevation=()=>0,{detail='lod'}={}){
  const profile=ATLANTA_LANDMARKS[String(building?.id)];if(!profile)return null;
- const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
+ const f=landmarkFrame(building.ring),make=near=>{const m=new MeshBatch(near);models[profile.model](m,f);const group=m.finish();if(profile.model==='fox')group.traverse(o=>{if(o.isMesh&&[0xffdf9e,0xf6e8af].includes(o.material.color.getHex()))o.userData.foxMarqueeLight=true;});calibratedHeight(group,profile.model);if(profile.model==='coreyTower')group.add(coreyBillboardSurface(f));if(profile.model==='holland'){const stack=new MeshBatch(near);hollandStack(stack,f);const object=stack.finish();object.name='Holland public brick smokestack';object.userData={source:'USGS GA_Statewide_B2_2018 classified high cluster',worldXZ:[-690.35,-2667.2],height:50.05};group.add(object);}return group;};
  const model=detail==='lod'?new THREE.LOD():new THREE.Group();
  if(detail==='lod'){model.addLevel(make(true),0);model.addLevel(make(false),Math.max(420,Math.max(f.w,f.d,profile.height)*6.5));}
  else model.add(make(detail!=='far'));

@@ -58,3 +58,17 @@ Photographs are references only; do not bundle them or model nonpublic details.
 - Graphics: desktop material A/B held ~60 Hz outside short staging spikes,
   but a mobile-viewport run ended with only three wheel contacts, so it did
   not pass the physical gate. Investigate instead of presenting a pass.
+
+### Framing is a distinct check
+
+The localhost-only `atlantaLandmarkFrameQA(osmId)` audit projects a conservative
+world-space bounding box for the actual loaded landmark, reports active LOD
+and eye height, and checks that the frame has at least 5% margin on each edge.
+It does not prove visibility: inspect the rendered image for occlusion by trees,
+neighboring buildings or UI. Use an explicit wider review lens if required;
+do not confuse a close architectural detail shot with a full-building review.
+Hotel Indigo south approach has a complete in-frame silhouette, but the
+near entrance is partly tree-obscured; the north approach is substantially
+occluded by its neighboring tower. The roadway grade and raised sidewalk/
+platform seams are also unresolved. A visual pass cannot be recorded until
+these defects and source comparison are reviewed.
