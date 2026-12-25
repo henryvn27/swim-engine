@@ -98,3 +98,35 @@ test('public PCM approach reads existing class-2 returns without burying roads o
   console.log('PCM public measured approach',config.spacing,'support',support,'road+ground',noOcclusion,'min gap',minRoadGap,'max measurement delta',maxAdjacentGround);
  }
 });
+
+test('PCM exposed public driveway edges receive bounded source-supported turf transitions, not new road',async()=>{
+ const {buildAtlantaPavements}=await import('../src/atlanta-pavement.js');
+ const {planPcmPublicVerge}=await import('../src/atlanta-pcm-verge.js');
+ const {pcmPublicApproachGround}=await import('../src/atlanta-pcm-site.js');
+ const original=road.vertices.slice(),index=vertices=>prepareGroundIndex({vertices,indices:Uint32Array.from({length:vertices.length/3},(_,i)=>i)});
+ const landAt=(x,z)=>e(x,z)-.85;
+ const noSource=planPcmPublicVerge(pieces,landAt,()=>null);assert.deepEqual(noSource,[]);
+ for(const config of [{cx:1995.3,cz:-2518.38,radius:220,spacing:10,offset:.85},{cx:1990,cz:-2518,radius:240,spacing:12,offset:.75}]){
+  const a=createAdaptiveGround({baseGroundAt:(x,z)=>e(x,z)-config.offset,...config,siteGrids:[PCM_SITE_GROUND],roadSurfaceAt:(x,z,y)=>meshHeightNear([road],x,z,y,1.5)});
+  const strips=planPcmPublicVerge(pieces,a.groundAt),pav=buildAtlantaPavements(pieces,paths,e,{groundAt:a.groundAt}),seam=index(pav.siteSeam),walk=index(pav.walkway);
+  assert(pav.stats.pcmRoadVergeStrips>10);
+  for(const q of strips){
+   assert(['334574750','334574752'].includes(q.way));
+   for(const [edge,toe] of [[q.a,q.c],[q.b,q.d]]){
+    const [x,y,z]=edge,dist=Math.hypot(toe[0]-x,toe[2]-z);assert(dist>=.349&&dist<=1.051);
+    assert(Math.abs(toe[1]-a.groundAt(toe[0],toe[2])-.008)<1e-7);
+    assert(y-toe[1]>=.006&&y-toe[1]<=dist*.62);
+    const src=pcmPublicApproachGround(x+(toe[0]-x)*.10/dist,z+(toe[2]-z)*.10/dist);
+    assert(src?.w>=.34&&Math.abs(y-src.h)<=.36);
+   }
+  }
+  let tested=0,overs=0,covered=0;
+  for(let x=1978;x<=2007;x+=.17)for(let z=-2525;z<=-2507;z+=.17){
+   const y=e(x,z),rw=meshHeightNear([road],x,z,y,4),se=meshHeightNear([seam],x,z,y,4),ww=meshHeightNear([walk],x,z,y,4);
+   if(Number.isFinite(se)){covered++;if(Number.isFinite(rw)&&se>rw+.003)overs++;if(Number.isFinite(ww)&&se>ww+.003)overs++;}
+   if(Number.isFinite(rw))tested++;
+  }
+  assert(covered>0&&tested>1000);assert.equal(overs,0);assert.deepEqual(road.vertices,original);
+  console.log('PCM supported turf strips',config.spacing,pav.stats.pcmRoadVergeStrips,'coverage samples',covered,'road test',tested);
+ }
+});

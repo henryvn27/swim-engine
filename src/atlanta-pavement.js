@@ -10,6 +10,7 @@ import {grade,offsetPolyline} from './atlanta-world-geometry.js';
 import {bridgeSurfaceHeight,bridgeDeckTopTriangles} from './atlanta-bridge-geometry.js';
 import {createReviewedBridgeTopMask} from './atlanta-bridge-deck-mask.js';
 import {PCM_PUBLIC_PAVING} from './atlanta-pcm-site.js';
+import {planPcmPublicVerge} from './atlanta-pcm-verge.js';
 const EPS=1e-5,grid=12;
 const xz=p=>[p[0],p[2]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
@@ -105,7 +106,7 @@ function pathSamples(r,spacing=1.5){
 }
 export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrainGround(elev,x,z),reservedMeshes=[]}={}){
  const occupied=new Spatial(),roadEdges=new Spatial(),crossingRoadEdges=new Spatial(),sidePaths=new Spatial(),ramps=new Spatial(),edges=[],nodes=new Map();
- const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
+ const treePits=[],sidewalk=[],curb=[],verge=[],midtownAsphaltApron=[],walkway=[],bridgeWalkway=[],brickWalkway=[],concreteWalkway=[],stairWalls=[],stairCheekTop=[],stairCheekWalls=[],sitePlant=[],siteBorder=[],promenadeVerge=[],siteSeam=[],siteInterfaces=[],stats={matchedEdges:0,sidewalkTriangles:0,clippedPieces:0,elevatedRibbonClips:0,hillStairFlights:0,hillRisers:0,hillSitePolygons:0,hillSeams:0,pcmCrossingSeams:0,pcmRoadVergeStrips:0,hillCheeks:0,hillInterfaces:0,circaTerraceRisers:0};
  const track=(idx,p)=>idx.add({p},bounds(p));
  // Ordinary road footprints are authoritative. Exclude distinct grade levels.
  for(const p of pieces)if(groundRoad(p))for(let i=0;i<p.vertices.length;i+=9){const t=[p.vertices.slice(i,i+3),p.vertices.slice(i+3,i+6),p.vertices.slice(i+6,i+9)];if(Math.abs(area(...t))>EPS)track(occupied,t);}
@@ -593,6 +594,14 @@ export function buildAtlantaPavements(pieces,paths,elev,{groundAt=(x,z)=>terrain
     }
    }
   }
+ }
+ // The public PCM service ribbons are correctly excluded from the generic
+ // sidewalk planner; their exposed road foundation still needs a source-
+ // constrained graded turf transition. Existing pavement, lots and path
+ // seams have priority. These approximate slopes share the physical batch,
+ // not an expanded road or a new route.
+ if(pcmWalkRange.length)for(const {a,b,c,d} of planPcmPublicVerge(pieces,groundAt)){
+  const before=siteSeam.length;quad(siteSeam,a,b,c,d);if(siteSeam.length>before)stats.pcmRoadVergeStrips++;
  }
  // Lower stair-to-promenade joins two independently measured planes.
  // There can be a few centimetres of vertical difference at their exact
