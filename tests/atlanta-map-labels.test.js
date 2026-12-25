@@ -12,3 +12,66 @@ test('major roads win scarce space, duplicates collapse, labels fit and avoid UI
  const options={width:300,height:200,measure:s=>s.length*6,avoid:[{left:0,right:95,top:0,bottom:45}]};
  assert.deepEqual(placeAtlantaRoadLabels(candidates,options).map(v=>[v.name,v.point]),[['Interstate 85',[150,90]],['Local Avenue',[150,130]]]);
 });
+
+import {placeAtlantaMarkerLabels,groupAtlantaMapMarkers,describeAtlantaMarkerLabels} from '../src/atlanta-map-labels.js';
+const marker=(id,name,point,ring=8)=>({id,name,point,ring,color:id==='destination'?'#e84c57':'#0b66c6'});
+const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+const measure=s=>s.length*6.8;
+function assertClear(layout,markers,avoid,width,height){
+ for(const [i,l] of layout.labels.entries()){
+  assert.equal(l.point,markers.find(m=>m.id===l.id).point,'anchor must be unchanged');
+  assert(l.box.left>=8&&l.box.right<=width-8&&l.box.top>=8&&l.box.bottom<=height-8);
+  assert(!avoid.some(b=>overlap(l.box,b)));
+  assert(!layout.labels.slice(i+1).some(m=>overlap(l.box,m.box)));
+  if(l.leader)assert(Math.abs(Math.hypot(l.leader[0][0]-l.point[0],l.leader[0][1]-l.point[1])-l.ring)<1e-9);
+ }
+ assert.equal(layout.labels.length+layout.hidden.length,markers.length);
+}
+test('actual close Chipotle and Varsity marker projections have distinct nonoverlapping labels',()=>{
+ const width=1240,height=820,avoid=[{left:13,right:361,top:13,bottom:505},{left:1176,right:1231,top:13,bottom:169},{left:7,right:370,top:790,bottom:820}];
+ for(const markers of [
+  [marker('destination','Chipotle',[853,315],10),marker('approach','Street estimate',[845,315]),marker('you','You',[734,496],10)],
+  [marker('destination','The Varsity',[490,420],10),marker('approach','Road approach',[496,433]),marker('you','You',[1125,417],10)]
+ ]){
+  const opts={width,height,measure,avoid},layout=placeAtlantaMarkerLabels(markers,opts);assertClear(layout,markers,avoid,width,height);assert.equal(layout.hidden.length,0);
+  assert.deepEqual(layout,placeAtlantaMarkerLabels(markers,opts),'deterministic repaint');
+  assert.equal(layout.labels.filter(l=>l.id!=='you').length,2);
+  assert.notDeepEqual(layout.labels[0].labelPoint,layout.labels[1].labelPoint);
+  if(markers[0].name==='Chipotle')assert(layout.labels[1].labelPoint[0]<markers[1].point[0],'approach leader points away from the neighboring destination');
+  const roads=placeAtlantaRoadLabels([{name:'Road alongside markers',priority:3,positions:[layout.labels[0].labelPoint,[780,650]]}],{...opts,avoid:[...avoid,...layout.avoid]});
+  assert.deepEqual(roads[0].point,[780,650]);
+ }
+});
+test('small portrait layouts, panning, zoom and viewport edges retain exact anchors or use fallback',()=>{
+ for(const [width,height] of [[390,844],[320,640],[700,400]]){
+  const avoid=[{left:3,right:width-55,top:3,bottom:height*.51},{left:width-55,right:width,top:3,bottom:170},{left:4,right:width-80,top:height-35,bottom:height}];
+  const source=[[-5,0],[0,0],[10,20],[15,-10]],names=['An exceptionally long mapped public shop name with no abbreviation','Street estimate','You','Parking candidate'];
+  for(const scale of [.065,.26,1.8]){
+   const markers=source.map((p,i)=>marker(['destination','approach','you','parking'][i],names[i],[width*.52+p[0]*scale,height*.72+p[1]*scale],i===0?10:8));
+   const opts={width,height,measure,avoid},layout=placeAtlantaMarkerLabels(markers,opts);assertClear(layout,markers,avoid,width,height);if(measure(names[0])+8>width-16)assert(layout.hidden.some(m=>m.id==='destination'),'long name covered by fallback rather than clipping');
+   const panned=markers.map(m=>({...m,point:[m.point[0]-width,m.point[1]]}));assert.equal(placeAtlantaMarkerLabels(panned,opts).hidden.length,4);
+   assert.deepEqual(layout,placeAtlantaMarkerLabels(markers,opts));
+  }
+ }
+});
+test('only exactly coincident centers share a glyph; roles and nearby exact marker positions survive',()=>{
+ const markers=[marker('destination','Chipotle',[200,200],10),marker('approach','Street estimate',[200,200]),marker('parking','Parking candidate',[200.01,200])],groups=groupAtlantaMapMarkers(markers);
+ assert.deepEqual(groups.map(g=>g.map(m=>m.id)),[['destination','approach'],['parking']]);assert.equal(groups[1][0].point,markers[2].point);
+ const opts={width:390,height:640,measure},pair=placeAtlantaMarkerLabels(markers.slice(0,2),opts);assertClear(pair,markers.slice(0,2),[],390,640);assert.equal(pair.hidden.length,0);
+ const layout=placeAtlantaMarkerLabels(markers,opts);assertClear(layout,markers,[],390,640);assert(layout.hidden.length>0,'subpixel distinct anchor may require fallback, not a false merged coordinate');
+});
+
+test('the readable fallback and accessible map name preserve marker roles without relying on color',()=>{
+ const markers=[
+  {...marker('destination','Chipotle',[0,0]),role:'Destination'},
+  {...marker('approach','Street estimate',[0,0]),role:'Estimated public-road approach'},
+  {...marker('you','You',[10,10]),role:'Current simulated position'},
+  {...marker('parking','Parking candidate',[10,10]),role:'Mapped parking candidate, not an entrance'}
+ ];
+ const opts={hasDestination:true,hasRoute:true};
+ const model=describeAtlantaMarkerLabels(markers,[markers[1]],opts);
+ for(const text of ['Destination: Chipotle','Estimated public-road approach: Street estimate','Current simulated position: You','Mapped parking candidate, not an entrance: Parking candidate'])assert(model.description.includes(text)&&model.fallback.some(r=>r.text===text));
+ assert.equal(describeAtlantaMarkerLabels(markers,[],opts).fallback.length,0);
+ assert.equal(describeAtlantaMarkerLabels(markers,[markers[2]],opts).fallback.length,4);
+ assert.equal(describeAtlantaMarkerLabels(markers,[markers[2]],{hasDestination:true,hasRoute:false}).fallback.length,0);
+});

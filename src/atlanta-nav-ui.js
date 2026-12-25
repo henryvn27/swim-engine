@@ -1,5 +1,5 @@
 import {createAtlantaPlaceIndex,ATLANTA_SEARCH_CATEGORIES,atlantaSearchCategory} from './atlanta-place-search.js';
-import {placeAtlantaRoadLabels} from './atlanta-map-labels.js';
+import {placeAtlantaRoadLabels,placeAtlantaMarkerLabels,groupAtlantaMapMarkers,describeAtlantaMarkerLabels} from './atlanta-map-labels.js';
 import {decodeGeoTile} from './atlanta-tile-store.js';
 import {manualRouteAction,requestAtlantaManualRoute,routeProgressAt} from './atlanta-manual-route.js';
 const $=(root,s)=>root.querySelector(s);
@@ -20,7 +20,19 @@ function mapPoint(pt){return Array.isArray(pt)&&pt.length===2&&pt.every(Number.i
 export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requestRoute=null}){
  const widget=document.querySelector('#atlanta-nav'),dialog=$(widget,'dialog'),button=$(widget,'.atl-nav-open'),canvas=$(widget,'.atl-nav-map'),input=$(widget,'input'),results=$(widget,'.atl-results'),detail=$(widget,'.atl-place-detail'),status=$(widget,'.atl-nav-status'),routeButton=$(widget,'.atl-directions'),categories=$(widget,'.atl-nav-categories');
  let active=null,lastGuide=0,index=null,manifest=null,selected=null,parkingSelection=null,roads=[],route=null,center=[0,0],scale=.26,mapOffsetX=0,loadedAt=null,generation=0,loading=null,fix=null,selectionGeneration=0;
- const ctx=canvas.getContext('2d');
+ const ctx=canvas.getContext('2d');canvas.setAttribute('role','img');
+ const markerLegend=document.createElement('div');markerLegend.className='atl-marker-legend';markerLegend.hidden=true;markerLegend.setAttribute('role','group');markerLegend.setAttribute('aria-label','Map marker key');$(detail,'.atl-place-note').after(markerLegend);
+ let markerLegendKey='';
+ function updateMarkerLegend(markers,hidden){
+  const {description,fallback}=describeAtlantaMarkerLabels(markers,hidden,{hasDestination:!!selected,hasRoute:!!route});if(canvas.getAttribute('aria-label')!==description)canvas.setAttribute('aria-label',description);
+  // A visible fallback key remains readable when a label cannot be placed
+  // in the uncovered map area. The sidebar already describes the destination.
+  const show=fallback.length>0;
+  const key=show?JSON.stringify(fallback):'';
+  if(key===markerLegendKey)return;markerLegendKey=key;markerLegend.hidden=!show;markerLegend.replaceChildren();
+  if(show)for(const m of fallback){const row=document.createElement('div'),dot=document.createElement('i'),label=document.createElement('span');dot.style.background=m.color;dot.setAttribute('aria-hidden','true');label.textContent=m.text;row.append(dot,label);markerLegend.append(row);}
+  requestAnimationFrame(()=>paint());
+ }
  const paint=(reason='')=>{
   if(!dialog.open)return;const b=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.round(b.width),h=Math.round(b.height);if(!w||!h)return;
   if(canvas.width!==w*dpr||canvas.height!==h*dpr){canvas.width=w*dpr;canvas.height=h*dpr}
@@ -38,28 +50,39 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
   network(local,'#c8cfd3',scale>.25?3.6:2.2);network(local,'#fafbfc',scale>.25?2.2:1.1);
   network(major,'#b5bdc6',scale>.25?7:4.8);network(major,'#fffefa',scale>.25?5.1:3);
   if(route?.points?.length)line(route.points,'#2682e6',6);
+  const boxOf=el=>{const r=el.getBoundingClientRect();return {left:r.left-b.left-5,right:r.right-b.left+5,top:r.top-b.top-5,bottom:r.bottom-b.top+5};};
+  const avoid=['.atl-nav-side','.atl-map-controls','.atl-nav-credit'].map(sel=>boxOf($(widget,sel)));
+  avoid.push({left:w-110,right:w,top:h-52,bottom:h}); // scale bar
+  const markers=[];
+  const addMarker=(id,pt,color,ring,name,role)=>{if(mapPoint(pt))markers.push({id,point:xy(pt),color,ring,name,role});};
+  if(selected)addMarker('destination',selected.point,'#e84c57',10,selected.name,'Destination');
+  if(route?.approach?.point)addMarker('approach',route.approach.point,'#0b66c6',8,route.approach.source==='mapped-public-way'?'Road approach':'Street estimate',route.approach.source==='mapped-public-way'?'Mapped public-road approach':'Estimated public-road approach');
+  if(fix)addMarker('you',fix.point,'#247fea',10,'You','Current simulated position');
+  if(parkingSelection)addMarker('parking',parkingSelection.point,'#697989',8,'Parking candidate','Mapped parking candidate, not an entrance');
+  ctx.font='600 12px -apple-system,BlinkMacSystemFont,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  const markerLayout=placeAtlantaMarkerLabels(markers,{width:w,height:h,measure:s=>ctx.measureText(s).width,avoid});
+  updateMarkerLegend(markers,markerLayout.hidden);
   if(scale>.14){
-   ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';ctx.textAlign='center';
-   const boxOf=el=>{const r=el.getBoundingClientRect();return {left:r.left-b.left-5,right:r.right-b.left+5,top:r.top-b.top-5,bottom:r.bottom-b.top+5};};
-   const avoid=['.atl-nav-side','.atl-map-controls','.atl-nav-credit'].map(sel=>boxOf($(widget,sel)));
-   // Keep the location/destination markers and their associated labels clear.
-   for(const marker of [fix?.point,selected?.point,parkingSelection?.point,route?.approach?.point]){
-    if(!mapPoint(marker))continue;const [x,y]=xy(marker);avoid.push({left:x-76,right:x+76,top:y-34,bottom:y+14});
-   }
+   ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';
    const priority=r=>/^(motorway|trunk)/.test(r.tags?.highway??'')?3:/^primary/.test(r.tags?.highway??'')?2:1;
    const candidates=major.filter(r=>r.points?.length>1&&(r.tags?.name||r.tags?.ref)).map(r=>({
     name:r.tags.name??r.tags.ref,priority:priority(r),
     positions:[.5,.25,.75].map(f=>xy(r.points[Math.round((r.points.length-1)*f)]))
    }));
-   for(const l of placeAtlantaRoadLabels(candidates,{width:w,height:h,measure:s=>ctx.measureText(s).width,avoid})){
+   for(const l of placeAtlantaRoadLabels(candidates,{width:w,height:h,measure:s=>ctx.measureText(s).width,avoid:[...avoid,...markerLayout.avoid]})){
     ctx.lineWidth=3;ctx.strokeStyle='#eef1f2';ctx.strokeText(l.name,...l.point);ctx.fillStyle='#62707c';ctx.fillText(l.name,...l.point);
    }
   }
-  const marker=(pt,color,ring,label)=>{if(!mapPoint(pt))return;const [x,y]=xy(pt);ctx.beginPath();ctx.arc(x,y,ring,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.beginPath();ctx.arc(x,y,ring-3,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();if(label){ctx.fillStyle='#1f3445';ctx.font='600 12px -apple-system,BlinkMacSystemFont,sans-serif';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeText(label,x,y-ring-8);ctx.fillText(label,x,y-ring-8);}};
-  if(selected)marker(selected.point,'#e84c57',10,selected.name);
-  if(parkingSelection)marker(parkingSelection.point,'#697989',8,'Parking candidate');
-  if(route?.approach?.point)marker(route.approach.point,'#0b66c6',8,route.approach.source==='mapped-public-way'?'Road approach':'Street estimate');
-  if(fix)marker(fix.point,'#247fea',10,'You');
+  // Colored leaders precede markers and text, and never shift the marker
+  // centers. Exact coincidence retains every role in one split glyph.
+  for(const l of markerLayout.labels){if(!l.leader)continue;line(l.leader,'#fff',3);line(l.leader,l.color,1.2);}
+  for(const group of groupAtlantaMapMarkers(markers)){
+   const [x,y]=group[0].point,ring=Math.max(...group.map(m=>m.ring));
+   ctx.beginPath();ctx.arc(x,y,ring,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+   group.forEach((m,i)=>{const a=-Math.PI/2+i*2*Math.PI/group.length,end=-Math.PI/2+(i+1)*2*Math.PI/group.length;ctx.beginPath();if(group.length>1)ctx.moveTo(x,y);ctx.arc(x,y,ring-3,a,end);ctx.closePath();ctx.fillStyle=m.color;ctx.fill();});
+  }
+  ctx.font='600 12px -apple-system,BlinkMacSystemFont,sans-serif';ctx.textAlign='center';
+  for(const l of markerLayout.labels){ctx.fillStyle='#1f3445';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeText(l.name,...l.labelPoint);ctx.fillText(l.name,...l.labelPoint);}
   canvas.dataset.routeRendered=route?.points?.length?String(route.points.length):'';
   const barLength=scale*100;ctx.strokeStyle='#536471';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w-20-barLength,h-25);ctx.lineTo(w-20,h-25);ctx.stroke();ctx.fillStyle='#425362';ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';ctx.textAlign='right';ctx.fillText('100 m',w-20,h-34);
  };
