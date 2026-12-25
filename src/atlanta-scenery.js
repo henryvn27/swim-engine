@@ -134,7 +134,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  const furniturePoints=(data.streetFurniture??[]).filter(f=>f.geometryType==='point'&&Array.isArray(f.point)&&nearby(...f.point)).map(f=>f.point);
  const furnitureGround=yield* labelViewWork(streetFurnitureGroundWork(pavement,baseTreeGround,furniturePoints),'scenery:furniture-ground');
  const furnitureTrunks=treeSpacing(trees,.32);
- const furniturePlan=yield* labelViewWork(planAtlantaStreetFurnitureWork(data.streetFurniture,{walkways:data.walkways,roads:world.roads,groundAt:furnitureGround,blocked:(x,z)=>blocked(x,z)||blockedEstimated(x,z)||furnitureTrunks.near(x,z),cx,cz,radius}),'scenery:furniture-plan');
+ const furniturePlan=yield* labelViewWork(planAtlantaStreetFurnitureWork(data.streetFurniture,{walkways:data.walkways,roads:world.roads,publicParks:data.landcover,groundAt:furnitureGround,blocked:(x,z)=>blocked(x,z)||blockedEstimated(x,z)||furnitureTrunks.near(x,z),cx,cz,radius}),'scenery:furniture-plan');
  const furniture=addAtlantaStreetFurniture(furniturePlan,group,mat);yield 'scenery:furniture-mesh';
  // Only the one bounded ordinary-road illustration can add invented silhouettes.
  let estimatedOverhead={estimatedPoles:0,estimatedSpans:0,groups:0,considered:0,rejected:0};

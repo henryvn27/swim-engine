@@ -82,3 +82,17 @@ test('new bus stop signs cannot displace existing furniture',()=>{
  assert.equal(plan.bench,1);assert.equal(plan.busStop,0);
  assert.equal(plan.items[0].kind,'bench');
 });
+
+test('Fourth Ward pedestrian fixtures use only approved anchors inside park and a unique public path bearing',()=>{
+ const park={id:'w182470312',tags:{leisure:'park'},polygons:[{outer:[[2100,-2350],[2160,-2350],[2160,-2240],[2100,-2240],[2100,-2350]],holes:[]}]};
+ const fixtures=[point('n4879462937',2124.88,-2325.63,{highway:'street_lamp'}),point('n4879462938',2139.72,-2307.71,{highway:'street_lamp'}),point('n4879462939',2124.07,-2285,{highway:'street_lamp'}),point('n4879462951',2118.7,-2265.75,{highway:'street_lamp'}),point('unlisted',2124.88,-2310,{highway:'street_lamp'})];
+ const path={id:'path',points:[[2128,-2340],[2128,-2325],[2136,-2308],[2136,-2296]],tags:{highway:'cycleway',foot:'designated'}},conflicts=[{id:'left',points:[[2121,-2290],[2121,-2255]],tags:{highway:'footway'}},{id:'right',points:[[2127,-2290],[2127,-2275]],tags:{highway:'footway'}},{id:'bottom',points:[[2116,-2270],[2116,-2255]],tags:{highway:'footway'}}];
+ const args={cx:2120,cz:-2300,radius:100,groundAt:()=>1,walkways:[path,...conflicts],publicParks:[park]};
+ const base=planAtlantaStreetFurniture(fixtures,{...args,publicParks:[]}),next=planAtlantaStreetFurniture(fixtures,args);
+ assert.equal(next.lamp,5);assert.equal(next.omitted,0);assert.deepEqual(next.items.filter(f=>f.profile==='fourthWardPedestrian').map(f=>f.x),[2124.88,2139.72]);
+ assert.deepEqual(next.items.slice(2),base.items.slice(2));
+ for(let i=0;i<2;i++){assert.deepEqual([next.items[i].x,next.items[i].y,next.items[i].z,next.items[i].slope,next.items[i].height],[base.items[i].x,base.items[i].y,base.items[i].z,base.items[i].slope,base.items[i].height]);assert(next.items[i].arm);}
+ assert.deepEqual(planAtlantaStreetFurniture(fixtures,{...args,walkways:[{...path,tags:{...path.tags,access:'private'}},...conflicts]}).items,base.items);
+ const competing={id:'competing',points:[[2122,-2340],[2122,-2320]],tags:{highway:'footway'}};assert.equal(planAtlantaStreetFurniture(fixtures,{...args,walkways:[...args.walkways,competing]}).items[0].profile,undefined);
+ const group=new THREE.Group();addAtlantaStreetFurniture(next,group,c=>new THREE.MeshLambertMaterial({color:c}));const heads=group.children[0].children.filter(m=>m.userData.atlantaLampHead);assert.equal(heads.reduce((n,q)=>n+q.count,0),5);assert(heads.every(m=>m.geometry.type==='CylinderGeometry'));
+});

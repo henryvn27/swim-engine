@@ -16,6 +16,25 @@ function nearestLine(x,z,lines,radius){
  }
  return best;
 }
+// Ordinary public park fixture family from recent exterior project photos.
+// Position stays the mapped source; height/arm dimensions and path-directed
+// orientation are illustrative, never a survey or lighting specification.
+const FOURTH_WARD_LAMP_IDS=new Set(['n4879462937','n4879462938']);
+function pointInRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+ const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+ }return inside;}
+function fourthWardPathBearing(f,walkways,parks){
+ if(!FOURTH_WARD_LAMP_IDS.has(f.id)||f.tags?.height!=null)return null;
+ const [x,z]=f.point,park=parks.find(p=>p.id==='w182470312'&&p.tags?.leisure==='park'&&p.tags?.access!=='private'&&p.tags?.access!=='no');
+ if(!park?.polygons?.some(p=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRing(x,z,h))))return null;
+ const candidates=[];
+ for(const path of walkways){const t=path.tags??{};if(t.access==='private'||t.access==='no'||t.foot==='no'||(!['footway','path','pedestrian'].includes(t.highway)&&!(t.highway==='cycleway'&&['yes','designated'].includes(t.foot))))continue;
+  const q=nearestLine(x,z,[path],10);if(q)candidates.push(q);
+ }
+ candidates.sort((a,b)=>a.distance-b.distance);
+ const first=candidates[0];if(!first||first.distance<.8||first.distance>5||candidates.some((q,i)=>i>0&&q.distance-first.distance<1.25&&Math.hypot(q.px-first.px,q.pz-first.pz)>1))return null;
+ return Math.atan2(first.pz-z,first.px-x);
+}
 // The support surface is the actual streamed sidewalk/walkway mesh, where
 // present. It can be higher than the terrain under it, so use triangle height
 // instead of sinking props through curbs or floating over a hillside.
@@ -38,7 +57,7 @@ export function* streetFurnitureGroundWork(pavement,groundAt,points=null){
  return sample;
 }
 export const streetFurnitureGround=(...args)=>finishViewWork(streetFurnitureGroundWork(...args));
-export function* planAtlantaStreetFurnitureWork(features,{walkways=[],roads=[],groundAt,blocked=()=>false,cx=0,cz=0,radius=760}={}){
+export function* planAtlantaStreetFurnitureWork(features,{walkways=[],roads=[],publicParks=[],groundAt,blocked=()=>false,cx=0,cz=0,radius=760}={}){
  const items=[],seen=new Set();let omitted=0,bench=0,basket=0,lamp=0,busStop=0;
  const busRoads=roads.filter(r=>!["motorway","motorway_link","trunk_link","footway","path","cycleway","steps","pedestrian"].includes(r.tags?.highway));
  // Existing street furniture retains precedence: adding bus stops must
@@ -51,16 +70,17 @@ export function* planAtlantaStreetFurnitureWork(features,{walkways=[],roads=[],g
   if(!kind)continue;const [x,z]=f.point,id=f.id??kind+':'+x+','+z;if(Math.hypot(x-cx,z-cz)>radius||seen.has(id))continue;seen.add(id);
   const walkway=kind==='bench'?nearestLine(x,z,walkways,8):null,road=nearestLine(x,z,kind==='busStop'?busRoads:roads,18);
   if(kind==='busStop'&&(!road||road.distance<2.5||road.distance>14||!groundAt?.isPaved||f.tags?.bridge&&f.tags.bridge!=='no'||f.tags?.tunnel&&f.tags.tunnel!=='no'||Number(f.tags?.layer||0)!==0)){omitted++;continue;}
-  const angle=kind==='bench'?(walkway?.angle??road?.angle??0):kind==='lamp'&&road?Math.atan2(road.pz-z,road.px-x):kind==='busStop'?road.angle:0;
+  const parkBearing=kind==='lamp'&&!road?fourthWardPathBearing(f,walkways,publicParks):null,parkProfile=Number.isFinite(parkBearing);
+  const baseAngle=kind==='bench'?(walkway?.angle??road?.angle??0):kind==='lamp'&&road?Math.atan2(road.pz-z,road.px-x):kind==='busStop'?road.angle:0;
   const halfX=kind==='bench'?.85:kind==='basket'?.27:kind==='busStop'?.20:.15,halfZ=kind==='bench'?.34:kind==='basket'?.27:kind==='busStop'?.10:.15;
-  const cos=Math.cos(angle),sin=Math.sin(angle),support=[[0,0],[halfX,halfZ],[halfX,-halfZ],[-halfX,halfZ],[-halfX,-halfZ]].map(([u,v])=>[x+u*cos-v*sin,z+u*sin+v*cos]);
+  const cos=Math.cos(baseAngle),sin=Math.sin(baseAngle),support=[[0,0],[halfX,halfZ],[halfX,-halfZ],[-halfX,halfZ],[-halfX,-halfZ]].map(([u,v])=>[x+u*cos-v*sin,z+u*sin+v*cos]);
   if(support.some(p=>blocked(...p)||kind==='busStop'&&groundAt.isPaved(...p))||items.some(p=>Math.hypot(p.x-x,p.z-z)<((kind==='bench'||p.kind==='bench') ? .85 : .35))){omitted++;continue;}
   const ys=support.map(p=>groundAt(...p));if(ys.some(y=>!Number.isFinite(y))||Math.max(...ys)-Math.min(...ys)>(kind==='bench'?.22:kind==='busStop'?.12:.28)){omitted++;continue;}
   // Use the highest contact sample; a short base extends into the lower
   // samples. No object is moved from its source location to force a fit.
   const y=Math.max(...ys),slope=Math.max(...ys)-Math.min(...ys);
   const heightTag=Number.parseFloat(f.tags?.height),height=kind==='lamp'&&Number.isFinite(heightTag)&&heightTag>=3&&heightTag<=12?heightTag:kind==='lamp'&&road?7:kind==='busStop'?2.87:4.2;
-  items.push({kind,x,z,y,angle,slope,height,arm:kind==='lamp'&&!!road&&height>=5.5,material:f.tags?.material==='metal'?'metal':'wood'});
+  items.push({kind,x,z,y,angle:parkProfile?parkBearing:baseAngle,slope,height,arm:parkProfile||kind==='lamp'&&!!road&&height>=5.5,material:f.tags?.material==='metal'?'metal':'wood',...(parkProfile?{profile:'fourthWardPedestrian'}:{})});
   if(kind==='bench')bench++;else if(kind==='basket')basket++;else if(kind==='lamp')lamp++;else busStop++;
  }
  return{items,omitted,bench,basket,lamp,busStop};
@@ -90,6 +110,14 @@ export function addAtlantaStreetFurniture(plan,group,mat){
    for(let i=0;i<8;i++){const a=i*Math.PI/4;part('box','#465251',.247*Math.cos(a),.38,.247*Math.sin(a),.035,.58,.035);}
   }else if(f.kind==='busStop'){
    addAtlantaBusStopSignParts(part,f.slope);
+  }else if(f.profile==='fourthWardPedestrian'){
+   const h=f.height,color='#333e41';
+   part('cylinder',color,0,.055-f.slope*.5,0,.22,.11+f.slope,.22);
+   part('cylinder',color,0,h*.5,0,.125,h,.125);
+   part('box','#333c3b',.265,h-.045,0,.53,.09,.077);
+   part('cylinder',color,.62,h-.045,0,.43,.13,.30);
+   // Same head batch and intensity class as the original post-top lens.
+   part('cylinder','lamp-lens',.62,h-.125,0,.35,.025,.23);
   }else{
    const h=f.height,color='#727a77';
    part('cylinder','#585e5b',0,.19-f.slope*.5,0,.27,.38+f.slope,.27);
