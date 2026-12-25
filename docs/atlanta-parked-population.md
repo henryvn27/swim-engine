@@ -36,3 +36,16 @@ Tests: `node --test tests/atlanta-parked-vehicles.test.js tests/atlanta-pcm-site
 passed 9/9, including a real Rapier ray into a stationary body and adjacent
 empty pavement remaining clear. Actual integrated browser GLTF/rendered
 view and driving proof remain a separate gate.
+
+## Actual browser check
+
+Exact candidate `c72b996`, local Chromium/Metal 1440×900, normal manual
+PCM entry with `parked=1&graphics=materials`: 24 instanced models and 24
+physical pose records, five distinct types, no missing model or browser page
+errors. The start/moving/end rendered views visibly include several
+different stationary vehicle silhouettes on the left lot row; all 24 are
+not simultaneously within that camera frustum. A measured manual drive
+traveled 33.70 m, accelerated to 35.93 mph and came to a complete stop,
+retaining all four wheel contacts and zero impacts. Scope is the fictional
+parked population and manual movement, not every pavement seam or actual
+live occupancy. No public deployment.
