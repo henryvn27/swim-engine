@@ -115,12 +115,41 @@ function glazing(m,r,y,h,{spacing=3.5,floor=4.1,trim=0x909fa5,bands=0x344b59,wid
 }
 function masonryWindows(m,r,y,h,levels,color=0x283c44,spacing=3.1,sills=true){const floor=h/levels;edges(r,(a,b,len,n)=>{if(len<3.2)return;const count=Math.max(1,Math.floor(len/(m.near?spacing:spacing*1.95)));for(let i=0;i<count;i++){const t=(i+.5)/count,x=a[0]+(b[0]-a[0])*t+n[0]*.15,z=a[1]+(b[1]-a[1])*t+n[1]*.15,angle=-Math.atan2(b[1]-a[1],b[0]-a[0]);for(let f=0;f<levels;f++){m.box(x,y+f*floor+floor*.18,z,Math.min(1.3,len/count*.47),floor*.58,.16,color,angle);if(m.near&&sills)m.box(x,y+f*floor+floor*.13,z,Math.min(1.65,len/count*.58),.18,.27,0xc8b39a,angle);}}});}
 // Plain custom stroke lettering, not a downloaded font or logo image.
-const glyph={K:[[0,0,0,1],[0,.48,1,1],[0,.48,1,0]],T:[[0,1,1,1],[.5,1,.5,0]],E:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5],[0,0,1,0]],C:[[1,1,0,1],[0,1,0,0],[0,0,1,0]],H:[[0,0,0,1],[1,0,1,1],[0,.5,1,.5]],V:[[0,1,.5,0],[.5,0,1,1]],Y:[[0,1,.5,.5],[1,1,.5,.5],[.5,.5,.5,0]],F:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5]],O:[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]],X:[[0,0,1,1],[0,1,1,0]]};
-function letters(m,word,x,y,z,h,axis,color,emissive=0){const w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const point=(u,v)=>axis==='x'?[x+start+i*step+u*w,y+v*h,z]:[x,y+v*h,z+start+i*step+u*w];m.beam(point(a,b),point(c,d),h*.12,color,emissive);}}
+// One deeply frozen alphabet; constructing a landmark must never mutate the
+// strokes of a landmark subsequently streamed into this or another LOD.
+const glyph=Object.freeze(Object.fromEntries(Object.entries({
+ A:[[0,0,.5,1],[.5,1,1,0],[.25,.45,.75,.45]],
+ B:[[0,0,0,1],[0,1,.7,1],[.7,1,1,.8],[1,.8,.7,.5],[.7,.5,0,.5],[.7,.5,1,.25],[1,.25,.7,0],[.7,0,0,0]],
+ C:[[1,1,0,1],[0,1,0,0],[0,0,1,0]],
+ D:[[0,0,0,1],[0,1,.65,1],[.65,1,1,.72],[1,.72,1,.28],[1,.28,.65,0],[.65,0,0,0]],
+ E:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5],[0,0,1,0]],
+ F:[[0,0,0,1],[0,1,1,1],[0,.5,.8,.5]],
+ G:[[1,1,0,1],[0,1,0,0],[0,0,1,0],[1,0,1,.48],[1,.48,.55,.48]],
+ H:[[0,0,0,1],[1,0,1,1],[0,.5,1,.5]],
+ I:[[0,1,1,1],[.5,1,.5,0],[0,0,1,0]],
+ J:[[0,1,1,1],[.7,1,.7,.15],[.7,.15,.5,0],[.5,0,.15,0],[.15,0,0,.2]],
+ K:[[0,0,0,1],[0,.48,1,1],[0,.48,1,0]],
+ L:[[0,1,0,0],[0,0,1,0]],
+ M:[[0,0,0,1],[0,1,.5,.5],[.5,.5,1,1],[1,1,1,0]],
+ N:[[0,0,0,1],[0,1,1,0],[1,0,1,1]],
+ O:[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]],
+ P:[[0,0,0,1],[0,1,1,1],[1,1,1,.5],[1,.5,0,.5]],
+ Q:[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0],[.58,.36,1.1,-.12]],
+ R:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[0,.55,1,0]],
+ S:[[1,1,0,1],[0,1,0,.5],[0,.5,1,.5],[1,.5,1,0],[1,0,0,0]],
+ T:[[0,1,1,1],[.5,1,.5,0]],
+ U:[[0,1,0,.15],[0,.15,.15,0],[.15,0,.85,0],[.85,0,1,.15],[1,.15,1,1]],
+ V:[[0,1,.5,0],[.5,0,1,1]],
+ W:[[0,1,.25,0],[.25,0,.5,.64],[.5,.64,.75,0],[.75,0,1,1]],
+ X:[[0,0,1,1],[0,1,1,0]],
+ Y:[[0,1,.5,.5],[1,1,.5,.5],[.5,.5,.5,0]],
+ Z:[[0,1,1,1],[1,1,0,0],[0,0,1,0]]
+}).map(([ch,strokes])=>[ch,Object.freeze(strokes.map(stroke=>Object.freeze(stroke)))])));
+function letters(m,word,x,y,z,h,axis,color,emissive=0,direction=1){const w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const point=(u,v)=>axis==='x'?[x+direction*(start+i*step+u*w),y+v*h,z]:[x,y+v*h,z+direction*(start+i*step+u*w)];m.beam(point(a,b),point(c,d),h*.12,color,emissive);}}
 // Drive-in exterior reference angles: SAH Archipedia 001/002/003/006,
 // 2020 Urbanize apron photograph, official 45-foot chrome-and-red sign.
 // Dimensions except the freestanding pylon height are visual estimates.
-Object.assign(glyph,{A:[[0,0,.5,1],[.5,1,1,0],[.25,.45,.75,.45]],R:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[0,.55,1,0]],S:[[1,1,0,1],[0,1,0,.5],[0,.5,1,.5],[1,.5,1,0],[1,0,0,0]],I:[[0,1,1,1],[.5,1,.5,0],[0,0,1,0]]});
+
 // Original stroke lettering with reversible facing direction and deliberate
 // letter spacing. This is used only for readable masonry/site signage.
 function varsityLetters(m,word,{x,y,z,h,span,axis='x',direction=1},color){
@@ -519,9 +548,9 @@ function ponceCityMarket(m,f){
  for(let i=0;i<10;i++)m.beam([-56+i*6.6,northH+.15,-38.56],[-56+i*6.6,northH+1.45,-38.56],.15,0x656363);
  m.beam([-62,northH+1.35,-38.56],[8,northH+1.35,-38.56],.15,0x656363);
  const signH=4.8768/1.12;
- if(m.near)letters(m,'PONCE CITY MARKET',-27,northH+1.45,-38.65,signH,'x',signRed,0x551c14);
+ if(m.near)letters(m,'PONCE CITY MARKET',-27,northH+1.45,-38.65,signH,'x',signRed,0x551c14,-1);
  else {const word='PONCE CITY MARKET',h=signH,w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5;
-  for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const x=-27+start+i*step+a*w,y=northH+1.45+b*h,xx=-27+start+i*step+c*w,yy=northH+1.45+d*h,len=Math.hypot(xx-x,yy-y),dx=(yy-y)/len*h*.06,dy=-(xx-x)/len*h*.06,z=-38.65;const q=[[x+dx,y+dy,z],[xx+dx,yy+dy,z],[xx-dx,yy-dy,z],[x-dx,y-dy,z]];m.faces([q[0],q[1],q[2],q[0],q[2],q[3]],signRed);}
+  for(let i=0;i<word.length;i++)for(const [a,b,c,d] of glyph[word[i]]??[]){const x=-27-(start+i*step+a*w),y=northH+1.45+b*h,xx=-27-(start+i*step+c*w),yy=northH+1.45+d*h,len=Math.hypot(xx-x,yy-y),dx=(yy-y)/len*h*.06,dy=-(xx-x)/len*h*.06,z=-38.65;const q=[[x+dx,y+dy,z],[xx+dx,yy+dy,z],[xx-dx,yy-dy,z],[x-dx,y-dy,z]];m.faces([q[0],q[1],q[2],q[0],q[2],q[3]],signRed);}
  }
 }
 function pcmCourtyard(m,f){
@@ -583,7 +612,7 @@ function decaturCourthouse(m,f){
  }
  // Deep entablature, gabled portico clock and decorated sawtooth cornice.
  m.box(0,10.30,pz,pw+.75,1.02,1.55,trim);m.box(0,11.31,pz,pw+.91,.19,1.74,shadow);
- Object.assign(glyph,{D:[[0,0,0,1],[0,1,.7,1],[.7,1,1,.72],[1,.72,1,.28],[1,.28,.7,0],[.7,0,0,0]],L:[[0,1,0,0],[0,0,1,0]],B:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[.85,.55,.95,0],[.95,0,0,0]],U:[[0,1,0,.1],[0,.1,1,.1],[1,.1,1,1]]});
+
  if(m.near)varsityLetters(m,'DEKALB COUNTY COURT HOUSE',{x:0,y:10.53,z:pz+dir*.84,h:.46,span:pw*.9,direction:dir},shadow);
  const facadeZ=pz+dir*.83,peakY=13.65;const p=[[-pw*.56,11.5,facadeZ],[pw*.56,11.5,facadeZ],[0,peakY,facadeZ]];
  m.faces(p,stone);m.beam(p[0],p[2],.26,trim);m.beam(p[1],p[2],.26,trim);m.beam(p[0],p[1],.22,trim);
@@ -809,7 +838,7 @@ function ey(m,f){
  m.beam([-w/2-.24,podium-3.75,-d/2+6.5],[-w/2-.24,podium-3.0,-d/2+9.5],.34,0xe0c149);
  // Developer depicts Pinnacle branding at both upper exterior faces. Plain
  // block-letter interpretation, no external logotype asset.
- Object.assign(glyph,{P:[[0,0,0,1],[0,1,.9,1],[.9,1,.9,.55],[.9,.55,0,.55]],N:[[0,0,0,1],[0,1,1,0],[1,0,1,1]],L:[[0,1,0,0],[0,0,1,0]]});
+
  varsityLetters(m,'PINNACLE',{x:-tw/2-.13,y:top-3.3,z:coreZ-(half+5)/2,h:1.68,span:14.5,axis:'z',direction:1},0xf1eddf);
  varsityLetters(m,'PINNACLE',{x:0,y:top-3.3,z:coreZ-half-2.65,h:1.68,span:14.5,axis:'x',direction:-1},0xf1eddf);
 }
@@ -874,7 +903,7 @@ function georgeScheller(m,f){
  m.prism(sr,17.00,.15,silver);m.prism(sr,61.87,.13,trim);m.prism(gr,77.87,.13,trim);
  // White dimensional SCH ELLER lettering photographed in the recess; plain
  // authored strokes, correctly oriented toward Fifth St and Peachtree.
- Object.assign(glyph,{L:[[0,1,0,0],[0,0,1,0]],R:[[0,0,0,1],[0,1,.85,1],[.85,1,.85,.55],[.85,.55,0,.55],[0,.55,1,0]]});
+
  varsityLetters(m,'SCHELLER',{x:sx,y:13.45,z:sz+sd*.45,h:1.75,span:16.9,axis:'x',direction:1},silver);
  varsityLetters(m,'SCHELLER',{x:sx+sw*.445,y:13.45,z:sz,h:1.75,span:16.9,axis:'z',direction:-1},silver);
 }
@@ -1541,7 +1570,7 @@ function techCorner754(m,f){
  roofBlock(-18.5,16.6,74.04-main);roofBlock(-4.8,10.5,3.3);roofBlock(9.7,19.0,5.6);
  // Publicly photographed narrow glazed tower-end name. Original stroke
  // geometry, readable from the Peachtree-facing exterior, not an image.
- glyph.N??=[[0,0,0,1],[0,1,1,0],[1,0,1,1]];
+
  m.box(33.50,67.82,0,.15,1.96,22.35,cream);
  if(m.near)varsityLetters(m,'TECH CORNER',{x:33.64,y:68.0,z:0,h:1.48,span:22,axis:'z',direction:-1},0x333b40);
 }
@@ -1704,7 +1733,7 @@ function hillMortar(m,r,y0,y1,color=0xb39379,course=.17){
  for(let y=y0;y<y1;y+=course){const p=point(.02,y),q=point(len-.02,y),v=point(.02,y+.017),w=point(len-.02,y+.017);m.faces([p,q,w,p,w,v],color);}
  });
 }
-Object.assign(glyph,{B:[[0,0,0,1],[0,1,.7,1],[.7,1,1,.8],[1,.8,.7,.5],[.7,.5,0,.5],[.7,.5,1,.25],[1,.25,.7,0],[.7,0,0,0]],D:[[0,0,0,1],[0,1,.65,1],[.65,1,1,.72],[1,.72,1,.28],[1,.28,.65,0],[.65,0,0,0]],G:[[1,1,0,1],[0,1,0,0],[0,0,1,0],[1,0,1,.48],[1,.48,.55,.48]],L:[[0,1,0,0],[0,0,1,0]],M:[[0,0,0,1],[0,1,.5,.5],[.5,.5,1,1],[1,1,1,0]],N:[[0,0,0,1],[0,1,1,0],[1,0,1,1]],P:[[0,0,0,1],[0,1,1,1],[1,1,1,.5],[1,.5,0,.5]],U:[[0,1,0,.15],[0,.15,.15,0],[.15,0,.85,0],[.85,0,1,.15],[1,.15,1,1]]});
+
 function bradley(m,f){
  const r=f.ring,brick=0x9c5846,roof=0xa8aaa1,metal=0xe0e0d9;
  m.prism(r,0,5.43,brick);m.prism(r,5.43,.23,roof);band(m,r,5.48,0xd1cabe,.20);hillMortar(m,r,.16,5.41,0xb7836d,.14);

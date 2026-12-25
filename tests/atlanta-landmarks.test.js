@@ -1,12 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import * as THREE from 'three';
 import {ATLANTA_LANDMARKS,landmarkFrame,createAtlantaLandmark} from '../src/atlanta-landmarks.js';
 const records=JSON.parse(fs.readFileSync(new URL('../public/atlanta-data/buildings.json',import.meta.url)));
 const outside=JSON.parse(fs.readFileSync(new URL('./fixtures/atlanta-public-landmark-footprints.json',import.meta.url)));
 const buildings=new Map([...records,...outside].map(b=>[b.id,b]));
 function measure(model){let triangles=0,meshes=0;model.traverse(o=>{if(o.isMesh){meshes++;const p=o.geometry.attributes.position;assert(p.count>0&&p.count%3===0);for(let i=0;i<p.array.length;i++)assert(Number.isFinite(p.array[i]));triangles+=p.count/3;assert(!o.material.map&&!o.material.normalMap);}});return{meshes,triangles,box:new THREE.Box3().setFromObject(model,true)};}
+
+test('named landmark sign meshes and full geometry are independent of streaming order',()=>{
+ // Actual source-backed landmarks share original stroke glyphs. Constructing
+ // courthouse/EY must not alter the next Bill Moore, PCM or Carnegie mesh.
+ const ids=['42706711','184803195','42706710','25559294','1300600861','1355836113','234938418','38977297','42706709'];
+ const signature=(id,detail)=>{
+  const m=createAtlantaLandmark(buildings.get(id),()=>0,{detail}),hash=createHash('sha256');
+  m.traverse(o=>{
+   if(!o.isMesh)return;
+   hash.update(JSON.stringify([o.material.color.getHex(),o.material.emissive?.getHex(),o.position.toArray(),o.quaternion.toArray(),o.scale.toArray()]));
+   for(const name of Object.keys(o.geometry.attributes).sort()){
+    const a=o.geometry.attributes[name].array;
+    hash.update(name);hash.update(Buffer.from(a.buffer,a.byteOffset,a.byteLength));
+   }
+   if(o.geometry.index){const a=o.geometry.index.array;hash.update(Buffer.from(a.buffer,a.byteOffset,a.byteLength));}
+  });
+  m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+  return hash.digest('hex');
+ };
+ const orders=[ids,[...ids].reverse(),[ids[3],ids[4],ids[0],ids[2],ids[1],...ids.slice(5)]];
+ const baseline=new Map();
+ for(const order of orders)for(const id of order)for(const detail of ['near','far']){
+  const key=id+':'+detail,h=signature(id,detail);
+  if(baseline.has(key))assert.equal(h,baseline.get(key),ATLANTA_LANDMARKS[id].name+' '+detail+' changed with stream order');
+  else baseline.set(key,h);
+ }
+});
+
 test('every named model is keyed to the actual public OSM footprint',()=>{
  for(const [id,profile] of Object.entries(ATLANTA_LANDMARKS)){const record=buildings.get(id);assert(record,'missing OSM '+id);const frame=landmarkFrame(record.ring),s=Math.sin(frame.angle),c=Math.cos(frame.angle);
   for(const [i,[x,z]] of frame.ring.entries()){const worldX=frame.x+c*x-s*z,worldZ=frame.z+s*x+c*z;assert(Math.hypot(worldX-record.ring[i][0],worldZ-record.ring[i][1])<1e-6);}
@@ -241,6 +270,19 @@ test('source-oriented campus roof planes cover exact composite without holes, ov
   proofs.push(surfaces);
  }
  assert.deepEqual(proofs[0],proofs[1],'roof planes are identical at both LODs');
+});
+
+test('Ponce City Market rooftop name reads from the evidenced outside face in both LODs',()=>{
+ const word='PONCE CITY MARKET',h=4.8768/1.12,w=h*.62,step=w*1.23,start=-(word.length-1)*step*.5-w*.5,y0=312.65-274.990777+1.45;
+ for(const detail of ['near','far']){
+  const m=createAtlantaLandmark(buildings.get('184803195'),()=>0,{detail});
+  m.position.set(0,0,0);m.rotation.y=0;m.updateMatrixWorld(true);
+  const signs=[];m.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0xa83332)signs.push(o);});
+  // Observer on z-negative side sees positive world X to their left.
+  const sample=(i,u,v)=>new THREE.Raycaster(new THREE.Vector3(-27-(start+i*step+u*w),y0+v*h,-100),new THREE.Vector3(0,0,1)).intersectObjects(signs).length>0;
+  assert(sample(0,0,.25)&&!sample(0,1,.25),detail+' first letter P has left stem only below its bowl');
+  assert(sample(word.length-1,.5,.25)&&!sample(word.length-1,0,.25),detail+' final letter T has central stem');
+ }
 });
 
 test('Ponce City Market uses measured historic roof plates, actual tower and separate outdoor structures',()=>{
