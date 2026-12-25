@@ -65,7 +65,19 @@ function land(cx,cz,r=1000,spacing=12){
  if(!m.uv)for(let i=0;i<m.vertices.length;i+=3){uv[i/3*2]=m.vertices[i]/5;uv[i/3*2+1]=m.vertices[i+2]/5;}
  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();return new THREE.Mesh(shadeTurf(g),mat('#869578'));
 }
-function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null){
+// The driving district already computed these visual batches together
+// with its physical bridge meshes. Reuse only complete, well-formed
+// prepared visuals; other callers retain the original construction path.
+function validPreparedBridgeVisual(rows){
+ if(!Array.isArray(rows))return false;
+ for(const row of rows){
+  const v=row?.vertices;
+  if(typeof row?.color!=='string'||!/^#[0-9a-f]{6}$/i.test(row.color)||!(Array.isArray(v)||ArrayBuffer.isView(v))||!Number.isInteger(v.length)||v.length%9!==0)return false;
+  for(let i=0;i<v.length;i++)if(!Number.isFinite(v[i]))return false;
+ }
+ return true;
+}
+function* surfacePaintWork(data,g,cx,cz,prebuilt=null,sidewalkMesh=null,preparedBridgeVisual=null){
  const radius=740,roads=data.roads.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+150));
  const pieces=prebuilt??buildRoadSurfaces(roads,elev,{step:6,paths:data.paths,controls:data.controls,reservedServiceWays:siteGrid?HILL_PROMENADE_WAYS:null}).nearby(cx,cz,radius),batches=new Map();
  if(!prebuilt){regradeHillPromenadePieces(pieces,siteGrid,elev);regradeHillServicePieces(pieces,siteGrid);}
@@ -86,9 +98,9 @@ let i=0;for(const piece of pieces){if(++i%128===0)yield 'road:surface-batch';con
  for(const m of stripCrossings)add('#edede1',m.vertices);
  for(const m of mappedReviewedStopBars(roads,pieces,data.controls,stripCrossings))add('#edede1',m.vertices);
  for(const m of pathPaint.paint)add('#edede1',m.vertices);
- const bridges=buildBridgeGeometry(pieces,elev,data.paths),frontage=varsityFrontage(pieces,elev);yield 'road:crossings-bridge-frontage';
+ const bridgeVisual=Array.isArray(prebuilt)&&validPreparedBridgeVisual(preparedBridgeVisual)?preparedBridgeVisual:buildBridgeGeometry(pieces,elev,data.paths).visual,frontage=varsityFrontage(pieces,elev);yield 'road:crossings-bridge-frontage';
  add('#b5b3a8',frontage.sidewalk);add('#737570',frontage.driveway);add('#bdbab0',frontage.curb);
- for(const structure of bridges.visual)add(structure.color,structure.vertices);
+ for(const structure of bridgeVisual)add(structure.color,structure.vertices);
  if(rawElev!==elev&&Math.hypot(cx+190,cz+2517)<radius)add('#a4a29a',varsityRetainingWall(rawElev,elev));
  const sidewalk=sidewalkMesh??buildAtlantaPavements(pieces,data.paths.filter(r=>r.points.some(([x,z])=>Math.hypot(x-cx,z-cz)<radius+10)),elev,{groundAt:cafeGround?.groundAt??sampleDistrictGround(elev,cx,cz,1000,12,-.75),reservedMeshes:[frontage.physical],edgewood489Ground:near(EDGEWOOD_489_LOT_GROUND)?latestGround?.groundAt:null,edgewood537Ground:full537?latestGround?.groundAt:null});
  latestPavement=sidewalk;add('#636664',sidewalk.midtownAsphaltApron??[]);add('#797a76',sidewalk.pcmApproachApron??[]);add('#657747',sidewalk.pcmTerraceLawn??[]);add('#c2bcaf',sidewalk.pcmTerraceConcrete??[]);add('#a9a69c',sidewalk.pcmTerraceFaces??[]);add('#657747',sidewalk.pcmTerraceHedge??[]);add('#c2bcaf',sidewalk.pcmTerraceLower??[]);add('#797a76',sidewalk.pcmTipAsphalt??[]);add('#c2bcaf',sidewalk.pcmTipConcrete??[]);add('#c2bcaf',sidewalk.pcmMouthConcrete??[]);add('#93816b',sidewalk.pcmPlant??[]);add('#c2bfb5',sidewalk.pcmBedCurb??[]);add('#dfbc51',northPathBikePaint(data.paths??[],sidewalk,elev));add('#b5b3a8',sidewalk.sidewalk);add('#bdbab0',sidewalk.curb);add('#aaa99e',sidewalk.walkway);add('#aaa99e',sidewalk.bridgeWalkway);add('#8b8a77',sidewalk.verge);add('#8b8a77',sidewalk.promenadeVerge??[]);add('#ad8a70',sidewalk.brickWalkway??[]);add('#c2bcaf',sidewalk.concreteWalkway??[]);add('#a9a69c',sidewalk.stairWalls??[]);add('#c0bdb0',sidewalk.stairCheekTop??[]);add('#a8a69c',sidewalk.stairCheekWalls??[]);add('#657747',sidewalk.sitePlant??[]);add('#c2bfb5',sidewalk.siteBorder??[]);add('#869578',sidewalk.siteSeam??[]);add('#aaa79d',sidewalk.siteInterfaces??[]);

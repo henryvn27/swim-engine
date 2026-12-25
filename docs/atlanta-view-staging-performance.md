@@ -236,3 +236,54 @@ full rendered buffer signature, while asserting separate authored
 boundaries. Focused building, envelope, landmark and staging tests pass.
 No browser frame-rate measurement or elimination of every >7ms step is
 claimed.
+
+## Reuse already-prepared bridge visual geometry
+
+The current driving-region road-stage CPU diagnostic on `3cb1f3c`
+separately labelled the previously grouped crossing/bridge/frontage work.
+The actual-Tech/North fixture identified bridge geometry as a repeated
+large operation, independently of material conversion and pavement array
+batching. Crucially, district preparation already builds the same bridge
+visual batches alongside its physical ground/solid geometry, and the
+district object already supplies them to the driving runtime (including
+the existing structured-clone worker response). The renderer needlessly
+reconstructed those same visual and unused physical batches again.
+
+The driving region renderer now passes the *existing* prepared bridge
+visual array into both initial and staged surface painting. The renderer
+uses it only for a prebuilt driving-region input and when every visual
+batch is structurally valid (a color, complete triangle coordinates,
+finite values). Missing or invalid arrays fall back to the original
+complete bridge builder; the neighborhood/ordinary non-prebuilt renderer
+does not consume prepared visuals. Empty well-formed arrays are valid.
+No worker serialization, bridge source geometry, collision shapes,
+visual ordering, support selection, road material or physical state is
+altered. There is no new data transfer.
+
+Actual local public-atlas CPU tests reused the same prepared region in
+each pair of three counterbalanced runs. In each district, the worker
+bridge visual batches and a fresh renderer-side bridge build were deeply
+equal, including a structured-clone copy. The complete road meshes and
+ordered output digest remained identical in all repeated runs.
+
+| Actual prepared district | Median road CPU before → after | Median grouped crossing/bridge/frontage step before → after |
+| --- | ---: | ---: |
+| Prior Tech/North handoff | 140.86→122.11ms | 36.58→13.96ms |
+| Downtown district | 143.00→95.23ms | 55.47→11.99ms |
+
+The Tech/North output retains 12 bridge batches/60,852 bridge vertices,
+36 total road meshes and 891,748 total road vertices (SHA
+`c289c31a99c7863d1c39c4c537127e17e6d92efc049bf2ab5d8643c20ab6fb15`).
+The downtown output retains 7 bridge batches/234,018 bridge vertices,
+19 total road meshes and 894,122 total road vertices (SHA
+`f604014f7b936500051d0a488b0d629be31baf8eeca95e0120346955d9c64e91`).
+All input prepared batches also remain unchanged after rendering.
+
+Focused bridge/collider, pedestrian bridge, view-work and prepared-input
+fallback tests pass. The remaining longest atomic road stage is material
+geometry in this matched CPU test. These are reductions in actual main-side
+CPU preparation work, not yet browser frame-interval or whole FPS
+measurements. A matched playable district handoff still needs separately
+controlled verification using the same datasets, route and graphics
+configuration, recording transfer/preparation stages, pending-frame
+intervals, swap result, physical contact and absence of errors.
