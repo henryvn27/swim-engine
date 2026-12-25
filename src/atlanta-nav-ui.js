@@ -21,17 +21,16 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
  const widget=document.querySelector('#atlanta-nav'),dialog=$(widget,'dialog'),button=$(widget,'.atl-nav-open'),canvas=$(widget,'.atl-nav-map'),input=$(widget,'input'),results=$(widget,'.atl-results'),detail=$(widget,'.atl-place-detail'),status=$(widget,'.atl-nav-status'),routeButton=$(widget,'.atl-directions'),categories=$(widget,'.atl-nav-categories');
  let active=null,lastGuide=0,index=null,manifest=null,selected=null,parkingSelection=null,roads=[],route=null,center=[0,0],scale=.26,mapOffsetX=0,loadedAt=null,generation=0,loading=null,fix=null,selectionGeneration=0;
  const ctx=canvas.getContext('2d');canvas.setAttribute('role','img');
- const markerLegend=document.createElement('div');markerLegend.className='atl-marker-legend';markerLegend.hidden=true;markerLegend.setAttribute('role','group');markerLegend.setAttribute('aria-label','Map marker key');$(detail,'.atl-place-note').after(markerLegend);
+ const markerLegend=document.createElement('div');markerLegend.className='atl-marker-legend';markerLegend.hidden=true;markerLegend.setAttribute('role','group');markerLegend.setAttribute('aria-label','Map marker key');$(widget,'.atl-nav-credit').before(markerLegend);
  let markerLegendKey='';
  function updateMarkerLegend(markers,hidden){
   const {description,fallback}=describeAtlantaMarkerLabels(markers,hidden,{hasDestination:!!selected,hasRoute:!!route});if(canvas.getAttribute('aria-label')!==description)canvas.setAttribute('aria-label',description);
-  // A visible fallback key remains readable when a label cannot be placed
-  // in the uncovered map area. The sidebar already describes the destination.
+  // A visible fallback key occupies a bounded map overlay, not the
+  // scrolling destination sidebar or its primary Directions action.
   const show=fallback.length>0;
   const key=show?JSON.stringify(fallback):'';
   if(key===markerLegendKey)return;markerLegendKey=key;markerLegend.hidden=!show;markerLegend.replaceChildren();
   if(show)for(const m of fallback){const row=document.createElement('div'),dot=document.createElement('i'),label=document.createElement('span');dot.style.background=m.color;dot.setAttribute('aria-hidden','true');label.textContent=m.text;row.append(dot,label);markerLegend.append(row);}
-  requestAnimationFrame(()=>paint());
  }
  const paint=(reason='')=>{
   if(!dialog.open)return;const b=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.round(b.width),h=Math.round(b.height);if(!w||!h)return;
@@ -60,8 +59,15 @@ export function mountAtlantaNavigation({store,paths,getFix,onPause,onResume,requ
   if(fix)addMarker('you',fix.point,'#247fea',10,'You','Current simulated position');
   if(parkingSelection)addMarker('parking',parkingSelection.point,'#697989',8,'Parking candidate','Mapped parking candidate, not an entrance');
   ctx.font='600 12px -apple-system,BlinkMacSystemFont,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
-  const markerLayout=placeAtlantaMarkerLabels(markers,{width:w,height:h,measure:s=>ctx.measureText(s).width,avoid});
+  const layoutOptions={width:w,height:h,measure:s=>ctx.measureText(s).width,avoid};
+  let markerLayout=placeAtlantaMarkerLabels(markers,layoutOptions);
+  // Decide whether fallback is needed before reserving its own box. This
+  // prevents a previously shown key from making itself permanently needed.
   updateMarkerLegend(markers,markerLayout.hidden);
+  if(!markerLegend.hidden){
+   avoid.push(boxOf(markerLegend));
+   markerLayout=placeAtlantaMarkerLabels(markers,layoutOptions);
+  }
   if(scale>.14){
    ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';
    const priority=r=>/^(motorway|trunk)/.test(r.tags?.highway??'')?3:/^primary/.test(r.tags?.highway??'')?2:1;

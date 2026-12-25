@@ -30,4 +30,4 @@
 .atl-nav-category:hover,.atl-nav-category:focus-visible{background:#edf4fb;color:#1769c4}
 
 .atl-park-option span,.atl-park-option small{display:block}.atl-park-option small{font-size:11px;color:#647383;margin-top:3px}.atl-park-option:disabled{color:#647383;background:#f0f2f4;cursor:default}.atl-place-approach[hidden]{display:none}
-.atl-marker-legend{display:grid;gap:4px;padding:7px 0;font-size:11px;color:#526272}.atl-marker-legend[hidden]{display:none}.atl-marker-legend div{display:flex;align-items:center;gap:6px}.atl-marker-legend i{flex:none;width:8px;height:8px;border-radius:50%;display:block}
+.atl-marker-legend{position:absolute;left:12px;bottom:38px;max-width:min(300px,calc(100% - 24px));box-sizing:border-box;display:grid;gap:4px;padding:8px 10px;border:1px solid #cfd6dc;border-radius:7px;background:#fcfcfdf5;font-size:11px;color:#344559;pointer-events:none}.atl-marker-legend[hidden]{display:none}.atl-marker-legend div{display:flex;align-items:center;gap:6px}.atl-marker-legend i{flex:none;width:8px;height:8px;border-radius:50%;display:block}
