@@ -43,3 +43,50 @@ test('closed pitched cap does not render a coincident wall-color top under eave 
  const ny=body.attributes.normal;assert.ok(Array.from({length:ny.count},(_,i)=>ny.getY(i)).every(y=>y<.99));assert.ok(Array.from({length:ny.count},(_,i)=>ny.getY(i)).some(y=>y<-.99));
  geo.dispose();body.dispose();
 });
+
+// Translated centimetre-grid footprint of an ordinary public mapped retail
+// exterior; six source vertices, explicit mapped gable and across orientation.
+// The location/name are irrelevant. Maximum redundant point offset 7.8mm.
+const publicRetail={id:'source-collinear-retail-fixture',ring:[[0,0],[19.15,-.3],[19.44,18.25],[10.31,18.39],[.29,18.56],[.14,8.74],[0,0]],tags:{building:'retail','building:levels':'2','roof:shape':'gabled','roof:orientation':'across'}};
+const polygonArea=ring=>Math.abs(ring.slice(1).reduce((n,b,i)=>n+ring[i][0]*b[1]-b[0]*ring[i][1],0))/2;
+function exactProjectedRoof(profile,ring,height){
+ const triangles=[];let area=0;
+ for(let i=0;i<profile.vertices.length;i+=9){
+  const [a,b,c]=[0,3,6].map(j=>profile.vertices.slice(i+j,i+j+3)),delta=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);
+  assert.ok(delta<0,'all exposed roof faces have upward winding');
+  for(const p of [a,b,c])assert.ok(p[1]>=profile.eave-1e-8&&p[1]<=height+1e-8);
+  area-=delta/2;triangles.push([a,b,c]);
+ }
+ assert.ok(Math.abs(area-polygonArea(ring))<1e-7,'exact projected roof area covers original source ring');
+ const edges=new Map(),k=p=>p.map(x=>x.toFixed(7)).join(',');
+ for(const t of triangles)for(let i=0;i<3;i++){const a=t[i],b=t[(i+1)%3],key=[k(a),k(b)].sort().join('|'),row=edges.get(key)??{a,b,count:0};row.count++;edges.set(key,row);}
+ const boundary=[...edges.values()].filter(e=>e.count===1);
+ assert.ok([...edges.values()].every(e=>e.count===1||e.count===2),'no overlaid face edge');
+ for(let i=1;i<ring.length;i++)for(let j=0;j<=20;j++){
+  const t=j/20,a=ring[i-1],b=ring[i],x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+  assert.ok(boundary.some(({a,b})=>{const dx=b[0]-a[0],dz=b[2]-a[2],l=dx*dx+dz*dz;if(l<1e-12)return false;const t=((x-a[0])*dx+(z-a[2])*dz)/l;return t>=-1e-8&&t<=1+1e-8&&Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz)<1e-7;}),'source perimeter has no shifted or omitted edge section');
+ }
+}
+test('actual tagged six-vertex public retail roof preserves original perimeter and height at both detail levels',()=>{
+ const s=buildingStyle(publicRetail),near=roofProfile(publicRetail,s),far=roofProfile(publicRetail,s,{detail:'far'});
+ assert.equal(near.roofForm,'source-collinear-rectangle');assert.deepEqual(near,far);
+ assert.equal(s.heightSource,'estimated from osm levels');assert.equal(near.eave,s.height-Math.min(s.height*.35,19.15*.26));
+ assert.ok(near.gableWalls.length>0);
+ exactProjectedRoof(near,publicRetail.ring,s.height);
+ exactProjectedRoof(roofProfile({...publicRetail,tags:{...publicRetail.tags,'roof:shape':'hipped'}},{...s,roofShape:'hipped'}),publicRetail.ring,s.height);
+});
+test('strict final-side tolerance abstains for notch, degenerate and unsupported source shapes',()=>{
+ const make=(offset,tags={})=>({...publicRetail,ring:[[0,0],[5,offset],[10,0],[10,8],[0,8],[0,0]],tags:{...publicRetail.tags,...tags}});
+ for(const offset of [-.009,.009,-.01,.01]){
+  const b=make(offset),s=buildingStyle(b),r=roofProfile(b,s);assert.equal(r.roofForm,'source-collinear-rectangle');exactProjectedRoof(r,b.ring,s.height);
+ }
+ for(const offset of [-.011,.011,.7,-1]){const b=make(offset);assert.equal(roofProfile(b,buildingStyle(b)).vertices.length,0);}
+ const duplicated={...publicRetail,ring:[[0,0],[0,0],[10,0],[10,8],[0,8],[0,0]]};assert.equal(roofProfile(duplicated,buildingStyle(duplicated)).vertices.length,0);
+ const crossing={...publicRetail,ring:[[0,0],[10,8],[10,4],[10,0],[0,8],[0,0]]};assert.equal(roofProfile(crossing,buildingStyle(crossing)).vertices.length,0);
+ const cumulative={...publicRetail,ring:[[0,0],[3,.009],[6,.018],[10,0],[10,8],[0,8],[0,0]]};assert.equal(roofProfile(cumulative,buildingStyle(cumulative)).vertices.length,0,'each omitted point must fit the final side');
+ const courtyard={...make(0),holes:[[[1,1],[2,1],[2,2],[1,2],[1,1]]]};assert.equal(roofProfile(courtyard,buildingStyle(courtyard)).vertices.length,0);
+ const explicitUnsupported=make(0,{'roof:shape':'pyramidal'});assert.equal(roofProfile(explicitUnsupported,buildingStyle(explicitUnsupported)).vertices.length,0);
+});
+test('untagged rectangular style fallback does not acquire new source-tagged roof interpretation',()=>{
+ const b={...publicRetail,tags:{building:'retail','building:levels':'2'}};assert.equal(roofProfile(b,buildingStyle(b)).vertices.length,0);
+});
