@@ -1,0 +1,43 @@
+{
+  "failure": {
+    "time": 10.916299999999994,
+    "sourceTime": 10.899599999999994,
+    "age": 0.01670000000000016,
+    "speed": 17.991,
+    "speedMph": 40.24472079339,
+    "elapsed": 0.18339999999999712,
+    "pose": null,
+    "lastPose": {
+      "offset": 3.6209954580150763,
+      "heading": 0.004314946589034546,
+      "near": {
+        "x": 3.6661310526713415,
+        "z": 10.460290463610193
+      },
+      "far": {
+        "x": 3.790977552750334,
+        "z": 39.393788828633205
+      }
+    },
+    "lastPoseAge": 0.05010000000000048,
+    "side": "no-return",
+    "front": "unresolved",
+    "frontReason": "no target camera or radar evidence",
+    "frontEvidence": {
+      "status": "unresolved",
+      "reason": "no target camera or radar evidence"
+    },
+    "targetReason": "Inner: Competing target marking tracks are ambiguous"
+  },
+  "evidence": {
+    "status": "visible",
+    "sourceTime": 10.899599999999994,
+    "lane": {
+      "confidence": 0.34463311134715036,
+      "crossTrackNormalized": -0.023934639177986487,
+      "headingNormalized": -0.0037381685529417783
+    }
+  },
+  "now": 10.916299999999994,
+  "direction": "right"
+}

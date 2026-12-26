@@ -98,3 +98,29 @@ test('camera-required simulated Autopark never begins reversing with only ultras
   assert(confirmed);assert.equal(r.state,'no space');assert.equal(r.plan,null);
  }finally{c.dispose();}
 });
+
+test('AP3 mall parking holds when actual rendered-camera observations are missing or stale',async()=>{
+ await initRigidPhysics();const c=new RigidCar({x:0,z:0,yaw:0,carId:'tesla'});
+ try{
+  const ego=createEgoMotionSensor(),ctl=createAutoparkController({side:1,kind:'perpendicular',cameraRequired:true,district:true});ctl.start();
+  const now=1,packet=sampleUltrasonic(c.world,c.chassis,{time:now}),input={packet,now,dt:0,...ego.sample(c.chassis,false,0)};
+  for(const cameraEvidence of [[],[{time:.4,lines:[]}],[{time:1.1,lines:[]}]]){
+   const r=ctl.update({...input,cameraEvidence});assert.equal(r.state,'sensor unavailable');assert.equal(r.control.throttle,0);assert(r.control.brake>.5);
+  }
+  const fresh=ctl.update({...input,cameraEvidence:[{time:1,lines:[]} ]});assert.equal(fresh.state,'scanning');assert(fresh.control.throttle>0);
+ }finally{c.dispose();}
+});
+
+test('standalone parallel scanner stops after losing all measured row support rather than driving across an empty lot',async()=>{
+ await initRigidPhysics();const c=new RigidCar({x:-4.1,z:16,yaw:0,carId:'tesla'});
+ try{
+  const ego=createEgoMotionSensor(),ctl=createAutoparkController({side:-1,kind:'parallel',cameraRequired:true});ctl.start();
+  let report;
+  for(let i=0;i<60*20;i++){
+   const t=i/60;report=ctl.update({packet:sampleUltrasonic(c.world,c.chassis,{time:t}),now:t,dt:i?1/60:0,...ego.sample(c.chassis,false,i?1/60:0),cameraEvidence:[]});
+   c.step(report.control,1/60);
+   if(report.state==='no space')break;
+  }
+  assert.equal(report.state,'no space');assert(report.advice.includes('row no longer observed'));assert.equal(report.control.throttle,0);assert(Math.abs(c.pose().z-16)<5.5);assert.equal(c.contacts().length,0);
+ }finally{c.dispose();}
+});

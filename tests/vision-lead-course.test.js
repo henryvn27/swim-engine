@@ -90,3 +90,30 @@ test('side proximity creates a real adjacent actor when empty and completes only
  assert(alongside,'a physical adjacent actor reached the side of the vehicle');assert.equal(sim.visionEvent.status,'complete');assert.equal(sim.impacts,0);
  }finally{sim.car.dispose();}
 });
+
+test('live moving cut-in closes within a short gap, crosses physically and appears in real simulated radar',async()=>{
+ const {sampleForwardRadar}=await import('../src/vision-ap1-radar.js');
+ await initRigidPhysics();const sim=new RigidSimulation(43,'tesla');
+ try{
+  sim.visionCourse=true;sim.visionTrafficMode='empty';sim.setMode('cruise');
+  for(let i=0;i<12*60&&sim.speed<20;i++)sim.step({throttle:1});
+  assert(sim.speed>18);const requested=sim.time;
+  sim.requestVisionEvent('cutin');let first=null,minGap=Infinity,signal=false,radarClosing=false;
+  for(let i=0;i<5*60&&sim.visionEvent.status!=='complete';i++){
+   sim.step({});const e=sim.visionEvent,c=sim.traffic.find(v=>v.id===e.actorId);
+   if(!c)continue;
+   const gap=c.z-sim.z-(c.length+sim.spec.length)/2;
+   first??={gap,side:Math.abs(c.x-sim.x),elapsed:sim.time-requested};
+   if(Math.abs(c.x-sim.x)<1.8)minGap=Math.min(minGap,gap);
+   signal ||= c.turnSignal!==0;
+   if(Math.abs(c.x-sim.x)<1.8){
+    const packet=sampleForwardRadar(sim.car.world,sim.car.chassis,{time:sim.time});
+    radarClosing ||= packet.returns.some(r=>Math.abs(r.bearingDeg)<7&&r.rangeM<18&&r.rangeRateMps<-.75);
+   }
+  }
+  assert(first&&first.elapsed<1,'actor appears promptly');assert(first.side>2.5,'starts in adjacent lane');
+  assert(first.gap>0&&first.gap<18,'deliberately short initial bumper gap');
+  assert.equal(sim.visionEvent.status,'complete');assert(minGap>2&&minGap<13,'actual near cut-in instead of comfortable headway');
+  assert(signal,'physical actor signals');assert(radarClosing,'actual collider produces close closing radar return');assert.equal(sim.impacts,0);
+ }finally{sim.car.dispose();}
+});

@@ -287,23 +287,25 @@ export class TeslaCameraLab{
   if(!this.legacyPerformance&&this.annotationKey===key)return;this.annotationKey=key;
   overlay.dataset.state=lane?(active?'assisting':'detected'):'searching';
   const left=overlay.querySelector('#vision-overlay-left'),right=overlay.querySelector('#vision-overlay-right');
+  const tracked=laneChange&&this.frames&&laneChange.time===this.frames.time&&laneChange.target?.available?laneChange.target:null;
+  const trackedSamples=tracked?.sourceSamples?{left:laneChange.direction==='right'?tracked.sourceSamples.inner:tracked.sourceSamples.outer,right:laneChange.direction==='right'?tracked.sourceSamples.outer:tracked.sourceSamples.inner}:null;
   const wideOverlay=document.querySelector('#vision-wide-overlay');
   if(wideOverlay){
-   const valid=!laneChange&&lane?.wideSamples;
+   const valid=(tracked?.sensorId==='front-wide'||tracked?.corroboratingId==='front-wide')?trackedSamples:!laneChange&&lane?.wideSamples;
    wideOverlay.dataset.state=valid?(active?'assisting':'detected'):'searching';
    const [wl,wr]=wideOverlay.querySelectorAll('path');
    wl.setAttribute('d',valid?evidencePath(valid.left):'');wr.setAttribute('d',valid?evidencePath(valid.right):'');
    const view=this.rig.find(v=>v.config.id==='front-wide'),mainView=this.rig.find(v=>v.config.id==='front-main');
-   if(view&&this.primaryView!==view)view.label.lastChild.textContent=valid?(lane.sensorIds?.length===1?'Steering':'Fused'):'Lane check';
-   if(mainView&&this.primaryView!==mainView)mainView.label.lastChild.textContent=lane?.sensorIds?.includes('front-main')||laneChange?'Steering':'Lane check';
+   if(view&&this.primaryView!==view)view.label.lastChild.textContent=valid?(tracked?'Target tracking':lane.sensorIds?.length===1?'Steering':'Fused'):'Lane check';
+   if(mainView&&this.primaryView!==mainView)mainView.label.lastChild.textContent=laneChange?tracked?.mainSamples?'Fused':tracked?.sensorId?'Lane check':'Steering':lane?.sensorIds?.includes('front-main')?'Steering':'Lane check';
   }
   const narrowOverlay=document.querySelector('#vision-narrow-overlay');
   if(narrowOverlay){
-   const valid=!laneChange&&lane?.narrowSamples;const [nl,nr]=narrowOverlay.querySelectorAll('path');
+   const valid=(tracked?.sensorId==='front-narrow'||tracked?.corroboratingId==='front-narrow')?trackedSamples:!laneChange&&lane?.narrowSamples;const [nl,nr]=narrowOverlay.querySelectorAll('path');
    narrowOverlay.dataset.state=valid?(active?'assisting':'detected'):'searching';nl.setAttribute('d',valid?evidencePath(valid.left):'');nr.setAttribute('d',valid?evidencePath(valid.right):'');
-   const narrowView=this.rig.find(v=>v.config.id==='front-narrow');if(narrowView&&this.primaryView!==narrowView)narrowView.label.lastChild.textContent=valid?(lane.sensorIds.length===1?'Steering':'Fused'):'Lane check';
+   const narrowView=this.rig.find(v=>v.config.id==='front-narrow');if(narrowView&&this.primaryView!==narrowView)narrowView.label.lastChild.textContent=valid?(tracked?'Target tracking':lane.sensorIds.length===1?'Steering':'Fused'):'Lane check';
   }
-  if(laneChange){const target=laneChange.time===this.frames?.time&&laneChange.target?.available?laneChange.target:null;overlay.dataset.state=target?'assisting':'searching';overlay.dataset.crossing=laneChange.direction;const inner=target?evidencePath(target.inner.samples):'',outer=target?evidencePath(target.outer.samples):'';left.setAttribute('d',laneChange.direction==='right'?inner:outer);right.setAttribute('d',laneChange.direction==='right'?outer:inner);return;}
+  if(laneChange){const target=tracked&&(tracked.mainSamples||!tracked.sensorId)?tracked:null;overlay.dataset.state=target?'assisting':'searching';overlay.dataset.crossing=laneChange.direction;const inner=target?evidencePath(target.mainSamples?.inner??target.inner.samples):'',outer=target?evidencePath(target.mainSamples?.outer??target.outer.samples):'';left.setAttribute('d',laneChange.direction==='right'?inner:outer);right.setAttribute('d',laneChange.direction==='right'?outer:inner);return;}
   delete overlay.dataset.crossing;
   left.setAttribute('d',lane?evidencePath(lane.leftSamples):'');
   right.setAttribute('d',lane?evidencePath(lane.rightSamples):'');

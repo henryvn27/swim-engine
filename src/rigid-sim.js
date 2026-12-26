@@ -11,8 +11,9 @@ import {ScoreBank} from './score-bank.js';
 import {RigidCar} from './rigid-vehicle.js';
 import {tunedCar} from './garage-tuning.js';
 import {LANE,LANES,heading,center,DT,PAVED_WIDTH,SHOULDER} from './sim.js';
-import {seeded,initialTraffic,stepTraffic,extendTraffic,vehicle,safeGap} from './traffic.js';
+import {seeded,initialTraffic,stepTraffic,extendTraffic,vehicle,safeGap,scenarioCutInGap} from './traffic.js';
 import {RURAL_ROUTE} from './rural-route.js';
+import {NAV_WORLD_ROUTE,navigationStartPose} from './vision-ap3-world-route.js';
 import {PARKING_ROUTE,parkingActors,parkingStart} from './vision-ap2-parking-route.js';
 // Open the average future civilian gap by 6.5% in casual Connector runs.
 const CONNECTOR_CASUAL_GAP=1.065;
@@ -20,8 +21,8 @@ const CONNECTOR_ROUTE={id:'connector',center,heading,laneWidth:LANE*LANES,pavedW
 export class RigidSimulation{
  constructor(seed=43,carId='porsche',tune=null,{hideRetiredTraffic=false,martaBuses=false,workZones=false}={}){this.hideRetiredTraffic=hideRetiredTraffic;this.martaBuses=martaBuses;this.workZones=workZones;this.spec=tunedCar(carId,tune);this.mode="endless";this.route=CONNECTOR_ROUTE;this.reset(seed)}
  setMode(mode){this.mode=['pursuit','cruise','patrol','group'].includes(mode)?mode:'endless';this.reset(this.seed)}
- setRoute(id){const route=id==='parking'?PARKING_ROUTE:id==='rural'?RURAL_ROUTE:CONNECTOR_ROUTE;if(this.route!==route){this.route=route;this.reset(this.seed);}return this.route.id;}
- reset(seed=this.seed){const {center,heading,laneWidth,pavedWidth,rampWidth}=this.route;if(this.car)this.car.dispose();this.seed=seed;this.random=seeded(seed);this.traffic=this.route.id==='parking'?parkingActors(seed,this.visionParkingSetup):this.visionCourse&&this.visionTrafficMode!=='normal'?(this.visionLeadCourse?[{...vehicle(1,this.visionTrafficMode==='side'?0:32,this.visionLeadLane??2,this.random),speed:this.visionTrafficMode==='side'?0:this.visionLeadSpeed??24.5872,desired:this.visionLeadSpeed??24.5872,cooldown:999,decisionTimer:999}]:[]):this.route.initialTraffic(this.random,{roadCars:this.mode!=='pursuit',hideRetiredTraffic:this.hideRetiredTraffic});this.visionEvent=null;this.martaLastLocation=this.martaActive()?(seedMartaBus(this.traffic,seed)?.z??-480):-Infinity;this.seq=Math.max(0,...this.traffic.map(c=>c.id));const start=this.route.id==='parking'?parkingStart(this.visionParkingSetup):{x:center(0),z:0};this.car=new RigidCar({...start,yaw:-heading(0),carId:this.spec.id,specOverride:this.spec});this.car.pursuitImpacts=this.mode==='pursuit';this.baseHeight=this.car.pose().y;this.roadWidth=laneWidth;this.topSpeed=this.spec.topSpeed??88;this.state='ready';this.playerEmergency=false;this.time=0;this.z=-start.z;this.x=start.x-center(this.z);this.speed=0;this.yaw=0;this.bank=new ScoreBank();this.maxProgress=0;this.scoreEvent=null;this.eventSeq=0;this.hornEvent=null;this.hornSeq=0;this.lastHornTime=-100;this.score=0;this.passes=0;this.combo=1;this.comboTime=0;this.msgTime=0;this.message='';this.impacts=0;this.impactEvent=null;this.wallRelief=new WallRelief();this.prevContacts=new Set();this.lastCrashTime=-100;this.touchedTraffic=new Set();this.vehicle={speed:0};this.p=this.car.pose();this.car.syncTraffic(this.physicalTraffic(),center,heading);this.car.syncRails(0,center,heading,pavedWidth,rampWidth);
+ setRoute(id){const route=id==='parking'?PARKING_ROUTE:id==='rural'?RURAL_ROUTE:id==='navigation'?NAV_WORLD_ROUTE:CONNECTOR_ROUTE;if(this.route!==route){this.route=route;this.reset(this.seed);}return this.route.id;}
+ reset(seed=this.seed,{navigationStartId=null}={}){const {center,heading,laneWidth,pavedWidth,rampWidth}=this.route;const navigationStart=this.route.id==='navigation'&&navigationStartId?navigationStartPose(navigationStartId):null;if(this.car)this.car.dispose();this.seed=seed;this.random=seeded(seed);this.traffic=this.route.id==='parking'?parkingActors(seed,this.visionParkingSetup):this.visionCourse&&this.visionTrafficMode!=='normal'?(this.visionLeadCourse?[{...vehicle(1,this.visionTrafficMode==='side'?0:32,this.visionLeadLane??2,this.random),speed:this.visionTrafficMode==='side'?0:this.visionLeadSpeed??24.5872,desired:this.visionLeadSpeed??24.5872,cooldown:999,decisionTimer:999}]:[]):this.route.initialTraffic(this.random,{roadCars:this.mode!=='pursuit',hideRetiredTraffic:this.hideRetiredTraffic,...(navigationStart?{startStation:-navigationStart.z}:{})});if(navigationStart)this.route.ensureParkingTraffic?.(this.traffic,-navigationStart.z,seed);this.visionEvent=null;this.martaLastLocation=this.martaActive()?(seedMartaBus(this.traffic,seed)?.z??-480):-Infinity;this.seq=Math.max(0,...this.traffic.map(c=>c.id));const start=this.route.id==='parking'?parkingStart(this.visionParkingSetup):navigationStart??{x:center(0),z:0};this.car=new RigidCar({...start,yaw:-heading(navigationStart?-start.z:0),carId:this.spec.id,specOverride:this.spec});this.car.pursuitImpacts=this.mode==='pursuit';this.baseHeight=this.car.pose().y;this.roadWidth=laneWidth;this.topSpeed=this.spec.topSpeed??88;this.state='ready';this.playerEmergency=false;this.time=0;this.z=-start.z;this.x=start.x-center(this.z);this.speed=0;this.yaw=0;this.bank=new ScoreBank();this.maxProgress=0;this.scoreEvent=null;this.eventSeq=0;this.hornEvent=null;this.hornSeq=0;this.lastHornTime=-100;this.score=0;this.passes=0;this.combo=1;this.comboTime=0;this.msgTime=0;this.message='';this.impacts=0;this.impactEvent=null;this.wallRelief=new WallRelief();this.prevContacts=new Set();this.lastCrashTime=-100;this.touchedTraffic=new Set();this.vehicle={speed:0};this.p=this.car.pose();this.car.syncTraffic(this.physicalTraffic(),center,heading);this.car.syncRails(navigationStart?this.z:0,center,heading,pavedWidth,rampWidth,this.route.railSegments);
   this.activeWorkZone=null;this.activeFireId=null;this.fireSpawnState={through:0};
   this.group=this.mode==='group'?new GroupSwim(seed,this.route):null;
   if(this.group){
@@ -36,6 +37,7 @@ export class RigidSimulation{
  physicalTraffic(){return this.visionCourse&&this.route.id==='connector'&&this.visionTrafficMode==='normal'&&!this.visionLeadCourse&&!this.visionFullTrafficPhysics?this.traffic.filter(c=>c.z>=this.z-140&&c.z<=this.z+280):this.traffic;}
  martaActive(){return this.martaBuses&&this.route===CONNECTOR_ROUTE&&(this.mode==='endless'||this.mode==='group');}
  extendRoadTraffic(){
+  this.route.ensureParkingTraffic?.(this.traffic,this.z,this.seed);
   if(this.visionCourse&&this.visionTrafficMode!=='normal')return;
   const civilians=this.group?this.traffic.filter(c=>!c.crew):this.traffic;
   const before=civilians.length,previousId=this.seq;
@@ -49,7 +51,7 @@ export class RigidSimulation{
   if(!this.visionCourse||!['normal','stopgo','cutin','side'].includes(kind))return false;
   this.finishVisionEvent();this.visionEvent=kind==='normal'?null:{kind,status:'waiting',actorId:null,startedAt:null,original:null,requestedAt:this.time,attempted:[]};return true;
  }
- finishVisionEvent(){const e=this.visionEvent;if(!e||!e.original)return;const c=this.traffic.find(v=>v.id===e.actorId);if(c){c.desired=e.original.desired;c.cooldown=Math.min(c.cooldown,e.original.cooldown);c.decisionTimer=Math.min(c.decisionTimer,e.original.decisionTimer);if(e.kind==='stopgo')c.emergency=0;if(e.kind==='cutin'&&c.change?.t<0)c.change=null;}e.original=null;}
+ finishVisionEvent(){const e=this.visionEvent;if(!e||!e.original)return;const c=this.traffic.find(v=>v.id===e.actorId);if(c){c.desired=e.original.desired;c.cooldown=Math.min(c.cooldown,e.original.cooldown);c.decisionTimer=Math.min(c.decisionTimer,e.original.decisionTimer);if(e.kind==='stopgo')c.emergency=0;if(e.kind==='cutin'&&c.change){if(c.change.t<0)c.change=null;else delete c.change.visionCutIn;}}e.original=null;}
  // Scenario traffic is a game-only actor selection. The driving-assist
  // sensors still receive the ordinary rendered scene and simulated measurements.
  retryVisionScenario(e){
@@ -58,21 +60,21 @@ export class RigidSimulation{
  }
  selectVisionCutIn(e,playerLane){
   const ego={id:-1,x:this.x,z:this.z,lane:playerLane,speed:this.speed,length:this.spec.length,width:this.spec.width,headway:.8,desired:Math.max(1,this.speed)};
-  const surroundings=[...this.traffic,ego],near=Math.max(22,this.speed*1.45),far=Math.min(125,Math.max(68,this.speed*2.7));
-  const canMerge=c=>safeGap(c,surroundings,playerLane).safe;
-  const existing=this.traffic.filter(c=>!c.police&&!c.hazards&&!c.panic&&!c.emergency&&!c.change&&!e.attempted.includes(c.id)&&Math.abs(c.lane-playerLane)===1&&Math.abs(c.x-(playerLane-2)*LANE)>2.5&&c.z-this.z>near&&c.z-this.z<far&&Math.abs(c.speed-this.speed)<18&&canMerge(c));
-  existing.sort((a,b)=>Math.abs(a.z-this.z-near-10)-Math.abs(b.z-this.z-near-10));
+  const surroundings=[...this.traffic,ego],moving=this.speed>=5;
+  const near=moving?Math.max(10,this.speed*.55):18,far=moving?Math.max(18,this.speed*1.05):48;
+  const canMerge=c=>scenarioCutInGap(c,surroundings,playerLane);
+  const existing=this.traffic.filter(c=>!c.police&&!c.hazards&&!c.panic&&!c.emergency&&!c.change&&!e.attempted.includes(c.id)&&Math.abs(c.lane-playerLane)===1&&Math.abs(c.x-(playerLane-2)*LANE)>2.5&&c.z-this.z>near&&c.z-this.z<far&&(!moving||c.speed<=this.speed-1.5)&&Math.abs(c.speed-this.speed)<18&&canMerge(c));
+  existing.sort((a,b)=>Math.abs(a.z-this.z-near)-Math.abs(b.z-this.z-near));
   if(existing.length)return existing[0];
-  if(this.time-e.requestedAt<1.25)return null;
-  // Prefer an existing nearby car; when the natural flow cannot provide one,
-  // introduce a normal physical vehicle into a checked open slot, never on top
-  // of an existing vehicle or by teleporting it through an occupied lane.
+  if(this.time-e.requestedAt<.5)return null;
+  // Prefer a real nearby car. For sparse traffic, add one physical actor
+  // in a genuinely free adjacent slot before it moves into ego's lane.
   const lanes=[playerLane+1,playerLane-1].filter(l=>l>=this.route.minLane&&l<=this.route.maxLane);
   const nextId=this.seq+1;
-  for(let distance=Math.max(near+7,32);distance<=far;distance+=4){
+  for(let distance=near;distance<=far;distance+=2){
    for(const lane of lanes){
     const c=vehicle(nextId,this.z+distance,lane,seeded(this.seed*811+nextId*131));
-    c.speed=c.desired=Math.max(7,Math.min(30,this.speed-1.5));c.cooldown=12;c.decisionTimer=12;
+    c.speed=c.desired=Math.max(2,this.speed-3.5);c.cooldown=12;c.decisionTimer=12;
     if(!safeGap(c,surroundings,lane).safe||!canMerge(c))continue;
     this.seq=nextId;this.traffic.push(c);e.spawned=true;return c;
    }
@@ -122,7 +124,7 @@ export class RigidSimulation{
    else c=this.selectVisionSide(e,playerLane);
    if(!c)return;
    e.actorId=c.id;e.startedAt=this.time;e.status='active';e.original={desired:c.desired,cooldown:c.cooldown||0,decisionTimer:c.decisionTimer||0};e.targetLane=playerLane;
-   if(e.kind==='cutin'){e.initialSide=Math.abs(c.x-(playerLane-2)*LANE);c.cooldown=12;c.decisionTimer=12;c.change={from:c.lane,to:playerLane,t:-.5,duration:2.4,startX:c.x};}
+   if(e.kind==='cutin'){e.initialSide=Math.abs(c.x-(playerLane-2)*LANE);c.cooldown=12;c.decisionTimer=12;c.change={from:c.lane,to:playerLane,t:-.2,duration:1.6,startX:c.x,visionCutIn:true};}
   }
   const c=this.traffic.find(v=>v.id===e.actorId),elapsed=this.time-e.startedAt;
   if(!c){this.retryVisionScenario(e);return;}
@@ -172,11 +174,11 @@ export class RigidSimulation{
    const wallPace=this.trafficRelief?this.wallRelief.step(this.traffic,driver,this.route,this.time):null;
    stepTraffic(this.traffic,dt,driver,{minLane,maxLane,rampWidth,shoulder:roadShoulder,wallPace,workZone});
   }else this.route.stepTraffic(this.traffic,dt,driver);
-  this.traffic=this.traffic.filter(c=>c.crew||(c.z>this.z-(this.pursuit&&c.police?270:100)&&c.z<this.z+650));this.extendRoadTraffic();if(this.touchedTraffic.size>60){const ids=new Set(this.traffic.map(c=>c.id));this.touchedTraffic=new Set([...this.touchedTraffic].filter(id=>ids.has(id)));}
+  this.traffic=this.traffic.filter(c=>c.parkedDistrict||c.crew||(c.z>this.z-(this.pursuit&&c.police?270:100)&&c.z<this.z+650&&(!this.route.trafficEnd||c.z<this.route.trafficEnd)));this.extendRoadTraffic();if(this.touchedTraffic.size>60){const ids=new Set(this.traffic.map(c=>c.id));this.touchedTraffic=new Set([...this.touchedTraffic].filter(id=>ids.has(id)));}
   if(this.pursuit)this.pursuit.step(this.traffic,{x:this.x,z:this.z,speed:this.speed,braking:!!input.brake||this.p.braking},dt);if(this.ambient){this.ambient.step(this.traffic,{x:this.x,z:this.z,speed:this.speed},dt,true);if(this.ambient.pendingHorn&&this.time-this.lastHornTime>3.1){this.hornEvent={id:++this.hornSeq,...this.ambient.pendingHorn,style:hornStyle('angry')};this.lastHornTime=this.time;}}
   const horn=this.traffic.filter(c=>c.hornRequest&&Math.abs(c.z-this.z)<55).sort((a,b)=>Math.abs(a.z-this.z)-Math.abs(b.z-this.z))[0];
   if(horn&&this.time-this.lastHornTime>3.1){this.hornEvent={id:++this.hornSeq,style:horn.hornStyle,pan:Math.max(-1,Math.min(1,(horn.x-this.x)/8)),distance:Math.hypot(horn.z-this.z,horn.x-this.x)};this.lastHornTime=this.time;}
-  this.car.syncTraffic(this.physicalTraffic(),center,heading);this.car.syncRails(this.z,center,heading,pavedWidth,rampWidth);
+  this.car.syncTraffic(this.physicalTraffic(),center,heading);this.car.syncRails(this.z,center,heading,pavedWidth,rampWidth,this.route.railSegments);
   this.p=this.car.step(input,dt);this.z=-this.p.z;this.x=this.p.x-center(this.z);this.speed=this.p.speed;this.yaw=-this.p.yaw-heading(this.z);this.time+=dt;
   if(workZone&&this.z>=workZone.taper-8&&this.z<=workZone.end&&this.p.y<this.baseHeight+.55){
    const hits=coneContacts(workZone.cones,workZone.fallen,{x:fromX,z:before},{x:this.x,z:this.z,yaw:this.yaw},this.spec);

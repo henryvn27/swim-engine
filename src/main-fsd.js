@@ -1,5 +1,6 @@
+import {createParkingExitHistory} from './vision-ap3-parking-exit.js';
 import {createEgoMotionSensor} from './vision-ego-sensor.js';
-import {parkingAuthority} from './vision-ap2-parking-authority.js';
+import {parkingAuthority,parkingSignal} from './vision-ap2-parking-authority.js';
 import {mountTouchControls} from './touch-controls.js';
 import sonarCarURL from './assets/vision-sonar-car.png?url';
 import {impactLight,scrapeMetal,rainRoof,rainGlass,ambientSiren,hornURL,shortHornURL,turboRecordings} from './audio-assets.js';
@@ -11,10 +12,15 @@ import {createBrowserGameUsage,gameEndReason} from './game-usage-hooks.mjs';
 const $=s=>document.querySelector(s);$('#vision-sonar-car')?.setAttribute('href',sonarCarURL);let Sim=Simulation;const rigid=import.meta.env.VITE_SWIM_VISION==='true'||new URLSearchParams(location.search).get('physics')!=='planar';if(rigid){const {initRigidPhysics}=await import('./rigid-vehicle.js');const {RigidSimulation}=await import('./rigid-sim.js');await initRigidPhysics();Sim=RigidSimulation;}const visionMode=rigid&&(import.meta.env.VITE_SWIM_VISION==='true'||import.meta.env.DEV&&new URLSearchParams(location.search).get('vision')==='1');const seedParam=new URLSearchParams(location.search).get('seed');const initialSeed=seedParam!==null&&Number.isFinite(+seedParam)?(+seedParam>>>0):crypto.getRandomValues(new Uint32Array(1))[0];const profile=loadProfile(visionMode?null:localStorage),spec=playerCar(visionMode?'tesla':rigid?profile.selected:'porsche');if(visionMode){const q=new URLSearchParams(location.search);const tm=q.get('time'),weather=q.get('weather');profile.timeOfDay=import.meta.env.DEV&&['day','sunset','night'].includes(tm)?tm:'day';profile.weather=import.meta.env.DEV&&['dry','rain','snow'].includes(weather)?weather:'dry';profile.quality='compatibility';}const activeTune=rigid&&!visionMode?equippedTune(profile,spec.id):{},activeTuneKey=tuneKey(activeTune);const sim=new Sim(initialSeed,spec.id,activeTune);let preferredRoute='connector';
 const routeKey='swim-route-v1';
 try{if(localStorage.getItem(routeKey)==='rural')preferredRoute='rural';}catch{}
-if(visionMode)preferredRoute='connector';
+// The functional AP3 preview is not a diagnostic build. All QA fixtures and
+// debug hooks remain gated directly by import.meta.env.DEV.
+const ap3Available=import.meta.env.DEV||import.meta.env.VITE_SWIM_AP3_PREVIEW==='true';
+const ap3=visionMode&&ap3Available&&new URLSearchParams(location.search).get('ap')==='3';
+const navigationCourse=ap3||import.meta.env.DEV&&new URLSearchParams(location.search).get('navCourse')==='1';
+if(visionMode)preferredRoute=navigationCourse?'navigation':'connector';
 if(rigid)sim.setRoute(preferredRoute);
 if(visionMode){
- document.title='SWIM FSD';document.body.classList.add('vision-mode');sim.visionCourse=true;sim.visionFullTrafficPhysics=import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='legacy';const ap1Lab=import.meta.env.DEV||import.meta.env.VITE_SWIM_AP1_LAB==='true';const trafficFixture=import.meta.env.DEV?new URLSearchParams(location.search).get('traffic'):null;sim.visionTrafficMode=ap1Lab?(['lead','stopgo','cutin','side','empty'].includes(trafficFixture)?trafficFixture:'normal'):'empty';sim.visionLeadCourse=['lead','stopgo','cutin','side'].includes(sim.visionTrafficMode);const leadMph=Number(new URLSearchParams(location.search).get('leadSpeed'));sim.visionLeadSpeed=import.meta.env.DEV&&leadMph>=10&&leadMph<=75?leadMph/2.23693629:55/2.23693629;const fixtureLane=Number(new URLSearchParams(location.search).get('leadLane'));sim.visionLeadLane=import.meta.env.DEV&&[1,2,3].includes(fixtureLane)?fixtureLane:['cutin','side'].includes(sim.visionTrafficMode)?3:2;sim.setMode('cruise');
+ document.title='SWIM FSD';document.body.classList.add('vision-mode');sim.visionCourse=true;sim.visionFullTrafficPhysics=import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2perf')==='legacy';const ap1Lab=ap3||import.meta.env.DEV||import.meta.env.VITE_SWIM_AP1_LAB==='true';const trafficFixture=import.meta.env.DEV?new URLSearchParams(location.search).get('traffic'):null;sim.visionTrafficMode=ap1Lab?(['lead','stopgo','cutin','side','empty'].includes(trafficFixture)?trafficFixture:'normal'):'empty';sim.visionLeadCourse=['lead','stopgo','cutin','side'].includes(sim.visionTrafficMode);const leadMph=Number(new URLSearchParams(location.search).get('leadSpeed'));sim.visionLeadSpeed=import.meta.env.DEV&&leadMph>=10&&leadMph<=75?leadMph/2.23693629:55/2.23693629;const fixtureLane=Number(new URLSearchParams(location.search).get('leadLane'));sim.visionLeadLane=import.meta.env.DEV&&[1,2,3].includes(fixtureLane)?fixtureLane:['cutin','side'].includes(sim.visionTrafficMode)?3:2;sim.setMode('cruise');
 }
 const egoMotionSensor=visionMode?createEgoMotionSensor():null;let visionEgo=egoMotionSensor?.sample(sim.car.chassis,sim.car.direction<0,0)??null;
 function sampleVisionEgo(dt=0){if(egoMotionSensor)visionEgo=egoMotionSensor.sample(sim.car.chassis,sim.car.direction<0,dt);}
@@ -53,6 +59,16 @@ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('inspect')==='1
      Object.assign(actor,{type:a.type,width:2.04,length:a.type==='van'?4.9:4.8,speed:a.mph/2.237,desired:a.mph/2.237,cooldown:120,decisionTimer:120,emergency:a.mph===0?120:0,change:null});
      sim.traffic.push(actor);return id;
    });
+ };
+ // Navigation-course-only physical actor fixture for a queued exit test.
+ // This is part of the QA world, never an input to the pilot.
+ const {branchLaneCenter:qaBranchCenter,projectBranchCar:qaProjectBranch}=await import('./vision-ap3-branch-traffic.js');
+ const spawnBranchTrackTarget=({lane,gap,mph}={})=>{
+   if(!ap3||!loaded||paused||sim.visionTrafficMode!=='empty'||sim.route.id!=='navigation'||sim.traffic.length||![3,4,5].includes(lane)||!Number.isFinite(gap)||Math.abs(gap)>90||!Number.isFinite(mph)||mph<10||mph>75)throw Error('Use empty local navigation test course');
+   const station=sim.z+gap,x=qaBranchCenter(lane,station);if(!Number.isFinite(x)||Math.abs(x-sim.x)<2.8&&Math.abs(gap)<10)throw Error('Invalid physical actor slot');
+   const id=++sim.seq,actor=qaVehicle(id,station,lane,qaSeeded(sim.seed+570));
+   Object.assign(actor,{type:'suv',width:2.04,length:4.8,speed:mph/2.237,desired:mph/2.237,cooldown:120,decisionTimer:120,change:null});
+   sim.traffic.push(qaProjectBranch(actor));return id;
  };
  const trackTargetAction=({id,action,lane})=>{
    if(!visionMode||!loaded||paused||sim.visionTrafficMode!=='empty'||sim.route.id!=='connector')throw Error('Use empty local track');
@@ -105,7 +121,7 @@ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('inspect')==='1
    previous=current=sim.snapshot();
    world.sensorLab.setActive(false);world.sensorLab.setActive(true);
  };
- window.__swimQA={sensorScenario,sideCameraTrainingFrame,visionPose,spawnRearApproach,spawnTrackTargets,trackTargetAction,visionEvidence:()=>vision?.evidence,visionCameraPause:()=>world.sensorLab.setActive(false),visionSetEnvironment:({time,weather})=>{if(!['day','sunset','night'].includes(time)||!['dry','rain','snow'].includes(weather))throw Error('invalid local QA environment');profile.timeOfDay=time;profile.weather=weather;world.setEnvironment(time,weather);sim.car.wet=weather==='rain';world.needsRender=true;},visionEnvironment:()=>({time:profile.timeOfDay,weather:profile.weather,wet:sim.car.wet,rendererTime:world.dayNight,rendererWeather:world.weather}),visionCommand:()=>({...lastVisionCommand}),safetyReport:()=>visionSafetyResult,summonReport:()=>visionSummonReport,summonCameraObservation:()=>visionSummonCameraObservation,summonCameraFrame:()=>world.sensorLab?.summonFrame,autoparkReport:()=>visionAutoparkReport,parkingCameraEvidence:()=>world.sensorLab?.parkingEvidence(visionTime),frontTrackObservations:()=>world.sensorLab?.leadObservations,sideCameraEvidence:(direction)=>world.sensorLab?.sideEvidence(direction,visionTime),visionCameraBundle:()=>world.sensorLab?.latest(),visionDebugFrame:()=>({frame:world.sensorLab?.latest()?.frames?.find(f=>f.id==='front-main'),prior:visionLaneTrackPrior,target:visionLaneTarget,time:visionLaneTime}),radarReport:()=>visionRadarReport,ultrasonicReport:()=>visionUltrasonicReport,visionEvent:()=>sim.visionEvent,laneChangeClearance:(direction)=>{const f=world.sensorLab?.latest(),target=visionLaneChange?.detectAdjacentLanes(f?.frames?.find(v=>v.id==='front-main'))?.[direction];return {target,front:targetRadarStatus(target,f?.time),side:sideProximity(direction)};},laneChange:()=>({active:visionLaneChange?.pilot.active,status:visionLaneChange?.pilot.status,signal:visionLaneChange?.queue.direction,target:visionLaneTarget,notice:visionLaneNotice,failure:visionLaneChange?.pilot.failure}),cameraHashes:()=>{
+ window.__swimQA={sensorScenario,sideCameraTrainingFrame,visionPose,spawnRearApproach,spawnTrackTargets,spawnBranchTrackTarget,trackTargetAction,visionEvidence:()=>vision?.evidence,visionCameraPause:()=>world.sensorLab.setActive(false),visionSetEnvironment:({time,weather})=>{if(!['day','sunset','night'].includes(time)||!['dry','rain','snow'].includes(weather))throw Error('invalid local QA environment');profile.timeOfDay=time;profile.weather=weather;world.setEnvironment(time,weather);sim.car.wet=weather==='rain';world.needsRender=true;},visionEnvironment:()=>({time:profile.timeOfDay,weather:profile.weather,wet:sim.car.wet,rendererTime:world.dayNight,rendererWeather:world.weather}),visionCommand:()=>({...lastVisionCommand}),safetyReport:()=>visionSafetyResult,summonReport:()=>visionSummonReport,summonCameraObservation:()=>visionSummonCameraObservation,summonCameraFrame:()=>world.sensorLab?.summonFrame,autoparkReport:()=>visionAutoparkReport,parkingCameraEvidence:()=>world.sensorLab?.parkingEvidence(visionTime),frontTrackObservations:()=>world.sensorLab?.leadObservations,sideCameraEvidence:(direction)=>world.sensorLab?.sideEvidence(direction,visionTime),visionCameraBundle:()=>world.sensorLab?.latest(),visionDebugFrame:()=>({frame:world.sensorLab?.latest()?.frames?.find(f=>f.id==='front-main'),prior:visionLaneTrackPrior,target:visionLaneTarget,time:visionLaneTime}),radarReport:()=>visionRadarReport,ultrasonicReport:()=>visionUltrasonicReport,visionEvent:()=>sim.visionEvent,laneChangeClearance:(direction)=>{const f=world.sensorLab?.latest(),target=visionLaneChange?.detectAdjacentLanes(f?.frames?.find(v=>v.id==='front-main'))?.[direction];return {target,front:targetRadarStatus(target,f?.time),side:sideProximity(direction)};},laneChange:()=>({active:visionLaneChange?.pilot.active,status:visionLaneChange?.pilot.status,signal:visionLaneChange?.queue.direction,target:visionLaneTarget,notice:visionLaneNotice,failure:visionLaneChange?.pilot.failure}),cameraHashes:()=>{
   const atlas=world.sensorLab?.atlas;if(!atlas)throw Error('No GPU camera atlas');
   const px=new Uint8Array(atlas.width*atlas.height*4);
   return atlas.tiles.map(t=>{world.renderer.readRenderTargetPixels(atlas.target,t.x,t.y,atlas.width,atlas.height,px);let h=0;for(let i=0;i<px.length;i+=79)h=(Math.imul(h,31)+px[i])|0;return h;});
@@ -117,27 +133,68 @@ if(import.meta.env.DEV&&new URLSearchParams(location.search).get('inspect')==='1
 }
 const engineOnly=new URLSearchParams(location.search).get('audio')==='engine';const driveAudio=new DriveAudio(spec.id==='porsche'?turboRecordings:[],engineOnly?null:hornURL,{ev:spec.powertrain==='ev',vehicleId:spec.id,cylinders:spec.cylinders,...(engineOnly?{engineOnly:true}:{rainRoof,rainGlass,ambientSiren,impactLight,scrapeMetal,shortHornURL})});function soundLabel(){ $('#sound').textContent=driveAudio.muted?'Off':engineOnly?'Engine only':'On';$('#sound').setAttribute('aria-pressed',String(!driveAudio.muted)); }window.addEventListener('keydown',()=>driveAudio.start(),{once:true});window.addEventListener('pointerdown',()=>driveAudio.start(),{once:true});$('#sound').onclick=()=>{driveAudio.toggle();soundLabel()};
 const keys=new Set();let rearToggle=false;const clearInput=()=>{keys.clear();mobileDrive.clear();world.rearView=rearToggle;};let previousPasses=0,previousImpacts=0,lastImpactAudio="",lastHornEvent="",lastAmbientSiren="",previousBanked=0,displayedScore=0,lastScoreEvent="",lastRenderPaused=false,lastRenderedCamera=-1;let loaded=false,rafId=0;driveAudio.setMix(profile.audioMix);soundLabel();let profileDirty=false,lastProfileSave=0,garageOpen=false,modeOpen=false,modeWasPaused=false,worldOpen=false,worldWasPaused=false,garageAngle=spec.id==='i3'?-2.36:.64,garagePreview=selectedPaint(profile,spec.id),garageOffer=null,garageTab='appearance',wasPaused=false;if(paintable(spec.id))world.setPlayerPaint(paintColor(profile,spec.id));world.setQuality(profile.quality);world.setEnvironment(profile.timeOfDay,profile.weather);if(rigid)sim.car.wet=profile.weather==='rain';let paused=false,last=performance.now(),acc=0,run=0,lastHUD=0,previous=sim.snapshot(),current=previous;
-const usage=createBrowserGameUsage({game:'swim_fsd',production:import.meta.env.PROD&&visionMode&&!new URLSearchParams(location.search).has('inspect')});
+const usage=createBrowserGameUsage({game:'swim_fsd',production:import.meta.env.PROD&&visionMode&&!ap3&&!new URLSearchParams(location.search).has('inspect')});
 const usageActivity=()=>usage.activity({visible:!document.hidden,paused:paused||garageOpen||worldOpen||modeOpen,playing:current.state==='running'});
 const usageStart=()=>usage.start({state:current.state,playable:true,visible:!document.hidden,paused:paused||garageOpen||worldOpen||modeOpen,mode:document.body.dataset.visionGeneration==='ap2'?'ap2':'ap1',map:sim.route?.id,vehicle:spec.id,ranked:wasRanked,qa:!!qaReplay});
-let vision=null,cruise=null,visionSafety=null,visionSafetyResult=null,visionParking=false,visionParkingMode='summon',visionParkingHold=false,visionParkingManual=false,visionAutopark=null,visionAutoparkReport=null,visionAutoparkFactory=null,visionSummon=null,visionSummonCameraObserver=null,visionSummonCameraObservation=null,visionSummonCameraKey=null,visionSummonDirection=null,visionSummonReport=null,visionTime=0,backgroundId=0,lastVisionCommand={},visionPedals=null,visionWheelDisplay=0,visionRadar=null,visionRadarReport=null,visionRadarLast=-Infinity,visionRadarPrimary=false,visionFollowingDistance=3,visionUltrasonic=null,visionUltrasonicReport=null,visionUltrasonicLast=-Infinity,visionUltrasonicPrimary=false,visionLaneChange=null,visionLaneTarget=null,visionLaneTrackPrior=null,visionLaneTime=-Infinity,visionLaneFullTime=-Infinity,visionLaneNotice=null;
+let visionNav=null,visionNavManual=false;
+let vision=null,cruise=null,visionSafety=null,visionSafetyResult=null,visionParking=false,visionParkingInPlace=false,visionParkingMode='summon',visionParkingSide=1,visionParkingHold=false,visionParkingManual=false,visionAutopark=null,visionAutoparkReport=null,visionAutoparkFactory=null,visionSummon=null,visionSummonCameraObserver=null,visionSummonCameraObservation=null,visionSummonCameraKey=null,visionSummonDirection=null,visionSummonReport=null,visionTime=0,backgroundId=0,lastVisionCommand={},visionPedals=null,visionWheelDisplay=0,visionRadar=null,visionRadarReport=null,visionRadarLast=-Infinity,visionRadarPrimary=false,visionFollowingDistance=3,visionUltrasonic=null,visionUltrasonicReport=null,visionUltrasonicLast=-Infinity,visionUltrasonicPrimary=false,visionLaneChange=null,visionLaneTarget=null,visionLaneTrackPrior=null,visionLaneTime=-Infinity,visionLaneFullTime=-Infinity,visionLaneWidthObservation=null,visionLaneNotice=null;
 if(visionMode){
  const {TeslaCameraLab}=await import('./tesla-camera-lab.js');
  const {createVisionAssist}=await import('./vision-lane-assist.js');
  const {createSpeedCruise}=await import('./vision-speed-cruise.js');
  const {createPedalProjector}=await import('./vision-pedal-mesh.js');visionPedals={brake:createPedalProjector('brake'),gas:createPedalProjector('gas')};
  for(const [key,project] of Object.entries(visionPedals)){const el=$('#vision-input-'+key),shape=project(0);el.querySelector('.vision-pedal-arm').setAttribute('d',shape.arm);el.querySelector('.vision-pedal-pad').setAttribute('d',shape.pad);el.dataset.angle=String(shape.angle);}
- world.visionCourse=!(import.meta.env.VITE_SWIM_AP1_LANE_CHANGE==='true'||import.meta.env.DEV&&new URLSearchParams(location.search).get('markings')==='dashed');const ap2Available=import.meta.env.DEV||import.meta.env.VITE_SWIM_AP2_LOCAL==='true';const ap2=ap2Available&&new URLSearchParams(location.search).get('ap')==='2';const ap2SensorFeature=key=>ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get(key)==='0');const narrowExperiment=ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2narrow')==='0');const partialExperiment=ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2partial')==='0');const ids=ap2?(narrowExperiment?['front-main','front-wide','front-narrow']:['front-main','front-wide']):['front-main'];world.sensorLab=new TeslaCameraLab($('#vision-sensors'),{sensorIds:ap2?null:ids,perceptionIds:ids});if(ap2){document.body.dataset.visionGeneration='ap2';$('#vision-title').textContent='Enhanced Autopilot';if(import.meta.env.DEV){const fixture=new URLSearchParams(location.search).get('paintFixture');if(['gap','end'].includes(fixture))world.visionMarkingFixture=fixture;}}world.sensorLab.pilotOnly=true;world.sensorLab.previewAll=ap2;$('#vision-sensors').dataset.floating='true';
+ world.visionCourse=!(ap3||import.meta.env.VITE_SWIM_AP1_LANE_CHANGE==='true'||import.meta.env.DEV&&new URLSearchParams(location.search).get('markings')==='dashed');const ap2Available=import.meta.env.DEV||import.meta.env.VITE_SWIM_AP2_LOCAL==='true';const ap2=ap3||ap2Available&&new URLSearchParams(location.search).get('ap')==='2';const ap2SensorFeature=key=>ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get(key)==='0');const narrowExperiment=ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2narrow')==='0');const partialExperiment=ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2partial')==='0');const ids=ap2?(narrowExperiment?['front-main','front-wide','front-narrow']:['front-main','front-wide']):['front-main'];world.sensorLab=new TeslaCameraLab($('#vision-sensors'),{sensorIds:ap2?null:ids,perceptionIds:ids});if(ap2){document.body.dataset.visionGeneration='ap2';$('#vision-title').textContent=ap3?'Navigate on Autopilot':'Enhanced Autopilot';if(import.meta.env.DEV){const fixture=new URLSearchParams(location.search).get('paintFixture');if(['gap','end'].includes(fixture))world.visionMarkingFixture=fixture;}}world.sensorLab.pilotOnly=true;world.sensorLab.previewAll=ap2;$('#vision-sensors').dataset.floating='true';
  world.sensorLab.setActive(true);$('#vision-sensors').hidden=true;
  world.sensorLab.onViewChange=()=>{if(visionRadarPrimary&&world.sensorLab.primaryView)setRadarPrimary(false);if(visionUltrasonicPrimary&&world.sensorLab.primaryView)setUltrasonicPrimary(false);world.needsRender=true;schedule();};
  vision=createVisionAssist(ap2?{reacquireConflict:true,gyroAssist:ap2SensorFeature('ap2gyro'),detector:(await import('./vision-ap2-fusion.js')).createAP2Detector(import.meta.env.DEV&&window.__swimQA?{useNarrow:narrowExperiment,usePartial:partialExperiment,useContrast:ap2SensorFeature('ap2contrast'),onInvalid:record=>{const buffer=window.__swimQA.ap2Failures??=[];buffer.push(record);if(buffer.length>4)buffer.shift();}}:{useNarrow:narrowExperiment,usePartial:partialExperiment,useContrast:ap2SensorFeature('ap2contrast')}),onCancel:import.meta.env.DEV&&window.__swimQA?(record)=>{const f=window.__swimQA.ap2Failures?.findLast(v=>v.time===record.bundle?.time);window.__swimQA.ap2Cancel={...record,diagnostic:f?{main:f.main,wide:f.wide,prior:f.prior,result:f.result}:null};}:undefined}:{});cruise=createSpeedCruise();if(ap2){const {createAP2Safety}=await import('./vision-ap2-safety.js');visionSafety=createAP2Safety();const {createSummonController}=await import('./vision-ap2-summon.js');visionSummon=createSummonController();visionSummonCameraObserver=(await import('./vision-ap2-summon-camera.js')).observeSummonObstacle;visionAutoparkFactory=(await import('./vision-ap2-autopark.js')).createAutoparkController;world.sensorLab.configureParkingObserver((await import('./vision-ap2-parking-camera.js')).detectParkingMarkings);world.sensorLab.configureLeadOverlay((await import('./vision-ap2-front-track-overlay.js')).imageSupportedLead);if(!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2side')==='0')){const {observeSideFrame,downsampleSideRGBA}=await import('./vision-ap2-side-model.js');world.sensorLab.configureSideObserver(observeSideFrame,downsampleSideRGBA);}}
- if(import.meta.env.VITE_SWIM_AP1_LAB==='true'||import.meta.env.DEV){const {sampleForwardRadar}=await import('./vision-ap1-radar.js');const {associateForwardLead,associateLaneChangeConflict}=await import('./vision-ap1-association.js');const {createLeadCruiseGuard,followingSeconds,leadCruiseLimit}=await import('./vision-ap1-follow.js');visionRadar={sampleForwardRadar,associateForwardLead,associateLaneChangeConflict:ap2?(await import('./vision-ap2-stationary-surface.js')).associateAP2LaneChangeConflict:associateLaneChangeConflict,guard:createLeadCruiseGuard({distantCaution:ap2SensorFeature('ap2caution')}),followingSeconds,leadCruiseLimit,angularStep:ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2radar')==='one') ? .5 : 1,ap2Association:ap2?(await import('./vision-ap2-forward-association.js')).createAP2ForwardAssociation({distantPaint:ap2SensorFeature('ap2paint'),distantContinuity:ap2SensorFeature('ap2continuity'),distantCaution:ap2SensorFeature('ap2caution')}):null};const toggle=$('#vision-radar-toggle');const select=()=>setRadarPrimary(!visionRadarPrimary);toggle.addEventListener('click',select);toggle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select();}});}
- if(import.meta.env.DEV&&new URLSearchParams(location.search).get('laneChange')==='1'||import.meta.env.VITE_SWIM_AP1_LANE_CHANGE==='true'){
-  const {detectAdjacentLanes,trackTargetLane}=await import('./vision-ap1-adjacent-lanes.js');const {createLaneChangePilot,measuredLanePose,reassociateCenteredTarget}=await import('./vision-ap1-lane-change.js');const {createSignalQueue,canResumeCurrentLane}=await import('./vision-ap1-signal-queue.js');visionLaneChange={detectAdjacentLanes,trackTargetLane,measuredLanePose,reassociateCenteredTarget,pilot:createLaneChangePilot({allowSlowCrossing:ap2}),queue:createSignalQueue({minClear:.30}),canResumeCurrentLane};$('#vision-lane-change-controls').hidden=false;
+ if(ap3||import.meta.env.VITE_SWIM_AP1_LAB==='true'||import.meta.env.DEV){const {sampleForwardRadar}=await import('./vision-ap1-radar.js');const {associateForwardLead,associateLaneChangeConflict}=await import('./vision-ap1-association.js');const {createLeadCruiseGuard,followingSeconds,leadCruiseLimit}=await import('./vision-ap1-follow.js');visionRadar={sampleForwardRadar,associateForwardLead,associateLaneChangeConflict:ap2?(await import('./vision-ap2-stationary-surface.js')).associateAP2LaneChangeConflict:associateLaneChangeConflict,guard:createLeadCruiseGuard({distantCaution:ap2SensorFeature('ap2caution'),observedCorridorCaution:navigationCourse}),ap3CrossingExterior:ap3?(await import('./vision-ap3-crossing-exterior.js')).observeCrossingExterior:null,ap3RampAssociation:navigationCourse?(await import('./vision-ap3-ramp-association.js')).associateAP3RampRadar:null,ap3CautionGate:navigationCourse?(await import('./vision-ap3-caution-gate.js')).mayEvaluateAP3Caution:null,followingSeconds,leadCruiseLimit,angularStep:ap2&&!(import.meta.env.DEV&&new URLSearchParams(location.search).get('ap2radar')==='one') ? .5 : 1,ap2Association:ap2?(await import('./vision-ap2-forward-association.js')).createAP2ForwardAssociation({distantPaint:ap2SensorFeature('ap2paint'),distantContinuity:ap2SensorFeature('ap2continuity'),distantCaution:ap2SensorFeature('ap2caution')}):null};const toggle=$('#vision-radar-toggle');const select=()=>setRadarPrimary(!visionRadarPrimary);toggle.addEventListener('click',select);toggle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select();}});}
+ if(ap3||import.meta.env.DEV&&new URLSearchParams(location.search).get('laneChange')==='1'||import.meta.env.VITE_SWIM_AP1_LANE_CHANGE==='true'){
+  const {detectAdjacentLanes,trackTargetLane}=await import('./vision-ap1-adjacent-lanes.js');const {createLaneChangePilot,measuredLanePose,measuredLaneWidth,reassociateCenteredTarget,ap3TargetWidthReady,ap3EntrySpeedMph}=await import('./vision-ap1-lane-change.js');const {createSignalQueue,canResumeCurrentLane}=await import('./vision-ap1-signal-queue.js');visionLaneChange={detectAdjacentLanes,trackTargetLane,measuredLanePose,measuredLaneWidth,ap3TargetWidthReady,ap3EntrySpeedMph,reassociateCenteredTarget,ap3TargetTracker:ap3?(await import('./vision-ap3-target-fusion.js')).createAP3TargetTracker():null,pilot:createLaneChangePilot({allowSlowCrossing:ap2,minimumEntryMph:ap3?22:30}),queue:createSignalQueue({minClear:.30}),canResumeCurrentLane};$('#vision-lane-change-controls').hidden=false;
   $('#vision-lane-left').onclick=()=>requestLaneChange('left');$('#vision-lane-right').onclick=()=>requestLaneChange('right');
  }
- $('#vision-start-ap').onclick=()=>{if(vision.active&&cruise.active){visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();vision.cancel('Manual control');cruise.cancel();}else{if(!vision.active&&!vision.engage())return;if(!cruise.active)cruise.engage();}syncVision();};
- $('#vision-cruise').onclick=()=>{if(cruise.active)cruise.cancel();else cruise.engage();syncVision();};
+ if(ap3){
+  const {createRouteGraph,manualDistrictState,navigationManualHandoff}=await import('./vision-ap3-route.js');
+  const {navMapSegments}=await import('./vision-ap3-road.js');
+  const {createNavigationGnss}=await import('./vision-ap3-gnss.js');
+  const {createNavigationSession}=await import('./vision-ap3-session.js');
+  const {createNavigationMap}=await import('./vision-ap3-map.js');
+  const graph=createRouteGraph(navMapSegments());
+  visionNav={graph,manualDistrictState,navigationManualHandoff,localManual:false,mallAvailable:false,session:createNavigationSession(graph),gnss:createNavigationGnss({seed:initialSeed}),adjacent:{},adjacentTime:-Infinity,startId:null,fix:null};
+  document.body.dataset.visionNavigation='true';
+  document.body.dataset.compactDriveSettings='closed';
+  document.body.dataset.compactSensors='closed';const compactSensors=$('#vision-compact-sensors');compactSensors.hidden=false;compactSensors.onclick=()=>{const open=document.body.dataset.compactSensors!=='open';document.body.dataset.compactSensors=open?'open':'closed';compactSensors.setAttribute('aria-expanded',String(open));compactSensors.textContent=open?'Hide sensors':'Sensors';};
+
+  const compactSettings=$('#vision-compact-settings');compactSettings.hidden=false;compactSettings.onclick=()=>{const open=document.body.dataset.compactDriveSettings!=='open';document.body.dataset.compactDriveSettings=open?'open':'closed';compactSettings.setAttribute('aria-expanded',String(open));compactSettings.textContent=open?'Close settings':'Speed & gap';};
+  const panel=$('#vision-navigation');panel.hidden=false;
+  const measureNavLayout=()=>{const shelf=$('#vision-shelf'),controls=$('#vision-drive-inputs');if(!shelf.hidden){document.body.style.setProperty('--vision-shelf-bottom',Math.ceil(shelf.getBoundingClientRect().bottom)+'px');}if(!controls.hidden){document.body.style.setProperty('--vision-drive-width',Math.ceil(controls.getBoundingClientRect().width)+'px');}};
+  const navLayoutObserver=new ResizeObserver(measureNavLayout);navLayoutObserver.observe($('#vision-shelf'));navLayoutObserver.observe($('#vision-drive-inputs'));window.addEventListener('resize',measureNavLayout);
+  $('#vision-nav-enable').onclick=()=>{visionNav.session.setEnabled(!visionNav.session.enabled);updateNavigation();};
+  const selectDestination=(value,keepEnabled=true)=>{
+   const wasEnabled=visionNav.session.enabled;
+   if(!visionNav.session.setDestination(value))return;
+   $('#vision-nav-destination').value=value;
+   if(keepEnabled&&wasEnabled&&vision.active&&cruise.active)visionNav.session.setEnabled(true);
+   updateNavigation();
+  };
+  $('#vision-nav-destination').onchange=e=>selectDestination(e.target.value);
+  visionNav.map=createNavigationMap(graph,{mini:$('#vision-nav-minimap'),dialog:$('#vision-nav-map-dialog'),
+   onOpen:()=>{clearInput();acc=0;return !!vision.active&&!!cruise.active;},onApply:({startId,destination,navigate})=>{
+    if(visionParking||sim.route.id!=='navigation')return;
+    if(startId){
+     visionNav.startId=startId;visionNav.session.setDestination(destination);$('#vision-nav-destination').value=destination;
+     begin(true);world.sensorLab.setActive(false);world.sensorLab.setActive(true);world.needsRender=true;
+    }else{selectDestination(destination);if(navigate&&vision.active&&cruise.active){visionNav.session.setEnabled(true);updateNavigation();}}
+   }
+  });
+  $('#vision-nav-map-open').onclick=()=>visionNav.map.open();
+  $('#vision-mall-park').onclick=()=>{if(visionNav.mallAvailable)switchVisionParking(true,'perpendicular',true);};
+  $('#vision-nav-accept').onclick=()=>{const id=$('#vision-nav-accept').dataset.suggestion;if(!id)return;const result=visionNav.session.confirm(id,navigationInput());applyNavigationResult(result);if(result.request&&!visionLaneChange?.queue.direction&&!visionLaneChange?.pilot.active)requestLaneChange(result.request.direction,true);};
+  $('#vision-nav-decline').onclick=()=>{visionNav.session.decline($('#vision-nav-accept').dataset.suggestion);updateNavigation();};
+  $('#vision-nav-destination').addEventListener('keydown',e=>e.stopPropagation());
+ }
+ $('#vision-start-ap').onclick=()=>{if(visionNav?.localManual)return;if(vision.active&&cruise.active){visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();vision.cancel('Manual control');cruise.cancel();}else{if(!vision.active&&!vision.engage())return;if(!cruise.active)cruise.engage();}syncVision();};
+ $('#vision-cruise').onclick=()=>{if(visionNav?.localManual)return;if(cruise.active)cruise.cancel();else cruise.engage();syncVision();};
  if(visionRadar){
   const {sampleUltrasonic,deriveSideOccupancy}=await import('./vision-ap1-ultrasonic.js');const {plotUltrasonic}=await import('./vision-ap1-ultrasonic-view.js');visionUltrasonic={sampleUltrasonic,deriveSideOccupancy,plotUltrasonic};const sonarToggle=$('#vision-ultrasonic-toggle'),choose=()=>setUltrasonicPrimary(!visionUltrasonicPrimary);sonarToggle.addEventListener('click',choose);sonarToggle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose();}});
   const trigger=$('#vision-scenario-button'),menu=$('#vision-scenario-menu');trigger.hidden=false;
@@ -149,7 +206,8 @@ if(visionMode){
    $('#vision-parking-entry').onclick=()=>{show(false);setVisionEras(false);setVisionGuide(false);switchVisionParking(true);$('#vision-parking-back').focus({preventScroll:true});};
    $('#vision-parking-back').onclick=()=>switchVisionParking(false);
    for(const b of document.querySelectorAll('[data-park-mode]'))b.onclick=()=>{if(b.dataset.parkMode!==visionParkingMode)switchVisionParking(true,b.dataset.parkMode);};
-   $('#vision-autopark-start').onclick=()=>{if(!visionAutopark)return;const mode=visionParkingMode;if(visionParkingManual||visionAutopark.state==='ready'){visionParkingManual=false;visionParkingHold=true;visionAutopark.start();schedule();}else if(['complete','blocked','cancelled','not centered','no space'].includes(visionAutopark.state)){switchVisionParking(true,mode);visionParkingHold=true;visionAutopark.start();schedule();}else{visionAutopark.cancel();visionParkingHold=true;}syncVision();};
+   for(const b of document.querySelectorAll('[data-park-side]'))b.onclick=()=>{const side=b.dataset.parkSide==='left'?-1:1;if(ap3&&visionParkingInPlace&&side!==visionParkingSide&&visionParkingMode!=='summon')switchVisionParking(true,visionParkingMode,true,side);};
+   $('#vision-autopark-start').onclick=()=>{if(!visionAutopark)return;if(parkingExitHistory.active){parkingExitHistory.invalidate();world.sensorLab.setSummonDirection(null);visionAutopark.cancel();visionParkingHold=true;syncVision();return;}if(visionParkingManual||visionAutopark.state==='ready'){visionParkingManual=false;visionParkingHold=true;startParkingRequest();schedule();}else if(['complete','blocked','cancelled','not centered','no space'].includes(visionAutopark.state)){visionParkingHold=true;visionAutoparkReport=null;world.showParkingPlan(null);startParkingRequest();schedule();}else{visionAutopark.cancel();parkingExitHistory.invalidate();visionParkingHold=true;}syncVision();};
    const release=()=>{visionSummonDirection=null;syncVision();};
    for(const b of document.querySelectorAll('[data-summon]')){
     const press=()=>{if(!visionParking||paused)return;visionParkingManual=false;visionParkingHold=true;visionSummonDirection=b.dataset.summon;syncVision();schedule();};
@@ -181,7 +239,7 @@ if(visionMode){
  window.addEventListener('resize',()=>world.sensorLab.updateOverlayClip());
  $('#vision-engage').onclick=()=>{
   if(vision.active){visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();vision.cancel();}
-  else if(vision.engage())setVisionEras(false);
+  else if(!visionNav?.localManual&&vision.engage())setVisionEras(false);
   syncVision();
  };
  $('#vision-era').onclick=()=>setVisionEras($('#vision-eras').hidden);
@@ -199,12 +257,13 @@ if(visionMode){
 
  const era2=$('#vision-era-hw2');
  if(ap2Available){
-  era2.hidden=false;era2.setAttribute('aria-pressed',String(ap2));$('#vision-era-early').setAttribute('aria-pressed',String(!ap2));
-  $('#vision-era-detail').textContent=(ap2?'HW2-era simulation: eight cameras, three forward cameras used for lane perception, simulated radar and ultrasound.':'AP1 simulation: one forward camera, simulated radar and ultrasound.');
-  era2.onclick=()=>{if(ap2){setVisionEras(false);return;}const url=new URL(location.href);url.searchParams.set('ap','2');location.assign(url.href);};
+  era2.hidden=false;era2.setAttribute('aria-pressed',String(ap2&&!ap3));$('#vision-era-early').setAttribute('aria-pressed',String(!ap2));
+  $('#vision-era-detail').textContent=(ap3?'October 2018 · HW2: navigation recommendations require driver confirmation.':ap2?'HW2-era simulation: eight cameras, three forward cameras used for lane perception, simulated radar and ultrasound.':'AP1 simulation: one forward camera, simulated radar and ultrasound.');
+  era2.onclick=()=>{if(ap2&&!ap3){setVisionEras(false);return;}const url=new URL(location.href);url.searchParams.set('ap','2');url.searchParams.delete('navCourse');location.assign(url.href);};
  }
+ if(ap3Available){const nav=$('#vision-era-nav');nav.hidden=false;$('#vision-era-nav-future').hidden=true;if(!import.meta.env.DEV)nav.querySelector('small').textContent='Beta';nav.setAttribute('aria-pressed',String(ap3));nav.onclick=()=>{if(ap3){setVisionEras(false);return;}const url=new URL(location.href);url.searchParams.set('ap','3');url.searchParams.delete('navCourse');location.assign(url.href);};}
  $('#vision-era-early').onclick=()=>{
-  if(ap2){const url=new URL(location.href);url.searchParams.delete('ap');location.assign(url.href);return;}
+  if(ap2){const url=new URL(location.href);url.searchParams.delete('ap');url.searchParams.delete('navCourse');location.assign(url.href);return;}
   setVisionEras(false);
   const action=$('#vision-engage');(action.disabled?$('#vision-era'):action).focus({preventScroll:true});
  };
@@ -235,9 +294,30 @@ function setVisionGuide(open){
  if(open){$('#vision-guide').scrollTop=0;$('#vision-guide-close').focus({preventScroll:true});}
 }
 function targetRadarEvidence(target,sourceTime){
- if(!target?.available||!visionRadarReport)return {status:'unresolved',reason:'no target camera or radar evidence'};const pose=visionLaneChange?.pilot.active&&!target.partial?visionLaneChange.measuredLanePose(target):null;const finishCentering=!!pose&&Math.abs(pose.offset)<.75&&Math.abs(pose.heading)<.12;const [l,r]=target.inner.far.x<target.outer.far.x?[target.inner,target.outer]:[target.outer,target.inner];return visionRadar.associateLaneChangeConflict(visionRadarReport.packet,{status:'visible',sourceTime,lane:{farLeft:l.far,farRight:r.far,left:l.near,right:r.near,confidence:target.confidence}},visionTime,visionEgo.speed,{followingSeconds:visionRadar.followingSeconds(visionFollowingDistance),finishCentering});
+ if(!target?.available||!visionRadarReport)return {status:'unresolved',reason:'no target camera or radar evidence'};const pose=visionLaneChange?.pilot.active&&!target.partial?visionLaneChange.measuredLanePose(target):null;const finishCentering=!!pose&&Math.abs(pose.offset)<.75&&Math.abs(pose.heading)<.12;const [l,r]=target.inner.far.x<target.outer.far.x?[target.inner,target.outer]:[target.outer,target.inner];const base=visionRadar.associateLaneChangeConflict(visionRadarReport.packet,{status:'visible',sourceTime,lane:{farLeft:l.far,farRight:r.far,left:l.near,right:r.near,confidence:target.confidence}},visionTime,visionEgo.speed,{followingSeconds:visionRadar.followingSeconds(visionFollowingDistance),finishCentering});
+ if(ap3&&visionLaneChange?.pilot.active&&(base.status==='unresolved'&&base.reason==='in-lane return uncertain'||base.status==='caution'&&!base.lead&&['Distant unconfirmed return','Distant closing echo'].includes(base.reason))&&visionRadar.ap3CrossingExterior){const measured=visionRadar.ap3CrossingExterior(visionRadarReport.packet,target,{direction:visionLaneChange.pilot.direction,speed:visionEgo.speed,now:visionTime,sourceTime,widthObservation:visionLaneWidthObservation});if(measured.status==='caution')return measured;}
+ return base;
+}
+function refineAP3Radar(packet){
+ if(!visionRadar?.ap3RampAssociation||!visionRadar.ap3CautionGate)return;
+ const pilot=visionLaneChange?.pilot,active=!!pilot?.active;
+ // AP2 lab geometry keeps its prior scope. AP3 may evaluate current-road
+ // evidence while waiting, or during an independently measured clear crossing.
+ if(!ap3&&(active||visionLaneChange?.queue.direction))return;
+ if(!visionRadar.ap3CautionGate({base:visionRadarReport.association,parking:visionParking,active,target:visionLaneTarget,front:active?targetRadarStatus(visionLaneTarget,visionLaneTime):null,side:active?sideProximity(pilot.direction):null}))return;
+ const measured=visionRadar.ap3RampAssociation(packet,vision.evidence,world.sensorLab.latest(),visionEgo.speed,visionTime);
+ if(measured.status==='caution')visionRadarReport.association=measured;
 }
 function targetRadarStatus(target,sourceTime){return targetRadarEvidence(target,sourceTime).status;}
+// AP3 near-field ranging runs independently of the camera renderer. A
+// delayed render must not make a valid ultrasonic observation expire just
+// before a physics control step. This samples the actual virtual transducer
+// at its normal cadence, never reuses a stale packet or changes its age gate.
+function refreshVisionUltrasonic(){
+ if(!visionUltrasonic||visionTime-visionUltrasonicLast<(ap3&&visionParkingInPlace?.075:.15))return;
+ const packet=visionUltrasonic.sampleUltrasonic(sim.car.world,sim.car.chassis,{time:visionTime});
+ visionUltrasonicReport={packet,occupancy:visionUltrasonic.deriveSideOccupancy(packet,{now:visionTime})};visionUltrasonicLast=visionTime;renderUltrasonic(visionUltrasonicReport);
+}
 function sideProximity(direction){
  const ultrasonic=visionUltrasonic?.deriveSideOccupancy(visionUltrasonicReport?.packet,{now:visionTime})?.[direction]?.state||'unknown';
  if(ultrasonic==='occupied')return ultrasonic;
@@ -246,7 +326,8 @@ function sideProximity(direction){
  }
  return ultrasonic;
 }
-function requestLaneChange(direction){
+function requestLaneChange(direction,fromNavigation=false){
+ if(!fromNavigation)visionNav?.session.relinquish();
  if(!visionLaneChange||!vision.active||!cruise.active)return;
  const {pilot,queue}=visionLaneChange;
  if(pilot.active){pilot.cancel('Driver canceled');queue.cancel();vision.cancel('Driver took control');visionLaneNotice={text:'Lane change canceled · steer manually',until:visionTime+2};syncVision();return;}
@@ -254,23 +335,66 @@ function requestLaneChange(direction){
  else{queue.request(direction);visionLaneNotice=null;visionLaneTime=-Infinity;}
  syncVision();
 }
+function navigationInput(){
+ const now=visionTime,bundle=world.sensorLab.latest(),nav=visionNav;
+ // This is the only position access: the independent virtual GNSS device
+ // consumes physics pose and returns coarse, quantized map fixes.
+ const fix=nav.gnss.sample(sim.car.chassis.translation(),now);nav.fix=fix;
+ const local=nav.manualDistrictState(nav.graph,fix,now);
+ nav.mallAvailable=local.parkingAvailable;
+ if(fix&&nav.graph.segment(fix.segmentId)?.controlledAccess)nav.localManual=false;
+ if(local.local)nav.localManual=true;
+ if(nav.localManual&&(vision.active||cruise.active)){
+  visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();vision.cancel('Manual local street driving');cruise.cancel();
+ }
+ if(bundle&&now-bundle.time<=.25&&bundle.time<=now&&bundle.time-nav.adjacentTime>=.18){
+  const observed=visionLaneChange?.detectAdjacentLanes(bundle.frames?.find(f=>f.id==='front-main'));
+  nav.adjacent=Object.fromEntries(['left','right'].map(dir=>[dir,observed?.[dir]?.available?'observed':'unknown']));
+  nav.adjacentTime=bundle.time;
+ }
+ const adjacent=now-nav.adjacentTime<=.30?nav.adjacent:{};
+ return {time:now,fix,adjacent,assistActive:!!vision.active&&!!cruise.active,manualOverride:visionNavManual,queueDirection:visionLaneChange?.queue.direction,pilotActive:!!visionLaneChange?.pilot.active,association:visionRadarReport?.association,egoSpeedMps:visionEgo.speed,setSpeedMps:cruise.targetMph/2.23693629};
+}
+function applyNavigationResult(result){
+ if(!visionNav)return;
+ if(result.cancelQueue&&!visionLaneChange?.pilot.active)visionLaneChange?.queue.cancel();
+ const n=result.navigation,button=$('#vision-nav-enable'),m=n.maneuver,suggestion=result.suggestion;
+ if(n.manual){visionNav.localManual=true;if(vision.active||cruise.active){visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();vision.cancel('Manual local street driving');cruise.cancel();}}
+ const ready=!!vision.active&&!!cruise.active;$('#vision-mall-park').hidden=!visionNav.mallAvailable;
+ document.body.dataset.visionLocal=String(visionNav.localManual);
+ visionNav.map?.update({fix:visionNav.fix,route:n.route,destination:result.destination,assistActive:ready,navigationEnabled:result.enabled});
+ const valid=['available','rerouted'].includes(n.status),handoff=valid&&visionNav.navigationManualHandoff(visionNav.graph,n,result.destination);
+ button.disabled=!(result.enabled||valid&&ready);button.setAttribute('aria-pressed',String(result.enabled));button.textContent=result.enabled?'Navigating':'Start navigation';
+ const put=(selector,value)=>{const el=$(selector);if(el.textContent!==value)el.textContent=value;};
+ put('#vision-nav-maneuver',n.arrived?'Route complete':n.manual?'Drive local streets manually':handoff?'Take over at exit':n.status==='off-highway'?'Navigation ended':!valid?'Map position unavailable':m?.kind==='interchange'?'Take the east interchange':m?.kind==='exit'?(m.to==='west-ramp'?'Take downtown west exit':'Take downtown exit'):'Continue on highway');
+ put('#vision-nav-distance',m?m.distanceM+' m':valid?n.remainingM+' m':'');
+ put('#vision-nav-status',n.arrived?(visionNav.mallAvailable?'Destination reached · parking available':n.manual?'Destination reached · drive manually':'Destination reached · monitor Autosteer'):n.manual?'Follow the map · Autopilot off':handoff?'Local streets ahead · prepare to drive':n.status==='off-highway'?'Navigation ended · monitor Autosteer':!valid?'Waiting for a valid route':!ready?'Start Autopilot to navigate':!result.enabled?'Select Start navigation to follow your route':suggestion?!suggestion.ready?'Waiting for target lane visibility':'Confirm '+suggestion.direction+' lane change':n.status==='rerouted'?'Route recalculated':visionLaneChange?.pilot.active?'Changing lanes':visionLaneChange?.queue.direction?'Waiting for a sensor-confirmed gap':'Following route');
+ $('#vision-nav-suggestion').hidden=!suggestion;$('#vision-nav-accept').dataset.suggestion=suggestion?.id||'';$('#vision-nav-accept').disabled=!!suggestion&&!suggestion.ready;if(suggestion)$('#vision-nav-accept').textContent=suggestion.ready?'Change '+suggestion.direction:'Waiting for lane';
+ if(suggestion)put('#vision-nav-reason',(suggestion.direction==='right'?'Right':'Left')+' lane change · '+(suggestion.reason==='route'?'follow route':'pass slower traffic'));
+}
+function updateNavigation(){
+ if(!visionNav||visionParking||paused)return;
+ applyNavigationResult(visionNav.session.update(navigationInput()));
+}
 function updateLaneChangeTracking(){
  if(!visionLaneChange)return;const {pilot,queue}=visionLaneChange;
  if(!vision.active||!cruise.active){queue.cancel();return;}
  const latest=world.sensorLab.latest();if(!latest||latest.time===visionLaneTime)return;
  const frame=latest.frames?.find(f=>f.id==='front-main');
  if(pilot.active){
-  visionLaneTarget=visionLaneChange.trackTargetLane(frame,visionLaneTrackPrior,{allowInnerGap:latest.time-visionLaneFullTime<=.75});
+  visionLaneTarget=visionLaneChange.trackTargetLane(frame,visionLaneTrackPrior,{allowInnerGap:latest.time-visionLaneFullTime<=.75,suppressRainStreaks:ap3});
+  if(visionLaneChange.ap3TargetTracker)visionLaneTarget=visionLaneChange.ap3TargetTracker({bundle:latest,primary:visionLaneTarget,prior:visionLaneTrackPrior,lastFullTime:visionLaneFullTime,now:visionTime});
+  if(ap3&&visionLaneTarget.available&&!visionLaneChange.measuredLanePose(visionLaneTarget))visionLaneTarget={...visionLaneTarget,available:false,reason:'Target paint lacks a usable metric pose'};
   if(!visionLaneTarget.available)visionLaneTarget=visionLaneChange.reassociateCenteredTarget({prior:visionLaneTrackPrior,evidence:vision.evidence?.lane?.partial?null:vision.evidence,priorTime:visionLaneFullTime,sourceTime:latest.time,now:visionTime,direction:pilot.direction,reason:visionLaneTarget.reason})??visionLaneTarget;
-  if(visionLaneTarget.available){visionLaneTrackPrior=visionLaneTarget;if(!visionLaneTarget.partial)visionLaneFullTime=latest.time;}visionLaneTime=latest.time;return;
+  if(visionLaneTarget.available){visionLaneTrackPrior=visionLaneTarget;if(!visionLaneTarget.partial){visionLaneFullTime=latest.time;if(ap3){const width=visionLaneChange.measuredLaneWidth(visionLaneTarget);if(width&&visionLaneTarget.inner?.samples?.length>=6&&visionLaneTarget.outer?.samples?.length>=6)visionLaneWidthObservation={...width,time:latest.time,speed:visionEgo.speed};}}}visionLaneTime=latest.time;return;
  }
  const direction=queue.direction;if(!direction)return;
  const candidate=visionLaneChange.detectAdjacentLanes(frame)[direction];visionLaneTarget=candidate;visionLaneTime=latest.time;
  const side=sideProximity(direction),front=targetRadarStatus(candidate,latest.time),speed=visionEgo.speed;
  const currentLane=vision.evidence;
- const eligible=vision.active&&cruise.active&&speed*2.23694>=30&&speed*2.23694<=90&&currentLane?.status==='visible'&&!currentLane.lane.partial&&Math.abs(currentLane.lane.crossTrackNormalized)<.32;
- if(queue.observe({time:visionTime,sourceTime:latest.time,radarTime:visionRadarReport?.packet?.time,eligible,targetAvailable:!!candidate?.available,side,front})&&pilot.request({direction,activeSteering:eligible,speed,target:candidate,side,front,time:visionTime})){
-  visionLaneTarget=candidate;visionLaneTrackPrior=candidate;visionLaneFullTime=latest.time;visionLaneNotice=null;queue.resetEvidence();
+ const eligible=vision.active&&cruise.active&&speed*2.23694>=(ap3?visionLaneChange.ap3EntrySpeedMph(visionRadarReport?.association):30)&&speed*2.23694<=90&&currentLane?.status==='visible'&&!currentLane.lane.partial&&Math.abs(currentLane.lane.crossTrackNormalized)<.32;
+ if(queue.observe({time:visionTime,sourceTime:latest.time,radarTime:visionRadarReport?.packet?.time,eligible,targetAvailable:!!candidate?.available&&(!ap3||visionLaneChange.ap3TargetWidthReady(candidate)),side,front})&&pilot.request({direction,activeSteering:eligible,speed,target:candidate,side,front,time:visionTime})){
+  visionLaneTarget=candidate;visionLaneTrackPrior=candidate;visionLaneFullTime=latest.time;visionLaneWidthObservation=ap3?{...visionLaneChange.measuredLaneWidth(candidate),time:latest.time,speed:visionEgo.speed}:null;visionLaneNotice=null;queue.resetEvidence();
  }
 }
 function applyVisionControl(pedals,manual){
@@ -284,8 +408,8 @@ function applyVisionControl(pedals,manual){
  const dir=p.direction,frontEvidence=targetRadarEvidence(visionLaneTarget,visionLaneTime),result=p.update({target:visionLaneTarget,side:sideProximity(dir),front:frontEvidence.status,frontReason:frontEvidence.reason,frontEvidence,time:visionTime,sourceTime:visionLaneTime,speed:visionEgo.speed,manualSteer:pedals.steer});
  if(result.active)return {...pedals,steer:result.steer,...(result.reacquiring?{throttle:0}:result.caution?{throttle:0,brake:Math.max(frontEvidence.reason==='Distant closing echo'?.40:.12,pedals.brake||0)}:{})};
  if(result.takeover){
-  if(import.meta.env.DEV&&window.__swimQA){window.__swimQA.ap1Failure={frame:world.sensorLab.latest()?.frames?.find(f=>f.id==='front-main'),prior:visionLaneTrackPrior,target:visionLaneTarget,sourceTime:visionLaneTime,radar:visionRadarReport?.packet,evidence:vision.evidence,controller:p.failure};}
-  if(lane.canResumeCurrentLane(p.failure,vision.evidence?.lane?.partial?null:vision.evidence,visionTime,dir)){
+  if(import.meta.env.DEV&&window.__swimQA){window.__swimQA.ap1Failure={frame:world.sensorLab.latest()?.frames?.find(f=>f.id==='front-main'),...(ap3?{bundle:world.sensorLab.latest()}:{}),prior:visionLaneTrackPrior,target:visionLaneTarget,sourceTime:visionLaneTime,widthObservation:visionLaneWidthObservation,radar:visionRadarReport?.packet,evidence:vision.evidence,controller:p.failure};}
+  if(lane.canResumeCurrentLane(p.failure,vision.evidence?.lane?.partial?null:vision.evidence,visionTime,dir,{allowPreCrossCaution:ap3})){
    lane.queue.request(dir);visionLaneNotice=null;return vision.update(world.sensorLab.latest(),visionTime,pedals,visionEgo);
   }
   lane.queue.cancel();cruise.cancel();vision.cancel('Assist unavailable · manual');visionLaneNotice={text:'Lane change lost · take over',until:visionTime+3};return pedals;
@@ -295,45 +419,63 @@ function applyVisionControl(pedals,manual){
 }
 // A new parking exercise or a run restart must revoke the previous motion
 // authority, discard its measured pose/plan and require a fresh user request.
+const parkingExitHistory=createParkingExitHistory();
 function resetVisionParkingAuthority(){
  if(!visionSummon)return;
  visionParkingHold=false;visionParkingManual=false;visionSummonDirection=null;visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;
- visionSummon.reset();visionAutopark?.cancel();visionAutopark=visionParking&&visionParkingMode!=='summon'?visionAutoparkFactory({side:visionParkingMode==='parallel'?-1:1,kind:visionParkingMode,cameraRequired:true}):null;visionAutoparkReport=null;
+ visionSummon.reset();visionAutopark?.cancel();visionAutopark=visionParking&&visionParkingMode!=='summon'?visionAutoparkFactory({side:visionParkingSide,kind:visionParkingMode,cameraRequired:true,district:ap3&&visionParkingInPlace}):null;visionAutoparkReport=null;
  world.showParkingPlan(null);world.sensorLab.showSummonObservation(null);
 }
-function switchVisionParking(active,mode='summon'){
+function startParkingRequest(){
+ if(ap3&&visionParkingInPlace&&parkingExitHistory.available){
+  if(parkingExitHistory.start({...visionEgo,now:visionTime},visionParkingSide<0?'left':'right')){visionAutoparkReport={state:'exiting space'};world.sensorLab.setSummonDirection('forward');return;}
+  parkingExitHistory.invalidate();visionParkingHold=false;visionAutoparkReport={state:'ready',advice:'Stop in the aisle, then find a space.'};return;
+ }
+ visionAutopark.start();
+}
+function switchVisionParking(active,mode='summon',inPlace=visionParkingInPlace,side=mode==='parallel'?-1:1){
  if(!visionSummon)return;
+ const keepWorld=!!inPlace&&sim.route.id==='navigation';
+ if(active&&keepWorld&&!visionParkingInPlace&&!visionNav?.mallAvailable)return;
  usage.end('mode_change');
- visionParking=active;visionParkingMode=mode;resetVisionParkingAuthority();
+ if(visionNav){visionNav.map?.close();if(!keepWorld){visionNav.startId=null;visionNav.fix=null;visionNav.session.reset();visionNav.gnss.reset();visionNav.adjacentTime=-Infinity;visionNav.localManual=false;visionNav.mallAvailable=false;}else visionNav.session.setEnabled(false);$('#vision-navigation').hidden=active;}
+ if(!active||!keepWorld||mode==='summon'||parkingExitHistory.active||!parkingExitHistory.available)parkingExitHistory.invalidate();
+ visionParking=active;visionParkingInPlace=active&&keepWorld;visionParkingMode=mode;visionParkingSide=keepWorld&&ap3?side:mode==='parallel'?-1:1;resetVisionParkingAuthority();
+ $('#vision-parking-back').textContent=visionParkingInPlace?'Drive':'Highway';
  vision.cancel('Manual');cruise.cancel();visionRadar?.guard.reset();visionRadar?.ap2Association?.reset();visionSafety?.reset();visionSafetyResult=null;visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();visionLaneNotice=null;
  visionRadarReport=null;visionRadarLast=-Infinity;visionUltrasonicReport=null;visionUltrasonicLast=-Infinity;
- sim.visionTrafficMode=active?'parking':'normal';sim.visionLeadCourse=false;sim.visionParkingSetup=mode;const sameRoute=active&&sim.route.id==='parking';sim.setRoute(active?'parking':'connector');if(sameRoute)sim.reset(sim.seed);sampleVisionEgo();
- document.body.dataset.route=sim.route.id;document.body.dataset.visionParking=String(active);previous=current=sim.snapshot();world.cameraStarted=false;world.sensorLab.setActive(false);world.sensorLab.setParkingMode(active,mode==='parallel'?-1:mode==='perpendicular'?1:null);world.sensorLab.setActive(true);clearInput();world.needsRender=true;paused=false;acc=0;last=performance.now();schedule();syncVision();
+ if(!keepWorld){sim.visionTrafficMode=active?'parking':'normal';sim.visionLeadCourse=false;sim.visionParkingSetup=mode;const sameRoute=active&&sim.route.id==='parking';sim.setRoute(active?'parking':ap3?'navigation':'connector');if(sameRoute)sim.reset(sim.seed);}
+ // An in-place mall parking transition changes only controls/camera mode.
+ // The existing physical ego, actors, drivetrain and clock remain unchanged.
+ sampleVisionEgo();
+ document.body.dataset.route=sim.route.id;document.body.dataset.visionParking=String(active);previous=current=sim.snapshot();world.cameraStarted=false;world.sensorLab.setActive(false);world.sensorLab.setParkingMode(active,mode==='summon'?null:visionParkingSide);world.sensorLab.setActive(true);clearInput();world.needsRender=true;paused=false;acc=0;last=performance.now();schedule();syncVision();
 }
 function syncVision(){
  if(!vision)return;
  const state=vision.evidence;
  const cruiseButton=$('#vision-cruise'),speedInput=$('#vision-cruise-speed');
- cruiseButton.disabled=!readyForVision();cruiseButton.title=visionRadar?'Traffic-aware cruise control':'Speed-only cruise; no vehicle detection';
+ cruiseButton.disabled=!readyForVision()||!!visionNav?.localManual;cruiseButton.title=visionRadar?'Traffic-aware cruise control':'Speed-only cruise; no vehicle detection';
  cruiseButton.setAttribute('aria-pressed',String(cruise.active));
  const cruiseLabel=cruiseButton.querySelector('span'),label=cruise.active?'Cruise on':'Cruise off';if(cruiseLabel.textContent!==label)cruiseLabel.textContent=label;const detail=visionRadar?(cruise.active?(visionRadarReport?.association?.status==='tracked'?'Following lead':visionRadarReport?.association?.status==='clear'?'Set speed':visionRadarReport?.association?.status==='caution'?'Caution':'Waiting for lead'):'Adaptive cruise'):'Speed hold';const subtitle=cruiseButton.querySelector('small');if(subtitle.textContent!==detail)subtitle.textContent=detail;
  if(document.activeElement!==speedInput)speedInput.value=String(cruise.targetMph);$('#vision-cluster-set').textContent=String(cruise.targetMph);$('#vision-cluster-speed').textContent=String(Math.round(visionEgo.speed*2.23694));
  const active=vision.active,available=state?.status==='visible';
  const shelf=$('#vision-shelf'),ready=readyForVision()&&current.state!=='crashed';
- shelf.hidden=!(ready&&!visionParking);const parkingShelf=$('#vision-parking-shelf');parkingShelf.hidden=!(ready&&visionParking);$('#vision-scenario-button').hidden=!(ready&&visionRadar&&!visionParking);$('#vision-guide-button').hidden=!ready;$('#vision-parking-entry').hidden=!(ready&&visionSummon&&!visionParking);if(visionParking){
+ shelf.hidden=!(ready&&!visionParking);const parkingShelf=$('#vision-parking-shelf');parkingShelf.hidden=!(ready&&visionParking);$('#vision-scenario-button').hidden=!(ready&&visionRadar&&!visionParking);$('#vision-guide-button').hidden=!ready;$('#vision-parking-entry').hidden=!(ready&&visionSummon&&!visionParking&&!ap3);if(visionParking){
   $('#vision-parking-speed').textContent=(visionEgo.speed*2.23694).toFixed(1);
   const summon=visionParkingMode==='summon',status=visionParkingManual?'manual':summon?visionSummonReport?.state:visionAutoparkReport?.state;
   for(const b of document.querySelectorAll('[data-park-mode]'))b.setAttribute('aria-pressed',String(b.dataset.parkMode===visionParkingMode));
+  $('#vision-parking-side').hidden=!(ap3&&visionParkingInPlace&&!summon);for(const b of document.querySelectorAll('[data-park-side]'))b.setAttribute('aria-pressed',String((b.dataset.parkSide==='left'?-1:1)===visionParkingSide));
   $('#vision-parking-title').textContent=summon?'Basic Summon':visionParkingMode==='parallel'?'Parallel Autopark':'Perpendicular Autopark';
   $('#vision-parking-help').textContent=summon?'Drive manually, or hold a Summon direction.':'Drive manually, or find a space and park.';
   $('#vision-summon-buttons').hidden=!summon;const parkButton=$('#vision-autopark-start');parkButton.hidden=summon;
   if(summon){world.sensorLab.setSummonDirection(visionSummonDirection);$('#vision-parking-status').textContent=status==='obstacle'?(visionSummonReport?.cameraStop?'Camera + sensor · stopped':'Obstacle detected · stopped'):status==='sensor unavailable'?'Waiting for sensors':status==='crawling'?'Moving '+(visionSummonDirection||''):status==='changing direction'?'Changing direction':status==='manual'?'Manual driving':'Ready';}
-  else{const states={scanning:'Scanning for a space',confirming:'Checking painted space',positioning:'Space confirmed · positioning',stopping:'Preparing to reverse','reverse turn':'Reversing into space',counterturn:'Straightening','perp align':'Backing into space',settling:'Finishing',complete:'Parked',blocked:'Obstacle detected · stopped','sensor unavailable':'Waiting for sensors',cancelled:'Cancelled','not centered':'Stopped · not centered','no space':'No suitable space',manual:'Manual driving'};$('#vision-parking-status').textContent=states[status]||'Ready';parkButton.textContent=['complete','blocked','cancelled','not centered','no space'].includes(status)?'Try again':!status||status==='ready'||status==='manual'?'Find space & park':'Cancel parking';}
+  else{const states={'exiting space':'Pulling out into the aisle','crossing aisle':'Aligning with the other parking row','aisle reached':'Aisle reached',scanning:'Scanning for a space',confirming:'Checking painted space','adjusting approach':'Adjusting parking clearance','reposition reverse':'Repositioning alongside space',positioning:'Space confirmed · positioning',stopping:'Preparing to reverse','reverse turn':'Reversing into space',counterturn:'Straightening','perp align':'Backing into space',centering:'Centering in space',settling:'Finishing',complete:'Parked',blocked:'Obstacle detected · stopped','sensor unavailable':'Waiting for sensors',cancelled:'Cancelled','not centered':'Stopped · not centered','no space':'No suitable space',manual:'Manual driving'};$('#vision-parking-status').textContent=states[status]||'Ready';parkButton.textContent=['complete','blocked','cancelled','not centered','no space'].includes(status)?'Try again':!status||status==='ready'||status==='manual'?'Find space & park':'Cancel parking';}
   const evidence=$('#vision-parking-evidence'),plan=visionAutoparkReport?.plan;
   let detail='';
   if(summon&&visionSummonCameraObservation&&Number.isFinite(visionSummonCameraObservation.rangeM))detail='Camera obstacle · '+(visionSummonCameraObservation.rangeM*3.28084).toFixed(1)+' ft';
   else if(!summon&&plan?.camera&&Number.isFinite(plan.camera.width)&&!['manual','cancelled','no space'].includes(status))detail='Camera + ultrasonic confirmed · '+(plan.camera.width*3.28084).toFixed(1)+' ft space';
   else if(!summon&&['scanning','confirming'].includes(status))detail='Matching paint candidates with ultrasonic echoes';
+  if(!summon&&visionAutoparkReport?.advice)detail=visionAutoparkReport.advice;
   if(evidence.textContent!==detail)evidence.textContent=detail;evidence.hidden=!detail;
   for(const b of document.querySelectorAll('[data-summon]'))b.setAttribute('aria-pressed',String(b.dataset.summon===visionSummonDirection));
  }
@@ -345,10 +487,10 @@ function syncVision(){
  // The display does not approve or control motion; engage() still gates the request.
  const centered=available&&!state.lane.partial&&Math.abs(state.lane.crossTrackNormalized)<=.50;
  const btn=$('#vision-engage');
- btn.disabled=!(ready&&(active||centered));
+ btn.disabled=!(ready&&(active||centered))||!!visionNav?.localManual;
  const action=active?'Autosteer on':'Autosteer off';
  const engageLabel=$('#vision-engage-label');if(engageLabel.textContent!==action)engageLabel.textContent=action;btn.setAttribute('aria-label',action);
- btn.setAttribute('aria-pressed',String(active));const startAP=$('#vision-start-ap'),both=active&&cruise.active;startAP.disabled=!(ready&&(both||active||centered));startAP.setAttribute('aria-pressed',String(both));startAP.textContent=both?'Stop Autopilot':'Start Autopilot';startAP.title=both?'Disengage both systems':'Enable cruise and automatic steering';$('#vision-start-hint').hidden=both;
+ btn.setAttribute('aria-pressed',String(active));const startAP=$('#vision-start-ap'),both=active&&cruise.active;startAP.disabled=!(ready&&(both||active||centered))||!!visionNav?.localManual;startAP.setAttribute('aria-pressed',String(both));startAP.textContent=visionNav?.localManual?'Manual street driving':both?'Stop Autopilot':'Start Autopilot';startAP.title=both?'Disengage both systems':'Enable cruise and automatic steering';$('#vision-start-hint').hidden=both;
  const [kind,status]=visionSafetyResult?.emergency?['warning','Emergency braking']:visionSafetyResult?.departure?['warning','Lane departure'] : active?['active',vision.status==='Driver steering · assist armed'?'Driver steering · armed':vision.status==='Reacquiring lanes'?'Reacquiring lanes':state?.lane?.partial?'One boundary tracked':'Steering active']:
    available&&!centered?['warning','Center the car first']:
   centered&&vision.status==='Driver took control'?['ready','You took control']:
@@ -359,7 +501,7 @@ function syncVision(){
  if(shelf.dataset.state!==kind)shelf.dataset.state=kind;
  const readout=$('#vision-status');
  const laneStatus=visionSafetyResult?.emergency||visionSafetyResult?.departure?status:visionLaneChange?.pilot.active?visionLaneChange.pilot.status:visionLaneChange?.queue.direction?'Waiting for gap · '+visionLaneChange.queue.direction:visionLaneNotice&&visionTime<visionLaneNotice.until?visionLaneNotice.text:status;if(readout.textContent!==laneStatus)readout.textContent=laneStatus;if(visionLaneChange){for(const side of ['left','right']){const b=$('#vision-lane-'+side);b.disabled=!ready||!active||!cruise.active||(!visionLaneChange.queue.direction&&(visionEgo.speed*2.23694<30||visionEgo.speed*2.23694>90));b.title=(!active||!cruise.active)?'Engage Autosteer and cruise first':visionEgo.speed*2.23694<30?'Lane changes available from 30 mph':visionEgo.speed*2.23694>90?'Reduce speed before changing lanes':'Signal '+side+' and wait for an observed gap';b.setAttribute('aria-pressed',String(visionLaneChange.queue.direction===side));}}
- const signal=visionLaneChange?.queue.direction;world.sensorLab.setSideDirection(!visionParking&&vision.active&&cruise.active&&!visionLaneChange?.pilot.active?signal:null);world.visionTurnSignal=signal==='left'?-1:signal==='right'?1:0;document.body.dataset.visionSignal=signal||'off';
+ const highwaySignal=visionLaneChange?.queue.direction;world.sensorLab.setSideDirection(!visionParking&&vision.active&&cruise.active&&!visionLaneChange?.pilot.active?highwaySignal:null);const signal=visionParking?(visionParkingManual||!visionParkingHold?null:parkingSignal(visionAutoparkReport,visionAutopark?.state)):highwaySignal;world.visionTurnSignal=signal==='left'?-1:signal==='right'?1:0;document.body.dataset.visionSignal=signal||'off';
  if(readout.title!==(state?.reason||''))readout.title=state?.reason||'';
  $('#vision-map').dataset.subsystem=active?'assisting':centered?'observing':'unavailable';
 
@@ -391,8 +533,9 @@ function renderVisionRadar(report){
   status.textContent=feet+' ft · '+(mph<1?'Steady':lead.rangeRateMps<0?'Closing '+mph+' mph':'Opening '+mph+' mph');
  }else status.textContent=association.status==='clear'?'No lead tracked':association.status==='caution'&&association.lead?'Moving return · lane uncertain':'Lane uncertain';
  const primaryStatus=$('#vision-radar-primary-status');primaryStatus.textContent=status.textContent;primaryStatus.dataset.tracking=association.status;if(visionRadarPrimary)status.textContent='View';else if(association.status==='tracked'){const lead=association.lead,rate=Math.round(lead.rangeRateMps*2.23694);status.textContent=Math.round(lead.rangeM*3.28084)+' ft · '+(rate>0?'+':'')+rate+' mph';}else status.textContent=association.status==='clear'?'No lead':'Uncertain';
- if(visionParking){primaryStatus.textContent='Preview · parking uses cameras and ultrasonic';status.textContent=visionRadarPrimary?'View':'Preview';}
- status.dataset.compact=visionRadarPrimary?'View':visionParking?'Preview':association.status==='tracked'?Math.round(association.lead.rangeM*3.28084)+' ft':association.status==='clear'?'No lead':'Uncertain';
+ const parkingSearch=visionParking&&!visionParkingManual&&['scanning','confirming','adjusting approach'].includes(visionAutoparkReport?.state);
+ if(visionParking){primaryStatus.textContent=parkingSearch?'Front clearance · camera and ultrasonic confirm spaces':'Preview · parking uses cameras and ultrasonic';status.textContent=visionRadarPrimary?'View':parkingSearch?'Clearance':'Preview';}
+ status.dataset.compact=visionRadarPrimary?'View':visionParking?(parkingSearch?'Clearance':'Preview'):association.status==='tracked'?Math.round(association.lead.rangeM*3.28084)+' ft':association.status==='clear'?'No lead':'Uncertain';
 }
 function setUltrasonicPrimary(active){
  if(!visionUltrasonic)return;if(active&&visionRadarPrimary)setRadarPrimary(false);if(active&&world.sensorLab.primaryView)world.sensorLab.selectView(null);
@@ -437,7 +580,7 @@ function setPauseMenu(open){
  if(open){$('#current-mode').textContent=modeTitle(current.mode);$('#pause-resume').focus({preventScroll:true});}
  else if(wasOpen)$('#pause').blur();
 }
-function begin(reset=false,seedOverride=null){if(reset||sim.state==='crashed'){usage.end('restart');visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();visionLaneTarget=null;visionLaneTrackPrior=null;visionLaneNotice=null;vision?.cancel('Manual');cruise?.cancel();visionRadarReport=null;visionRadarLast=-Infinity;visionRadar?.guard.reset();visionRadar?.ap2Association?.reset();visionSafety?.reset();visionSafetyResult=null;visionUltrasonicReport=null;visionUltrasonicLast=-Infinity;rankedUI?.cancel();wasRanked=false;world.arrivalEnabled=false;world.cameraStarted=false;persistProfile();sim.reset(seedOverride??((initialSeed+ ++run)>>>0));sampleVisionEgo();if(rigid)sim.car.wet=profile.weather==='rain';document.body.dataset.seed=String(sim.seed);previous=current=sim.snapshot();clearInput();if(visionParking){resetVisionParkingAuthority();world.sensorLab.setParkingMode(true,visionParkingMode==='parallel'?-1:visionParkingMode==='perpendicular'?1:null);lastVisionCommand={throttle:0,brake:0,steer:0,handbrake:0};}}paused=false;acc=0;last=performance.now();document.body.classList.remove('pursuit-wasted');$('#panel').hidden=true;$('#result-mode').hidden=true;setPauseMenu(false);usageActivity();schedule()}
+function begin(reset=false,seedOverride=null){if((reset||sim.state==='crashed')&&visionParkingInPlace)switchVisionParking(false);if(reset||sim.state==='crashed'){usage.end('restart');if(visionNav){visionNav.map?.close();visionNav.fix=null;visionNav.session.reset();visionNav.gnss.reset();visionNav.adjacentTime=-Infinity;visionNav.localManual=false;visionNav.mallAvailable=false;}visionLaneChange?.pilot.cancel();visionLaneChange?.queue.cancel();visionLaneTarget=null;visionLaneTrackPrior=null;visionLaneWidthObservation=null;visionLaneNotice=null;vision?.cancel('Manual');cruise?.cancel();visionRadarReport=null;visionRadarLast=-Infinity;visionRadar?.guard.reset();visionRadar?.ap2Association?.reset();visionSafety?.reset();visionSafetyResult=null;visionUltrasonicReport=null;visionUltrasonicLast=-Infinity;rankedUI?.cancel();wasRanked=false;world.arrivalEnabled=false;world.cameraStarted=false;persistProfile();sim.reset(seedOverride??((initialSeed+ ++run)>>>0),...(visionNav?.startId&&sim.route.id==='navigation'?[{navigationStartId:visionNav.startId}]:[]));sampleVisionEgo();if(rigid)sim.car.wet=profile.weather==='rain';document.body.dataset.seed=String(sim.seed);previous=current=sim.snapshot();clearInput();if(visionParking){resetVisionParkingAuthority();world.sensorLab.setParkingMode(true,visionParkingMode==='summon'?null:visionParkingSide);lastVisionCommand={throttle:0,brake:0,steer:0,handbrake:0};}}paused=false;acc=0;last=performance.now();document.body.classList.remove('pursuit-wasted');$('#panel').hidden=true;$('#result-mode').hidden=true;setPauseMenu(false);usageActivity();schedule()}
 function pause(){
  if(!loaded||sim.state==='crashed')return;
  if(paused){begin();return;}
@@ -601,7 +744,7 @@ function updatePursuitHUD(pursuit){
  if(heat.dataset.level!==String(pursuit.heat)){heat.dataset.level=String(pursuit.heat);heat.setAttribute('aria-label','Pursuit intensity '+pursuit.heat+' of 5');heat.replaceChildren(...Array.from({length:pursuit.heat?5:0},(_,i)=>{const tick=document.createElement('span');tick.dataset.lit=String(i<pursuit.heat);return tick;}));}
  $('#pursuit-range').textContent=pursuit.phase!=='chase'?'':pursuit.nearest<295?Math.round(pursuit.nearest*3.28084)+' ft to cruiser':'Cruiser out of view';
 }
-function updateUI(s){syncVision();if(!visionMode){updatePursuitHUD(s.pursuit);const total=rigid?(s.pending||0):s.score;displayedScore=total<displayedScore?total:Math.min(total,displayedScore+Math.max(1,Math.ceil((total-displayedScore)*.46)));$('#score').textContent=displayedScore.toLocaleString('en-US');$('#passes').textContent=s.passes;$('#combo').textContent='×'+s.combo;$('#pending').hidden=true;$('#pending').textContent='';$('#bank-total').hidden=true;$('#session-best').textContent=(s.best||0).toLocaleString('en-US');$('#alltime-best').textContent=(rigid?bestStreak(profile,spec.id,s.mode,activeTuneKey):profile.best).toLocaleString('en-US');$('#alltime-best').title=(s.mode==='pursuit'?'Pursuit':'Endless')+' record · '+spec.label+(activeTuneKey==='stock'?' · Stock':' · Tuned');$('#combo').hidden=s.combo<=1;document.querySelector('.score').classList.toggle('banking',s.comboTime>0);$('#combo-bar').style.width=(s.comboTime/3.6)*100+'%';$('#speed').textContent=Math.round(s.speed*2.23694);$('#gear').textContent=s.reverse?'R':spec.powertrain==='ev'?'D':'D'+s.gear;$('#rpm-bar').style.width=(spec.powertrain==='ev'?s.throttle*100:s.rpm/7200*100)+'%';$('#speed-bar').style.width=s.speed/sim.topSpeed*100+'%';$('#distance').textContent=(s.z/1609.344).toFixed(2)+' mi';}if(s.impactEvent){const k=s.seed+':'+s.impactEvent.id;if(lastImpactAudio!==k){lastImpactAudio=k;driveAudio.impact(s.impactEvent.strength,s.impactEvent.kind)}}else if(!rigid&&s.impacts>previousImpacts)driveAudio.impact(.22);if(s.hornEvent&&lastHornEvent!==s.seed+":"+s.hornEvent.id){lastHornEvent=s.seed+":"+s.hornEvent.id;driveAudio.honk(s.hornEvent.distance,s.hornEvent.pan,s.hornEvent.style);}if(s.ambientSiren&&lastAmbientSiren!==s.seed+':'+s.ambientSiren.id){lastAmbientSiren=s.seed+':'+s.ambientSiren.id;driveAudio.emergencyPass(s.ambientSiren.distance,s.ambientSiren.pan);}previousPasses=s.passes;previousImpacts=s.impacts;previousBanked=s.score;
+function updateUI(s){syncVision();updateNavigation();if(!visionMode){updatePursuitHUD(s.pursuit);const total=rigid?(s.pending||0):s.score;displayedScore=total<displayedScore?total:Math.min(total,displayedScore+Math.max(1,Math.ceil((total-displayedScore)*.46)));$('#score').textContent=displayedScore.toLocaleString('en-US');$('#passes').textContent=s.passes;$('#combo').textContent='×'+s.combo;$('#pending').hidden=true;$('#pending').textContent='';$('#bank-total').hidden=true;$('#session-best').textContent=(s.best||0).toLocaleString('en-US');$('#alltime-best').textContent=(rigid?bestStreak(profile,spec.id,s.mode,activeTuneKey):profile.best).toLocaleString('en-US');$('#alltime-best').title=(s.mode==='pursuit'?'Pursuit':'Endless')+' record · '+spec.label+(activeTuneKey==='stock'?' · Stock':' · Tuned');$('#combo').hidden=s.combo<=1;document.querySelector('.score').classList.toggle('banking',s.comboTime>0);$('#combo-bar').style.width=(s.comboTime/3.6)*100+'%';$('#speed').textContent=Math.round(s.speed*2.23694);$('#gear').textContent=s.reverse?'R':spec.powertrain==='ev'?'D':'D'+s.gear;$('#rpm-bar').style.width=(spec.powertrain==='ev'?s.throttle*100:s.rpm/7200*100)+'%';$('#speed-bar').style.width=s.speed/sim.topSpeed*100+'%';$('#distance').textContent=(s.z/1609.344).toFixed(2)+' mi';}if(s.impactEvent){const k=s.seed+':'+s.impactEvent.id;if(lastImpactAudio!==k){lastImpactAudio=k;driveAudio.impact(s.impactEvent.strength,s.impactEvent.kind)}}else if(!rigid&&s.impacts>previousImpacts)driveAudio.impact(.22);if(s.hornEvent&&lastHornEvent!==s.seed+":"+s.hornEvent.id){lastHornEvent=s.seed+":"+s.hornEvent.id;driveAudio.honk(s.hornEvent.distance,s.hornEvent.pan,s.hornEvent.style);}if(s.ambientSiren&&lastAmbientSiren!==s.seed+':'+s.ambientSiren.id){lastAmbientSiren=s.seed+':'+s.ambientSiren.id;driveAudio.emergencyPass(s.ambientSiren.distance,s.ambientSiren.pan);}previousPasses=s.passes;previousImpacts=s.impacts;previousBanked=s.score;
 const event=s.scoreEvent,key=event?s.seed+":"+event.id:"";if(key&&key!==lastScoreEvent){lastScoreEvent=key;const el=$('#callout');el.dataset.kind=event.kind;$('#callout-label').textContent=event.label;$('#callout-points').textContent=(event.kind==='pass'?'+':'')+event.points.toLocaleString('en-US');el.hidden=false;el.getAnimations().forEach(a=>a.cancel());const anim=el.animate([{opacity:0,transform:'translate(-50%,5px)'},{opacity:1,transform:'translate(-50%,0px)',offset:.09},{opacity:1,transform:'translate(-50%,0px)',offset:.65},{opacity:0,transform:'translate(-50%,-4px)'}],{duration:1650,easing:'ease-out',fill:'forwards'});anim.onfinish=()=>{if(lastScoreEvent===key)el.hidden=true;};}else if(!event){$('#callout').hidden=true;lastScoreEvent="";}}
 function tick(now){
  rafId=0;if(document.hidden&&!visionMode)return;if(modeOpen){world.frame(current,1/60);return;}if(garageOpen){world.renderGarage(garageAngle);return;}if(worldOpen){world.frame(current,1/60);return;}
@@ -611,10 +754,12 @@ function tick(now){
  if(!world.assetsReady){schedule();return;}
  world.frame(sim.snapshot(),1/60,{sensorTime:visionMode?visionTime:undefined,sensorEgoSpeed:visionEgo?.speed,sensorOnly:visionMode&&document.hidden});document.body.classList.add('ready');$('#loading').hidden=true;loaded=true;
  }
- let dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;if(visionMode&&!paused)visionTime+=dt;
+ let dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;if(visionNav?.map?.holdDrive){dt=0;acc=0;}if(visionMode&&!paused)visionTime+=dt;
+ if((ap3||visionParking)&&!paused)refreshVisionUltrasonic();
  if(!paused){acc+=dt;while(acc>=DT){const pad=visionMode&&(document.hidden||!document.hasFocus())?null:navigator.getGamepads?.()[0],axis=pad?.axes?.[0]||0,analog=Math.abs(axis)>.10?axis:0;
 const throttle=Math.max(+down('w','arrowup','throttle'),pad?.buttons?.[7]?.value||0);
 if(sim.state==="ready"&&throttle>.2&&!rigid){sim.speed=18;sim.vehicle.speed=sim.speed;}previous=current;const control={throttle,brake:Math.max(+down('s','arrowdown','brake'),pad?.buttons?.[6]?.value||0),steer:+down('d','arrowright','right')-+down('a','arrowleft','left')||analog,handbrake:+down(' ','handbrake')||pad?.buttons?.[0]?.value||0};
+if(visionNav)visionNavManual=Math.abs(control.steer)>.015||control.brake>.015||control.handbrake>.015;
 if(sim.state!=='crashed'){if(qaReplay)qaReplay.trace.add(control);rankedUI?.step(control);}
 let cruiseOptions=visionRadar?visionRadar.guard.update(visionRadarReport?.association,visionEgo.speed,visionTime,cruise.targetMph,visionFollowingDistance):{};
 if(visionRadar&&visionLaneChange?.pilot.active){const target=targetRadarEvidence(visionLaneTarget,visionLaneTime);if(target.status==='followable'||target.status==='occupied'){const t=visionRadar.leadCruiseLimit({...target,status:'tracked'},visionEgo.speed,visionTime,cruise.targetMph,visionFollowingDistance);cruiseOptions={...cruiseOptions,urgentBrake:cruiseOptions.urgentBrake||t.urgentBrake,hold:cruiseOptions.hold||t.hold,waitingForLead:cruiseOptions.waitingForLead||t.waitingForLead,targetLimitMph:Math.min(cruiseOptions.targetLimitMph??cruise.targetMph,t.targetLimitMph??cruise.targetMph),preferRegen:cruiseOptions.preferRegen||t.preferRegen};}}
@@ -626,12 +771,24 @@ if(visionRadar&&visionLaneChange?.pilot.active){const target=targetRadarEvidence
 if(visionSafety&&visionRadar&&!visionParking&&vision.evidence?.status!=='visible')cruiseOptions={...cruiseOptions,preventAcceleration:true};
 const pedals=cruise?cruise.update(visionEgo.speed,control,DT,cruiseOptions):control;let applied=applyVisionControl(pedals,control);
 if(visionParking){
- const authority=parkingAuthority({manual:control,mode:visionParkingMode,direction:visionSummonDirection,autoparkState:visionAutopark?.state,hold:visionParkingHold});
+ const authority=parkingAuthority({manual:control,mode:visionParkingMode,direction:visionSummonDirection,autoparkState:parkingExitHistory.active?parkingExitHistory.state:visionAutopark?.state,hold:visionParkingHold});
  if(authority.owner==='manual'){
-  if(authority.driver){visionParkingManual=true;visionParkingHold=false;visionSummonDirection=null;visionSummon.reset();visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;world.sensorLab.showSummonObservation(null);if(visionAutopark&&visionAutopark.state!=='ready')visionAutopark.cancel();visionAutoparkReport=null;}
+  if(authority.driver){parkingExitHistory.invalidate();world.sensorLab.setSummonDirection(null);visionParkingManual=true;visionParkingHold=false;visionSummonDirection=null;visionSummon.reset();visionSummonReport=null;visionSummonCameraObservation=null;visionSummonCameraKey=null;world.sensorLab.showSummonObservation(null);if(visionAutopark&&visionAutopark.state!=='ready')visionAutopark.cancel();visionAutoparkReport=null;}
   applied=control;
  }else if(authority.owner==='autopark'){
-  visionAutoparkReport=visionAutopark.update({packet:visionUltrasonicReport?.packet,now:visionTime,dt:DT,...visionEgo,cameraEvidence:world.sensorLab.parkingEvidence(visionTime)});applied=visionAutoparkReport.control;
+  const input={packet:visionUltrasonicReport?.packet,radar:visionRadarReport?.packet,now:visionTime,dt:DT,...visionEgo,cameraEvidence:world.sensorLab.parkingEvidence(visionTime)};
+  if(ap3&&visionParkingInPlace&&parkingExitHistory.active){
+   const frame=world.sensorLab.summonFrame;
+   const key=[frame?.time,input.packet?.time,'exit'].join('|');
+   if(key!==visionSummonCameraKey){visionSummonCameraKey=key;visionSummonCameraObservation=frame&&visionSummonCameraObserver?.(frame,frame.config,input.packet,visionTime,'forward');}
+   visionAutoparkReport=parkingExitHistory.update(input,frame,visionSummonCameraObservation);
+   if(visionAutoparkReport.state==='aisle reached'){parkingExitHistory.finish();world.sensorLab.setSummonDirection(null);visionAutopark.start();}
+   else if(['blocked','no space'].includes(visionAutoparkReport.state)){parkingExitHistory.invalidate();world.sensorLab.setSummonDirection(null);visionAutopark.cancel();}
+  }else{
+   visionAutoparkReport=visionAutopark.update(input);
+   if(ap3&&visionParkingInPlace)parkingExitHistory.record(visionAutoparkReport,input);
+  }
+  applied=visionAutoparkReport.control;
  }else{
   const frame=world.sensorLab.summonFrame,packet=visionUltrasonicReport?.packet,key=[frame?.time,packet?.time,visionSummonDirection].join('|');
   if(key!==visionSummonCameraKey){visionSummonCameraKey=key;visionSummonCameraObservation=visionSummonDirection&&frame&&visionSummonCameraObserver?visionSummonCameraObserver(frame,frame.config,packet,visionTime,visionSummonDirection):null;world.sensorLab.showSummonObservation(visionSummonCameraObservation);}
@@ -645,7 +802,7 @@ if(vision)lastVisionCommand=applied;sim.step(applied,DT);sampleVisionEgo(DT);cur
  if(previous!==current){for(const key of ['x','z','speed','roll','pitch','rideHeight','bodyY'])vis[key]=(previous[key]||0)+((s[key]||0)-(previous[key]||0))*alpha;
  const lerpAngle=(a,b)=>{let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;return a+d*alpha};vis.yaw=lerpAngle(previous.yaw||0,s.yaw||0);vis.motionHeading=lerpAngle(previous.motionHeading||0,s.motionHeading||0);
  if(previous.q&&s.q){let a=previous.q,b=s.q,d=a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w,sign=d<0?-1:1;let q={};for(let k of ['x','y','z','w'])q[k]=a[k]+(b[k]*sign-a[k])*alpha;let l=Math.hypot(q.x,q.y,q.z,q.w)||1;vis.q={x:q.x/l,y:q.y/l,z:q.z/l,w:q.w/l};}const old=new Map(previous.traffic.map(c=>[c.id,c]));vis.traffic=s.traffic.map(c=>{let a=old.get(c.id);return a?{...c,x:a.x+(c.x-a.x)*alpha,z:a.z+(c.z-a.z)*alpha,wheelDistance:(a.wheelDistance||0)+((c.wheelDistance||0)-(a.wheelDistance||0))*alpha,physicalYaw:Number.isFinite(a.physicalYaw)&&Number.isFinite(c.physicalYaw)?lerpAngle(a.physicalYaw,c.physicalYaw):c.physicalYaw}:c});}
- if((!document.hidden||visionMode&&!paused)&&(!paused||!lastRenderPaused||world.needsRender||lastRenderedCamera!==world.camType)){world.frame(vis,Math.min(dt,.1),{sensorTime:visionMode?visionTime:undefined,sensorEgoSpeed:visionEgo?.speed,sensorOnly:visionMode&&document.hidden});lastRenderedCamera=world.camType;if(vision){world.showParkingPlan(visionParking&&!visionParkingManual&&visionParkingMode!=='summon'?visionAutoparkReport:null,vis.yaw,visionParkingMode);vision.observe(world.sensorLab.latest(),visionTime);updateLaneChangeTracking();world.sensorLab.annotate(vision.evidence,vision.active,visionLaneChange?.pilot.active?{target:visionLaneTarget,time:visionLaneTime,direction:visionLaneChange.pilot.direction}:null);if(visionRadar&&visionTime-visionRadarLast>=.10){const packet=visionRadar.sampleForwardRadar(sim.car.world,sim.car.chassis,{time:visionTime,angularStep:visionRadar.angularStep});visionRadarReport={packet,association:visionRadar.ap2Association?visionRadar.ap2Association.update(packet,vision.evidence,world.sensorLab.latest(),visionEgo.speed,visionTime,{changing:visionParking||!!visionLaneChange?.pilot.active||!!visionLaneChange?.queue.direction}):visionRadar.associateForwardLead(packet,vision.evidence,visionTime)};visionRadarLast=visionTime;renderVisionRadar(visionRadarReport);if(visionUltrasonic&&visionTime-visionUltrasonicLast>=.15){const packet=visionUltrasonic.sampleUltrasonic(sim.car.world,sim.car.chassis,{time:visionTime});visionUltrasonicReport={packet,occupancy:visionUltrasonic.deriveSideOccupancy(packet,{now:visionTime})};visionUltrasonicLast=visionTime;renderUltrasonic(visionUltrasonicReport);}}}}lastRenderPaused=paused;driveAudio.update({...s,weather:profile.weather,camera:world.camType},!paused&&s.state==="running");if(vision&&!paused)updateVisionDriveInputs(s,lastVisionCommand,dt);if(now-lastHUD>70||s.state==="crashed"){updateUI(s);lastHUD=now;}if(!paused)schedule()
+ if((!document.hidden||visionMode&&!paused)&&(!paused||!lastRenderPaused||world.needsRender||lastRenderedCamera!==world.camType)){world.frame(vis,Math.min(dt,.1),{sensorTime:visionMode?visionTime:undefined,sensorEgoSpeed:visionEgo?.speed,sensorOnly:visionMode&&document.hidden});lastRenderedCamera=world.camType;if(vision){world.showParkingPlan(visionParking&&!visionParkingManual&&visionParkingMode!=='summon'?visionAutoparkReport:null,vis.yaw,visionParkingMode);vision.observe(world.sensorLab.latest(),visionTime);updateLaneChangeTracking();world.sensorLab.annotate(vision.evidence,vision.active,visionLaneChange?.pilot.active?{target:visionLaneTarget,time:visionLaneTime,direction:visionLaneChange.pilot.direction}:null);if(visionRadar&&visionTime-visionRadarLast>=.10){const packet=visionRadar.sampleForwardRadar(sim.car.world,sim.car.chassis,{time:visionTime,angularStep:visionRadar.angularStep});visionRadarReport={packet,association:visionRadar.ap2Association?visionRadar.ap2Association.update(packet,vision.evidence,world.sensorLab.latest(),visionEgo.speed,visionTime,{changing:visionParking||!!visionLaneChange?.pilot.active||!ap3&&!!visionLaneChange?.queue.direction}):visionRadar.associateForwardLead(packet,vision.evidence,visionTime)};refineAP3Radar(packet);visionRadarLast=visionTime;renderVisionRadar(visionRadarReport);refreshVisionUltrasonic();}}}lastRenderPaused=paused;driveAudio.update({...s,weather:profile.weather,camera:world.camType},!paused&&s.state==="running");if(vision&&!paused)updateVisionDriveInputs(s,lastVisionCommand,dt);if(now-lastHUD>70||s.state==="crashed"){updateUI(s);lastHUD=now;}if(!paused)schedule()
 }
 window.addEventListener('resize',()=>{world.resize();if(garageOpen)world.renderGarage(garageAngle);else schedule()});
 let rankedUI=null,wasRanked=false;
