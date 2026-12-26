@@ -2,7 +2,7 @@ import {GroupSwim,GROUP_START_SPEED} from './group-swim.js';
 import {hornStyle} from './horn-style.js';
 import {seedMartaBus,extendMartaBus} from './marta-traffic.js';
 import {WallRelief} from './wall-relief.js';
-import {roadClosureAhead,fireClosureAhead,fireVehicles,workZoneCones,coneContacts} from './work-zone.js';
+import {roadClosureAhead,fireClosureAhead,fireVehicles,workZoneCones,coneContacts,strikeCone} from './work-zone.js';
 import {rampWidth} from './connector.js';
 import {AmbientEvents} from './ambient-events.js';
 import {PatrolDirector} from './patrol.js';
@@ -157,7 +157,7 @@ export class RigidSimulation{
    const incident=fireClosureAhead(this.seed,this.z);
    if(incident.stop-this.z<=610&&this.activeFireId!==incident.id){this.traffic=this.traffic.filter(c=>!c.incidentStatic);this.traffic.push(...fireVehicles(incident));this.activeFireId=incident.id;}
    else if(this.activeFireId&&incident.id!==this.activeFireId){this.traffic=this.traffic.filter(c=>!c.incidentStatic);this.activeFireId=null;}
-   if(this.activeWorkZone?.id!==layout.id)this.activeWorkZone={...layout,cones:workZoneCones(layout),fallen:new Set()};
+   if(this.activeWorkZone?.id!==layout.id)this.activeWorkZone={...layout,cones:workZoneCones(layout),fallen:new Set(),strikes:[]};
   }
   const workZone=this.activeWorkZone;
   const before=this.z,old=new Map(this.traffic.map(c=>[c.id,c.z-before])),oldTraffic=new Map(this.traffic.map(c=>[c.id,{x:c.x,z:c.z,wheelDistance:c.wheelDistance||0}]));
@@ -181,7 +181,7 @@ export class RigidSimulation{
   if(workZone&&this.z>=workZone.taper-8&&this.z<=workZone.end&&this.p.y<this.baseHeight+.55){
    const hits=coneContacts(workZone.cones,workZone.fallen,{x:fromX,z:before},{x:this.x,z:this.z,yaw:this.yaw},this.spec);
    if(hits.length){
-    for(const i of hits)workZone.fallen.add(i);
+    for(const i of hits){strikeCone(workZone,i,{x:fromX,z:before},{x:this.x,z:this.z},dt,this.time);workZone.fallen.add(i);}
     const velocity=this.car.chassis.linvel(),scale=Math.max(.95,1-hits.length*.013);
     this.car.chassis.setLinvel({x:velocity.x*scale,y:velocity.y,z:velocity.z*scale},true);
     this.p=this.car.pose();this.speed=this.p.speed;
@@ -200,7 +200,7 @@ export class RigidSimulation{
     const prev=oldTraffic.get(c.id);
     if(!prev||c.z<workZone.taper-5||c.z>workZone.end||c.x<4.7)continue;
     for(const i of coneContacts(workZone.cones,workZone.fallen,prev,{x:c.x,z:c.z,yaw:c.relativeYaw},c))
-     workZone.fallen.add(i);
+     {strikeCone(workZone,i,prev,{x:c.x,z:c.z},dt,this.time);workZone.fallen.add(i);}
    }
   }
 
@@ -218,5 +218,5 @@ export class RigidSimulation{
   // If the vehicle topples onto its roof from a severe impact, stop escalating
   // the tumble and let R reset. Ordinary contact never ends the run.
  }
- snapshot(){let p=this.p;return{state:this.state,workZone:this.activeWorkZone?{...this.activeWorkZone,fallen:[...this.activeWorkZone.fallen]}:null,carId:this.spec.id,playerEmergency:this.playerEmergency,powertrain:this.spec.powertrain,route:this.route.id,mode:this.mode,group:this.group?.snapshot()??null,patrol:this.patrol?{...this.patrol.snapshot(),active:this.playerEmergency}:null,pursuit:this.pursuit?{...this.pursuit.snapshot(),sirens:this.traffic.filter(c=>c.police&&c.sirenActive&&!c.parkedTrap).map(c=>({id:c.id,distance:Math.hypot(c.z-this.z,c.x-this.x),pan:Math.max(-1,Math.min(1,(c.x-this.x)/8))})).sort((a,b)=>a.distance-b.distance),nearest:Math.min(300,...this.traffic.filter(c=>c.police&&c.sirenActive&&!c.parkedTrap&&!c.hazards).map(c=>Math.hypot(c.z-this.z,c.x-this.x)))}:null,seed:this.seed,time:this.time,z:this.z,x:this.x,speed:this.speed,yaw:this.yaw,rideHeight:p.y-this.baseHeight,bodyY:p.y,baseHeight:this.baseHeight,q:p.q,motionHeading:Math.atan2(p.vx,-p.vz),wheelStates:p.wheels,gear:p.gear,reverse:p.reverse,rpm:p.rpm,regen:p.regen??0,steering:-(p.wheels[0]?.steering||0),braking:p.braking,throttle:p.throttle,slip:p.slip,scrape:p.scrape,impactSeverity:p.impactSeverity,impactEvent:this.impactEvent,score:Math.floor(this.score),pending:Math.floor(this.bank.pending),best:this.bank.best,scoreEvent:this.scoreEvent,hornEvent:this.hornEvent,ambientSiren:this.ambient?.sirenEvent||null,passes:this.passes,combo:this.combo,comboTime:this.comboTime,message:this.msgTime>0?this.message:'',impacts:this.impacts,traffic:this.traffic.map(c=>({...c})),drifting:!p.reverse&&Math.abs(p.forward)<p.speed*.93&&p.speed>8}}
+ snapshot(){let p=this.p;return{state:this.state,workZone:this.activeWorkZone?{...this.activeWorkZone,fallen:[...this.activeWorkZone.fallen],strikes:(this.activeWorkZone.strikes??[]).map(hit=>({...hit}))}:null,carId:this.spec.id,playerEmergency:this.playerEmergency,powertrain:this.spec.powertrain,route:this.route.id,mode:this.mode,group:this.group?.snapshot()??null,patrol:this.patrol?{...this.patrol.snapshot(),active:this.playerEmergency}:null,pursuit:this.pursuit?{...this.pursuit.snapshot(),sirens:this.traffic.filter(c=>c.police&&c.sirenActive&&!c.parkedTrap).map(c=>({id:c.id,distance:Math.hypot(c.z-this.z,c.x-this.x),pan:Math.max(-1,Math.min(1,(c.x-this.x)/8))})).sort((a,b)=>a.distance-b.distance),nearest:Math.min(300,...this.traffic.filter(c=>c.police&&c.sirenActive&&!c.parkedTrap&&!c.hazards).map(c=>Math.hypot(c.z-this.z,c.x-this.x)))}:null,seed:this.seed,time:this.time,z:this.z,x:this.x,speed:this.speed,yaw:this.yaw,rideHeight:p.y-this.baseHeight,bodyY:p.y,baseHeight:this.baseHeight,q:p.q,motionHeading:Math.atan2(p.vx,-p.vz),wheelStates:p.wheels,gear:p.gear,reverse:p.reverse,rpm:p.rpm,regen:p.regen??0,steering:-(p.wheels[0]?.steering||0),braking:p.braking,throttle:p.throttle,slip:p.slip,scrape:p.scrape,impactSeverity:p.impactSeverity,impactEvent:this.impactEvent,score:Math.floor(this.score),pending:Math.floor(this.bank.pending),best:this.bank.best,scoreEvent:this.scoreEvent,hornEvent:this.hornEvent,ambientSiren:this.ambient?.sirenEvent||null,passes:this.passes,combo:this.combo,comboTime:this.comboTime,message:this.msgTime>0?this.message:'',impacts:this.impacts,traffic:this.traffic.map(c=>({...c})),drifting:!p.reverse&&Math.abs(p.forward)<p.speed*.93&&p.speed>8}}
 }

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createFleetWreck,fireParticleOrigin} from './fleet-wreck.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const stride=3200, first=2240, approach=217;
@@ -89,24 +90,32 @@ function texture(smoke){
  ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
-export function createFireIncident(){
+export function createFireIncident({wreckBatches=null,wreckActor=null,wreckTier=null}={}){
  const group=new T.Group();group.name='RoadsideFireIncident';group.visible=false;
- const {g:truck,lamps}=engine(),car=wreck();
+ const {g:truck,lamps}=engine(),fleet=createFleetWreck(wreckBatches,wreckActor);let car=fleet?.group??wreck(),anchor=fleet?.anchor??new T.Vector3(0,.86,-1.20),modelType=fleet?wreckTier??'sedan':'fallback';
  group.add(truck,car);
  const fireTex=texture(false),smokeTex=texture(true),particles=[];
  for(let i=0;i<18;i++){
   const smoke=i>=7,mat=new T.SpriteMaterial({map:smoke?smokeTex:fireTex,color:smoke?0x383338:i<3?0xffba55:0xff6124,transparent:true,depthWrite:false,blending:smoke?T.NormalBlending:T.AdditiveBlending});
   const node=new T.Sprite(mat);group.add(node);particles.push({node,smoke,i});
  }
- return {group,update(actors,time,center,heading,lessMotion){
+ return {group,get wreckModel(){return modelType;},tryFleetWreck(batches,actor,tier){
+  // If the common fleet asset was unavailable on first approach, retain
+  // the visible obstruction for that incident; upgrade only while hidden.
+  if(group.visible||modelType!=='fallback')return false;
+  const replacement=createFleetWreck(batches,actor);if(!replacement)return false;
+  car.removeFromParent();car.traverse(o=>{if(o.isMesh)o.geometry.dispose();});
+  car=replacement.group;anchor=replacement.anchor;modelType=tier;group.add(car);return true;
+ },update(actors,time,center,heading,lessMotion){
   const engineActor=actors?.find(c=>c.incidentRole==='engine'),wreckActor=actors?.find(c=>c.incidentRole==='wreck');
   group.visible=!!engineActor&&!!wreckActor;if(!group.visible)return;
   const place=(obj,a)=>{obj.position.set(center(a.z)+a.x,0,-a.z);obj.rotation.y=Number.isFinite(a.parkYaw)?a.parkYaw:-heading(a.z);};
-  place(truck,engineActor);place(car,wreckActor);
+  place(truck,engineActor);place(car,wreckActor);const origin=fireParticleOrigin(car,anchor);const yaw=car.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw);
   for(const [i,o] of lamps.entries())o.material.emissiveIntensity=lessMotion?1.35:1.32+.59*Math.sin(time*9+(i%2)*Math.PI);
   for(const {node,smoke,i} of particles){
    const phase=lessMotion?i*.37%1:(time*(smoke?.24:.67)+i*.37)%1;
-   node.position.set(car.position.x+Math.sin(i*12.4)*(.33+phase*(smoke?.86:.29))+phase*(smoke?2.3:0),.86+phase*(smoke?6.7:1.06),car.position.z-1.20+Math.cos(i*7.8)*(.56+phase*.41));
+   const dx=Math.sin(i*12.4)*(.23+phase*(smoke?.86:.20)),dz=Math.cos(i*7.8)*(.28+phase*.34);
+   node.position.set(origin.x+cos*dx+sin*dz+phase*(smoke?2.3:0),origin.y+phase*(smoke?6.7:1.06),origin.z-sin*dx+cos*dz);
    const size=smoke?1.4+2.2*phase:.43+.29*Math.sin(phase*Math.PI);
    node.scale.set(size,size*(smoke?1:1.65),1);node.material.opacity=(smoke?.58:.79)*Math.sin(Math.PI*phase);
   }

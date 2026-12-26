@@ -55,3 +55,39 @@ export function coneContacts(cones,fallen,from,to,car){
  }
  return hits;
 }
+
+// Record a measured sweep once for visual animation only, independent of
+// scoring/traffic RNG. The original fallen/drag behavior is unchanged.
+export function strikeCone(zone,index,from,to,dt,time){
+ if(zone.fallen.has(index))return null;
+ const cone=zone.cones[index],dx=to.x-from.x,dz=to.z-from.z,dist=Math.hypot(dx,dz);
+ if(!cone||!Number.isFinite(dist)||dist<.015||!(dt>0)||!Number.isFinite(time))return null;
+ const speed=Math.min(100,dist/dt),side=cone.x-to.x;
+ let ux=dx/dist,uz=dz/dist;
+ // A glancing bumper contact rolls the cone away from the struck side.
+ // The exact centered strike keeps the measured travel direction.
+ if(Math.abs(side)>.08)ux+=Math.sign(side)*.65;
+ const norm=Math.hypot(ux,uz);ux/=norm;uz/=norm;
+ const hit={index,time,speed,ux,uz};
+ zone.fallen.add(index);(zone.strikes??=[]).push(hit);return hit;
+}
+// Light-cone visual approximation: two small ballistic hops, slowing
+// translation and a bounded tumble, finishing at rest on its base edge.
+export function coneStrikePose(hit,time){
+ const speed=Math.max(0,Math.min(100,hit.speed)),age=Math.max(0,time-hit.time);
+ const peak=Math.min(.62,.06+speed*.012),flight=Math.sqrt(8*peak/9.81),rebound=peak*.15,bounce=Math.sqrt(8*rebound/9.81),duration=flight+bounce+.22;
+ const parabola=(t,h)=>4*h*t*(1-t);
+ const height=age<flight?parabola(age/flight,peak):age<flight+bounce?parabola((age-flight)/bounce,rebound):0;
+ const t=Math.min(1,age/duration),advance=(1-(1-t)**2)*Math.min(2.10,.18+speed*.038),turns=speed>=20?1:0;
+ const angle=(Math.PI/2+turns*Math.PI*2)*t*t*(3-2*t);
+ return {dx:hit.ux*advance,dz:hit.uz*advance,height,angle,active:t<1};
+}
+// Lowest extent of the actual cone and square weighted foot at the selected
+// horizontal tumble axis. Keep the foot or tip on/above the pavement.
+export function coneGroundLift(angle,axisX,axisZ){
+ const c=Math.cos(angle),s=Math.abs(Math.sin(angle));
+ const foot=.036*c-.0315*Math.abs(c)-.225*s*(Math.abs(axisX)+Math.abs(axisZ));
+ const body=Math.min(.055*c-.21*s,.625*c-.038*s);
+ const band=Math.min(.388*c-.113*s,.502*c-.075*s);
+ return Math.max(0,-Math.min(foot,body,band));
+}

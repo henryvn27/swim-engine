@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {center,heading} from './sim.js';
+import {coneStrikePose,coneGroundLift} from './work-zone.js';
 
 function signTexture(words){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=288;
@@ -26,7 +27,7 @@ export class WorkZoneView{
    const part=new T.InstancedMesh(geometry,material,21);part.count=0;part.frustumCulled=false;
    part.instanceMatrix.setUsage(T.DynamicDrawUsage);this.root.add(part);return part;
   });
-  this.matrix=new T.Object3D();
+  this.matrix=new T.Object3D();this.tumbleAxis=new T.Vector3();
   this.incidentSigns=[['INCIDENT','AHEAD'],['RIGHT LANE','CLOSED'],['END','INCIDENT']].map(signTexture);
   this.workSigns=[['ROAD WORK','AHEAD'],['RIGHT LANE','CLOSED'],['END','ROAD WORK']].map(signTexture);
   this.signs=this.workSigns.map(map=>{
@@ -36,7 +37,7 @@ export class WorkZoneView{
    board.position.y=1.63;group.add(board);this.root.add(group);return group;
   });
  }
- update(zone,z){
+ update(zone,z,time=0){
   this.root.visible=!!zone&&z>=zone.warn-190&&z<=zone.end+50;
   if(!this.root.visible)return 0;
   if(this.previousTaper!==zone.taper){
@@ -47,15 +48,24 @@ export class WorkZoneView{
     sign.position.set(center(at)+9.63,.035,-at);
     sign.rotation.y=-heading(at)-.14;
    }
-   this.previousFallen=-1;
+   this.previousFallen=-1;this.animating=false;
   }
-  if(this.previousFallen!==zone.fallen.length){
-   this.previousFallen=zone.fallen.length;
-   const fallen=new Set(zone.fallen);
+  if(this.previousFallen!==zone.fallen.length||this.animating){
+   this.previousFallen=zone.fallen.length;this.animating=false;
+   const fallen=new Set(zone.fallen),strikes=new Map((zone.strikes??[]).map(hit=>[hit.index,hit]));
    for(const [i,pose] of zone.cones.entries()){
-    const down=fallen.has(i);
-    this.matrix.position.set(center(pose.z)+pose.x+(down?.36:0),down?.18:.021,-pose.z-(down?.30:0));
-    this.matrix.rotation.set(down?.38:0,0,down?-Math.PI/2:0);
+    const hit=strikes.get(i),down=fallen.has(i);
+    if(hit&&down){
+     const p=coneStrikePose(hit,time),at=pose.z+p.dz;
+     // Convert road-coordinate travel to the actual rendered world direction.
+     const dx=hit.ux+(center(pose.z+hit.uz)-center(pose.z)),dz=-hit.uz;
+     this.tumbleAxis.set(dz,0,-dx).normalize();
+     this.matrix.position.set(center(at)+pose.x+p.dx,.021+p.height+coneGroundLift(p.angle,this.tumbleAxis.x,this.tumbleAxis.z),-at);
+     this.matrix.quaternion.setFromAxisAngle(this.tumbleAxis,p.angle);this.animating||=p.active;
+    }else{
+     this.matrix.position.set(center(pose.z)+pose.x+(down?.36:0),down?.246:.021,-pose.z-(down?.30:0));
+     this.matrix.rotation.set(0,0,down?-Math.PI/2:0);
+    }
     this.matrix.updateMatrix();
     for(const part of this.coneParts)part.setMatrixAt(i,this.matrix.matrix);
    }

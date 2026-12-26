@@ -12,6 +12,7 @@ await p.evaluate(async()=>{
  const {fireClosureAhead,fireVehicles,workZoneCones}=await import('/src/work-zone.js');
  const canvas=document.querySelector('canvas');
  const w=new HighwayRenderer(canvas,'porsche','endless',{roadsideIncidents:true});
+ w.ensureTier(false);window.fireReady=()=>w.instancedFleet.has('sedan');
  const zone=fireClosureAhead(43,0),expected=zone.stop;
  const state={seed:43,time:15,state:'running',x:2,z:expected-36,speed:27,throttle:0,braking:false,yaw:0,gear:4,mode:'endless',route:'connector',traffic:fireVehicles(zone),workZone:{...zone,cones:workZoneCones(zone),fallen:[]}};
  window.fireShot=(patch={},timeOfDay='day',distance=35,offset=5)=>{
@@ -21,14 +22,16 @@ await p.evaluate(async()=>{
    const truck=parts.getObjectByName('RoadsideFireEngine');const wreck=parts.getObjectByName('RoadsideWreck');
    w.camera.position.set(center(expected-distance)+offset,2.65,-expected+distance);w.camera.lookAt(center(expected+6)+7.6,1.32,-expected-6);
    w.camera.updateMatrixWorld();w.camera.fov=43;w.camera.updateProjectionMatrix();w.renderer.render(w.scene,w.camera);
-   return {visible:true,truck:truck.children.length,wreck:wreck.children.length,triangles:w.renderer.info.render.triangles,offset:truck.position.x-center(expected)};
+   const actual=wreck.getObjectByName('IncidentFleetSedan');const fleet=w.instancedFleet.get(w.fireIncident.wreckModel);
+   return {visible:true,truck:truck.children.length,wreck:actual?.children.length??0,model:w.fireIncident.wreckModel,shared:!!actual&&actual.children.every((o,i)=>o.geometry===fleet[i].mesh.geometry&&o.material!==fleet[i].mesh.material),triangles:w.renderer.info.render.triangles,offset:truck.position.x-center(expected)};
   }
   return {visible:false};
  };
 });
+await p.waitForFunction(()=>window.fireReady?.(),{},{timeout:30000});
 for(const [name,time,distance,offset] of [['day','day',20,5],['night','night',32,2],['approach','day',112,1]]){
  const data=await p.evaluate(args=>window.fireShot({},...args),[time,distance,offset]);
- assert(data.visible&&data.truck>=8&&data.wreck>=5&&data.offset>5.6&&data.offset<9.25);
+ assert(data.visible&&data.truck>=8&&data.wreck>=5&&data.model==='sedan'&&data.shared&&data.offset>5.6&&data.offset<9.25);
  if(process.env.SWIM_FIRE_PROOF_DIR)await p.screenshot({path:process.env.SWIM_FIRE_PROOF_DIR+'/'+name+'.png'});
 }
 for(const patch of [{mode:'pursuit'},{mode:'patrol'},{route:'rural'},{state:'ready'},{z:100}]){
