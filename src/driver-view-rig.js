@@ -10,7 +10,7 @@ export class DriverViewRig{
  constructor(T,player,camera,profile){
   this.player=player;this.camera=camera;this.profile=profile;this.T=T;
   this.target=new T.Vector3();this.cabin=null;this.cabinFailed=false;
-  this.optics=null;this.hiddenGlass=new Map();this.lastMounted=null;
+  this.optics=null;this.hiddenGlass=new Map();this.lastMounted=null;this.lastRear=false;
   this.wheelAngle=0;this.lastAxleSteering=0;this.lastWheelTarget=0;
   this.interiorMesh=null;this.interiorOriginal=null;this.interiorVariant=null;
   this.hoodValid=!!mountedCameraPose(profile?.hoodMount,origin);
@@ -62,14 +62,15 @@ export class DriverViewRig{
    cabin?.dispose?.();this.cabinFailed=true;return false;
   }
  }
- select(requested,{rear=false,menu=false,scripted=false}={}){
+ select(requested,{rear=false,modeAwareRear=false,menu=false,scripted=false}={}){
   let mode=resolveCameraMode(requested,this.capabilities());
-  let mounted=mode>=HOOD&&!rear&&!menu&&!scripted?mode:null;
+  let mounted=mode>=HOOD&&(!rear||modeAwareRear)&&!menu&&!scripted?mode:null;
   if(mounted===COCKPIT&&!this.ensureCabin()){mode=FORWARD;mounted=null;}
   const legacy=mode<HOOD?mode:menu||scripted?CHASE:FORWARD;
-  const resetFrustum=mounted!==this.lastMounted;
-  this.lastMounted=mounted;
-  return {mode,legacy,mounted,resetFrustum};
+  const mountedRear=!!(rear&&modeAwareRear&&mounted!==null);
+  const resetFrustum=mounted!==this.lastMounted||mountedRear!==this.lastRear;
+  this.lastMounted=mounted;this.lastRear=mountedRear;
+  return {mode,legacy,mounted,resetFrustum,rear:mountedRear};
  }
  legacyFov(){return this.optics?.fov??this.camera.fov;}
  restoreOptics(){
@@ -78,7 +79,7 @@ export class DriverViewRig{
  }
  hideCabin(){
   this.restoreInteriorPaint();
-  if(this.cabin)this.cabin.group.visible=false;
+  if(this.cabin){this.cabin.group.visible=false;if(this.cabin.rearTrim)this.cabin.rearTrim.visible=false;}
   for(const [mesh,visible] of this.hiddenGlass)mesh.visible=visible;
   this.hiddenGlass.clear();
  }
@@ -91,13 +92,14 @@ export class DriverViewRig{
   // Multiple calls are safe (e.g. tests and rapid presentation switches).
   this.restoreOptics();
   if(selection.mounted===null)return false;
-  const mount=selection.mounted===HOOD?this.profile.hoodMount:this.cabin?.eyeMount;
+  const mount=selection.mounted===HOOD?(selection.rear?this.profile.rearHoodMount:this.profile.hoodMount):(selection.rear?this.cabin?.rearEyeMount:this.cabin?.eyeMount);
   const pose=mountedCameraPose(mount,{position:this.player.position.toArray(),quaternion:this.player.quaternion.toArray()});
   if(!pose)return false;
   const cockpit=selection.mounted===COCKPIT;
   if(cockpit){
    if(!this.activateInteriorPaint())return false;
    this.cabin.group.visible=true;
+   if(this.cabin.rearTrim)this.cabin.rearTrim.visible=selection.rear===true;
    for(const mesh of heroGlass){if(!this.hiddenGlass.has(mesh))this.hiddenGlass.set(mesh,mesh.visible);mesh.visible=false;}
    this.cabin.update({wheelAngle:this.wheelAngle,speed:snapshot?.speed,rpm:snapshot?.rpm});
   }
