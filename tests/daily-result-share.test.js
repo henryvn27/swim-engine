@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dailyResultShare,dailyResultCopy} from '../src/daily-result-share.js';
+import {dailyResultShare,dailyResultCopy,writeDailyClipboard} from '../src/daily-result-share.js';
 const origin='https://henryvanness.com',key='2026-12-25',now=Date.parse('2026-12-26T01:20:00Z');
 const alias='Swimmer 123',score=104125,round={key,endsAt:Date.parse('2026-12-26T05:00:00Z')};
 const input={origin,key,now,round,alias,publicScore:score,score,publicRows:[{alias,score}]};
@@ -36,7 +36,12 @@ test('actual Public Daily controller shares a verified matching row, keeps priva
  put('location',{origin:'https://henryvanness.com'});
  put('document',{querySelector:s=>({'#daily-inline-board':board,'#daily-retry-save':retry}[s]),createElement:()=>make()});
  put('localStorage',storage);put('sessionStorage',storage);
- put('navigator',{share:async payload=>{assert.match(payload.url,/\/swimmer%20123$/)}});
+ let denied=false,clipboardAllowed=false,copied='';
+ class FakeItem{constructor(data){this.data=data;}}
+ put('ClipboardItem',FakeItem);
+ put('navigator',{share:async payload=>{assert.match(payload.url,/\/swimmer%20123$/);if(denied){const e=Error('Activation lost');e.name='NotAllowedError';throw e;}},
+  clipboard:{write:async items=>{if(!clipboardAllowed)throw Error('Activation lost');copied=await (await items[0].data['text/plain']).text();},writeText:async ()=>{throw Error('Activation lost');}}});
+ put('setTimeout',()=>0);
  put('fetch',async (url,options)=>{requests.push([url,options.method]);const action=url.split('/').at(-1);
   const data={daily:{round,records:[{alias,score}],bestOnly:true,offlineSubmissions:true,writesEnabled:true},'daily-status':{key:today,publicBest:score},status:{available:true,rulesVersion,maxFrames:MAX_RANKED_FRAMES,tickHz:60,cookieSessions:true,writesEnabled:true},session:{alias}}[action];
   assert.ok(data,'no POST or unplanned request');return {ok:true,json:async()=>data};
@@ -45,13 +50,17 @@ test('actual Public Daily controller shares a verified matching row, keeps priva
   const controller=installPublicDaily({history:make(),result,syncRound(){},localBest:()=>0,onLocalStatusChange(){}});
   await controller.refresh();assert.equal(shareButton.textContent,'Share result');
   const attempt={...round,challenge:round,best:score,complete:true};
-  controller.choose(false);assert.equal(controller.resultShare(attempt).verified,false);
-  controller.choose(true);assert.equal(controller.resultShare(attempt).verified,true);
-  const n=requests.length;await shareButton.onclick();assert.equal(requests.length,n);
+  const first=requests.length;
+  controller.choose(false);assert.equal((await controller.resultShare(attempt)).verified,false);assert.equal(requests.length,first);
+  controller.choose(true);assert.equal((await controller.resultShare(attempt)).verified,true);assert.equal(requests.length,first+3);
+  const n=requests.length;await shareButton.onclick();assert.equal(requests.length,n+3);
   controller.begin();controller.step({throttle:1,brake:0,steer:0});
   const higher={...attempt,best:score+1};controller.finish(higher);
-  assert.deepEqual(controller.resultShare(higher),{url:origin+'/games/swim/daily',verified:false,pending:true});
-  assert.equal(requests.length,n);assert.ok(requests.every(([,method])=>method==='GET'));
+  assert.deepEqual(await controller.resultShare(higher),{url:origin+'/games/swim/daily',verified:false,pending:true});
+  assert.equal(requests.length,n+3);assert.ok(requests.every(([,method])=>method==='GET'));
+  denied=true;await shareButton.onclick();assert.equal(shareButton.textContent,'Copy link');
+  clipboardAllowed=true;await shareButton.onclick();assert.equal(shareButton.textContent,'Link copied');
+  assert.match(copied,/\/swimmer%20123$/);assert.equal(requests.length,n+9);assert.ok(requests.every(([,method])=>method==='GET'));
  }finally{for(const [k,desc] of oldGlobals)if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];}
 });
 
@@ -124,6 +133,7 @@ test('verified owner must survive status refresh; expired session or transient s
   }
   if(action==='daily-status')statusRead=true;
   if(phase==='unavailable'&&action==='daily-status')return {ok:false,status:503,json:async()=>({error:'temporary'})};
+  if(phase==='score-changed'&&action==='daily-status')return {ok:true,json:async()=>({key:today,publicBest:score+1})};
   const data={daily:{round,records:[{alias,score},{alias:'Swimmer 999',score}],bestOnly:true,offlineSubmissions:true,writesEnabled:true},'daily-status':{key:today,publicBest:score},status:{available:true,rulesVersion,maxFrames:MAX_RANKED_FRAMES,tickHz:60,cookieSessions:true,writesEnabled:true},session:{alias}}[action];
   assert.ok(data);return {ok:true,json:async()=>data};
  });
@@ -132,15 +142,24 @@ test('verified owner must survive status refresh; expired session or transient s
   await c.refresh();assert.equal(shareButton.textContent,'Share result');assert.equal(c.displayBest().status,'On leaderboard');
   const receipt=memory.get(receiptKey);assert.ok(receipt);
   phase='in-flight';statusRead=false;const refresh=c.refresh();assert.ok(releaseBoard);
-  assert.equal(shareButton.textContent,'Share');assert.equal(c.displayBest().score,1);
+  assert.equal(shareButton.textContent,'Share');assert.deepEqual(c.displayBest(),{score:1,status:'Local best · leaderboard unconfirmed'});
   await shareButton.onclick();assert.equal(sent,origin+'/games/swim/daily');
   releaseBoard();await refresh;assert.equal(c.displayBest().status,'On leaderboard');
   const retryReplay=JSON.stringify({intent:'disclosed-play-v2',key:today,alias,score:score+1,seed:43,route:'rural',weather:'dry',time:'day',segments:[{n:1,t:1,b:0,s:0}]});memory.set(candidateKey,retryReplay);
+  // Session expires after refresh, before either user action.
+  phase='expired';statusRead=true;await shareButton.onclick();assert.equal(sent,origin+'/games/swim/daily');
+  assert.equal(c.displayBest().status,'Local best · leaderboard unconfirmed');
+  phase='good';statusRead=false;await c.refresh();c.choose(true);
+  phase='expired';statusRead=true;const copied=await c.resultShare({key:today,best:score});
+  assert.deepEqual(copied,{url:origin+'/games/swim/daily',verified:false,pending:false});
+  phase='good';statusRead=false;await c.refresh();
+  phase='score-changed';statusRead=false;await shareButton.onclick();assert.equal(sent,origin+'/games/swim/daily');
+  phase='good';statusRead=false;await c.refresh();
   for(const next of ['expired','unavailable','switched']){
    phase=next;statusRead=false;await c.refresh();
    assert.equal(shareButton.textContent,'Share');
-   assert.deepEqual(c.displayBest(),{score:1,status:'Local best · not on leaderboard'});
-   c.choose(true);assert.equal(c.resultShare({key:today,best:score}).verified,false);
+   assert.deepEqual(c.displayBest(),{score:1,status:next==='expired'?'Local best · not on leaderboard':'Local best · leaderboard unconfirmed'});
+   c.choose(true);assert.equal((await c.resultShare({key:today,best:score})).verified,false);
    await shareButton.onclick();assert.equal(sent,origin+'/games/swim/daily');
    assert.equal(memory.get(receiptKey),receipt,'previous receipt preserved without treating it as current owner');
    assert.equal(memory.get(candidateKey),retryReplay,'consented retry bytes preserved');
@@ -179,8 +198,21 @@ test('signed-out Public Play can create exactly one consented owner and save; pr
   await c.refresh();assert.equal(c.displayBest().status,'Local best · not on leaderboard');
   c.choose(false);c.begin();c.finish({...round,challenge:round,best:score,complete:true});await c.leave();assert.deepEqual(posted,[]);
   c.choose(true);c.begin();c.step({throttle:1,brake:0,steer:0});const attempt={...round,challenge:round,best:score,complete:true};c.finish(attempt);
-  assert.equal(c.resultShare(attempt).verified,false);await shareButton.onclick();assert.deepEqual(posted,[]);
+  assert.equal((await c.resultShare(attempt)).verified,false);await shareButton.onclick();assert.deepEqual(posted,[]);
   await c.leave();await c.refresh();assert.deepEqual(posted,['players','daily-save']);assert.equal(c.displayBest().status,'On leaderboard');
   await c.leave();assert.deepEqual(posted,['players','daily-save']);
  }finally{for(const [k,desc] of oldGlobals)if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];}
+});
+
+
+test('deferred ClipboardItem write begins before asynchronous ownership/text resolves',async()=>{
+ let release,started=false,copied='';
+ const text=new Promise(resolve=>{release=resolve;});
+ class Item{constructor(data){this.data=data;}}
+ const clipboard={write(items){started=true;return items[0].data['text/plain'].then(blob=>blob.text()).then(value=>{copied=value;});},writeText(){throw Error('unexpected fallback');}};
+ const write=writeDailyClipboard(text,clipboard,Item);
+ assert.equal(started,true);assert.equal(copied,'');
+ release('Verified link');await write;assert.equal(copied,'Verified link');
+ let fallback='';await writeDailyClipboard(Promise.resolve('Generic link'),{writeText:async value=>{fallback=value;}},undefined);
+ assert.equal(fallback,'Generic link');
 });

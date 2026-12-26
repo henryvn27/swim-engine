@@ -20,3 +20,15 @@ export function dailyResultCopy({dayLabel,name,score,share,pending=false}){
  const label=share.verified?'View verified result: ':'Play today: ';
  return 'Daily Swim · '+dayLabel+' · '+name+'\n'+score.toLocaleString('en-US')+' points · Best clean streak\n'+status+'\n'+label+share.url;
 }
+
+
+// Start a deferred ClipboardItem write inside the user's click, before its
+// bounded read completes. Older browsers can still use writeText.
+export async function writeDailyClipboard(value,clipboard=globalThis.navigator?.clipboard,Item=globalThis.ClipboardItem){
+ const text=Promise.resolve(value);
+ if(clipboard?.write&&typeof Item==='function'){
+  try{await clipboard.write([new Item({'text/plain':text.then(s=>new Blob([s],{type:'text/plain'}))})]);return;}
+  catch{/* ClipboardItem or this permission may not be supported. */}
+ }
+ await clipboard.writeText(await text);
+}

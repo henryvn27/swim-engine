@@ -2,7 +2,7 @@ import {RankedClient} from '../leaderboard/client.mjs';
 import {ReplayRecorder,TICK_HZ} from '../leaderboard/protocol.mjs';
 import {DAILY_SECONDS,dailyKey} from './daily-swim.js';
 import {dailyBestStatus,bestConsentedDailyRun} from './daily-score-status.js';
-import {dailyResultShare} from './daily-result-share.js';
+import {dailyResultShare,writeDailyClipboard} from './daily-result-share.js';
 
 const prefix='/api/swim-ranked-public',postedKey='swim.daily.posted.v1',noticeKey='swim.daily.exit-note.v1',candidateKey='swim.daily.public-candidate.v2';
 const maxFrames=DAILY_SECONDS*TICK_HZ;
@@ -37,7 +37,7 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  const scores=board.querySelector('#daily-standings'),inlineNote=board.querySelector('#daily-board-state'),share=board.querySelector('#daily-share');
  const notice=document.createElement('p');notice.id='public-daily-result';notice.setAttribute('role','status');notice.hidden=true;
  result.querySelector('.panel-actions').before(notice);
- let round,trace=null,submitting=false,loading=null,session=null,writable=false,publicScore=0,publicIdentity=null,publicRows=[],exitStatus='',statusKnown=false,boardAvailable=false,confirmationTimer=null,confirmationKey='';
+ let round,trace=null,submitting=false,loading=null,session=null,writable=false,publicScore=0,publicIdentity=null,publicRows=[],exitStatus='',statusKnown=false,boardAvailable=false,confirmationTimer=null,confirmationKey='',sharing=false,copyOnly=false;
  try{exitStatus=sessionStorage.getItem(noticeKey)||'';sessionStorage.removeItem(noticeKey);}catch{}
  refreshRetry();retry.onclick=()=>post(retryCandidate);
  // A cached replay receipt is not evidence of the current browser owner.
@@ -46,8 +46,10 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
   const active=round?.key===dailyKey()&&round.endsAt>Date.now(),posted=active&&hasCurrentOwner()?publicScore:0;
   const visible=active&&publicLink(round.key,posted).verified?posted:0;
   const outsideTop=active&&statusKnown&&posted>0&&!visible&&publicRows.length===50&&publicRows[49].score>=posted;
-  return dailyBestStatus({posted,visible,local:Math.max(legacyScore,localBest()||0),exit:submitting?exitStatus:'',
+  const best=dailyBestStatus({posted,visible,local:Math.max(legacyScore,localBest()||0),exit:submitting?exitStatus:'',
    inSession:!!session?.candidate,retryAvailable:canRetry(),outsideTop});
+  return !statusKnown&&best.score>0&&!submitting&&!session?.candidate
+   ?{...best,status:'Local best · leaderboard unconfirmed'}:best;
  }
  // Both share surfaces use the exact same server-row verification gate.
  function publicLink(key,score,allowPublic=true){
@@ -56,9 +58,9 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  }
  function refreshShareLabel(){
   const verified=publicLink(dailyKey(),publicScore).verified;
-  share.textContent=verified?'Share result':'Share';
-  share.setAttribute('aria-label',verified?'Share verified Daily result':'Share Daily Swim');
-  if(boardAvailable&&scores.hidden)inlineNote.textContent=publicScore>0&&publicIdentity&&!verified?'Your result is not visible yet.':'No verified scores yet.';
+  share.textContent=copyOnly?'Copy link':verified?'Share result':'Share';
+  share.setAttribute('aria-label',copyOnly?'Copy Daily link':verified?'Share verified Daily result':'Share Daily Swim');
+  if(boardAvailable&&scores.hidden)inlineNote.textContent=publicScore>0&&hasCurrentOwner()&&!verified?'Your result is not visible yet.':'No verified scores yet.';
   if(verified){
    // Only clear the retry copy once the accepted score is actually visible.
    forgetCandidate({key:round.key,score:publicScore});
@@ -81,18 +83,50 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
   confirmationTimer=setTimeout(()=>{confirmationTimer=null;void refresh();},delay);
 
  }
+ // Revalidate at the explicit user action, not just the last refresh. The
+ // same known owner must still own this exact score; each read shares one
+ // bounded deadline. Anonymous/local/pending shares need no owner read.
+ async function actionLink(key,score,allowPublic=true){
+  const initial=publicLink(key,score,allowPublic);
+  if(!initial.verified)return initial;
+  const expected={alias:publicIdentity,rulesVersion:round.rulesVersion};
+  try{
+   const signal=AbortSignal.timeout(6500);
+   const before=await request('session',undefined,signal);
+   if(before.alias!==expected.alias)throw new Error('Owner changed');
+   const status=await request('daily-status',undefined,signal);
+   if(status.key!==key||status.publicBest!==score)throw new Error('Result changed');
+   const after=await request('session',undefined,signal);
+   if(after.alias!==expected.alias||publicIdentity!==expected.alias||round?.rulesVersion!==expected.rulesVersion)throw new Error('Owner changed');
+   const current=publicLink(key,score,allowPublic);
+   if(current.verified&&current.url===initial.url)return current;
+  }catch{/* Unknown or changed ownership never creates a personalized link. */}
+  if(publicIdentity===expected.alias&&round?.rulesVersion===expected.rulesVersion){statusKnown=false;refreshShareLabel();onLocalStatusChange();}
+  return publicLink(key,score,false);
+ }
  share.onclick=async()=>{
-  const url=publicLink(dailyKey(),publicScore).url;
-  if(navigator.share)try{await navigator.share({title:'Daily Swim',url});return;}
-  catch(error){if(error.name==='AbortError')return;}
-  try{await navigator.clipboard.writeText(url);share.textContent='Link copied';}
-  catch{share.textContent='Couldn’t share';}
-  setTimeout(refreshShareLabel,2200);
+  if(sharing)return;sharing=true;
+  const link=actionLink(dailyKey(),publicScore).then(r=>r.url);
+  try{
+   if(navigator.share&&!copyOnly){
+    const url=await link;
+    try{await navigator.share({title:'Daily Swim',url});return;}
+    catch(error){if(error.name==='AbortError')return;}
+   }
+   // If native share lost transient activation during the owner check, a
+   // second explicit Copy link tap starts ClipboardItem before the read.
+   await writeDailyClipboard(link);copyOnly=false;share.textContent='Link copied';
+   setTimeout(refreshShareLabel,2200);
+  }catch{
+   copyOnly=!!navigator.clipboard;
+   if(copyOnly)refreshShareLabel();else {share.textContent='Couldn’t share';setTimeout(refreshShareLabel,2200);}
+  }
+  finally{sharing=false;}
  };
- async function request(action,body){
+ async function request(action,body,signal=AbortSignal.timeout(6500)){
   const read=body===undefined;
   const res=await fetch(prefix+'/'+action,{method:read?'GET':'POST',...(read?{cache:'no-store'}:{}),credentials:read&&action==='daily'?'omit':'same-origin',redirect:'error',
-   signal:AbortSignal.timeout(6500),headers:read?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},...(read?{}:{body:JSON.stringify(body)})});
+   signal,headers:read?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},...(read?{}:{body:JSON.stringify(body)})});
   const data=await res.json();
   if(!res.ok){const error=new Error(data.error||'Daily unavailable');error.status=res.status;throw error;}
   return data;
@@ -202,9 +236,9 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  }
  return {
   refresh,displayBest,leave,busy:()=>submitting,
-  resultShare(attempt){
+  async resultShare(attempt){
    // Choosing Private Play never attaches a public nickname/result link.
-   const link=publicLink(attempt.key,attempt.best,!!session);
+   const link=await actionLink(attempt.key,attempt.best,!!session);
    const pending=!!session?.candidate&&session.candidate.key===attempt.key&&
     session.candidate.score===attempt.best&&attempt.best>(hasCurrentOwner()?publicScore:0);
    return {...link,pending};
