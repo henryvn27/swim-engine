@@ -763,6 +763,12 @@
       "source": "Nieve5677; see docs/traffic-source-license.txt"
     },
     {
+      "path": "src/assets/swim-concept-meshopt.glb",
+      "sha256": "7b51c0c56c3a229d27be667a6b48122c1837706a09805c901f6d324a427b0f4a",
+      "license": "CC-BY-4.0",
+      "source": "Eric Chadwick / Darmstadt Graphics Group; docs/CarConcept-LICENSE.md; lossless EXT_meshopt transport repack of src/assets/swim-concept.glb (SHA256 d4e879066b84d289bd15c6eb87b1cacfc706ffb78ec4fc580a3ebc75354a5dd1); no geometry or image changes"
+    },
+    {
       "path": "src/assets/swim-concept.glb",
       "sha256": "d4e879066b84d289bd15c6eb87b1cacfc706ffb78ec4fc580a3ebc75354a5dd1",
       "license": "CC-BY-4.0",
