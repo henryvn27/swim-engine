@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadDriverViewProfile} from '../src/driver-view-profiles.js';
-test('only explicitly implemented car has preview mounts; disabled and unknown never fabricate',async()=>{
+test('only explicitly implemented cars have mounts; disabled and unknown never fabricate',async()=>{
  assert.equal(await loadDriverViewProfile('porsche',false),null);
  assert.equal(await loadDriverViewProfile('tesla',true),null);
  assert.equal(await loadDriverViewProfile('future',true),null);
