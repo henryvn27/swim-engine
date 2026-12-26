@@ -1,0 +1,22 @@
+import {dailyKey} from './daily-swim.js';
+const ALIAS=/^[A-Za-z0-9][A-Za-z0-9 _-]{1,18}[A-Za-z0-9]$/;
+
+// The website's result card resolves only an active, verified public row.
+// A local score (even higher than a published best) is not proof of that row.
+export function dailyResultShare({origin,key,round,alias,publicScore,publicRows=[],score=publicScore,allowPublic=true,now=Date.now()}){
+ const url=new URL('/games/swim/daily',origin);
+ const verified=allowPublic===true&&Number.isFinite(now)&&key===dailyKey(new Date(now))&&round?.key===key&&
+  Number.isSafeInteger(round.endsAt)&&round.endsAt>now&&typeof alias==='string'&&ALIAS.test(alias)&&
+  Number.isSafeInteger(score)&&score>0&&score===publicScore&&Array.isArray(publicRows)&&
+  publicRows.some(row=>row?.alias===alias&&row.score===score);
+ if(verified)url.pathname+='/'+key+'/'+encodeURIComponent(alias.toLowerCase());
+ return {url:url.href,verified};
+}
+
+export function dailyResultCopy({dayLabel,name,score,share,pending=false}){
+ const status=share.verified?'Matches your verified leaderboard best':pending?
+  'Public result pending verification':
+  'Local result · not verified on the leaderboard';
+ const label=share.verified?'View verified result: ':'Play today: ';
+ return 'Daily Swim · '+dayLabel+' · '+name+'\n'+score.toLocaleString('en-US')+' points · Best clean streak\n'+status+'\n'+label+share.url;
+}

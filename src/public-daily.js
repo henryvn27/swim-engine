@@ -2,6 +2,7 @@ import {RankedClient} from '../leaderboard/client.mjs';
 import {ReplayRecorder,TICK_HZ} from '../leaderboard/protocol.mjs';
 import {DAILY_SECONDS,dailyKey} from './daily-swim.js';
 import {dailyBestStatus,bestConsentedDailyRun} from './daily-score-status.js';
+import {dailyResultShare} from './daily-result-share.js';
 
 const prefix='/api/swim-ranked-public',postedKey='swim.daily.posted.v1',noticeKey='swim.daily.exit-note.v1',candidateKey='swim.daily.public-candidate.v2';
 const maxFrames=DAILY_SECONDS*TICK_HZ;
@@ -11,12 +12,6 @@ const validRound=r=>r&&/^20\d{2}-\d\d-\d\d$/.test(r.key)&&r.car==='porsche'&&r.m
  r.seconds===DAILY_SECONDS&&r.maxFrames===maxFrames&&r.tickHz===TICK_HZ&&Number.isInteger(r.seed)&&r.seed>=0&&r.seed<=0xffffffff&&
  typeof r.name==='string'&&r.name.length<90&&/^[a-f0-9]{64}$/.test(r.rulesVersion)&&Number.isSafeInteger(r.endsAt);
 const matches=(run,round)=>run&&round&&['key','seed','route','weather','time'].every(k=>run[k]===round[k]);
-function postedRecord(){
- try{
-  const posted=JSON.parse(localStorage.getItem(postedKey));
-  return posted?.key===dailyKey()&&Number.isSafeInteger(posted.best)?posted:null;
- }catch{return null;}
-}
 function readPublicCandidate(){
  try{
   const raw=localStorage.getItem(candidateKey);
@@ -29,39 +24,70 @@ function readPublicCandidate(){
 function writePublicCandidate(run){
  try{if(run)localStorage.setItem(candidateKey,JSON.stringify(run));else localStorage.removeItem(candidateKey);}catch{}
 }
-const postedBest=()=>postedRecord()?.best??0;
 export function installPublicDaily({history,result,syncRound,localBest,onLocalStatusChange}){
  const client=new RankedClient({publicBoard:true});
  const board=document.querySelector('#daily-inline-board');
  board.hidden=false;history.hidden=false;
  const retry=document.querySelector('#daily-retry-save');
  let retryCandidate=readPublicCandidate();
- const refreshRetry=()=>{retry.hidden=!retryCandidate;retry.disabled=submitting;};
+ const canRetry=()=>!!retryCandidate&&retryCandidate.key===dailyKey()&&(!publicIdentity||!retryCandidate.alias||retryCandidate.alias===publicIdentity)&&retryCandidate.score>(round?.key===dailyKey()?publicScore:0);
+ const refreshRetry=()=>{retry.hidden=!canRetry();retry.disabled=submitting;};
  const scores=board.querySelector('#daily-standings'),inlineNote=board.querySelector('#daily-board-state'),share=board.querySelector('#daily-share');
  const notice=document.createElement('p');notice.id='public-daily-result';notice.setAttribute('role','status');notice.hidden=true;
  result.querySelector('.panel-actions').before(notice);
- let round,trace=null,submitting=false,loading=null,session=null,writable=false,publicScore=postedBest(),publicRows=[],exitStatus='';
+ let round,trace=null,submitting=false,loading=null,session=null,writable=false,publicScore=0,publicIdentity=null,publicRows=[],exitStatus='',statusKnown=false,boardAvailable=false,confirmationTimer=null,confirmationKey='';
  try{exitStatus=sessionStorage.getItem(noticeKey)||'';sessionStorage.removeItem(noticeKey);}catch{}
  refreshRetry();retry.onclick=()=>post(retryCandidate);
  function displayBest(legacyScore=0){
-  return dailyBestStatus({posted:publicScore,local:Math.max(legacyScore,localBest()||0),exit:exitStatus,inSession:!!session?.candidate});
+  const active=round?.key===dailyKey()&&round.endsAt>Date.now(),posted=active?publicScore:0;
+  const visible=active&&publicLink(round.key,posted).verified?posted:0;
+  const outsideTop=active&&statusKnown&&posted>0&&!visible&&publicRows.length===50&&publicRows[49].score>=posted;
+  return dailyBestStatus({posted,visible,local:Math.max(legacyScore,localBest()||0),exit:submitting?exitStatus:'',
+   inSession:!!session?.candidate,retryAvailable:canRetry(),outsideTop});
+ }
+ // Both share surfaces use the exact same server-row verification gate.
+ function publicLink(key,score,allowPublic=true){
+  return dailyResultShare({origin:location.origin,key,round,alias:publicIdentity,
+   publicScore,publicRows,score,allowPublic});
+ }
+ function refreshShareLabel(){
+  const verified=publicLink(dailyKey(),publicScore).verified;
+  share.textContent=verified?'Share result':'Share';
+  share.setAttribute('aria-label',verified?'Share verified Daily result':'Share Daily Swim');
+  if(boardAvailable&&scores.hidden)inlineNote.textContent=publicScore>0&&publicIdentity&&!verified?'Your result is not visible yet.':'No verified scores yet.';
+  if(verified){
+   // Only clear the retry copy once the accepted score is actually visible.
+   forgetCandidate({key:round.key,score:publicScore});
+   if(confirmationTimer!==null){clearTimeout(confirmationTimer);confirmationTimer=null;}
+  }
+  refreshRetry();
+ }
+ // The public board is CDN cached for up to 60s. A single bounded read after
+ // that window reconciles a fresh accepted save without another POST.
+ function queueBoardConfirmation(){
+  if(!publicIdentity||publicScore<1||!round||round.key!==dailyKey()||round.endsAt<=Date.now()||
+   publicLink(round.key,publicScore).verified||
+   publicRows.length===50&&publicRows[49].score>=publicScore)return;
+  const key=round.key+':'+round.rulesVersion+':'+publicIdentity+':'+publicScore;
+  if(confirmationKey===key)return;
+  if(confirmationTimer!==null)clearTimeout(confirmationTimer);
+  confirmationKey=key;
+  const delay=Math.min(65000,round.endsAt-Date.now()-1000);
+  if(delay<1000)return;
+  confirmationTimer=setTimeout(()=>{confirmationTimer=null;void refresh();},delay);
+
  }
  share.onclick=async()=>{
-  const url=new URL('/games/swim/daily',location.origin);
-  const alias=client.alias??postedRecord()?.alias;
-  if(round?.key===dailyKey()&&alias&&publicRows.some(row=>row.alias===alias&&row.score===publicScore)){
-   url.pathname='/games/swim/daily/'+round.key+'/'+encodeURIComponent(alias.toLowerCase());
-   url.search='';
-  }
-  if(navigator.share)try{await navigator.share({title:'Daily Swim',url:url.href});return;}
+  const url=publicLink(dailyKey(),publicScore).url;
+  if(navigator.share)try{await navigator.share({title:'Daily Swim',url});return;}
   catch(error){if(error.name==='AbortError')return;}
-  try{await navigator.clipboard.writeText(url.href);share.textContent='Link copied';}
+  try{await navigator.clipboard.writeText(url);share.textContent='Link copied';}
   catch{share.textContent='Couldn’t share';}
-  setTimeout(()=>{share.textContent='Share';},2200);
+  setTimeout(refreshShareLabel,2200);
  };
  async function request(action,body){
   const read=body===undefined;
-  const res=await fetch(prefix+'/'+action,{method:read?'GET':'POST',credentials:read&&action==='daily'?'omit':'same-origin',redirect:'error',
+  const res=await fetch(prefix+'/'+action,{method:read?'GET':'POST',...(read?{cache:'no-store'}:{}),credentials:read&&action==='daily'?'omit':'same-origin',redirect:'error',
    signal:AbortSignal.timeout(6500),headers:read?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},...(read?{}:{body:JSON.stringify(body)})});
   const data=await res.json();
   if(!res.ok){const error=new Error(data.error||'Daily unavailable');error.status=res.status;throw error;}
@@ -71,8 +97,11 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  async function load(){
   try{
    const data=await request('daily');
-   if(!validRound(data.round)||!Array.isArray(data.records))throw new Error('Invalid Daily board');
-   round=data.round;writable=data.bestOnly===true&&data.offlineSubmissions===true&&data.writesEnabled===true;syncRound(round);
+   if(!validRound(data.round)||data.round.key!==dailyKey()||data.round.endsAt<=Date.now()||!Array.isArray(data.records))throw new Error('Invalid Daily board');
+   if(round&&(round.key!==data.round.key||round.rulesVersion!==data.round.rulesVersion)){
+    publicScore=0;publicIdentity=null;confirmationKey='';if(confirmationTimer!==null){clearTimeout(confirmationTimer);confirmationTimer=null;}
+   }
+   round=data.round;statusKnown=false;boardAvailable=true;writable=data.bestOnly===true&&data.offlineSubmissions===true&&data.writesEnabled===true;syncRound(round);
    scores.replaceChildren();publicRows=[];
    for(const [position,row] of data.records.slice(0,50).entries()){
     if(typeof row.alias!=='string'||!/^[A-Za-z0-9][A-Za-z0-9 _-]{1,18}[A-Za-z0-9]$/.test(row.alias)||!Number.isSafeInteger(row.score)||row.score<1)continue;
@@ -82,19 +111,25 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
    }
    scores.hidden=scores.children.length===0;
    inlineNote.hidden=!scores.hidden;inlineNote.textContent=scores.hidden?'No verified scores yet.':'';
-   if(writable){
+   if(data.bestOnly===true){
     try{
      const status=await request('daily-status');
      if(status.key===round.key&&Number.isSafeInteger(status.publicBest)&&status.publicBest>=0){
-      publicScore=status.publicBest;
-      if(!client.status)await client.info();await client.resume();
-      try{localStorage.setItem(postedKey,JSON.stringify({key:round.key,best:publicScore,alias:client.alias}));}catch{}
+      if(!client.status)await client.info();
+      const identity=await client.resume();
+      if(identity){
+       // Acknowledgements are scoped to one authenticated identity and round.
+       // Never infer ownership from the local posted flag or the public list.
+       publicScore=identity===publicIdentity?Math.max(publicScore,status.publicBest):status.publicBest;
+       publicIdentity=identity;statusKnown=true;
+       try{localStorage.setItem(postedKey,JSON.stringify({key:round.key,best:publicScore,alias:identity}));}catch{}
+      }
      }
-    }catch(error){if(error.status===401)publicScore=0;/* Can still play. */}
+    }catch(error){if(error.status===401){publicScore=0;publicIdentity=null;statusKnown=true;client.alias=null;}/* Can still play. */}
    }
-   onLocalStatusChange();
+   refreshShareLabel();queueBoardConfirmation();onLocalStatusChange();
   }catch{
-   writable=false;publicRows=[];scores.hidden=true;inlineNote.hidden=false;inlineNote.textContent='Standings unavailable offline.';
+   writable=false;statusKnown=false;boardAvailable=false;publicRows=[];scores.hidden=true;inlineNote.hidden=false;inlineNote.textContent='Standings unavailable offline.';refreshShareLabel();onLocalStatusChange();
   }
  }
  async function rankedAlias(requiredAlias){
@@ -120,24 +155,24 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
   exitStatus='Saving your Daily best…';onLocalStatusChange();
   try{
    await refresh();
-   if(!writable||!matches(run,round))throw new Error('Round unavailable');
+   if(!writable||!statusKnown||!matches(run,round))throw new Error('Round unavailable');
    const alias=await rankedAlias(run.alias);
-   if(run.score<=publicScore){exitMessage('Your leaderboard best is already saved');forgetCandidate(run);return;}
+   if(publicIdentity===alias&&run.score<=publicScore){exitMessage(publicLink(round.key,publicScore).verified?'On leaderboard':'Awaiting leaderboard confirmation');refreshShareLabel();queueBoardConfirmation();return;}
    if(run.alias!==alias){
     run={...run,alias};
     if(!retryCandidate||run.score>=retryCandidate.score){retryCandidate=run;writePublicCandidate(run);}
    }
    const verified=await request('daily-save',{key:run.key,expectedScore:run.score,replay:{rulesVersion:round.rulesVersion,segments:run.segments}});
    if(verified.key!==run.key||verified.rulesVersion!==round.rulesVersion||verified.score!==run.score)throw new Error('Replay result differed');
-   publicScore=Math.max(publicScore,verified.score);
+   publicScore=Math.max(publicIdentity===alias?publicScore:0,verified.score);publicIdentity=alias;
    try{localStorage.setItem(postedKey,JSON.stringify({key:run.key,best:publicScore,alias}));}catch{}
-   forgetCandidate(run);exitMessage('Saved to leaderboard');void refresh();
+   exitMessage('Awaiting leaderboard confirmation');refreshShareLabel();queueBoardConfirmation();void refresh();
   }catch{
-   exitMessage('Saved on this device. Not sent to the leaderboard.');
+   exitMessage(canRetry()?'Local best · retry available':'Local best · not on leaderboard');void refresh();
   }finally{submitting=false;refreshRetry();onLocalStatusChange();}
  }
  function forgetCandidate(run){
-  if(retryCandidate&&retryCandidate.key===run.key&&retryCandidate.score<=run.score){
+  if(retryCandidate&&retryCandidate.key===run.key&&retryCandidate.alias===publicIdentity&&retryCandidate.score<=run.score){
    retryCandidate=null;writePublicCandidate(null);
   }
  }
@@ -153,6 +188,13 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  }
  return {
   refresh,displayBest,leave,busy:()=>submitting,
+  resultShare(attempt){
+   // Choosing Private Play never attaches a public nickname/result link.
+   const link=publicLink(attempt.key,attempt.best,!!session);
+   const pending=!!session?.candidate&&session.candidate.key===attempt.key&&
+    session.candidate.score===attempt.best&&attempt.best>publicScore;
+   return {...link,pending};
+  },
   choose(publish){session=publish?{candidate:null}:null;trace=null;exitStatus='';try{sessionStorage.removeItem(noticeKey);}catch{}},
   begin(){
    trace=session?new ReplayRecorder('0'.repeat(64)):null;notice.hidden=true;
@@ -168,7 +210,7 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
    const {route,weather,time}=attempt.challenge;
    const run={intent:'disclosed-play-v2',alias:client.alias??null,key:attempt.key,seed:attempt.seed,route,weather,time,score:attempt.best,segments};
    if(run.score>(session.candidate?.score??0))session.candidate=run;
-   notice.textContent=session.candidate?'Best goes to the public board when you leave.':'Your leaderboard best is already saved';
+   notice.textContent=(!publicIdentity||session.candidate.score>publicScore)?'Your best goes to verification when you leave Daily Swim. Share it from the leaderboard once verified.':publicLink(attempt.key,publicScore).verified?'Your best is on the leaderboard.':'Awaiting leaderboard confirmation';
    onLocalStatusChange();
   }
  };

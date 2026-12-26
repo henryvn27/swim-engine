@@ -58,7 +58,8 @@ try{
   const text=await page.evaluate(()=>navigator.clipboard.readText());
   assert.match(text,/Daily Swim · .+ · Connector Run/);
   assert.match(text,/[1-9][0-9,]* points · Best clean streak/);
-  assert.match(text,/\/games\/swim\/\?challenge=daily$/);
+  assert.match(text,/Local result · not verified on the leaderboard/);
+  assert.match(text,/\/games\/swim\/daily$/);
  }
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('swim.daily.v1')));
  assert.ok(saved.best>0);assert.equal(saved.frames.at(-1)[0],90);
