@@ -6,7 +6,7 @@ This public distribution includes only assets with documented provenance. The pe
 
 ## Existing documented provenance
 - Traffic model sources and individual creators: [docs/traffic-source-license.txt](docs/traffic-source-license.txt), generally CC BY 4.0; adapted and simplified meshes must retain creator, source, license, and description of changes.
-- Concept model: [docs/CarConcept-LICENSE.md](docs/CarConcept-LICENSE.md), CC BY 4.0, excluding third-party marks.
+- Concept model: [docs/CarConcept-LICENSE.md](docs/CarConcept-LICENSE.md), CC BY 4.0, excluding third-party marks. Eric Chadwick / Darmstadt Graphics Group; optional `swim-concept-meshopt.glb` is a lossless EXT_meshopt transport repack of the retained original, with no geometry or embedded image changes.
 - CARLA-derived patrol assets: [docs/patrol-fleet.md](docs/patrol-fleet.md), CC BY 4.0 with attribution.
 - Independently modeled assets: [BMW i3](docs/BMW-I3-2021-ASSET.md), [Defender](docs/defender-110.md), [MARTA bus](docs/marta-bus.md). Verify the actual files and distinguish original artwork from third-party model references.
 - Dependencies retain their own upstream licenses. Use the lockfile and the installed packages' license files to produce exact notices for the public snapshot.

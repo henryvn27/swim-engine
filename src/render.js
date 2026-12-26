@@ -319,7 +319,7 @@ export class HighwayRenderer{
    this.player.add(hero);this.player.userData.heroReady=true;this.heroGlass=[];
    Object.assign(this.renderer.domElement.dataset,{wheels:String(this.heroWheels.length),heroCar:'loaded',playerModel:carId,paintMeshes:String(this.heroPaint.length)});
   },undefined,e=>{this.loadError='BMW i3 failed to load';console.error('i3 load',e)});
-  const fastCarUrl={mustang:mustangUrl,concept:conceptUrl}[carId];
+  const fastCarUrl={mustang:mustangUrl,concept:REGULAR_DRIVER_VIEWS&&!visionFleet&&typeof arguments[3]?.regularConceptAssetUrl==='string'&&arguments[3].regularConceptAssetUrl.length>0?arguments[3].regularConceptAssetUrl:conceptUrl}[carId];
   const loadFastCar=()=>loader.load(fastCarUrl,g=>{
    const hero=g.scene,mats=new Set();this.heroWheels=['FL','FR','RL','RR'].map((key,i)=>{
     const wheel=hero.getObjectByName('Wheel_'+key),brake=hero.getObjectByName('Brake_'+key);
@@ -389,7 +389,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   this.loadGarageVehicle=car=>{
    const pending=garageLoads.get(car.id);if(pending)return pending;
    const type=car.fleetType||car.id;
-   const url=({mustang:mustangUrl,concept:conceptUrl,i3:new URL('./assets/packed-bmw-i3-2021-hard-surface.glb',import.meta.url).href,porsche:heroUrl})[car.id];
+   const url=({mustang:mustangUrl,concept:REGULAR_DRIVER_VIEWS&&!visionFleet&&typeof arguments[3]?.regularConceptAssetUrl==='string'&&arguments[3].regularConceptAssetUrl.length>0?arguments[3].regularConceptAssetUrl:conceptUrl,i3:new URL('./assets/packed-bmw-i3-2021-hard-surface.glb',import.meta.url).href,porsche:heroUrl})[car.id];
    const row=trafficModels.find(item=>item[0]===type);
    const fromFleet=!url&&this.fleet.get(type);
    const promise=fromFleet?Promise.resolve(fromFleet):url?loader.loadAsync(url).then(g=>car.id==='porsche'?normalize(g.scene,-Math.PI/2,1.93,1.30,4.4):g.scene):row?loader.loadAsync(row[1]).then(g=>normalize(type==='police'?refitChargerRear(g.scene):g.scene,row[2],row[3],row[4],row[5])):Promise.reject(new Error('No garage model'));
