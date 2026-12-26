@@ -24,7 +24,7 @@ function readPublicCandidate(){
 function writePublicCandidate(run){
  try{if(run)localStorage.setItem(candidateKey,JSON.stringify(run));else localStorage.removeItem(candidateKey);}catch{}
 }
-export function installPublicDaily({history,result,syncRound,localBest,onLocalStatusChange}){
+export function installPublicDaily({history,result,syncRound,localBest,onLocalStatusChange,prepareUsageShare}){
  const client=new RankedClient({publicBoard:true,fetcher:(url,options)=>fetch(url,{
   ...options,...(options.method==='GET'?{cache:'no-store',signal:AbortSignal.timeout(6500)}:{})
  })});
@@ -104,18 +104,19 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
   if(publicIdentity===expected.alias&&round?.rulesVersion===expected.rulesVersion){statusKnown=false;refreshShareLabel();onLocalStatusChange();}
   return publicLink(key,score,false);
  }
- share.onclick=async()=>{
+ share.onclick=async e=>{
   if(sharing)return;sharing=true;
+  let recordUsageShare=()=>{};try{const candidate=prepareUsageShare?.(e?.isTrusted===true);if(typeof candidate==='function')recordUsageShare=candidate;}catch{}
   const link=actionLink(dailyKey(),publicScore).then(r=>r.url);
   try{
    if(navigator.share&&!copyOnly){
     const url=await link;
-    try{await navigator.share({title:'Daily Swim',url});return;}
+    try{await navigator.share({title:'Daily Swim',url});try{recordUsageShare();}catch{}return;}
     catch(error){if(error.name==='AbortError')return;}
    }
    // If native share lost transient activation during the owner check, a
    // second explicit Copy link tap starts ClipboardItem before the read.
-   await writeDailyClipboard(link);copyOnly=false;share.textContent='Link copied';
+   await writeDailyClipboard(link);copyOnly=false;share.textContent='Link copied';try{recordUsageShare();}catch{}
    setTimeout(refreshShareLabel,2200);
   }catch{
    copyOnly=!!navigator.clipboard;

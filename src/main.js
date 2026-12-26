@@ -8,6 +8,7 @@ import {mountTouchControls} from './touch-controls.js';
 import {distanceSpeedMultiplier} from './score-bank.js';
 import {DailyAttempt,dailyChallenge,dailyKey,dailyGhostFrame,readDailyHistory,readDailyRecord,saveDailyRecord} from './daily-swim.js';
 import {dailyResultShare,dailyResultCopy,writeDailyClipboard} from './daily-result-share.js';
+import {createBrowserGameUsage,gameEndReason} from './game-usage-hooks.mjs';
 import {createDailyGhost} from './daily-ghost.js';
 import {installGroupPocketAI} from './group-pocket-ai.js';
 import {installPatrolCapture,PATROL_LIMIT} from './patrol-capture.js';
@@ -64,6 +65,9 @@ function updateChargerResponse(s){const show=loaded&&!paused&&rigid&&s.carId==='
 chargerButton.onclick=toggleChargerResponse;
 const keys=new Set();let rearToggle=false;const clearInput=()=>{keys.clear();mobileDrive.clear();world.rearView=rearToggle;};let previousPasses=0,previousImpacts=0,lastImpactAudio="",lastHornEvent="",lastAmbientSiren="",previousBanked=0,displayedScore=0,lastRenderPaused=false,lastRenderedCamera=-1;let loaded=false,rafId=0;driveAudio.setMix(profile.audioMix);soundLabel();let profileDirty=false,lastProfileSave=0,garageOpen=false,worldOpen=false,worldWasPaused=false,garageAngle=GARAGE_ANGLE,garagePreview=selectedPaint(profile,spec.id),garageOffer=null,garageRendered=null,garageRequest=0,garageTab=null,wasPaused=false;if(!rankedDrive&&!daily&&paintable(spec.id))world.setPlayerPaint(paintColor(profile,spec.id));world.setQuality(profile.quality);applyDriveEnvironment();let homeOpen=!directDrive,paused=homeOpen,last=performance.now(),acc=0,run=0,lastHUD=0,previous=sim.snapshot(),current=previous;
 function applyDriveEnvironment(){const weather=rankedDrive?'dry':daily?dailyRun.challenge.weather:profile.weather;world.setEnvironment(rankedDrive?'day':daily?dailyRun.challenge.time:profile.timeOfDay,weather);if(rigid)sim.car.wet=weather==='rain';}
+const usage=createBrowserGameUsage({game:'swim',production:import.meta.env.PROD&&rigid&&!rankedDrive&&!new URLSearchParams(location.search).has('inspect')});
+const usageActivity=()=>usage.activity({visible:!document.hidden,paused:paused||homeOpen||garageOpen||worldOpen||!!dailyWatch,playing:current.state==='running'});
+const usageStart=()=>usage.start({state:current.state,playable:!current.pursuit||current.pursuit.phase==='chase',visible:!document.hidden,paused:paused||homeOpen||garageOpen||worldOpen||!!dailyWatch,mode:daily?'daily':current.mode,map:sim.route?.id,vehicle:spec.id,ranked:rankedDrive||wasRanked,qa:!!qaReplay});
 let leavingDaily=false;
 async function returnToDaily(){
  if(leavingDaily)return;leavingDaily=true;
@@ -72,7 +76,7 @@ async function returnToDaily(){
 }
 async function dailyLink(enter){
  if(!enter&&daily){
-  if(leavingDaily)return;leavingDaily=true;
+  if(leavingDaily)return;leavingDaily=true;usage.end('menu');
   await publicDaily?.leave();
  }
  const url=new URL(location.href);
@@ -116,6 +120,7 @@ function refreshDailyHUD(){
  clock.parentElement.dataset.low=String(n<=10);
 }
 function finishDaily(){
+ usage.end(gameEndReason({daily:true,dailyReason:dailyRun.endReason}));
  paused=true;clearInput();rearView();
  publicDaily?.finish(dailyRun);
  const prior=dailyRecord?.best??0;
@@ -132,12 +137,13 @@ function finishDaily(){
  $('#start').focus({preventScroll:true});
  refreshDailyHUD();
 }
-$('#daily-copy').onclick=async()=>{
+$('#daily-copy').onclick=async e=>{
  if(!dailyRun?.complete)return;
+ const recordShare=usage.prepareFeature('share_completed',{userInitiated:e?.isTrusted===true,ranked:rankedDrive||wasRanked,qa:!!qaReplay,replay:!!dailyWatch});
  const attempt=dailyRun;
  const share=publicDaily?.resultShare(attempt)??dailyResultShare({origin:location.origin,key:attempt.key,allowPublic:false});
  const text=Promise.resolve(share).then(share=>dailyResultCopy({dayLabel:dailyLabelDay.format(new Date(attempt.key+'T00:00:00Z')),name:attempt.challenge.name,score:attempt.best,share,pending:share.pending}));
- try{await writeDailyClipboard(text);$('#daily-copy').textContent='Copied';}
+ try{await writeDailyClipboard(text);$('#daily-copy').textContent='Copied';try{recordShare();}catch{}}
  catch{$('#daily-copy').textContent='Couldn’t copy';}
 };
 $('#home-daily').onclick=()=>dailyLink(true);
@@ -155,16 +161,16 @@ function setPauseMenu(open){
   $('#pause-home').textContent=rankedDrive?'Discard run':'Main menu';$('#pause-daily').hidden=!daily;$('#pause-resume').focus({preventScroll:true});}
  else if(wasOpen)$('#pause').blur();
 }
-function begin(reset=false){if(publicDaily?.busy())return;if(rankedDrive&&(reset||sim.state==='crashed'))return;impactFlash.clear();leaveHome();if(reset||sim.state==='crashed'||dailyRun?.complete){rankedUI?.cancel();wasRanked=false;sim.martaBuses=casualMarta;sim.hideRetiredTraffic=!daily;world.arrivalEnabled=false;world.cameraStarted=false;persistProfile();if(daily){
+function begin(reset=false){if(publicDaily?.busy())return;if(rankedDrive&&(reset||sim.state==='crashed'))return;impactFlash.clear();leaveHome();if(reset||sim.state==='crashed'||dailyRun?.complete){usage.end('restart');rankedUI?.cancel();wasRanked=false;sim.martaBuses=casualMarta;sim.hideRetiredTraffic=!daily;world.arrivalEnabled=false;world.cameraStarted=false;persistProfile();if(daily){
  const key=dailyKey();if(key!==dailyRun.key){location.reload();return;}
  dailyRun=new DailyAttempt(key);dailyReplayRecord=recordDailyReplay();dailyRecord=readDailyRecord(localStorage,dailyRun.key);
  publicDaily?.begin();
  sim.reset(dailyRun.seed);lastImpactAudio=lastHornEvent=lastAmbientSiren='';displayedScore=0;
- }else {sim.reset((initialSeed+ ++run)>>>0);lastImpactAudio=lastHornEvent=lastAmbientSiren='';displayedScore=0;}applyDriveEnvironment();document.body.dataset.seed=String(sim.seed);previous=current=sim.snapshot();keys.clear();mobileDrive.clear()}paused=false;acc=0;last=performance.now();document.body.classList.remove('pursuit-wasted');$('#panel').hidden=true;$('#result-mode').hidden=true;$('#daily-exit').hidden=true;$('#daily-back').hidden=true;$('#daily-copy').hidden=true;setPauseMenu(false);if(loaded)updateUI(current);refreshDailyHUD();schedule()}
+ }else {sim.reset((initialSeed+ ++run)>>>0);lastImpactAudio=lastHornEvent=lastAmbientSiren='';displayedScore=0;}applyDriveEnvironment();document.body.dataset.seed=String(sim.seed);previous=current=sim.snapshot();keys.clear();mobileDrive.clear()}paused=false;acc=0;last=performance.now();document.body.classList.remove('pursuit-wasted');$('#panel').hidden=true;$('#result-mode').hidden=true;$('#daily-exit').hidden=true;$('#daily-back').hidden=true;$('#daily-copy').hidden=true;setPauseMenu(false);usageActivity();if(loaded)updateUI(current);refreshDailyHUD();schedule()}
 function pause(){
  if(!loaded||homeOpen||sim.state==='crashed'||dailyRun?.complete)return;
  if(paused){begin();return;}
- persistProfile();paused=true;clearInput();rearView();setPauseMenu(true);driveAudio.update(current,false);schedule();
+ persistProfile();paused=true;usageActivity();clearInput();rearView();setPauseMenu(true);driveAudio.update(current,false);schedule();
 }
 const homeDescriptions={endless:'Score your longest clean streak.',group:'Stay together for 30 clean seconds.',pursuit:'Outrun the cops.',patrol:'Drive the Charger. Stop the marked Porsche.'};
 const modeKey='swim.last-drive-mode.v1';
@@ -200,6 +206,7 @@ function openResultSetup(){
 }
 function showHome(focusStart=true){
  if(rankedDrive)return false;
+ usage.end('menu');
  // Patrol boots a dedicated Charger with its own audio and renderer. Keep
  // the equipped garage car untouched and rebuild the home preview with it.
  if(patrolBoot){
@@ -374,8 +381,9 @@ const mobileDrive=mountTouchControls($('#touch'),{schedule,canDrive:()=>loaded&&
 const down=(...a)=>a.some(k=>keys.has(k));
 function persistProfile(){if(!rankedDrive&&profileDirty){saveProfile(localStorage,profile);profileDirty=false;lastProfileSave=performance.now()}}
 window.addEventListener("pagehide",persistProfile);
+window.addEventListener('pagehide',()=>usage.end('leave'));
 window.addEventListener("pageshow",e=>{if(e.persisted)finishRoadHandoff({failed:true});});
-function startMode(mode){if(!rigid)return;impactFlash.clear();if(mode==='patrol'&&current.mode!=='patrol'||mode!=='patrol'&&current.mode==='patrol'){rankedUI?.cancel();persistProfile();const url=new URL(location.href);url.searchParams.set('mode',mode);changeDrivePage(url);return;}leaveHome();rankedUI?.cancel();wasRanked=false;sim.martaBuses=casualMarta;sim.hideRetiredTraffic=true;persistProfile();sim.setMode(mode);sim.setRoute(preferredRoute);document.body.dataset.route=sim.route.id;if(rigid)sim.car.wet=profile.weather==='rain';world.arrivalEnabled=mode!=='pursuit'&&mode!=='patrol'&&mode!=='group';document.body.dataset.driveMode=mode;previous=current=sim.snapshot();$('#panel').hidden=true;document.body.classList.remove('pursuit-wasted');setPauseMenu(false);paused=false;last=performance.now();acc=0;world.cameraStarted=false;$('#result-mode').hidden=true;keys.clear();mobileDrive.clear();schedule()}
+function startMode(mode){if(!rigid)return;usage.end('mode_change');impactFlash.clear();if(mode==='patrol'&&current.mode!=='patrol'||mode!=='patrol'&&current.mode==='patrol'){rankedUI?.cancel();persistProfile();const url=new URL(location.href);url.searchParams.set('mode',mode);changeDrivePage(url);return;}leaveHome();rankedUI?.cancel();wasRanked=false;sim.martaBuses=casualMarta;sim.hideRetiredTraffic=true;persistProfile();sim.setMode(mode);sim.setRoute(preferredRoute);document.body.dataset.route=sim.route.id;if(rigid)sim.car.wet=profile.weather==='rain';world.arrivalEnabled=mode!=='pursuit'&&mode!=='patrol'&&mode!=='group';document.body.dataset.driveMode=mode;previous=current=sim.snapshot();$('#panel').hidden=true;document.body.classList.remove('pursuit-wasted');setPauseMenu(false);paused=false;last=performance.now();acc=0;world.cameraStarted=false;$('#result-mode').hidden=true;keys.clear();mobileDrive.clear();schedule()}
 $('#result-mode').onclick=openResultSetup;
 function renderHomeScene(s){
  const stage=$('#home-car-stage'),box=stage.getBoundingClientRect(),view=$('#world').getBoundingClientRect();
@@ -407,7 +415,7 @@ function showWorldView(guide,focus=$('#world-back')){
 }
 function openWorld(guide=false,opener=document.activeElement){
  if(rankedDrive||!loaded||worldOpen||garageOpen||rankedUI?.active())return;
- impactFlash.clear();settingsOpener=opener;settingsGuideFromOptions=false;persistProfile();worldWasPaused=paused;paused=true;worldOpen=true;clearInput();rearView();
+ impactFlash.clear();settingsOpener=opener;settingsGuideFromOptions=false;persistProfile();worldWasPaused=paused;paused=true;worldOpen=true;usageActivity();clearInput();rearView();
  driveAudio.update(current,false);if(rafId){cancelAnimationFrame(rafId);rafId=0}
  document.body.classList.add('world-open');$('#world-settings').hidden=false;refreshWorld();
  for(const row of document.querySelectorAll('.control-siren'))row.hidden=spec.id!=='police';
@@ -418,10 +426,10 @@ function backFromWorld(){
  else closeWorld();
 }
 $('#settings-guide').onclick=()=>{settingsGuideFromOptions=true;showWorldView(true)};
-function closeWorld(){if(!worldOpen)return;worldOpen=false;document.body.classList.remove('world-open');$('#world-settings').hidden=true;paused=worldWasPaused;if(settingsOpener instanceof HTMLElement)settingsOpener.focus({preventScroll:true});last=performance.now();acc=0;world.needsRender=true;schedule()}
+function closeWorld(){if(!worldOpen)return;worldOpen=false;document.body.classList.remove('world-open');$('#world-settings').hidden=true;paused=worldWasPaused;usageActivity();if(settingsOpener instanceof HTMLElement)settingsOpener.focus({preventScroll:true});last=performance.now();acc=0;world.needsRender=true;schedule()}
 function selectRoute(routeId){
  if(daily||!rigid||routeId===sim.route.id)return;
- impactFlash.clear();persistProfile();preferredRoute=routeId;
+ usage.end('mode_change');impactFlash.clear();persistProfile();preferredRoute=routeId;
  try{localStorage.setItem(routeKey,preferredRoute);}catch{}
  const route=sim.setRoute(preferredRoute);document.body.dataset.route=route;
  clearInput();world.cameraStarted=false;world.needsRender=true;
@@ -507,8 +515,8 @@ for(const row of UPGRADE_PARTS){
 $('#upgrade-toggle').onclick=()=>{if(changeGarageState(p=>equipTune(p,spec.id,activeTuneKey==='stock')))location.reload();else $('#garage-upgrade-note').textContent='Unable to save setup.';};
 $('#garage-appearance').onclick=()=>{garageTab=garageTab==='appearance'?null:'appearance';refreshGarage()};
 $('#garage-performance').onclick=()=>{garageTab=garageTab==='performance'?null:'performance';refreshGarage()};
-function openGarage(){if(daily||!loaded||garageOpen||rankedUI?.active()||current.mode==='patrol')return;persistProfile();wasPaused=paused;garageOpen=true;paused=true;clearInput();rearView();driveAudio.update(current,false);if(rafId){cancelAnimationFrame(rafId);rafId=0}garageOffer=null;garageTab=null;garagePreview=selectedPaint(profile,spec.id);document.body.classList.add('garage-open');$('#garage').hidden=false;$('#garage-back').textContent=homeOpen?'Main menu':$('#pause-menu').hidden?'Back to drive':'Back to pause';$('#garage-resume').hidden=$('#pause-menu').hidden;refreshGarage();garageSelector.show(spec.id,false);$('#garage-back').focus({preventScroll:true});}
-function closeGarage(){if(!garageOpen)return;garageOpen=false;garageRequest++;void world.showGarageOffer(null,null,()=>garageAngle);garageRendered=null;document.body.classList.remove('garage-open');$('#garage').hidden=true;if(paintable(spec.id))world.setPlayerPaint(paintColor(profile,spec.id));paused=wasPaused;if(homeOpen)$('#home-garage').focus({preventScroll:true});last=performance.now();acc=0;world.needsRender=true;schedule()}
+function openGarage(){if(daily||!loaded||garageOpen||rankedUI?.active()||current.mode==='patrol')return;persistProfile();wasPaused=paused;garageOpen=true;paused=true;usageActivity();clearInput();rearView();driveAudio.update(current,false);if(rafId){cancelAnimationFrame(rafId);rafId=0}garageOffer=null;garageTab=null;garagePreview=selectedPaint(profile,spec.id);document.body.classList.add('garage-open');$('#garage').hidden=false;$('#garage-back').textContent=homeOpen?'Main menu':$('#pause-menu').hidden?'Back to drive':'Back to pause';$('#garage-resume').hidden=$('#pause-menu').hidden;refreshGarage();garageSelector.show(spec.id,false);$('#garage-back').focus({preventScroll:true});}
+function closeGarage(){if(!garageOpen)return;garageOpen=false;garageRequest++;void world.showGarageOffer(null,null,()=>garageAngle);garageRendered=null;document.body.classList.remove('garage-open');$('#garage').hidden=true;if(paintable(spec.id))world.setPlayerPaint(paintColor(profile,spec.id));paused=wasPaused;usageActivity();if(homeOpen)$('#home-garage').focus({preventScroll:true});last=performance.now();acc=0;world.needsRender=true;schedule()}
 const garageRail=$('#garage-cars');
 function selectGarageCar(carId){
  if(!rigid||!isGarageCar(carId))return;
@@ -633,7 +641,7 @@ function setDailyPlayback(playing){
  $('#daily-replay-play').textContent=playing?'Pause':'Play';
  schedule();
 }
-function startDailyReplay(record,origin){
+function startDailyReplay(record,origin,userInitiated=false){
  if(!record||!daily||!paused||dailyWatch||publicDaily?.busy())return;
  const player=playDailyReplay(record,makeReplaySimulation);
  const fromHome=homeOpen;
@@ -648,6 +656,7 @@ function startDailyReplay(record,origin){
  $('#daily-replay-progress').max=player.duration;
  $('#daily-replay-play').disabled=false;
  setDailyPlayback(true);$('#daily-replay-play').focus({preventScroll:true});
+ usage.feature('replay_opened',{userInitiated,completed:true,ranked:rankedDrive||wasRanked,qa:!!qaReplay});
 }
 function closeDailyReplay(){
  if(!dailyWatch)return;
@@ -682,8 +691,8 @@ function frameDailyReplay(now){
   status.textContent=p.compatible?'Replay finished':'Replay could not be reproduced with this version.';
  }else if(r.playing)schedule();
 }
-$('#daily-watch-best').onclick=e=>startDailyReplay(readBestDailyReplay(localStorage,dailyRun,dailyRecord?.best),e.currentTarget);
-$('#daily-watch-run').onclick=e=>startDailyReplay(lastDailyReplay,e.currentTarget);
+$('#daily-watch-best').onclick=e=>startDailyReplay(readBestDailyReplay(localStorage,dailyRun,dailyRecord?.best),e.currentTarget,e.isTrusted);
+$('#daily-watch-run').onclick=e=>startDailyReplay(lastDailyReplay,e.currentTarget,e.isTrusted);
 $('#daily-replay-back').onclick=closeDailyReplay;
 $('#daily-replay-play').onclick=()=>{if(dailyWatch)setDailyPlayback(!dailyWatch.playing)};
 $('#daily-replay-restart').onclick=()=>{
@@ -713,13 +722,13 @@ if(sim.patrol&&sim.state==='ready'&&!qaReplay){
 }
 if(sim.state!=='crashed'){if(qaReplay)qaReplay.trace.add(control);rankedUI?.step(control);}
 if(paused&&rankedDrive)break;
-if(rigid&&sim.mode==='group'&&!daily&&!wasRanked)installGroupPocketAI(sim,{paceLeader:true});if(rigid&&sim.mode==='patrol'&&!daily&&!wasRanked)installPatrolCapture(sim,{challenging:true});if(rigid){sim.trafficRelief=!daily&&!wasRanked&&!qaReplay;sim.lightTraffic=sim.trafficRelief;}publicDaily?.step(control);dailyReplayRecord?.add(control,sim.state);sim.step(control,DT);current=sim.snapshot();if(dailyRun){dailyRun.step(current);if(dailyRun.complete)finishDaily();}edgeCue=strongerCue(edgeCue,impactCue(previous,current,dailyRun?.endReason));if(rigid&&!wasRanked&&!daily&&!rankedDrive){if(trackLocalRecord(current)&&recordStreak(profile,spec.id,current.mode,current.best,activeTuneKey))profileDirty=true;if(current.mode==='endless'&&creditRecord(profile,current.best)>0)profileDirty=true;}if(current.impacts>previous.impacts||now-lastProfileSave>350)persistProfile();
+if(rigid&&sim.mode==='group'&&!daily&&!wasRanked)installGroupPocketAI(sim,{paceLeader:true});if(rigid&&sim.mode==='patrol'&&!daily&&!wasRanked)installPatrolCapture(sim,{challenging:true});if(rigid){sim.trafficRelief=!daily&&!wasRanked&&!qaReplay;sim.lightTraffic=sim.trafficRelief;}publicDaily?.step(control);dailyReplayRecord?.add(control,sim.state);sim.step(control,DT);current=sim.snapshot();if((previous.state!=='running'&&current.state==='running')||(previous.pursuit?.phase==='intro'&&current.pursuit?.phase==='chase'))usageStart();if(dailyRun){dailyRun.step(current);if(dailyRun.complete)finishDaily();}edgeCue=strongerCue(edgeCue,impactCue(previous,current,dailyRun?.endReason));if(rigid&&!wasRanked&&!daily&&!rankedDrive){if(trackLocalRecord(current)&&recordStreak(profile,spec.id,current.mode,current.best,activeTuneKey))profileDirty=true;if(current.mode==='endless'&&creditRecord(profile,current.best)>0)profileDirty=true;}if(current.impacts>previous.impacts||now-lastProfileSave>350)persistProfile();
  acc-=DT;
  if(rankedDrive&&rankedUI?.active()&&current.impacts>previous.impacts){void rankedUI.complete();break;}
  if(paused&&rankedDrive)break;
  }
  if(edgeCue)impactFlash.pulse(edgeCue,impactPreference,now);
- if(!daily&&sim.state==='crashed'){if(rankedUI?.active())void rankedUI.complete();paused=true;if(rankedDrive)return;let s=sim.snapshot();let best=s.score;if(trackLocalRecord(s))try{best=Math.max(Number(localStorage.getItem('nightline-best'))||0,s.score);localStorage.setItem('nightline-best',String(best))}catch{}if(s.patrol)panel(s.patrol.result,'Police Patrol','Drive again','');else panel(s.pursuit?.result==='Caught'?'WASTED':s.pursuit?.result||'Run over.',s.pursuit?'Pursuit ended':s.message==='CONTACT'?'Traffic collision':'Barrier collision','Drive again',s.score.toLocaleString()+' points · '+s.passes+' passes · best '+best.toLocaleString());$('#result-mode').hidden=false;$('#start').focus({preventScroll:true});}}
+ if(!daily&&sim.state==='crashed'){usage.end(gameEndReason({patrolResult:current.patrol?.result,pursuitResult:current.pursuit?.result}));if(rankedUI?.active())void rankedUI.complete();paused=true;if(rankedDrive)return;let s=sim.snapshot();let best=s.score;if(trackLocalRecord(s))try{best=Math.max(Number(localStorage.getItem('nightline-best'))||0,s.score);localStorage.setItem('nightline-best',String(best))}catch{}if(s.patrol)panel(s.patrol.result,'Police Patrol','Drive again','');else panel(s.pursuit?.result==='Caught'?'WASTED':s.pursuit?.result||'Run over.',s.pursuit?'Pursuit ended':s.message==='CONTACT'?'Traffic collision':'Barrier collision','Drive again',s.score.toLocaleString()+' points · '+s.passes+' passes · best '+best.toLocaleString());$('#result-mode').hidden=false;$('#start').focus({preventScroll:true});}}
  $('#drive-prompt').hidden=paused||patrolIntroActive||current.state!=='ready'||!!current.pursuit;
  const s=current,alpha=paused?1:Math.min(1,acc/DT),vis=visualSnapshot(previous,s,alpha);
  if(dailyGhost){
@@ -755,7 +764,7 @@ if(rigid&&!daily&&import.meta.env.VITE_SWIM_RANKED==='true'){
   description:()=>spec.label+' · '+(current.mode==='pursuit'?'Pursuit':'Endless')+' · Best clean streak, up to 10 minutes',
   onOpened:()=>{if(!loaded)return false;if(!paused&&sim.state!=='crashed')pause();return true;},
   start:ticket=>{
-   wasRanked=true;sim.martaBuses=false;sim.hideRetiredTraffic=false;sim.setMode(ticket.mode);sim.reset(ticket.seed);sim.car.wet=ticket.weather==='rain';
+   usage.end('mode_change');wasRanked=true;sim.martaBuses=false;sim.hideRetiredTraffic=false;sim.setMode(ticket.mode);sim.reset(ticket.seed);sim.car.wet=ticket.weather==='rain';
    document.body.dataset.seed=String(sim.seed);world.cameraStarted=false;world.arrivalEnabled=false;previous=current=sim.snapshot();
    rankedUI.started();if(rankedDrive)$('#loading').hidden=true;begin();
   }
@@ -776,6 +785,7 @@ if(daily&&publicBoard){
  const {installPublicDaily}=await import('./public-daily.js');
  publicDaily=installPublicDaily({
   history:$('#daily-history'),result:$('#panel .panel'),
+  prepareUsageShare:userInitiated=>usage.prepareFeature('share_completed',{userInitiated,ranked:rankedDrive||wasRanked,qa:!!qaReplay,replay:!!dailyWatch}),
   localBest:()=>dailyRecord?.best,onLocalStatusChange:updateDailyBrief,
   syncRound:round=>{
    if(!dailyWatch&&homeOpen&&(dailyRun.key!==round.key||dailyRun.seed!==round.seed||dailyRun.challenge.name!==round.name)){
@@ -785,5 +795,5 @@ if(daily&&publicBoard){
 
  });
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){impactFlash.clear();if(dailyWatch)setDailyPlayback(false);if(rafId)cancelAnimationFrame(rafId);rafId=0;clearInput();rearView();if(loaded&&!paused&&sim.state==='running')pause();world.renderer.setPixelRatio(Math.min(1,devicePixelRatio));world.resize();}else{last=performance.now();world.renderer.setPixelRatio(world.pixelCeiling);world.resize();if(daily&&homeOpen)void publicDaily?.refresh();schedule();}});
+document.addEventListener('visibilitychange',()=>{usageActivity();if(document.hidden){impactFlash.clear();if(dailyWatch)setDailyPlayback(false);if(rafId)cancelAnimationFrame(rafId);rafId=0;clearInput();rearView();if(loaded&&!paused&&sim.state==='running')pause();world.renderer.setPixelRatio(Math.min(1,devicePixelRatio));world.resize();}else{last=performance.now();world.renderer.setPixelRatio(world.pixelCeiling);world.resize();if(daily&&homeOpen)void publicDaily?.refresh();schedule();}});
 schedule();
