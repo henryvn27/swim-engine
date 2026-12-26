@@ -281,6 +281,7 @@ export class HighwayRenderer{
    // Keep the shared legacy constructor signature byte-for-byte. Only main.js
    // passes this regular-entry factory; the entire branch is compiled out of FSD.
    const createRig=arguments[3]?.driverViewRigFactory;
+   this.regularHeavyCameraClearance=arguments[3]?.heavyCameraClearance;
    if(createRig){
     this.driverViewRig=createRig(T,this.player,this.camera);
     this.regularCameraCapabilities=()=>this.driverViewRig.capabilities();
@@ -1255,6 +1256,10 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   if(this.rearView){this.camera.position.set(px+Math.sin(h)*2.3,2.20,pz-Math.cos(h)*2.3);this.cameraAim.set(px-Math.sin(h)*30,1.1,pz+Math.cos(h)*30)}this.camera.up.set(0,1,0);this.camera.lookAt(this.cameraAim);this.updateRain(px,pz,s.speed,dt);this.updateSnow(px,pz,s.speed,dt);
   if(REGULAR_DRIVER_VIEWS)this.driverViewRig?.restoreOptics();
   let fov=parking&&visionChase?58:(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===2;for(const m of this.heroGlass||[])m.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)!==2;
+  if(REGULAR_DRIVER_VIEWS&&this.regularHeavyCameraClearance&&!menuPreview&&!arrive&&!s.patrolIntro&&!(s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35))&&this.player.userData.heroReady){
+   const clearEye=this.regularHeavyCameraClearance({carId:this.heroSpec.id,legacy:legacyCamera,rear:!!this.rearView,eye:this.camera.position,aim:this.cameraAim,body:this.player,heading:h,near:this.camera.near,fov:this.camera.fov});
+   if(clearEye){this.camera.position.copy(clearEye);this.camera.lookAt(this.cameraAim);}
+  }
   if(REGULAR_DRIVER_VIEWS&&driverView){
    // Legacy renderer has already set chassis visibility, camera target, FOV
    // and clip-compatible default state. A mounted view changes presentation only.
