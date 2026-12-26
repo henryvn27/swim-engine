@@ -47,15 +47,24 @@ try{
  if(proof)mkdirSync(proof,{recursive:true});
  const shot=(page,name)=>proof?page.screenshot({path:proof+'/'+kind+'-'+name+'.png'}):null;
  async function compact(page){
-  const bounds=await page.locator('#home-play').boundingBox(),view=page.viewportSize();
-  assert(bounds&&bounds.y>=0&&bounds.y+bounds.height<=view.height);
-  const b=await page.locator('#daily-inline-board').boundingBox();assert(b&&b.y+b.height<=view.height);
+  const view=page.viewportSize();
+  for(const id of ['#home-play','#daily-play-private','#daily-publish-note','#daily-inline-board']){
+   const bounds=await page.locator(id).boundingBox();
+   assert(bounds&&bounds.y>=0&&bounds.y+bounds.height<=view.height,id+' remains visible in compact viewport');
+   assert(bounds.x>=0&&bounds.x+bounds.width<=view.width,id+' has no horizontal clipping');
+  }
+  assert.equal(await page.locator('#daily-title').textContent(),'Daily Swim');
+  assert.equal(await page.locator('#daily-brief').evaluate(e=>e.scrollWidth>e.clientWidth+1),false,'No horizontal overflow');
+  assert.equal(await page.locator('#daily-local-status').getAttribute('role'),'status');
   assert.equal(await page.locator('#drive-home').getByRole('heading').count(),2);
   assert(!await page.locator('#daily-history').getAttribute('open'));
  }
  const round=currentDailyRound(clock());
  await p.clock.setFixedTime(new Date(clock()));
- await p.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async input=>{window.lastShared=input.url;}}));
+ await p.addInitScript(()=>{
+  Object.defineProperty(navigator,'share',{configurable:true,value:async input=>{window.lastShared=input.url;}});
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.lastCopied=text;}}});
+ });
  let offline=false;
  await p.route('**'+prefix+'/**',route=>offline?route.abort():route.continue());
  await p.goto(url+'/?challenge=daily');await p.waitForSelector('body.ready',{timeout:48000});
@@ -66,7 +75,16 @@ try{
  await compact(p);await shot(p,'briefing');
  await p.setViewportSize({width:390,height:844});await compact(p);await shot(p,'phone-briefing');
  await p.setViewportSize({width:320,height:568});await compact(p);await shot(p,'small-phone-briefing');
+ await p.setViewportSize({width:844,height:390});await compact(p);await shot(p,'landscape-briefing');
+ await p.setViewportSize({width:390,height:844});
+ const largeText=await p.addStyleTag({content:'html{font-size:24px}'});
+ assert.equal(await p.locator('#daily-brief').evaluate(e=>e.scrollWidth>e.clientWidth+1),false,'Enlarged text reflows instead of horizontally clipping');
+ await p.locator('#daily-play-private').scrollIntoViewIfNeeded();
+ assert(await p.locator('#daily-play-private').isVisible());
+ await shot(p,'large-text-briefing');await largeText.evaluate(e=>e.remove());
  await p.setViewportSize(options.viewport);
+ await p.locator('#home-play').focus();await p.keyboard.press('Tab');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'daily-play-private','Public and private actions share natural keyboard order');
  const driveAndCrash=async(page=p)=>{
   const p=page;
   await p.keyboard.down('w');await p.waitForFunction(()=>+document.querySelector('#speed').textContent>36,undefined,{timeout:22000});
@@ -76,12 +94,22 @@ try{
  };
  await p.getByRole('button',{name:'Play privately'}).click();
  const privateScore=await driveAndCrash();
+ await p.locator('#daily-copy').click();
+ const privateCopy=await p.evaluate(()=>window.lastCopied);
+ assert.match(privateCopy,/Local result · not verified on the leaderboard/);
+ assert(privateCopy.endsWith(url+'/games/swim/daily'),'Private result uses the generic route only');
+ assert.equal(joins.length,0);assert.equal(sent.length,0,'Private copying never submits');
  await p.locator('#daily-back').click();
  await p.getByRole('button',{name:'Start Daily Swim'}).waitFor();
  assert(privateScore>0);assert.equal(joins.length,0);assert.equal(sent.length,0);
  await p.getByRole('button',{name:'Start Daily Swim'}).click();
  assert.equal(await p.locator('body').getAttribute('data-seed'),String(round.seed));
  const publicScore=await driveAndCrash();
+ await p.locator('#daily-copy').click();
+ const pendingCopy=await p.evaluate(()=>window.lastCopied);
+ assert.match(pendingCopy,/Public result pending verification/);
+ assert(pendingCopy.endsWith(url+'/games/swim/daily'),'Unverified result uses the generic route only');
+ assert.equal(sent.length,0,'Copying a pending result never submits');
  await p.getByRole('button',{name:'Try again'}).click();
  await p.locator('#pause').click();await p.locator('#pause-restart').click();
  assert.equal(sent.length,0,'Retries never upload');assert.equal(joins.length,0);
@@ -92,8 +120,12 @@ try{
  assert.equal(sent[0].body.score,publicScore);
  assert.equal((await (await context.request.get(url+prefix+'/daily-status')).json()).publicBest,publicScore);
  await p.locator('#daily-standings').getByText(joins[0].body.alias,{exact:true}).waitFor();
- await p.getByRole('button',{name:'Share Daily Swim'}).click();
+ await p.setViewportSize({width:320,height:568});await compact(p);await shot(p,'verified-small-phone');
+ await p.setViewportSize(options.viewport);
+ await p.getByRole('button',{name:'Share verified Daily result'}).click();
+ assert.equal(await p.locator('#daily-share').textContent(),'Share result');
  assert.equal(await p.evaluate(()=>window.lastShared),url+'/games/swim/daily/'+round.key+'/'+encodeURIComponent(joins[0].body.alias.toLowerCase()));
+ assert.equal(sent.length,1,'Sharing a verified score never submits again');
  await p.locator('#home-exit-daily').click();await p.waitForURL(u=>!u.searchParams.has('challenge'));
  assert.equal(sent.length,1,'Leaving the Daily page itself does not upload again');
  const anon=await browser.newContext(options),r=await anon.newPage();await r.clock.setFixedTime(new Date(clock()));
@@ -110,9 +142,11 @@ try{
  await r.unrouteAll();
  await r.goto(url+'/?challenge=daily');
  await r.getByRole('button',{name:'Retry leaderboard save'}).waitFor();
+ await r.setViewportSize({width:320,height:568});await compact(r);await shot(r,'retry-small-phone');
+ await r.setViewportSize(options.viewport);
  assert.equal(sent.length,1);
  await r.getByRole('button',{name:'Retry leaderboard save'}).click();
- await r.locator('#daily-local-status').filter({hasText:'Saved to leaderboard'}).waitFor();
+ await r.locator('#daily-local-status').filter({hasText:/^On leaderboard$/}).waitFor();
  assert.equal(sent.length,2);assert.equal(sent[1].status,200);
  assert(!await r.evaluate(()=>localStorage.getItem('swim.daily.public-candidate.v2')));
  assert.deepEqual(errors,[]);

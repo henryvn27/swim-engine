@@ -56,32 +56,40 @@
    <div class="mode-caption"><p id="home-setup-note" aria-live="polite"></p><div class="mode-page" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
   </div>
   <div id="daily-brief" hidden>
-   <h1 id="daily-title">Daily Swim <span class="mode-beta" aria-hidden="true">Beta</span></h1>
-   <p id="daily-event">Connector Run</p>
-   <p id="daily-conditions">Stock 911 · Dry · 90 sec or first crash</p>
-   <p class="daily-save-rule">Unlimited runs</p>
-   <div class="daily-actions"><p id="daily-publish-note" hidden>Your best score and game nickname go on the public leaderboard when you leave.</p><button id="daily-play-private" type="button" hidden>Play privately</button></div>
+   <div class="daily-primary">
+    <h1 id="daily-title">Daily Swim</h1>
+    <div class="daily-route"><p id="daily-event">Connector Run</p><span class="daily-save-rule">Unlimited runs</span></div>
+    <p id="daily-conditions">Stock 911 · Dry · 90 sec or first crash</p>
+    <div class="daily-actions">
+     <p id="daily-publish-note" hidden>Play posts your best score and game nickname to the public leaderboard when you leave.</p>
+     <button id="daily-play-private" type="button" class="daily-text-action" hidden>Play privately</button>
+    </div>
+    <div class="daily-personal">
+     <div class="daily-best-summary">
+      <p class="daily-best-value">Daily best <strong id="daily-personal-best">—</strong></p>
+      <p id="daily-local-status" role="status" hidden></p>
+     </div>
+     <div class="daily-best-actions">
+      <button id="daily-watch-best" class="daily-text-action" type="button" aria-label="Watch best replay" hidden>Replay</button>
+      <button id="daily-retry-save" class="daily-text-action" type="button" hidden>Retry leaderboard save</button>
+     </div>
+    </div>
+    <details id="daily-history" hidden>
+     <summary>Local history</summary><p><time id="daily-date"></time> <span>Day streak <strong id="daily-streak">0</strong></span></p>
+     <ol id="daily-week" aria-label="Daily Swim completions over the last seven days"></ol>
+    </details>
+   </div>
    <section id="daily-inline-board" aria-labelledby="daily-board-heading" hidden>
-    <div class="daily-board-row"><h2 id="daily-board-heading">Leaderboard</h2><button id="daily-share" type="button" aria-label="Share Daily Swim">Share</button></div>
+    <div class="daily-board-row"><h2 id="daily-board-heading">Leaderboard</h2><button id="daily-share" type="button" class="daily-text-action" aria-label="Share Daily Swim">Share</button></div>
     <p id="daily-board-state" role="status">Loading standings…</p>
     <ol id="daily-standings" aria-label="Today’s verified scores" tabindex="0" hidden></ol>
    </section>
-   <div class="daily-personal">
-    <p>Daily best <strong id="daily-personal-best">—</strong></p>
-   </div>
-   <p id="daily-local-status" hidden></p>
-   <button id="daily-retry-save" class="daily-link" type="button" hidden>Retry leaderboard save</button>
-   <button id="daily-watch-best" class="daily-link" type="button" hidden>Watch best replay</button>
-   <details id="daily-history" hidden>
-    <summary>Local history</summary><p><time id="daily-date"></time> <span>Day streak <strong id="daily-streak">0</strong></span></p>
-    <ol id="daily-week" aria-label="Daily Swim completions over the last seven days"></ol>
-   </details>
   </div>
   <button id="home-play" type="button" class="drive-action">Drive now </button>
   <button id="home-exit-daily" class="daily-link" type="button" hidden>Main menu</button>
   <nav id="home-links" class="home-links" aria-label="Game options"><button id="home-garage" type="button">Garage</button><button id="home-settings" type="button">Settings</button><button id="home-controls" type="button" aria-controls="settings-controls">Controls</button></nav>
 
-  <button id="home-daily" class="daily-link" type="button" aria-label="Daily Swim" aria-describedby="home-daily-beta"><span class="daily-link-title">Daily Swim <span id="home-daily-beta" class="mode-beta">Beta</span></span><span id="home-daily-label" aria-hidden="true"></span></button>
+  <button id="home-daily" class="daily-link" type="button" aria-label="Daily Swim"><span class="daily-link-title">Daily Swim<span id="home-daily-beta" hidden aria-hidden="true"></span></span><span id="home-daily-label" aria-hidden="true"></span></button>
   <p id="recent-daily-save" role="status" hidden></p>
  </div>
 </section>

@@ -7,6 +7,7 @@ import {impactCue,strongerCue,loadImpactPreference,saveImpactPreference,createIm
 import {mountTouchControls} from './touch-controls.js';
 import {distanceSpeedMultiplier} from './score-bank.js';
 import {DailyAttempt,dailyChallenge,dailyKey,dailyGhostFrame,readDailyHistory,readDailyRecord,saveDailyRecord} from './daily-swim.js';
+import {dailyResultShare,dailyResultCopy,writeDailyClipboard} from './daily-result-share.js';
 import {createDailyGhost} from './daily-ghost.js';
 import {installGroupPocketAI} from './group-pocket-ai.js';
 import {installPatrolCapture,PATROL_LIMIT} from './patrol-capture.js';
@@ -133,8 +134,10 @@ function finishDaily(){
 }
 $('#daily-copy').onclick=async()=>{
  if(!dailyRun?.complete)return;
- const url=new URL('/games/swim/daily',location.origin);
- try{await navigator.clipboard.writeText('Daily Swim · '+dailyLabelDay.format(new Date(dailyRun.key+'T00:00:00Z'))+' · '+dailyRun.challenge.name+'\n'+dailyRun.best.toLocaleString('en-US')+' points · Best clean streak\nPlay today: '+url);$('#daily-copy').textContent='Copied';}
+ const attempt=dailyRun;
+ const share=publicDaily?.resultShare(attempt)??dailyResultShare({origin:location.origin,key:attempt.key,allowPublic:false});
+ const text=Promise.resolve(share).then(share=>dailyResultCopy({dayLabel:dailyLabelDay.format(new Date(attempt.key+'T00:00:00Z')),name:attempt.challenge.name,score:attempt.best,share,pending:share.pending}));
+ try{await writeDailyClipboard(text);$('#daily-copy').textContent='Copied';}
  catch{$('#daily-copy').textContent='Couldn’t copy';}
 };
 $('#home-daily').onclick=()=>dailyLink(true);
