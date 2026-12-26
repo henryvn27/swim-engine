@@ -1,6 +1,7 @@
 import {recordDailyReplay,readBestDailyReplay,saveBestDailyReplay,playDailyReplay} from './daily-personal-replay.js';
 import {decodeCameraPreference,decodeLegacyCameraPreference,encodeCameraPreference,resolveCameraMode,nextCameraMode,regularDriverViewsAllowed,driverCameraStorageKey,driverCameraLabel} from './driver-view.js';
 import {loadDriverViewProfile} from './driver-view-profiles.js';
+import {DriverViewRig} from './driver-view-rig.js';
 import {interpolatedAxleSteering} from './driver-wheel.js';
 import {holdRoadForNavigation,finishRoadHandoff,warmPatrolVehicle} from './road-navigation.js';
 import {cardSelector} from './card-selector.js';
@@ -50,7 +51,7 @@ const driverViewsEnabled=regularDriverViewsAllowed({rigid,daily,rankedDrive});
 const driverViewProfile=driverViewsEnabled?await loadDriverViewProfile(spec.id,true):null;
 let cameraRankedLocked=!!rankedDrive||!!daily;
 let qaReplay=null;
-try{world=new HighwayRenderer($('#world'),spec.id,requestedMode,{keepLegacyTrafficModels,bootLegacyTrafficModels:daily,showMartaBus:casualMarta,roadsideIncidents:!daily&&!rankedDrive,polishedHeroPaint:true,driverViewProfile});if(patrolBoot||requestedMode==='pursuit'||requestedMode==='group')world.arrivalEnabled=false}catch(e){finishRoadHandoff({failed:true});$('#loading-status').textContent='This browser couldn’t start WebGL 2. Try a browser with hardware acceleration enabled.';$('#loading-title').textContent='Graphics unavailable';$('#loading-fleet').hidden=true;$('#loading-retry').hidden=false;$('#loading-retry').onclick=()=>location.reload();$('#title').textContent='No WebGL';$('#desc').textContent='This browser cannot start a 3D renderer. Use a WebGL 2-capable browser.';$('#start').disabled=true;console.error(e);throw e}
+try{world=new HighwayRenderer($('#world'),spec.id,requestedMode,{keepLegacyTrafficModels,bootLegacyTrafficModels:daily,showMartaBus:casualMarta,roadsideIncidents:!daily&&!rankedDrive,polishedHeroPaint:true,driverViewRigFactory:driverViewProfile?(T,player,camera)=>new DriverViewRig(T,player,camera,driverViewProfile):null});if(patrolBoot||requestedMode==='pursuit'||requestedMode==='group')world.arrivalEnabled=false}catch(e){finishRoadHandoff({failed:true});$('#loading-status').textContent='This browser couldn’t start WebGL 2. Try a browser with hardware acceleration enabled.';$('#loading-title').textContent='Graphics unavailable';$('#loading-fleet').hidden=true;$('#loading-retry').hidden=false;$('#loading-retry').onclick=()=>location.reload();$('#title').textContent='No WebGL';$('#desc').textContent='This browser cannot start a 3D renderer. Use a WebGL 2-capable browser.';$('#start').disabled=true;console.error(e);throw e}
 if(daily){world.arrivalEnabled=false;document.body.dataset.daily='true';}
 const dailyGhost=daily?createDailyGhost(world.scene):null;
 if(dailyGhost)world.dailyGhostAccent=dailyGhost.occluded;

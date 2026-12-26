@@ -47,7 +47,11 @@ export function engineLoopWeights(rpm,anchors=[1055,2000,3120]){
 export function rainMixGains(weather,camera,engineLoad=0){
  if(weather!=="rain")return [0,0];
  const duck=1-.28*clamp(finite(engineLoad));
- return camera==='driver-cockpit'?[.16*duck,.14*duck]:camera===1||camera==='driver-hood'?[.23*duck,.37*duck]:[.32*duck,.24*duck];
+ if(import.meta.env?.VITE_SWIM_VISION!=='true'){
+  if(camera==='driver-cockpit')return [.16*duck,.14*duck];
+  if(camera==='driver-hood')return [.23*duck,.37*duck];
+ }
+ return camera===1?[.23*duck,.37*duck]:[.32*duck,.24*duck];
 }
 // One muted metal-body thud; stronger contacts change level and tone, not the source.
 export function collisionMix(severity,kind='body'){

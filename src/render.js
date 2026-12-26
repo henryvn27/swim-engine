@@ -1,6 +1,5 @@
 import {navRoadGeometry,navRailSegments,NAV_JUNCTIONS,navigationLampSites} from './vision-ap3-road.js';
 import {DISTRICT_START,MALL_LOT,MALL_BUILDING,DISTRICT_BUILDINGS,districtCuts,districtPavedBands,districtPaintSegments,districtBoundarySegments} from './vision-ap3-district.js';
-import {DriverViewRig} from './driver-view-rig.js';
 import {PERPENDICULAR_BAY_WIDTH,PERPENDICULAR_BAY_DEPTH,PARALLEL_BAY_LENGTH,PARALLEL_BAY_WIDTH} from './vision-ap2-parking-route.js';
 import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
@@ -264,9 +263,10 @@ function tuneVehicleMaterial(m,type){
  }
  m.needsUpdate=true;
 }
+const REGULAR_DRIVER_VIEWS=import.meta.env.VITE_SWIM_VISION!=='true';
 export const GARAGE_ANGLE=-2.36;
 export class HighwayRenderer{
- constructor(canvas,carId='porsche',mode='endless',{keepLegacyTrafficModels=true,bootLegacyTrafficModels=keepLegacyTrafficModels,showMartaBus=false,roadsideIncidents=false,visionFleet=false,polishedHeroPaint=false,driverViewProfile=null}={}){
+ constructor(canvas,carId='porsche',mode='endless',{keepLegacyTrafficModels=true,bootLegacyTrafficModels=keepLegacyTrafficModels,showMartaBus=false,roadsideIncidents=false,visionFleet=false,polishedHeroPaint=false}={}){
   this.visionFleet=visionFleet;
   const useI3=carId==='i3',heroSpec=playerCar(carId);this.heroSpec=heroSpec;
   this.roadsideIncidents=roadsideIncidents;
@@ -277,9 +277,14 @@ export class HighwayRenderer{
   this.player=new T.Group();this.scene.add(this.player);
   // Only the regular-game entry may supply an explicit per-car visual profile.
   // FSD and default release do not create this rig or advertise capabilities.
-  if(!visionFleet&&driverViewProfile){
-   this.driverViewRig=new DriverViewRig(T,this.player,this.camera,driverViewProfile);
-   this.regularCameraCapabilities=()=>this.driverViewRig.capabilities();
+  if(REGULAR_DRIVER_VIEWS&&!visionFleet){
+   // Keep the shared legacy constructor signature byte-for-byte. Only main.js
+   // passes this regular-entry factory; the entire branch is compiled out of FSD.
+   const createRig=arguments[3]?.driverViewRigFactory;
+   if(createRig){
+    this.driverViewRig=createRig(T,this.player,this.camera);
+    this.regularCameraCapabilities=()=>this.driverViewRig.capabilities();
+   }
   }
   const envgen=new T.PMREMGenerator(this.renderer);const room=new RoomEnvironment();this.scene.environment=envgen.fromScene(room,.04).texture;this.scene.environmentIntensity=.58;room.dispose();envgen.dispose();
   this.uniform=false;this.fleet=new Map();this.instancedFleet=new Map();this.heroWheels=null;this.heroBrakes=[];this.heroHeadlamps=new Set();this.npcHeadlamps=new Set();this.chargerRearLamps=new Set();this.litFleetTiers=new Set();this.heroPaint=[];this.selectedPaint=null;this.spin=0;
@@ -349,10 +354,10 @@ export class HighwayRenderer{
    enhanceHeroClearcoat(hero,this.heroPaint,carId,polishedHeroPaint&&!visionFleet);
    this.renderer.domElement.dataset.frontLampTriangles=String(frontTriangles);this.renderer.domElement.dataset.rearLampTriangles=String(rearTriangles);this.renderer.domElement.dataset.centerBrakeTriangles=String(centerBrakeTriangles);
    this.player.clear();this.player.add(hero);this.exhaust=makeExhaustEffects();this.player.add(this.exhaust.group);this.player.userData.heroReady=true;this.renderer.domElement.dataset.paintMeshes=String(this.heroPaint.length);this.heroGlass=[];hero.traverse(o=>{if(o.isMesh&&/glass_window/i.test(o.material?.name||''))this.heroGlass.push(o)});
-   if(driverViewProfile?.interiorPaint){
+   if(REGULAR_DRIVER_VIEWS&&this.driverViewRig?.profile?.interiorPaint){
     // GLTFLoader sanitizes Object3D.name; userData.name preserves the exact
     // authored node name, including spaces/punctuation. Never guess by color.
-    const authored=[];hero.traverse(o=>{if(o.isMesh&&(o.userData?.name??o.name)===driverViewProfile.interiorPaint.sourceNode)authored.push(o);});
+    const authored=[];hero.traverse(o=>{if(o.isMesh&&(o.userData?.name??o.name)===this.driverViewRig.profile.interiorPaint.sourceNode)authored.push(o);});
     if(authored.length===1)this.driverViewRig?.registerInteriorSurface(authored[0]);
    }
    // Driver camera deferred; original cockpit asset retained for future work.
@@ -959,7 +964,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    this.menuTraffic.set(route,generate(seeded(s.seed),{roadCars:true,hideRetiredTraffic:true}));
   }
   const {camType,rearView,arrivalEnabled,cameraStarted}=this;
-  const drivingFov=this.driverViewRig?.legacyFov()??this.camera.fov;
+  const drivingFov=!REGULAR_DRIVER_VIEWS?this.camera.fov:(this.driverViewRig?.legacyFov()??this.camera.fov);
   this.camType=0;this.rearView=false;this.arrivalEnabled=false;
   const el=this.renderer.domElement;
   this.homeCarStage=stage;
@@ -1016,10 +1021,9 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
  }
  frame(s,dt,{sensorOnly=false,sensorTime=null,sensorEgoSpeed=null}={}){
   this.setRoute(s.route);
-  const scriptedCamera=!!(s.patrolIntro||(!this.reducedMotion.matches&&s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35)));
-  const driverView=this.driverViewRig?.select(this.camType,{rear:this.rearView,menu:!!this.homeCarStage,scripted:scriptedCamera});
-  const legacyCamera=driverView?.legacy??this.camType;
-  if(driverView){
+  const driverView=!REGULAR_DRIVER_VIEWS?null:this.driverViewRig?.select(this.camType,{rear:this.rearView,menu:!!this.homeCarStage,scripted:!!(s.patrolIntro||(!this.reducedMotion.matches&&s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35)))});
+  const legacyCamera=!REGULAR_DRIVER_VIEWS?null:(driverView?.legacy??this.camType);
+  if(REGULAR_DRIVER_VIEWS&&driverView){
    if(driverView.resetFrustum)this.cameraStarted=false; // never cull a new view with the old frustum
    this.camType=driverView.mode;
   }
@@ -1122,7 +1126,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   };
   if(this.weather==='rain'){
    if(this.headlightsOn&&!this.rearView)addWetLampPair(px,pz,beamYaw,this.heroSpec.width,this.heroSpec.length,'beam',false);
-   if(!legacyCamera||this.rearView)addWetLampPair(px,pz,beamYaw,this.heroSpec.width,this.heroSpec.length,'hero-tail',!!s.braking);
+   if(!(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)||this.rearView)addWetLampPair(px,pz,beamYaw,this.heroSpec.width,this.heroSpec.length,'hero-tail',!!s.braking);
   }
   if(this.patrolSeed!==s.seed||s.time<this.patrolTime||this.patrolMode!==s.mode)this.patrolViews.clear();
   this.patrolSeed=s.seed;this.patrolTime=s.time;this.patrolMode=s.mode;
@@ -1201,16 +1205,16 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const wrap=(x)=>Math.atan2(Math.sin(x),Math.cos(x));const travel=!s.reverse&&Number.isFinite(s.motionHeading)&&s.speed>7?s.motionHeading:carHeading;
   // Chase rig follows the smooth blend of body and travel direction, maintains its
   // offset relative to the car, and never inherits suspension roll or sudden yaw.
-  let desiredHeading=legacyCamera?carHeading:carHeading+wrap(travel-carHeading)*.55;
+  let desiredHeading=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)?carHeading:carHeading+wrap(travel-carHeading)*.55;
   // Menu previews are independently composed with the parked car's heading;
   // do not let another route's chase filter or lens change the framing.
   const menuPreview=!!this.homeCarStage;
   if(!menuPreview){
-   if(!this.cameraStarted||this.lastCam!==legacyCamera){this.cameraHeading=desiredHeading;this.cameraStarted=true;this.lastCam=legacyCamera;}
-   else this.cameraHeading+=wrap(desiredHeading-this.cameraHeading)*(1-Math.exp(-dt*(legacyCamera?12:5.8)));
+   if(!this.cameraStarted||this.lastCam!==(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)){this.cameraHeading=desiredHeading;this.cameraStarted=true;this.lastCam=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera);}
+   else this.cameraHeading+=wrap(desiredHeading-this.cameraHeading)*(1-Math.exp(-dt*((!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)?12:5.8)));
   }
-  const h=menuPreview?carHeading:this.cameraHeading,dist=legacyCamera===1?-Math.max(1.70,this.heroSpec.fleetType?this.heroSpec.length*.38:1.70):legacyCamera===2?-.20:Math.max(6.7,this.heroSpec.fleetType?this.heroSpec.length*1.13:6.7)+s.speed*.013, height=legacyCamera===1?Math.max(1.43,this.heroSpec.fleetType?this.heroSpec.height*.94:1.43):legacyCamera===2?1.18:Math.max(2.82,this.heroSpec.fleetType?this.heroSpec.height+1.12:2.82)+s.speed*.004;
-  const visionChase=this.visionFleet&&legacyCamera===0&&!this.rearView;
+  const h=menuPreview?carHeading:this.cameraHeading,dist=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===1?-Math.max(1.70,this.heroSpec.fleetType?this.heroSpec.length*.38:1.70):(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===2?-.20:Math.max(6.7,this.heroSpec.fleetType?this.heroSpec.length*1.13:6.7)+s.speed*.013, height=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===1?Math.max(1.43,this.heroSpec.fleetType?this.heroSpec.height*.94:1.43):(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===2?1.18:Math.max(2.82,this.heroSpec.fleetType?this.heroSpec.height+1.12:2.82)+s.speed*.004;
+  const visionChase=this.visionFleet&&(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===0&&!this.rearView;
   const navRoute=visionChase&&this.route==='navigation';
   const navPortrait=navRoute&&this.deviceTouch&&this.camera.aspect<.8;
   const visionPortrait=visionChase&&!navRoute&&this.camera.aspect<.86&&!parking;
@@ -1218,14 +1222,14 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const chaseDist=parking&&visionChase?(this.deviceTouch?8.6:7.4):visionChase?dist+(navPortrait?5.8:this.deviceTouch?2.9:1.6)+(compactVisionPortrait?12:visionPortrait?1.7:0):dist;
   const chaseHeight=parking&&visionChase?(this.deviceTouch?11.0:8.0):visionChase?height+(navPortrait?1.3:this.deviceTouch?.8:.5):height;
   this.camera.position.set(px-Math.sin(h)*chaseDist,chaseHeight+(s.rideHeight||0)*.25,pz+Math.cos(h)*chaseDist);
-  if(legacyCamera===2&&this.cockpit){const eye=new T.Vector3(-.34,1.10,.32).applyQuaternion(this.player.quaternion).add(this.player.position);this.camera.position.copy(eye);}
+  if((!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===2&&this.cockpit){const eye=new T.Vector3(-.34,1.10,.32).applyQuaternion(this.player.quaternion).add(this.player.position);this.camera.position.copy(eye);}
 
   // Aim at a short look-ahead on the filtered travel direction; horizon stays level.
-  const look=parking&&visionChase?1.2:legacyCamera?20:navPortrait?7.2:10;
-  this.cameraAim.set(px+Math.sin(h)*look,legacyCamera===1?1.07:legacyCamera===2?1.12:visionChase?(compactVisionPortrait?2.55:visionPortrait?-1.45:.85):1.36,pz-Math.cos(h)*look);
+  const look=parking&&visionChase?1.2:(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)?20:navPortrait?7.2:10;
+  this.cameraAim.set(px+Math.sin(h)*look,(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===1?1.07:(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===2?1.12:visionChase?(compactVisionPortrait?2.55:visionPortrait?-1.45:.85):1.36,pz-Math.cos(h)*look);
   // The desktop arrival orbit projects the car beyond a narrow portrait frame.
   // Keep the established centered chase composition in portrait FSD only; sensor cameras are separate.
-  const arrive=arrivalBlend(s,{enabled:!parking&&this.arrivalEnabled!==false&&!(visionChase&&!navRoute&&this.camera.aspect<.86),hood:legacyCamera!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
+  const arrive=arrivalBlend(s,{enabled:!parking&&this.arrivalEnabled!==false&&!(visionChase&&!navRoute&&this.camera.aspect<.86),hood:(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)!==0,rear:this.rearView,reduceMotion:this.reducedMotion.matches});
   if(arrive){
    const side=3.85,back=5.25;
    this.arrivalPosition??=new T.Vector3();this.arrivalAim??=new T.Vector3();
@@ -1233,7 +1237,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    this.arrivalAim.set(px+Math.sin(h)*1.7,.79,pz-Math.cos(h)*1.7);
    this.camera.position.lerp(this.arrivalPosition,arrive);this.cameraAim.lerp(this.arrivalAim,arrive);
   }
-  this.renderer.domElement.dataset.cameraShot=arrive>0?'arrival':this.rearView?'rear':legacyCamera?'hood':'chase';
+  this.renderer.domElement.dataset.cameraShot=arrive>0?'arrival':this.rearView?'rear':(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)?'hood':'chase';
   if(!this.rearView&&!this.reducedMotion.matches&&s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35)){
     const blend=s.pursuit.phase==='intro'?1:1-clamp(s.pursuit.chaseTime/1.35,0,1)**2*(3-2*clamp(s.pursuit.chaseTime/1.35,0,1));
     const at=s.pursuit.trapZ+8,roadside=new T.Vector3(routeCenter(at)+(s.route==='rural'?RURAL_ROUTE.pavedWidth*.5:OUTER)+2.2,2.6,-at),trapX=routeCenter(s.pursuit.trapZ)+(s.route==='rural'?s.pursuit.trapOffset:ROAD/2+1.0);
@@ -1249,9 +1253,9 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    this.renderer.domElement.dataset.cameraShot='patrol-intro';
   }
   if(this.rearView){this.camera.position.set(px+Math.sin(h)*2.3,2.20,pz-Math.cos(h)*2.3);this.cameraAim.set(px-Math.sin(h)*30,1.1,pz+Math.cos(h)*30)}this.camera.up.set(0,1,0);this.camera.lookAt(this.cameraAim);this.updateRain(px,pz,s.speed,dt);this.updateSnow(px,pz,s.speed,dt);
-  this.driverViewRig?.restoreOptics();
-  let fov=parking&&visionChase?58:legacyCamera?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=legacyCamera!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=legacyCamera===2;for(const m of this.heroGlass||[])m.visible=legacyCamera!==2;
-  if(driverView){
+  if(REGULAR_DRIVER_VIEWS)this.driverViewRig?.restoreOptics();
+  let fov=parking&&visionChase?58:(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===2;for(const m of this.heroGlass||[])m.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)!==2;
+  if(REGULAR_DRIVER_VIEWS&&driverView){
    // Legacy renderer has already set chassis visibility, camera target, FOV
    // and clip-compatible default state. A mounted view changes presentation only.
    const rendered=this.driverViewRig.apply(driverView,s,this.heroGlass||[],dt);
@@ -1310,7 +1314,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   }else if(this.crewMarkers)for(const marker of this.crewMarkers)marker.hidden=true;
   this.sky.position.copy(this.camera.position);this.renderer.domElement.dataset.activePursuitSirens=String(s.pursuit?.sirens?.filter(v=>v.distance<130).length||0);this.renderer.domElement.dataset.emergencyLightSpill=String(this.emergencyGlow.filter(l=>l.intensity>0).length);this.renderer.domElement.dataset.rearView=String(!!this.rearView);this.renderer.domElement.dataset.headlamps=String(beamCount);this.renderer.domElement.dataset.renderedInput=String(s.throttle||0);
   if(!sensorOnly){
-   if(this.driverViewRig)this.driverViewRig.withExteriorPaint(()=>this.wetReflection.render(this.scene,this.camera,dt,this.quality,this.weather,this.dayNight,[this.rainMesh,this.wetLights,this.sprayMesh,this.trafficBeams,...(this.dailyGhostAccent?[this.dailyGhostAccent]:[]),this.driverViewRig.cabin?.group]));
+   if(REGULAR_DRIVER_VIEWS&&this.driverViewRig)this.driverViewRig.withExteriorPaint(()=>this.wetReflection.render(this.scene,this.camera,dt,this.quality,this.weather,this.dayNight,[this.rainMesh,this.wetLights,this.sprayMesh,this.trafficBeams,...(this.dailyGhostAccent?[this.dailyGhostAccent]:[]),this.driverViewRig.cabin?.group]));
    else this.wetReflection.render(this.scene,this.camera,dt,this.quality,this.weather,this.dayNight,[this.rainMesh,this.wetLights,this.sprayMesh,this.trafficBeams,...(this.dailyGhostAccent?[this.dailyGhostAccent]:[])]);
   }
   const captureTime=sensorTime??performance.now()/1000;

@@ -15,7 +15,10 @@ test('actual main entry guards profiles, dynamic ranked ticket forces legacy bef
  assert.match(main,/const cameraCapabilities=\(\)=>cameraRankedLocked\?\{\}/);
  assert.match(main,/wasRanked=true;cameraRankedLocked=true;world\.camType=resolveCameraMode\(world\.camType,\{\}\);/);
  assert.match(main,/driverCameraStorageKey\(driverViewsEnabled&&!cameraRankedLocked\)/);
- assert.match(render,/if\(!visionFleet&&driverViewProfile\)\{/);
+ assert.match(main,/driverViewRigFactory:driverViewProfile\?\(T,player,camera\)=>new DriverViewRig\(T,player,camera,driverViewProfile\):null/);
+ assert.doesNotMatch(render,/import \{DriverViewRig\}/);
+ assert.match(render,/const REGULAR_DRIVER_VIEWS=import\.meta\.env\.VITE_SWIM_VISION!=='true';/);
+ assert.match(render,/if\(REGULAR_DRIVER_VIEWS&&!visionFleet\)\{/);
  assert.match(main,/dailyWatch=\{player,origin,fromHome,playing:true,last:null,acc:0,camera:world\.camType,rear:world\.rearView\}/);
  assert.match(main,/world\.camType=camera;world\.rearView=rear;world\.cameraStarted=false/);
 });
