@@ -1,6 +1,6 @@
 # Sensor-only controller contract
 
-SWIM FSD is an educational browser simulation. All assistance and automated parking must observe the simulated environment through the sensor interface for the selected historical generation. The driving controller must not receive the simulator's ground-truth location, lane index, road geometry, actor array, collision object identities, parking slots, or a preselected path. This applies to every AP/FSD generation and every scenario.
+SWIM FSD is an educational browser simulation. All assistance and automated parking must observe the simulated environment through the sensor interface for the selected historical generation. The steering, speed-control and parking controllers must not receive the simulator's ground-truth location, lane index, exact road geometry, actor array, collision object identities, parking slots, or a preselected maneuver path. This applies to every AP/FSD generation and every scenario. AP3 has a separate route-planning input boundary described below.
 
 ## Permitted inputs
 
@@ -11,6 +11,12 @@ SWIM FSD is an educational browser simulation. All assistance and automated park
 - Driver input, requested maneuver, selected set speed, following distance and bounded prior perception observations.
 
 Sensor transducers necessarily render or query the physical virtual world. That is not cheating: their **outputs**, not the underlying world objects, are all the controller sees. Controller logic can derive a local map from observations and relative odometry, but cannot retrieve an actual world transform or read absolute road, actor or space coordinates.
+
+## AP3 route-planning boundary (experimental beta)
+
+The route-navigation layer may consume a coarse, quantized simulated GNSS fix, a static graph of road connections and a driver-selected destination. The virtual GNSS sensor samples the physics pose to produce the coarse fix; the navigation layer receives the fix, not the actual pose. The graph supports route selection and route progress, not lane-level steering or parking-space selection.
+
+Navigation can suggest a lane change, but the driver must confirm it. A sensor-confirmed gap and valid lane evidence are still required by the maneuver controller. Navigation must not supply actor positions, live lane indices, exact world transforms, parking-slot coordinates or a precomputed maneuver trajectory to the steering, speed-control or parking controllers. Local streets require manual driving. Stale or insufficient evidence can end assistance; the AP3 wet-night lane-tracking limitation remains.
 
 ## Actuation and test separation
 
