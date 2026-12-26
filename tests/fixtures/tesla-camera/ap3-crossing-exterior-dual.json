@@ -1,0 +1,566 @@
+{
+  "target": {
+    "available": true,
+    "confidence": 0.5739839304126879,
+    "inner": {
+      "far": {
+        "x": 134.8467098328565,
+        "y": 74
+      },
+      "near": {
+        "x": 132.93193796115045,
+        "y": 108
+      },
+      "samples": [
+        {
+          "x": 135,
+          "y": 74
+        },
+        {
+          "x": 134,
+          "y": 76
+        },
+        {
+          "x": 135,
+          "y": 78
+        },
+        {
+          "x": 135.5,
+          "y": 80
+        },
+        {
+          "x": 135,
+          "y": 82
+        },
+        {
+          "x": 136,
+          "y": 84
+        },
+        {
+          "x": 131,
+          "y": 94
+        },
+        {
+          "x": 131.5,
+          "y": 96
+        },
+        {
+          "x": 132,
+          "y": 98
+        },
+        {
+          "x": 133,
+          "y": 100
+        },
+        {
+          "x": 133,
+          "y": 102
+        },
+        {
+          "x": 134,
+          "y": 104
+        },
+        {
+          "x": 134,
+          "y": 106
+        },
+        {
+          "x": 135,
+          "y": 108
+        }
+      ],
+      "rmse": 1.34154578379762
+    },
+    "outer": {
+      "far": {
+        "x": 154.82512315270935,
+        "y": 76
+      },
+      "near": {
+        "x": 306.8534482758621,
+        "y": 130
+      },
+      "samples": [
+        {
+          "x": 155,
+          "y": 76
+        },
+        {
+          "x": 160,
+          "y": 78
+        },
+        {
+          "x": 166,
+          "y": 80
+        },
+        {
+          "x": 172,
+          "y": 82
+        },
+        {
+          "x": 177.5,
+          "y": 84
+        },
+        {
+          "x": 183,
+          "y": 86
+        },
+        {
+          "x": 188.5,
+          "y": 88
+        },
+        {
+          "x": 194.5,
+          "y": 90
+        },
+        {
+          "x": 199.5,
+          "y": 92
+        },
+        {
+          "x": 205.5,
+          "y": 94
+        },
+        {
+          "x": 211,
+          "y": 96
+        },
+        {
+          "x": 217,
+          "y": 98
+        },
+        {
+          "x": 222.5,
+          "y": 100
+        },
+        {
+          "x": 228,
+          "y": 102
+        },
+        {
+          "x": 234,
+          "y": 104
+        },
+        {
+          "x": 239,
+          "y": 106
+        },
+        {
+          "x": 245,
+          "y": 108
+        },
+        {
+          "x": 250.5,
+          "y": 110
+        },
+        {
+          "x": 256,
+          "y": 112
+        },
+        {
+          "x": 261.5,
+          "y": 114
+        },
+        {
+          "x": 267.5,
+          "y": 116
+        },
+        {
+          "x": 273.5,
+          "y": 118
+        },
+        {
+          "x": 278.5,
+          "y": 120
+        },
+        {
+          "x": 284.5,
+          "y": 122
+        },
+        {
+          "x": 290,
+          "y": 124
+        },
+        {
+          "x": 295.5,
+          "y": 126
+        },
+        {
+          "x": 301,
+          "y": 128
+        },
+        {
+          "x": 307,
+          "y": 130
+        }
+      ],
+      "rmse": 0.21771902896337847
+    }
+  },
+  "packet": {
+    "time": 67.84740000000205,
+    "returns": [
+      {
+        "bearingDeg": -20,
+        "rangeM": 18.5,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -19.5,
+        "rangeM": 19.25,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -19,
+        "rangeM": 20,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -18.5,
+        "rangeM": 21,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -18,
+        "rangeM": 22,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -17.5,
+        "rangeM": 23,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -17,
+        "rangeM": 24.25,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -16.5,
+        "rangeM": 25.5,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -16,
+        "rangeM": 27,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": -15.5,
+        "rangeM": 28.75,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -15,
+        "rangeM": 30.5,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -14.5,
+        "rangeM": 32.75,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -14,
+        "rangeM": 35,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -13.5,
+        "rangeM": 38,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -13,
+        "rangeM": 41.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -12.5,
+        "rangeM": 45.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -12,
+        "rangeM": 50.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -11.5,
+        "rangeM": 56.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -11,
+        "rangeM": 64.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -10.5,
+        "rangeM": 74.5,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": -10,
+        "rangeM": 88.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -9.5,
+        "rangeM": 109.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -4,
+        "rangeM": 110.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -3.5,
+        "rangeM": 96.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -3,
+        "rangeM": 85.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -2.5,
+        "rangeM": 76.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -2,
+        "rangeM": 69.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -1.5,
+        "rangeM": 63.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -1,
+        "rangeM": 58.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": -0.5,
+        "rangeM": 54.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 0,
+        "rangeM": 50.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 0.5,
+        "rangeM": 47.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 1,
+        "rangeM": 44.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 1.5,
+        "rangeM": 42.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 2,
+        "rangeM": 40,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 2.5,
+        "rangeM": 38,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 3,
+        "rangeM": 36.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 3.5,
+        "rangeM": 34.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 4,
+        "rangeM": 33,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 4.5,
+        "rangeM": 31.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 5,
+        "rangeM": 30.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 5.5,
+        "rangeM": 29.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 6,
+        "rangeM": 28.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 6.5,
+        "rangeM": 27.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 7,
+        "rangeM": 26.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 7.5,
+        "rangeM": 25.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 8,
+        "rangeM": 24.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 8.5,
+        "rangeM": 23.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 9,
+        "rangeM": 23.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 9.5,
+        "rangeM": 22.5,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 10,
+        "rangeM": 21.75,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 10.5,
+        "rangeM": 21.25,
+        "rangeRateMps": -11.25
+      },
+      {
+        "bearingDeg": 11,
+        "rangeM": 20.75,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 11.5,
+        "rangeM": 20.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 12,
+        "rangeM": 19.75,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 12.5,
+        "rangeM": 19.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 13,
+        "rangeM": 18.75,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 13.5,
+        "rangeM": 18.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 14,
+        "rangeM": 18,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 14.5,
+        "rangeM": 17.5,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 15,
+        "rangeM": 17.25,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 15.5,
+        "rangeM": 16.75,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 16,
+        "rangeM": 16.5,
+        "rangeRateMps": -11
+      },
+      {
+        "bearingDeg": 16.5,
+        "rangeM": 16.25,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": 17,
+        "rangeM": 15.75,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": 17.5,
+        "rangeM": 15.5,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": 18,
+        "rangeM": 15.25,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": 18.5,
+        "rangeM": 15,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": 19,
+        "rangeM": 14.75,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": 19.5,
+        "rangeM": 14.5,
+        "rangeRateMps": -10.75
+      },
+      {
+        "bearingDeg": 20,
+        "rangeM": 14.25,
+        "rangeRateMps": -10.75
+      }
+    ]
+  },
+  "args": {
+    "direction": "right",
+    "speed": 11.161,
+    "now": 67.96400000000206,
+    "sourceTime": 67.89740000000205
+  }
+}

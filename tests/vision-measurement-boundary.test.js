@@ -13,3 +13,11 @@ test('FSD orchestration supplies ego sensor measurements, not the game snapshot,
  assert(!/current\.(?:speed|reverse|yaw|motionHeading|x|z|traffic)|sim\.route|sim\.traffic/.test(tick),'direct game snapshot in controller orchestration');
  assert(!/current\.(?:yaw|motionHeading|speed|reverse)/.test(source),'direct snapshot ego input in FSD entry');
 });
+
+test('AP3 navigation intent consumes abstract route and observed measurements, not the physical course',()=>{
+ for(const file of ['vision-ap3-route.js','vision-ap3-intent.js']){
+  const source=read(file);
+  assert(!/from\s+['"][^'"]*(?:vision-ap3-road|vision-ap3-world-route|vision-ap3-gnss|rigid-sim|rigid-vehicle|traffic\.js|render\.js|@dimforge|three)['"]/.test(source),file+' imports environment geometry');
+  assert(!/window\.__swimQA|\bsim\.snapshot\(|\bsim\.traffic\b|chassis\.translation\(/.test(source),file+' reads world truth');
+ }
+});

@@ -76,11 +76,16 @@ item.pursuitAccel=v.police&&v.sirenActive?Math.max(v.trapUnit?8.8:7.2,Math.min(1
   }
   for(let [id,n] of this.npcs)if(!ids.has(id)){this.world.removeRigidBody(n.body);this.npcs.delete(id)}
  }
- syncRails(z,center,heading,width,rampAt=rampWidth){
+ syncRails(z,center,heading,width,rampAt=rampWidth,customSegments=null){
   const idx=Math.floor(z/12);
   for(let i=idx-7;i<=idx+15;i++)if(!this.rails.has(i)){
    const from=i*12,to=from+12,mid=from+6,list=[];
-   for(const side of [-1,1]){
+   if(customSegments){
+    for(const segment of customSegments(from,to)){
+     const {x0,x1}=segment,span=segment.to-segment.from,angle=Math.atan2(x1-x0,span),halfHeight=(segment.heightM??.92)/2;
+     const c=this.world.createCollider(RAPIER.ColliderDesc.cuboid(.11,halfHeight,Math.hypot(span,x1-x0)/2+.03).setTranslation((x0+x1)/2,halfHeight,-(segment.from+segment.to)/2).setRotation(quaternion(-angle)).setCollisionGroups(groups(8,2|4)).setFriction(.45).setRestitution(.05));list.push(c);
+    }
+   }else for(const side of [-1,1]){
     const edge=z=>center(z)+side*(width*.5+.16)+(side>0?rampAt(z):0);
     const left=edge(from),right=edge(to),angle=Math.atan2(right-left,to-from);
     const c=this.world.createCollider(RAPIER.ColliderDesc.cuboid(.11,.46,Math.hypot(12,right-left)/2+.06).setTranslation((left+right)/2,.46,-mid).setRotation(quaternion(-angle)).setCollisionGroups(groups(8,2|4)).setFriction(.45).setRestitution(.05));list.push(c);
