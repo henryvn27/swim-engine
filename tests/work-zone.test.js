@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {workZoneAhead,workZoneCones,coneContacts} from '../src/work-zone.js';
+import {workZoneAhead,workZoneCones,coneContacts,strikeCone,coneStrikePose,coneGroundLift} from '../src/work-zone.js';
 import {RigidSimulation} from '../src/rigid-sim.js';
 import {initRigidPhysics} from '../src/rigid-vehicle.js';
 import {stepTraffic} from '../src/traffic.js';
@@ -59,6 +59,52 @@ test('actual Rapier player can clip a cone without a hard crash or leaving the r
   for(let i=0;i<40;i++)sim.step({throttle:.16});
   assert.ok(sim.snapshot().workZone.fallen.includes(6),'The intersected physical cone stays knocked over');
   assert.equal(sim.state,'running');assert.equal(sim.impacts,0);
+  const before=sim.snapshot(),hits=before.workZone.strikes;assert(hits.length>0);assert.equal(new Set(hits.map(h=>h.index)).size,hits.length);
+  assert(hits.every(h=>before.workZone.fallen.includes(h.index)&&h.speed>0));
+  assert.equal(before.impactEvent,null,'cone alone does not trigger crash/screen flash');
+  assert(before.pending>0,'cone does not reset ordinary streak');
   assert.ok(sim.speed>18,'A light plastic cone is not a giant speed trap');
  }finally{sim.car.dispose();}
+});
+
+test('cone flight is measured, bounded, deterministic and settles on its actual base',()=>{
+ const zone={cones:[{x:.4,z:1}],fallen:new Set(),strikes:[]};
+ const hit=strikeCone(zone,0,{x:0,z:0},{x:0,z:1},.04,5);
+ assert(hit);assert.equal(hit.speed,25);assert(hit.ux>0&&hit.uz>0);assert.equal(zone.strikes.length,1);
+ assert.equal(strikeCone(zone,0,{x:0,z:0},{x:0,z:1},.04,5.1),null);
+ const start=coneStrikePose(hit,5);assert.equal(start.height,0);assert.equal(start.angle,0);
+ const steps=Array.from({length:90},(_,i)=>coneStrikePose(hit,5+i/60));
+ assert(steps.some(p=>p.height>.30));assert(steps.every(p=>p.height>=0&&p.height<=.62&&Math.hypot(p.dx,p.dz)<=2.10));
+ const rest=coneStrikePose(hit,20);assert.equal(rest.active,false);assert.equal(rest.height,0);assert.deepEqual(rest,coneStrikePose(hit,21));
+ assert(Math.abs(Math.cos(rest.angle))<1e-8);assert(coneGroundLift(rest.angle,hit.uz,-hit.ux)>=.225);
+ assert.deepEqual(steps,Array.from({length:90},(_,i)=>coneStrikePose(hit,5+i/60)));
+ const still={cones:[{x:0,z:0}],fallen:new Set()};assert.equal(strikeCone(still,0,{x:0,z:0},{x:0,z:0},.04,5),null);
+});
+test('real Rapier pass in adjacent open lane shows no cone animation or impact',async()=>{
+ await initRigidPhysics();
+ const sim=new RigidSimulation(43,'porsche',null,{workZones:true}),cone=workZoneCones(workZoneAhead(43,0))[6],z=cone.z-7;
+ try{sim.traffic=[];sim.car.syncTraffic([],sim.route.center,sim.route.heading);
+  const yaw=-sim.route.heading(z);
+  sim.car.chassis.setRotation({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},true);
+  sim.car.chassis.setTranslation({x:sim.route.center(z)+3.7,y:sim.baseHeight,z:-z},true);
+  sim.car.setSpeed(25);sim.z=z;sim.x=3.7;sim.speed=25;sim.p=sim.car.pose();sim.state='running';sim.maxProgress=z;sim.bank.add(800);
+  for(let i=0;i<40;i++)sim.step({throttle:.16,steer:Math.max(-.12,Math.min(.12,-(sim.x-3.7)*.11-sim.yaw*1.2))});
+  const s=sim.snapshot();assert.equal(s.impacts,0);assert.equal(s.workZone.strikes.length,0);assert(s.pending>=800);
+ }finally{sim.car.dispose();}
+});
+test('instanced cone view rises, tumbles, settles and preserves unstruck cone matrices',async()=>{
+ const T=await import('three'),{WorkZoneView}=await import('../src/work-zone-view.js');
+ const previous=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},strokeRect(){},fillText(){}})})};
+ try{
+  const scene=new T.Scene(),view=new WorkZoneView(scene),zone={id:0,taper:100,close:172,end:276,warn:0,cones:[{x:6,z:110},{x:6,z:120}],fallen:[],strikes:[]};
+  const hit={index:0,time:3,speed:25,ux:.6,uz:.8};
+  const matrix=i=>{const m=new T.Matrix4();view.coneParts[0].getMatrixAt(i,m);return m.elements.slice()};
+  view.update(zone,90,3);const stationary=matrix(1),upright=matrix(0);
+  zone.fallen=[0];zone.strikes=[hit];view.update(zone,90,3.25);
+  const mid=matrix(0);assert(mid[13]>upright[13]+.20,'actual instanced cone translation rises');assert.notDeepEqual(mid.slice(0,12),upright.slice(0,12),'actual instance tumbles');
+  assert.deepEqual(matrix(1),stationary);
+  view.update(zone,90,5);const rest=matrix(0);
+  view.update(zone,90,8);assert.deepEqual(matrix(0),rest);assert.deepEqual(matrix(1),stationary);
+  assert(view.coneParts.every(p=>p.count===2));assert.equal(view.animating,false);
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });

@@ -3,6 +3,7 @@ import {refitChargerRear} from './charger-rear-art.js';
 import {createMartaBus} from './marta-bus-model.js';
 import {MARTA_BUS} from './marta-traffic.js';
 import {createFireIncident} from './fire-incident.js';
+import {incidentWreckTier} from './fleet-wreck.js';
 import {WorkZoneView} from './work-zone-view.js';
 import {outfitPatrol,PATROL_VARIANTS,patrolVisual} from './patrol-fleet-art.js';
 import {createAirSupport} from './pursuit-helicopter.js';
@@ -867,7 +868,7 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
  frame(s,dt,{sensorOnly=false,sensorTime=null,sensorEgoSpeed=null}={}){
   this.setRoute(s.route);
   if(s.workZone&&s.z>=s.workZone.warn-190&&!this.workZoneView)this.workZoneView=new WorkZoneView(this.scene);
-  const cones=this.workZoneView?.update(s.workZone,s.z)||0;
+  const cones=this.workZoneView?.update(s.workZone,s.z,s.time)||0;
   this.renderer.domElement.dataset.workZone=cones?String(cones):'0';
   if(cones)this.renderer.domElement.dataset.workZoneFallen=String(s.workZone.fallen.length);
   else delete this.renderer.domElement.dataset.workZoneFallen;
@@ -878,9 +879,13 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   const parking=this.route==='parking';const routeCenter=parking?()=>0:rural?RURAL_ROUTE.center:center,routeHeading=parking?()=>0:rural?RURAL_ROUTE.heading:heading;
 
   const roadside=this.roadsideIncidents&&!rural&&s.mode==='endless'&&(s.state==='running'||s.state==='crashed')?s.traffic.filter(c=>c.incidentStatic&&Math.abs(c.z-s.z)<=this.visibleDistance+60):[];
-  if(roadside.length===2&&!this.fireIncident){this.fireIncident=createFireIncident();this.scene.add(this.fireIncident.group);}
+  if(roadside.length===2){
+   const wreckActor=roadside.find(c=>c.incidentRole==='wreck'),wreckTier=incidentWreckTier(this.instancedFleet,this.compact),wreckBatches=this.instancedFleet.get(wreckTier);
+   if(!this.fireIncident){this.fireIncident=createFireIncident({wreckActor,wreckTier,wreckBatches});this.scene.add(this.fireIncident.group);}
+   else if(wreckTier)this.fireIncident.tryFleetWreck(wreckBatches,wreckActor,wreckTier);
+  }
   this.fireIncident?.update(roadside,s.time||0,routeCenter,routeHeading,this.reducedMotion.matches);
-  if(this.fireIncident)this.renderer.domElement.dataset.roadsideFire=String(this.fireIncident.group.visible);
+  if(this.fireIncident){this.renderer.domElement.dataset.roadsideFire=String(this.fireIncident.group.visible);this.renderer.domElement.dataset.roadsideWreckModel=this.fireIncident.wreckModel;}
   let px=routeCenter(s.z)+s.x,pz=-s.z;
   if(!this.airSupport&&s.pursuit?.heat>=4){this.airSupport=createAirSupport();this.scene.add(this.airSupport.group);}
   const covered=rural||tunnelBlend(s.z)>.10||tunnelBlend(s.z+61)>.10||this.rearView;
