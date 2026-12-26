@@ -26,6 +26,16 @@ import {serviceFanParkingGrade} from './atlanta-parking-road-interface.js';
 import {isPcmMeasuredParkingLot,pcmMeasuredParkingGrade} from './atlanta-pcm-parking-grade.js';
 import {varsityGroundPaint,varsityParkingGrade,isVarsityParkingLot} from './atlanta-varsity-site.js';
 export function pointInRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
+export function polygonIntersectsDisc(p,x,z,r){
+ if(!(r>0)||p.outer.length<3)return false;
+ const rr=r*r,outer=p.outer;let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ for(const a of outer){const dx=a[0]-x,dz=a[1]-z;if(dx*dx+dz*dz<rr)return true;minX=Math.min(minX,a[0]);maxX=Math.max(maxX,a[0]);minZ=Math.min(minZ,a[1]);maxZ=Math.max(maxZ,a[1]);}
+ const bx=Math.max(minX-x,0,x-maxX),bz=Math.max(minZ-z,0,z-maxZ);if(bx*bx+bz*bz>=rr)return false;
+ const nearEdge=ring=>ring.some((a,i)=>{const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],d=dx*dx+dz*dz,t=d?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/d)):0;return (x-a[0]-t*dx)**2+(z-a[1]-t*dz)**2<rr;});
+ if(nearEdge(outer))return true;
+ if(!pointInRing(x,z,outer))return false;
+ return !(p.holes??[]).some(h=>pointInRing(x,z,h)&&!nearEdge(h));
+}
 const inside=(p,x,z)=>pointInRing(x,z,p.outer)&&!(p.holes??[]).some(h=>pointInRing(x,z,h));
 const rand=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
 function shape(p){const s=new THREE.Shape(p.outer.map(([x,z])=>new THREE.Vector2(x,-z)));for(const h of p.holes??[])s.holes.push(new THREE.Path(h.map(([x,z])=>new THREE.Vector2(x,-z))));return s}
@@ -88,7 +98,7 @@ function* sceneryWork(data,group,elev,mat,cx,cz,radius=760,{world={},canopy=[],r
  // residential/commercial zone as a solid color creates fake patchwork.
  const landColors={grass:'#82946a',meadow:'#80916a',recreation_ground:'#7c9365',park:'#7c9365',forest:'#647e55',wood:'#647e55',scrub:'#6d805b',cemetery:'#849469',pitch:'#64835c'};
  for(const f of data.landcover??[]){if(++step%15===0)yield 'scenery:landcover-and-forest';const t=f.tags,kind=t.natural??t.leisure??t.landuse,c=landColors[kind];if(!c)continue;
-  for(const p of f.polygons??[]){if(!p.outer.some(([x,z])=>nearby(x,z)))continue;yield* polygon(p,c,landGrid?(['grass','meadow','pitch','wood','forest','scrub'].includes(kind)?.016:['park','recreation_ground','cemetery'].includes(kind)?.011:.006):-.52,true);
+  for(const p of f.polygons??[]){if(!polygonIntersectsDisc(p,cx,cz,radius))continue;yield* polygon(p,c,landGrid?(['grass','meadow','pitch','wood','forest','scrub'].includes(kind)?.016:['park','recreation_ground','cemetery'].includes(kind)?.011:.006):-.52,true);
    // Forest tree placement is a deterministic illustrative fill of mapped
    // wooded land, not claimed as individual surveyed trees.
    if(['forest','wood'].includes(kind)&&trees.length<2400){const xs=p.outer.map(v=>v[0]),zs=p.outer.map(v=>v[1]);let minX=Math.max(cx-radius,Math.min(...xs)),maxX=Math.min(cx+radius,Math.max(...xs)),minZ=Math.max(cz-radius,Math.min(...zs)),maxZ=Math.min(cz+radius,Math.max(...zs));for(let x=Math.floor(minX/11)*11;x<maxX;x+=11)for(let z=Math.floor(minZ/11)*11;z<maxZ&&trees.length<2400;z+=11){const n=x*31+z*17,u=x+(rand(n)-.5)*7,v=z+(rand(n+1)-.5)*7;if(nearby(u,v)&&inside(p,u,v))addEstimated({x:u,z:v,height:5+rand(n+2)*7,mapped:false})}}
