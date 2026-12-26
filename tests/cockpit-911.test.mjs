@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {create911Cockpit,COCKPIT_911_LAYOUT} from '../src/cockpit-911.mjs';
+test('body-local bounds, wheel and windshield clearance, no hands or logos',()=>{
+ const c=create911Cockpit(THREE), b=new THREE.Box3().setFromObject(c.group);
+ assert(b.min.x>=-.90&&b.max.x<=.90&&b.min.y>=.10&&b.max.y<=1.29&&b.min.z>=-1&&b.max.z<=.89);
+ assert.deepEqual(c.eyeMount.position,[-.38,1.085,.46]);
+ assert(Math.abs(new THREE.Vector3(...c.eyeMount.direction).length()-1)<1e-6);
+ assert.equal(c.wheelPivot.rotation.z,0);
+ assert(c.group.getObjectByName('analog-tach-needle'));
+ assert(c.group.getObjectByName('speed-digits'));
+ assert(c.group.getObjectByName('central-touchscreen'));
+ let triangles=0,draws=0;c.group.traverse(o=>{if(o.isMesh){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;assert(!/hand|crest|brand/i.test(o.name));}});
+ assert(triangles<16000&&draws<75,{triangles,draws});
+ console.log('cockpit triangles/draws',triangles,draws);
+ c.dispose();
+});
+test('steering actual axle sign, stable pivot, gauges reflect current data; no NaN',()=>{
+ const c=create911Cockpit(THREE),p=c.wheelPivot.position.clone(),t=c.group.getObjectByName('analog-tach-needle');
+ c.update({wheelAngle:2.3,speed:20,rpm:3200});assert(c.wheelPivot.rotation.z>2);assert(c.wheelPivot.position.equals(p));const a=t.rotation.z;
+ c.update({wheelAngle:-2.3,speed:0,rpm:1000});assert(c.wheelPivot.rotation.z<-2);assert(t.rotation.z!==a);
+ c.update({wheelAngle:NaN,speed:Infinity,rpm:undefined});assert(Number.isFinite(c.wheelPivot.rotation.z)&&Number.isFinite(t.rotation.z));
+ c.dispose();
+});
+test('layout calibrated central dial and separate center display physical size',()=>{
+ const L=COCKPIT_911_LAYOUT;
+ assert(Math.abs(Math.hypot(...L.screenSize)-.27686)<.003);
+ assert(L.wheelRadius>.17&&L.wheelRadius<.2);
+ assert(L.wheel[0]<0&&L.eye[0]<0&&L.wheel[2]<L.eye[2]);
+});
+
+test('refined Carrera S visual details are distinct',()=>{
+ const c=create911Cockpit(THREE);
+ for(const name of ['instrument-fascia','dial-outer-left','dial-inner-left','dial-inner-right','dial-outer-right','center-display-fascia','neutral-wheel-hub','lower-spoke-open-left','lower-spoke-open-right'])assert(c.group.getObjectByName(name),name);
+ c.dispose();
+});
