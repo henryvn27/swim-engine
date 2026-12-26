@@ -102,3 +102,85 @@ test('accepted save plus stale empty CDN list is pending, not falsely visible; o
   assert.equal(timers.size,0);
  }finally{for(const [k,desc] of oldGlobals)if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];}
 });
+
+test('verified owner must survive status refresh; expired session or transient status failure cannot share stale nickname',async()=>{
+ const oldGlobals=new Map(),put=(k,v)=>{oldGlobals.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});};
+ const make=()=>({hidden:false,children:[],textContent:'',setAttribute(){},replaceChildren(...rows){this.children=rows},append(...rows){this.children.push(...rows)},before(){}});
+ const board=make(),scores=make(),inlineNote=make(),shareButton=make(),retry=make(),panel=make(),result=make();
+ board.querySelector=s=>({'#daily-standings':scores,'#daily-board-state':inlineNote,'#daily-share':shareButton}[s]);result.querySelector=()=>panel;
+ const today=dailyKey(),rulesVersion='a'.repeat(64),round={key:today,car:'porsche',mode:'endless',class:'stock',route:'rural',weather:'dry',time:'day',seconds:90,maxFrames:5400,tickHz:60,seed:43,name:'Pine County Backroads',rulesVersion,endsAt:Date.now()+180000};
+ const receiptKey='swim.daily.posted.v1',candidateKey='swim.daily.public-candidate.v2';
+ const memory=new Map(),storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+ let phase='good',statusRead=false,sent='',posts=0,releaseBoard;
+ put('location',{origin});put('document',{querySelector:s=>({'#daily-inline-board':board,'#daily-retry-save':retry}[s]),createElement:()=>make()});
+ put('localStorage',storage);put('sessionStorage',storage);put('navigator',{share:async p=>{sent=p.url}});
+ put('fetch',async(url,opt)=>{
+  if(opt.method==='POST')posts++;
+  const action=url.split('/').at(-1);
+  if(phase==='in-flight'&&action==='daily')await new Promise(resolve=>{releaseBoard=resolve;});
+  if(action==='session'){
+   if(phase==='expired'&&statusRead)return {ok:false,status:401,json:async()=>({})};
+   if(phase==='switched'&&statusRead)return {ok:true,json:async()=>({alias:'Swimmer 999'})};
+  }
+  if(action==='daily-status')statusRead=true;
+  if(phase==='unavailable'&&action==='daily-status')return {ok:false,status:503,json:async()=>({error:'temporary'})};
+  const data={daily:{round,records:[{alias,score},{alias:'Swimmer 999',score}],bestOnly:true,offlineSubmissions:true,writesEnabled:true},'daily-status':{key:today,publicBest:score},status:{available:true,rulesVersion,maxFrames:MAX_RANKED_FRAMES,tickHz:60,cookieSessions:true,writesEnabled:true},session:{alias}}[action];
+  assert.ok(data);return {ok:true,json:async()=>data};
+ });
+ try{
+  const c=installPublicDaily({history:make(),result,syncRound(){},localBest:()=>1,onLocalStatusChange(){}});
+  await c.refresh();assert.equal(shareButton.textContent,'Share result');assert.equal(c.displayBest().status,'On leaderboard');
+  const receipt=memory.get(receiptKey);assert.ok(receipt);
+  phase='in-flight';statusRead=false;const refresh=c.refresh();assert.ok(releaseBoard);
+  assert.equal(shareButton.textContent,'Share');assert.equal(c.displayBest().score,1);
+  await shareButton.onclick();assert.equal(sent,origin+'/games/swim/daily');
+  releaseBoard();await refresh;assert.equal(c.displayBest().status,'On leaderboard');
+  const retryReplay=JSON.stringify({intent:'disclosed-play-v2',key:today,alias,score:score+1,seed:43,route:'rural',weather:'dry',time:'day',segments:[{n:1,t:1,b:0,s:0}]});memory.set(candidateKey,retryReplay);
+  for(const next of ['expired','unavailable','switched']){
+   phase=next;statusRead=false;await c.refresh();
+   assert.equal(shareButton.textContent,'Share');
+   assert.deepEqual(c.displayBest(),{score:1,status:'Local best · not on leaderboard'});
+   c.choose(true);assert.equal(c.resultShare({key:today,best:score}).verified,false);
+   await shareButton.onclick();assert.equal(sent,origin+'/games/swim/daily');
+   assert.equal(memory.get(receiptKey),receipt,'previous receipt preserved without treating it as current owner');
+   assert.equal(memory.get(candidateKey),retryReplay,'consented retry bytes preserved');
+   phase='good';statusRead=false;await c.refresh();
+   assert.equal(c.displayBest().status,'On leaderboard');
+  }
+  assert.equal(posts,0);
+ }finally{for(const [k,desc] of oldGlobals)if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];}
+});
+
+test('signed-out Public Play can create exactly one consented owner and save; private/copy before leave creates nothing',async()=>{
+ const oldGlobals=new Map(),put=(k,v)=>{oldGlobals.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});};
+ const make=()=>({hidden:false,children:[],textContent:'',setAttribute(){},replaceChildren(...rows){this.children=rows},append(...rows){this.children.push(...rows)},before(){}});
+ const board=make(),scores=make(),inlineNote=make(),shareButton=make(),retry=make(),panel=make(),result=make();
+ board.querySelector=s=>({'#daily-standings':scores,'#daily-board-state':inlineNote,'#daily-share':shareButton}[s]);result.querySelector=()=>panel;
+ const today=dailyKey(),rulesVersion='a'.repeat(64),round={key:today,car:'porsche',mode:'endless',class:'stock',route:'rural',weather:'dry',time:'day',seconds:90,maxFrames:5400,tickHz:60,seed:43,name:'Pine County Backroads',rulesVersion,endsAt:Date.now()+90000};
+ const memory=new Map(),storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+ let owner=null,accepted=0,posted=[];
+ put('location',{origin});put('document',{querySelector:s=>({'#daily-inline-board':board,'#daily-retry-save':retry}[s]),createElement:()=>make()});
+ put('localStorage',storage);put('sessionStorage',storage);put('navigator',{share:async()=>{}});
+ put('fetch',async(url,opt)=>{
+  const action=url.split('/').at(-1);
+  if(opt.method==='POST')posted.push(action);
+  if(action==='players'){
+   const body=JSON.parse(opt.body);assert.equal(body.publish,true);owner=body.alias;return {ok:true,json:async()=>({alias:owner})};
+  }
+  if(action==='daily-save'){
+   assert.ok(owner);const body=JSON.parse(opt.body);accepted=body.expectedScore;return {ok:true,json:async()=>({key:today,rulesVersion,score:accepted})};
+  }
+  if(!owner&&['session','daily-status'].includes(action))return {ok:false,status:401,json:async()=>({error:'No session'})};
+  const data={daily:{round,records:accepted?[{alias:owner,score:accepted}]:[],bestOnly:true,offlineSubmissions:true,writesEnabled:true},'daily-status':{key:today,publicBest:accepted},status:{available:true,rulesVersion,maxFrames:MAX_RANKED_FRAMES,tickHz:60,cookieSessions:true,writesEnabled:true},session:{alias:owner}}[action];
+  assert.ok(data);return {ok:true,json:async()=>data};
+ });
+ try{
+  const c=installPublicDaily({history:make(),result,syncRound(){},localBest:()=>score,onLocalStatusChange(){}});
+  await c.refresh();assert.equal(c.displayBest().status,'Local best · not on leaderboard');
+  c.choose(false);c.begin();c.finish({...round,challenge:round,best:score,complete:true});await c.leave();assert.deepEqual(posted,[]);
+  c.choose(true);c.begin();c.step({throttle:1,brake:0,steer:0});const attempt={...round,challenge:round,best:score,complete:true};c.finish(attempt);
+  assert.equal(c.resultShare(attempt).verified,false);await shareButton.onclick();assert.deepEqual(posted,[]);
+  await c.leave();await c.refresh();assert.deepEqual(posted,['players','daily-save']);assert.equal(c.displayBest().status,'On leaderboard');
+  await c.leave();assert.deepEqual(posted,['players','daily-save']);
+ }finally{for(const [k,desc] of oldGlobals)if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];}
+});

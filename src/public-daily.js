@@ -25,7 +25,9 @@ function writePublicCandidate(run){
  try{if(run)localStorage.setItem(candidateKey,JSON.stringify(run));else localStorage.removeItem(candidateKey);}catch{}
 }
 export function installPublicDaily({history,result,syncRound,localBest,onLocalStatusChange}){
- const client=new RankedClient({publicBoard:true});
+ const client=new RankedClient({publicBoard:true,fetcher:(url,options)=>fetch(url,{
+  ...options,...(options.method==='GET'?{cache:'no-store',signal:AbortSignal.timeout(6500)}:{})
+ })});
  const board=document.querySelector('#daily-inline-board');
  board.hidden=false;history.hidden=false;
  const retry=document.querySelector('#daily-retry-save');
@@ -38,8 +40,10 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  let round,trace=null,submitting=false,loading=null,session=null,writable=false,publicScore=0,publicIdentity=null,publicRows=[],exitStatus='',statusKnown=false,boardAvailable=false,confirmationTimer=null,confirmationKey='';
  try{exitStatus=sessionStorage.getItem(noticeKey)||'';sessionStorage.removeItem(noticeKey);}catch{}
  refreshRetry();retry.onclick=()=>post(retryCandidate);
+ // A cached replay receipt is not evidence of the current browser owner.
+ function hasCurrentOwner(){return statusKnown&&!!publicIdentity&&client.alias===publicIdentity;}
  function displayBest(legacyScore=0){
-  const active=round?.key===dailyKey()&&round.endsAt>Date.now(),posted=active?publicScore:0;
+  const active=round?.key===dailyKey()&&round.endsAt>Date.now(),posted=active&&hasCurrentOwner()?publicScore:0;
   const visible=active&&publicLink(round.key,posted).verified?posted:0;
   const outsideTop=active&&statusKnown&&posted>0&&!visible&&publicRows.length===50&&publicRows[49].score>=posted;
   return dailyBestStatus({posted,visible,local:Math.max(legacyScore,localBest()||0),exit:submitting?exitStatus:'',
@@ -48,7 +52,7 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  // Both share surfaces use the exact same server-row verification gate.
  function publicLink(key,score,allowPublic=true){
   return dailyResultShare({origin:location.origin,key,round,alias:publicIdentity,
-   publicScore,publicRows,score,allowPublic});
+   publicScore,publicRows,score,allowPublic:allowPublic&&hasCurrentOwner()});
  }
  function refreshShareLabel(){
   const verified=publicLink(dailyKey(),publicScore).verified;
@@ -65,7 +69,7 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  // The public board is CDN cached for up to 60s. A single bounded read after
  // that window reconciles a fresh accepted save without another POST.
  function queueBoardConfirmation(){
-  if(!publicIdentity||publicScore<1||!round||round.key!==dailyKey()||round.endsAt<=Date.now()||
+  if(!hasCurrentOwner()||publicScore<1||!round||round.key!==dailyKey()||round.endsAt<=Date.now()||
    publicLink(round.key,publicScore).verified||
    publicRows.length===50&&publicRows[49].score>=publicScore)return;
   const key=round.key+':'+round.rulesVersion+':'+publicIdentity+':'+publicScore;
@@ -95,6 +99,9 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
  }
  function refresh(){return loading??=load().finally(()=>{loading=null;});}
  async function load(){
+  // While confirmation is in flight, do not present the previous owner's
+  // verified result as current. Preserve receipts and consented candidates.
+  statusKnown=false;refreshShareLabel();onLocalStatusChange();
   try{
    const data=await request('daily');
    if(!validRound(data.round)||data.round.key!==dailyKey()||data.round.endsAt<=Date.now()||!Array.isArray(data.records))throw new Error('Invalid Daily board');
@@ -113,16 +120,23 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
    inlineNote.hidden=!scores.hidden;inlineNote.textContent=scores.hidden?'No verified scores yet.':'';
    if(data.bestOnly===true){
     try{
+     // Owner status does not include the nickname. Confirm that the same
+     // authenticated owner is present on both sides of that read, rather
+     // than attaching another browser session's status to a stale nickname.
+     if(!client.status)await client.info();
+     const before=await client.resume();
      const status=await request('daily-status');
      if(status.key===round.key&&Number.isSafeInteger(status.publicBest)&&status.publicBest>=0){
-      if(!client.status)await client.info();
       const identity=await client.resume();
-      if(identity){
-       // Acknowledgements are scoped to one authenticated identity and round.
-       // Never infer ownership from the local posted flag or the public list.
+      if(identity&&identity===before){
+       // Keep an acknowledged score only while the same owner is confirmed.
        publicScore=identity===publicIdentity?Math.max(publicScore,status.publicBest):status.publicBest;
        publicIdentity=identity;statusKnown=true;
        try{localStorage.setItem(postedKey,JSON.stringify({key:round.key,best:publicScore,alias:identity}));}catch{}
+      }else if(!identity){
+       // Expired between reads. The stored receipt/retry remains intact,
+       // but the browser currently has no personalized public result.
+       publicScore=0;publicIdentity=null;statusKnown=true;
       }
      }
     }catch(error){if(error.status===401){publicScore=0;publicIdentity=null;statusKnown=true;client.alias=null;}/* Can still play. */}
@@ -164,7 +178,7 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
    }
    const verified=await request('daily-save',{key:run.key,expectedScore:run.score,replay:{rulesVersion:round.rulesVersion,segments:run.segments}});
    if(verified.key!==run.key||verified.rulesVersion!==round.rulesVersion||verified.score!==run.score)throw new Error('Replay result differed');
-   publicScore=Math.max(publicIdentity===alias?publicScore:0,verified.score);publicIdentity=alias;
+   publicScore=Math.max(publicIdentity===alias?publicScore:0,verified.score);publicIdentity=alias;statusKnown=true;
    try{localStorage.setItem(postedKey,JSON.stringify({key:run.key,best:publicScore,alias}));}catch{}
    exitMessage('Awaiting leaderboard confirmation');refreshShareLabel();queueBoardConfirmation();void refresh();
   }catch{
@@ -192,7 +206,7 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
    // Choosing Private Play never attaches a public nickname/result link.
    const link=publicLink(attempt.key,attempt.best,!!session);
    const pending=!!session?.candidate&&session.candidate.key===attempt.key&&
-    session.candidate.score===attempt.best&&attempt.best>publicScore;
+    session.candidate.score===attempt.best&&attempt.best>(hasCurrentOwner()?publicScore:0);
    return {...link,pending};
   },
   choose(publish){session=publish?{candidate:null}:null;trace=null;exitStatus='';try{sessionStorage.removeItem(noticeKey);}catch{}},
@@ -210,7 +224,7 @@ export function installPublicDaily({history,result,syncRound,localBest,onLocalSt
    const {route,weather,time}=attempt.challenge;
    const run={intent:'disclosed-play-v2',alias:client.alias??null,key:attempt.key,seed:attempt.seed,route,weather,time,score:attempt.best,segments};
    if(run.score>(session.candidate?.score??0))session.candidate=run;
-   notice.textContent=(!publicIdentity||session.candidate.score>publicScore)?'Your best goes to verification when you leave Daily Swim. Share it from the leaderboard once verified.':publicLink(attempt.key,publicScore).verified?'Your best is on the leaderboard.':'Awaiting leaderboard confirmation';
+   notice.textContent=(!hasCurrentOwner()||session.candidate.score>publicScore)?'Your best goes to verification when you leave Daily Swim. Share it from the leaderboard once verified.':publicLink(attempt.key,publicScore).verified?'Your best is on the leaderboard.':'Awaiting leaderboard confirmation';
    onLocalStatusChange();
   }
  };
