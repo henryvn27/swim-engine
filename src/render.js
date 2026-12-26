@@ -282,6 +282,8 @@ export class HighwayRenderer{
    // passes this regular-entry factory; the entire branch is compiled out of FSD.
    const createRig=arguments[3]?.driverViewRigFactory;
    this.regularHeavyCameraClearance=arguments[3]?.heavyCameraClearance;
+   this.regularRearAllowed=arguments[3]?.modeAwareRearAllowed;
+   this.regularRearCleanPose=arguments[3]?.rearCleanCameraPose;
    if(createRig){
     this.driverViewRig=createRig(T,this.player,this.camera);
     this.regularCameraCapabilities=()=>this.driverViewRig.capabilities();
@@ -1022,7 +1024,8 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
  }
  frame(s,dt,{sensorOnly=false,sensorTime=null,sensorEgoSpeed=null}={}){
   this.setRoute(s.route);
-  const driverView=!REGULAR_DRIVER_VIEWS?null:this.driverViewRig?.select(this.camType,{rear:this.rearView,menu:!!this.homeCarStage,scripted:!!(s.patrolIntro||(!this.reducedMotion.matches&&s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35)))});
+  const modeAwareRear=REGULAR_DRIVER_VIEWS&&this.rearView&&this.regularRearAllowed?.()&&this.player.userData.heroReady&&!this.homeCarStage&&!s.patrolIntro&&!(s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35));
+  const driverView=!REGULAR_DRIVER_VIEWS?null:this.driverViewRig?.select(this.camType,{rear:this.rearView,modeAwareRear,menu:!!this.homeCarStage,scripted:!!(s.patrolIntro||(!this.reducedMotion.matches&&s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35)))});
   const legacyCamera=!REGULAR_DRIVER_VIEWS?null:(driverView?.legacy??this.camType);
   if(REGULAR_DRIVER_VIEWS&&driverView){
    if(driverView.resetFrustum)this.cameraStarted=false; // never cull a new view with the old frustum
@@ -1256,9 +1259,13 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
   if(this.rearView){this.camera.position.set(px+Math.sin(h)*2.3,2.20,pz-Math.cos(h)*2.3);this.cameraAim.set(px-Math.sin(h)*30,1.1,pz+Math.cos(h)*30)}this.camera.up.set(0,1,0);this.camera.lookAt(this.cameraAim);this.updateRain(px,pz,s.speed,dt);this.updateSnow(px,pz,s.speed,dt);
   if(REGULAR_DRIVER_VIEWS)this.driverViewRig?.restoreOptics();
   let fov=parking&&visionChase?58:(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)?67+s.speed*.16:(visionChase&&this.deviceTouch?65:59)+s.speed*.22;this.camera.fov=menuPreview?59:this.camera.fov+(fov-this.camera.fov)*smooth;this.camera.updateProjectionMatrix();this.player.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)!==2||!!this.cockpit;if(this.cockpit)this.cockpit.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)===2;for(const m of this.heroGlass||[])m.visible=(!REGULAR_DRIVER_VIEWS?this.camType:legacyCamera)!==2;
-  if(REGULAR_DRIVER_VIEWS&&this.regularHeavyCameraClearance&&!menuPreview&&!arrive&&!s.patrolIntro&&!(s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35))&&this.player.userData.heroReady){
+  if(REGULAR_DRIVER_VIEWS&&this.regularHeavyCameraClearance&&!menuPreview&&!arrive&&!s.patrolIntro&&!(s.pursuit&&(s.pursuit.phase==='intro'||s.pursuit.chaseTime<1.35))&&this.player.userData.heroReady&&(!modeAwareRear||this.camType===0)){
    const clearEye=this.regularHeavyCameraClearance({carId:this.heroSpec.id,legacy:legacyCamera,rear:!!this.rearView,eye:this.camera.position,aim:this.cameraAim,body:this.player,heading:h,near:this.camera.near,fov:this.camera.fov});
    if(clearEye){this.camera.position.copy(clearEye);this.camera.lookAt(this.cameraAim);}
+  }
+  if(REGULAR_DRIVER_VIEWS&&modeAwareRear&&this.camType===1){
+   const pose=this.regularRearCleanPose?.(this.heroSpec.id,{position:this.player.position.toArray(),quaternion:this.player.quaternion.toArray()},this.camera.near);
+   if(pose){this.camera.position.fromArray(pose.position);this.camera.up.fromArray(pose.up);this.cameraAim.fromArray(pose.target);this.camera.lookAt(this.cameraAim);}
   }
   if(REGULAR_DRIVER_VIEWS&&driverView){
    // Legacy renderer has already set chassis visibility, camera target, FOV
@@ -1266,8 +1273,8 @@ this.renderer.domElement.dataset.wheels=String(this.heroWheels.length);this.rend
    const rendered=this.driverViewRig.apply(driverView,s,this.heroGlass||[],dt);
    Object.assign(this.renderer.domElement.dataset,{driverAxleRad:String(this.driverViewRig.lastAxleSteering),driverWheelTargetRad:String(this.driverViewRig.lastWheelTarget),driverWheelRad:String(this.driverViewRig.wheelAngle),driverFrameDt:String(dt)});
    this.displayCameraMode=rendered?(driverView.mounted===2?'driver-hood':'driver-cockpit'):driverView.legacy;
-   if(rendered)this.renderer.domElement.dataset.cameraShot=driverView.mounted===2?'hood-mounted':'cockpit';
-   else if(driverView.mounted!==null){this.camType=1;this.renderer.domElement.dataset.cameraShot='hood';}
+   if(rendered&&!driverView.rear)this.renderer.domElement.dataset.cameraShot=driverView.mounted===2?'hood-mounted':'cockpit';
+   else if(!rendered&&driverView.mounted!==null){this.camType=1;this.renderer.domElement.dataset.cameraShot='hood';}
   }
   if(this.homeCarStage)this.frameHomeCar(this.homeCarStage);
   this.frameEMA=this.frameEMA*.98+dt*.02;this.qualityClock+=dt;

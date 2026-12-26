@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {create911Cockpit,COCKPIT_911_LAYOUT} from '../src/cockpit-911.mjs';
 test('body-local bounds, wheel and windshield clearance, no hands or logos',()=>{
- const c=create911Cockpit(THREE), b=new THREE.Box3().setFromObject(c.group);
+ const c=create911Cockpit(THREE),front=c.group.children.filter(g=>g!==c.rearTrim),b=new THREE.Box3();
+ for(const g of front)b.union(new THREE.Box3().setFromObject(g));
  assert(b.min.x>=-.90&&b.max.x<=.90&&b.min.y>=.10&&b.max.y<=1.29&&b.min.z>=-1&&b.max.z<=.89);
  assert.deepEqual(c.eyeMount.position,[-.38,1.085,.46]);
  assert(Math.abs(new THREE.Vector3(...c.eyeMount.direction).length()-1)<1e-6);
@@ -11,9 +12,17 @@ test('body-local bounds, wheel and windshield clearance, no hands or logos',()=>
  assert(c.group.getObjectByName('analog-tach-needle'));
  assert(c.group.getObjectByName('speed-digits'));
  assert(c.group.getObjectByName('central-touchscreen'));
- let triangles=0,draws=0;c.group.traverse(o=>{if(o.isMesh){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;assert(!/hand|crest|brand/i.test(o.name));}});
- assert(triangles<16000&&draws<75,{triangles,draws});
- console.log('cockpit triangles/draws',triangles,draws);
+ const count=groups=>{let triangles=0,draws=0;for(const g of groups)g.traverse(o=>{if(o.isMesh){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;assert(!/hand|crest|brand/i.test(o.name));}});return {triangles,draws};};
+ const frontCount=count(front);assert(frontCount.triangles<16000&&frontCount.draws<75,frontCount);
+ assert.deepEqual(frontCount,{triangles:13364,draws:60});
+ // Individually constrain the newly authored rear-only cabin geometry.
+ assert.equal(c.rearTrim.parent,c.group);assert.equal(c.rearTrim.visible,false);
+ const r=new THREE.Box3().setFromObject(c.rearTrim,true);
+ assert(r.min.x>=-.54&&r.max.x<=.54&&r.min.y>=.21&&r.max.y<=1.11&&r.min.z>=.72&&r.max.z<=1.55);
+ const rearCount=count([c.rearTrim]);assert(rearCount.triangles>0&&rearCount.triangles<=1832&&rearCount.draws>0&&rearCount.draws<=4,rearCount);
+ const total=count([c.group]);assert(total.triangles<16000&&total.draws<75,total);
+ assert.deepEqual(total,{triangles:frontCount.triangles+rearCount.triangles,draws:frontCount.draws+rearCount.draws});
+ console.log('cockpit triangles/draws',total.triangles,total.draws);
  c.dispose();
 });
 test('steering actual axle sign, stable pivot, gauges reflect current data; no NaN',()=>{

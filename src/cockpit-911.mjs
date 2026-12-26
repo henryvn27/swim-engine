@@ -20,13 +20,13 @@ export function create911Cockpit(T){
  const materials=[leather,soft,rubber,alloy,satin,gloss,glass,felt,seat,light,dim,needleMat,red,blue];
  const mesh=(g,m,p=[0,0,0],r=[0,0,0],parent=statics,name='')=>{const o=new T.Mesh(g,m);o.name=name;o.position.set(...p);o.rotation.set(...r);parent.add(o);return o};
  const box=(w,h,d,m,p,r,parent,name)=>mesh(new T.BoxGeometry(w,h,d),m,p,r,parent,name);
- function rounded(w,h,d,r,m,p,rot,parent,name){
+ function rounded(w,h,d,r,m,p,rot,parent,name,curveSegments=4){
   r=Math.min(r,w/2,h/2);const x=-w/2,y=-h/2,S=new T.Shape();
   S.moveTo(x+r,y);S.lineTo(x+w-r,y);S.quadraticCurveTo(x+w,y,x+w,y+r);
   S.lineTo(x+w,y+h-r);S.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
   S.lineTo(x+r,y+h);S.quadraticCurveTo(x,y+h,x,y+h-r);
   S.lineTo(x,y+r);S.quadraticCurveTo(x,y,x+r,y);
-  const g=new T.ExtrudeGeometry(S,{depth:d,bevelEnabled:false,curveSegments:4});g.translate(0,0,-d/2);
+  const g=new T.ExtrudeGeometry(S,{depth:d,bevelEnabled:false,curveSegments});g.translate(0,0,-d/2);
   return mesh(g,m,p,rot,parent,name);
  }
  function shape(poly,depth,m,p,rot,parent,name){
@@ -145,6 +145,46 @@ export function create911Cockpit(T){
   rounded(.36,.50,.09,.055,seat,[x,.56,.71],[.13,0,0]);
   rounded(.22,.20,.10,.07,leather,[x,.91,.77],[.09,0,0]);
  }
+ // 992.1 coupe rear cabin, original reference-modeled proportions, not OEM CAD.
+ // Existing normalized shell sections place the inner rear glazing at
+ // z=1.1/y=1.14, z=1.4/y=1.06, and the opaque surrounding trim below it.
+ // The compact twin buckets, integrated backs, carpet shelf and trim remain
+ // well below/inside that actual aperture; no taller invented headrests.
+ const rearTrim=new T.Group();rearTrim.name='rear-cabin-9921-original';root.add(rearTrim);rearTrim.visible=false;
+ // Two short separate bucket cushions with rounded outboard and inboard bolsters.
+ for(const sign of [-1,1]){
+  const x=sign*.255;
+  rounded(.36,.09,.32,.04,seat,[x,.33,1.025],[.08,0,0],rearTrim);
+  rounded(.25,.035,.22,.015,soft,[x,.382,1.015],[.08,0,0],rearTrim);
+  for(const edge of [-1,1])rounded(.045,.055,.30,.022,leather,[x+edge*.145,.382,1.025],[.08,0,0],rearTrim);
+  // Backrest is one compact padded piece, with integral shoulder curvature.
+  rounded(.35,.38,.075,.065,seat,[x,.558,1.295],[-.22,0,0],rearTrim);
+  rounded(.255,.28,.018,.05,soft,[x,.564,1.247],[-.22,0,0],rearTrim);
+  for(const edge of [-1,1])rounded(.045,.295,.029,.021,leather,[x+edge*.143,.566,1.246],[-.22,0,0],rearTrim);
+ }
+ // Rear footwell/carpet and raised center tunnel; no fake third seat.
+ rounded(.92,.055,.57,.03,felt,[0,.245,1.01],[0,0,0],rearTrim);
+ rounded(.136,.20,.43,.05,leather,[0,.355,1.06],[0,0,0],rearTrim);
+ // Stepped short parcel shelf under, not across, the sloped rear glass.
+ // Sculpted carpet parcel shelf slopes up toward the lower opaque glass
+ // surround, rather than exposing the exterior engine-deck rib geometry.
+ // Stations follow the actual shell y/z survey; transverse edge falls away
+ // beneath the narrowing rear body and never extends through its glass.
+ loft([
+  [[-.50,.77,1.21],[-.50,.82,1.21],[-.35,.84,1.21],[.35,.84,1.21],[.50,.82,1.21],[.50,.77,1.21]],
+  [[-.48,.82,1.34],[-.48,.89,1.34],[-.34,.92,1.34],[.34,.92,1.34],[.48,.89,1.34],[.48,.82,1.34]],
+  [[-.43,.89,1.46],[-.43,.93,1.46],[-.28,.958,1.46],[.28,.958,1.46],[.43,.93,1.46],[.43,.89,1.46]],
+  [[-.39,.92,1.51],[-.39,.945,1.51],[-.25,.974,1.51],[.25,.974,1.51],[.39,.945,1.51],[.39,.92,1.51]]
+ ],felt,rearTrim);
+ // Inboard C pillar and rear side card: follow the sampled opaque side
+ // envelope, leaving the existing triangular quarter glass untouched.
+ for(const sign of [-1,1]){
+  const a=new T.Vector3(sign*.515,1.090,.94),b=new T.Vector3(sign*.515,.943,1.43),v=b.clone().sub(a);
+  const lining=rounded(.042,.034,v.length(),.014,felt,a.clone().add(b).multiplyScalar(.5).toArray(),[0,0,0],rearTrim,undefined,2);
+  lining.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),v.normalize());
+  rounded(.44,.17,.039,.035,leather,[sign*.515,.785,1.12],[0,Math.PI/2,0],rearTrim);
+  rounded(.44,.045,.044,.018,felt,[sign*.515,.89,1.12],[0,Math.PI/2,0],rearTrim);
+ }
  // Gauge geometry. Analog center tach with 0–8k scale, black face,
  // metal ring and two illuminated side displays. Geometry-only type marks.
  const tachX=-.38,tachY=.867,tachZ=-.348;
@@ -218,7 +258,7 @@ export function create911Cockpit(T){
   for(const o of old){o.geometry.dispose();o.removeFromParent();}
   for(const [m,[ps,ns]] of packs){const merge=rows=>{const out=new Float32Array(rows.reduce((n,a)=>n+a.length,0));let at=0;for(const a of rows){out.set(a,at);at+=a.length;}return out;};const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(merge(ps),3));g.setAttribute('normal',new T.BufferAttribute(merge(ns),3));g.computeBoundingSphere();const o=new T.Mesh(g,m);group.add(o);}
  }
- batch(statics);batch(wheel);
+ batch(statics);batch(wheel);batch(rearTrim);
  const eyeMount={position:[...L.eye],direction:new T.Vector3(0,-.085,-1).normalize().toArray()};
  const finite=(x,f=0)=>Number.isFinite(x)?x:f;
  function update({wheelAngle=0,speed=0,rpm=0}={}){
@@ -230,5 +270,7 @@ export function create911Cockpit(T){
  }
  update();
  function dispose(){root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});for(const m of materials)m.dispose();root.removeFromParent();}
- return {group:root,wheelPivot:wheel,eyeMount,update,dispose};
+ // A true seated, over-shoulder look through the original rear glazing.
+ const rearEyeMount={position:[...L.eye],direction:[.25,.025,1]};
+ return {group:root,wheelPivot:wheel,eyeMount,rearEyeMount,rearTrim,update,dispose};
 }
