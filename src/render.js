@@ -27,6 +27,7 @@ const MOBILE_ASSETS=import.meta.glob(['./assets/mobile-model3-surface-lamps-revi
 import armadaUrl from './assets/packed-carla-armada-reviewed.glb?url';import lowArmada from './assets/low-carla-armada-reviewed.glb?url';import lincolnUrl from './assets/packed-carla-lincoln-reviewed.glb?url';import lowLincoln from './assets/low-carla-lincoln-reviewed.glb?url';
 import priusUrl from './assets/packed-carla-prius-reviewed.glb?url';import lowPrius from './assets/low-carla-prius-reviewed.glb?url';import impalaUrl from './assets/packed-carla-impala-reviewed.glb?url';import lowImpala from './assets/low-carla-impala-reviewed.glb?url';
 import * as T from 'three';
+import {enhanceHeroClearcoat} from './hero-clearcoat.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {DisplayMaterialCache} from './display-material-cache.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -264,7 +265,7 @@ function tuneVehicleMaterial(m,type){
 }
 export const GARAGE_ANGLE=-2.36;
 export class HighwayRenderer{
- constructor(canvas,carId='porsche',mode='endless',{keepLegacyTrafficModels=true,bootLegacyTrafficModels=keepLegacyTrafficModels,showMartaBus=false,roadsideIncidents=false,visionFleet=false}={}){
+ constructor(canvas,carId='porsche',mode='endless',{keepLegacyTrafficModels=true,bootLegacyTrafficModels=keepLegacyTrafficModels,showMartaBus=false,roadsideIncidents=false,visionFleet=false,polishedHeroPaint=false}={}){
   this.visionFleet=visionFleet;
   const useI3=carId==='i3',heroSpec=playerCar(carId);this.heroSpec=heroSpec;
   this.roadsideIncidents=roadsideIncidents;
@@ -317,6 +318,7 @@ export class HighwayRenderer{
     if(m.name==='RedLampTailLens')this.heroBrakes.push({material:m,kind:'tail'});
     tuneVehicleMaterial(m,'hero');
    }
+   enhanceHeroClearcoat(hero,this.heroPaint,carId,polishedHeroPaint&&!visionFleet);
    this.player.clear();this.player.add(hero);this.player.userData.heroReady=true;this.heroGlass=[];
    Object.assign(this.renderer.domElement.dataset,{wheels:String(this.heroWheels.length),heroCar:'loaded',playerModel:carId,paintMeshes:String(this.heroPaint.length),heroBrakeParts:String(this.heroBrakes.length)});
   },undefined,e=>{this.loadError='Performance car failed to load';console.error('Performance car',e)});
@@ -337,6 +339,7 @@ export class HighwayRenderer{
     for(let m of materials){if(/front_light/i.test(m.name)){m.color.set(0xd6e4ee);m.emissive.set(0xe7f4ff);m.emissiveIntensity=.55;this.heroHeadlamps.add(m);}
       if(/Carpaint|^paint/i.test(m.name)){m.roughness=.31;m.metalness=.43;m.envMapIntensity=.85;if(!this.heroPaint.includes(m))this.heroPaint.push(m);if(this.selectedPaint!==null)m.color.setHex(this.selectedPaint);}tuneVehicleMaterial(m,"hero");}
    });
+   enhanceHeroClearcoat(hero,this.heroPaint,carId,polishedHeroPaint&&!visionFleet);
    this.renderer.domElement.dataset.frontLampTriangles=String(frontTriangles);this.renderer.domElement.dataset.rearLampTriangles=String(rearTriangles);this.renderer.domElement.dataset.centerBrakeTriangles=String(centerBrakeTriangles);
    this.player.clear();this.player.add(hero);this.exhaust=makeExhaustEffects();this.player.add(this.exhaust.group);this.player.userData.heroReady=true;this.renderer.domElement.dataset.paintMeshes=String(this.heroPaint.length);this.heroGlass=[];hero.traverse(o=>{if(o.isMesh&&/glass_window/i.test(o.material?.name||''))this.heroGlass.push(o)});
    // Driver camera deferred; original cockpit asset retained for future work.
