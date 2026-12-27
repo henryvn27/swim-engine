@@ -100,6 +100,20 @@ export class DriveAudio{
       if(typeof window!=='undefined')window.addEventListener('pagehide',this.pageHide,{once:true});
     }catch{this.dispose()}
   }
+  // Call synchronously on an ordinary driving gesture. A menu-created context
+  // may have parked; never change the user's explicit mute or play when hidden.
+  usesRegularEngineMix(){
+    const eligible=this.ambience.regularEngineMix;
+    return eligible===true||(typeof eligible==='function'&&eligible()===true);
+  }
+  unlockForDrive(){
+    if(!this.usesRegularEngineMix()||this.muted||(typeof document!=='undefined'&&document.hidden))return false;
+    if(!this.ctx)this.start();
+    const c=this.ctx;
+    if(!c||c.state==='closed')return false;
+    if(c.state==='suspended'||c.state==='interrupted')c.resume().catch(()=>{});
+    return true;
+  }
   async loadRecordings(c){
     try{
       const buffers=await Promise.all(this.recordings.map(async({url})=>{const response=await fetch(url);if(!response.ok)throw Error('Recorded engine unavailable');return c.decodeAudioData(await response.arrayBuffer())}));
@@ -212,23 +226,24 @@ export class DriveAudio{
     set(this.engine.frequency,fire,t,shift?.035:.075);
     set(this.crank.frequency,fire/3,t,.075);
     set(this.mechanical.frequency,fire*2,t,.07);
+    const regularEngineMix=this.usesRegularEngineMix();
     const real=this.recorded.length>0;
     const ev=this.ambience.ev;
     if(ev){const hz=this.ambience.vehicleId==='tesla'?66+p.speed*10.2:52+p.speed*8.4;set(this.motorTone.frequency,hz,t,.13);set(this.driveTone.frequency,hz*1.97,t,.14);
-     set(this.evGain.gain,Math.min(1,p.speed/3)*(.010*p.load+.005*p.rolling),t,.14)}
-    set(this.engineGain.gain,(.105+p.load*.17+p.rpm/8800*.045)*unload*(real||ev?0:1),t,.065);
+     set(this.evGain.gain,Math.min(1,p.speed/3)*(.010*p.load+.005*p.rolling)*(regularEngineMix?2:1),t,.14)}
+    set(this.engineGain.gain,(.105+p.load*.17+p.rpm/8800*.045)*unload*(real||ev?0:1)*(regularEngineMix?1.5:1),t,.065);
     if(real){
       const on=this.recorded.filter(x=>x.layer==='on'),off=this.recorded.filter(x=>x.layer==='off');
       const load=p.load*ease((p.rpm-2000)/1700);
       for(const [layers,mix] of [[on,off.length?Math.sqrt(load):1],[off,Math.sqrt(1-load)]]){
         const weights=engineLoopWeights(p.rpm,layers.map(x=>x.rpm));
-        for(let i=0;i<layers.length;i++){const layer=layers[i];set(layer.source.playbackRate,clamp(p.rpm/layer.rpm,.42,1.8),t,shift?.05:.10);set(layer.level.gain,weights[i]*mix*(.66+p.load*.50)*unload,t,.095)}
+        for(let i=0;i<layers.length;i++){const layer=layers[i];set(layer.source.playbackRate,clamp(p.rpm/layer.rpm,.42,1.8),t,shift?.05:.10);set(layer.level.gain,weights[i]*mix*(.66+p.load*.50)*unload*(regularEngineMix?2:1),t,.095)}
       }
       set(this.recordedFilter.frequency,1500+6500*p.load+1000*p.rpm/8800,t,.11);
     }
     set(this.engineFilter.frequency,350+p.rpm*.12+p.load*650,t,.07);
     set(this.intakeFilter.frequency,500+p.rpm*.18,t,.12);
-    set(this.intakeGain.gain,(.019+p.load*.075)*unload*(real||ev?0:1),t,.065);
+    set(this.intakeGain.gain,(.019+p.load*.075)*unload*(real||ev?0:1)*(regularEngineMix?1.5:1),t,.065);
     set(this.tire.filter.frequency,890+p.speed*13,t,.08);
 
     set(this.tire.gain.gain,(this.engineOnly||this.calm)?0:ease((p.slip-.26)/.74)*.075,t,.045);
