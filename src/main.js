@@ -14,7 +14,7 @@ import {impactCue,strongerCue,loadImpactPreference,saveImpactPreference,createIm
 import {mountTouchControls} from './touch-controls.js';
 import {distanceSpeedMultiplier} from './score-bank.js';
 import {DailyAttempt,dailyChallenge,dailyKey,dailyGhostFrame,readDailyHistory,readDailyRecord,saveDailyRecord} from './daily-swim.js';
-import {dailyResultShare,dailyResultCopy,writeDailyClipboard} from './daily-result-share.js';
+import {dailyResultShare,localDailyResultShare,dailyResultCopy,writeDailyClipboard} from './daily-result-share.js';
 import {createBrowserGameUsage,gameEndReason} from './game-usage-hooks.mjs';
 import {createDailyGhost} from './daily-ghost.js';
 import {installGroupPocketAI} from './group-pocket-ai.js';
@@ -168,7 +168,10 @@ $('#daily-copy').onclick=async e=>{
  const recordShare=usage.prepareFeature('share_completed',{userInitiated:e?.isTrusted===true,ranked:rankedDrive||wasRanked,qa:!!qaReplay,replay:!!dailyWatch});
  const attempt=dailyRun;
  const share=publicDaily?.resultShare(attempt)??dailyResultShare({origin:location.origin,key:attempt.key,allowPublic:false});
- const text=Promise.resolve(share).then(share=>dailyResultCopy({dayLabel:dailyLabelDay.format(new Date(attempt.key+'T00:00:00Z')),name:attempt.challenge.name,score:attempt.best,share,pending:share.pending}));
+ const text=Promise.resolve(share).then(share=>{
+  const link=localDailyResultShare({origin:location.origin,key:attempt.key,route:attempt.challenge.route,score:attempt.best,complete:attempt.complete,share});
+  return dailyResultCopy({dayLabel:dailyLabelDay.format(new Date(attempt.key+'T00:00:00Z')),name:attempt.challenge.name,score:attempt.best,share:link,pending:link.pending});
+ });
  try{await writeDailyClipboard(text);$('#daily-copy').textContent='Copied';try{recordShare();}catch{}}
  catch{$('#daily-copy').textContent='Couldn’t copy';}
 };

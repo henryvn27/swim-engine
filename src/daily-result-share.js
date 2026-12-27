@@ -13,11 +13,25 @@ export function dailyResultShare({origin,key,round,alias,publicScore,publicRows=
  return {url:url.href,verified};
 }
 
+// A local result is a self-reported score on an explicit Copy result action.
+// Never turn a local score into a public nickname, rank, or verified receipt.
+export const MAX_LOCAL_SHARE_SCORE=99999999;
+export function localDailyResultShare({origin,key,route,score,complete,share,now=Date.now()}){
+ if(share?.verified===true)return share;
+ if(complete!==true||typeof key!=='string'||!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(key)||
+  !Number.isFinite(now)||key>dailyKey(new Date(now))||!['connector','rural'].includes(route)||
+  !Number.isSafeInteger(score)||score<0||score>MAX_LOCAL_SHARE_SCORE)return share;
+ const date=new Date(key+'T00:00:00Z');
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==key)return share;
+ const url=new URL('/games/swim/daily/local/'+key+'/'+route+'/'+score,origin);
+ return {url:url.href,verified:false,local:true,...(share?.pending===true?{pending:true}:{})};
+}
+ 
 export function dailyResultCopy({dayLabel,name,score,share,pending=false}){
  const status=share.verified?'Matches your verified leaderboard best':pending?
   'Public result pending verification':
   'Local result · not verified on the leaderboard';
- const label=share.verified?'View verified result: ':'Play today: ';
+ const label=share.verified?'View verified result: ':share.local?'View local result: ':'Play today: ';
  return 'Daily Swim · '+dayLabel+' · '+name+'\n'+score.toLocaleString('en-US')+' points · Best clean streak\n'+status+'\n'+label+share.url;
 }
 
